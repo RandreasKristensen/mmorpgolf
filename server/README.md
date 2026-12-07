@@ -1,7 +1,7 @@
 # The mmorpgolf server
 
 Online mmorpgolf talks to a SpacetimeDB database built from `server/mmorpgolf_module`.
-The official one is `mmorpgolf` on Maincloud. Owners run their own from the
+The official one is `golfpp` on Maincloud (renamed `mmorpgolf` with the next deploy, `docs/todo/next_deploy.md`). Owners run their own from the
 release's server package (`mmorpgolf-server-<version>.zip`, built by
 `tooling/release/build_release.ps1`), whose README is `hosting.md`: starting
 a server, choosing who may sign in, pointing the game at it, watching it and
@@ -52,8 +52,8 @@ The official server:
 
 ```
 spacetime login
-spacetime publish mmorpgolf --server maincloud --bin-path server/mmorpgolf_module/build/lib.wasm
-spacetime call mmorpgolf admin_set_config <issuer> <client id> false <secret> false --server maincloud
+spacetime publish golfpp --server maincloud --bin-path server/mmorpgolf_module/build/lib.wasm
+spacetime call golfpp admin_set_config <issuer> <client id> false <secret> false --server maincloud
 ```
 
 with SpacetimeAuth's issuer, the game's client id and a link secret of its own

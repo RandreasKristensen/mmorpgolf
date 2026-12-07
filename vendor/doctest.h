@@ -1,7 +1,7 @@
 #pragma once
 
 // A small doctest-compatible test runner (TEST_CASE, CHECK, REQUIRE).
-// `golf++-tests <text>` runs only the test cases whose name contains <text>.
+// `mmorpgolf-tests <text>` runs only the test cases whose name contains <text>.
 
 #include <cstdlib>
 #include <iostream>

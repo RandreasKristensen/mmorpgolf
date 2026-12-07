@@ -151,8 +151,8 @@ drawn by AI-written code needs no AI disclosure on Steam.
   there too when it is added.
 
 ### Name check
-- [ ] Search Steam and trademark databases for "mmorpgolf". Check the "++" works in
-  Steam search, hashtags, video titles and as a web address.
+- [ ] Search Steam and trademark databases for "MMORPGOLF". Check consistent
+  spelling in Steam search, social handles, video titles and the website.
 
 ---
 

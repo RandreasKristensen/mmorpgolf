@@ -1,7 +1,7 @@
 # Running your own mmorpgolf server
 
 Online mmorpgolf plays on a SpacetimeDB database. The official server is
-`mmorpgolf` on Maincloud; with this package you can run your own: on your PC for
+`golfpp` on Maincloud; with this package you can run your own: on your PC for
 friends on the same network, or on any machine that runs SpacetimeDB.
 Offline play never needs a server.
 

@@ -5,7 +5,10 @@
 #include "core/render_frame.h"
 #include "core/render_gear.h"
 
+#include "game/address_play.h"
 #include "game/address_view.h"
+
+#include <array>
 #include "game/gear_paint.h"
 #include "game/group_round.h"
 #include "game/loadout.h"
@@ -50,6 +53,7 @@ render_remote_avatar shown_avatar(const game_state& game, const std::uint64_t ac
     shown.seated = in_cart(avatar.mode);
     shown.at_wheel = avatar.mode == motion_mode::cart;
     shown.player_id = account;
+    shown.scale = golfer_scale_of(game, account);
     shown.group_id = player.group_id;
     shown.smoking = shown_use(game, avatar.smoking);
     shown.drinking = shown_use(game, avatar.drinking);
@@ -59,17 +63,25 @@ render_remote_avatar shown_avatar(const game_state& game, const std::uint64_t ac
     const auto bag_row = game.online.bags.find(account);
     if (const club_definition* club = bag_row != game.online.bags.end() ? find_club(game.clubs, bag_row->second.club_in_hand) : nullptr) {
         shown.carried_club_loft_degrees = club->spec.static_loft_degrees;
+        for (const std::string& id : bag_row->second.carried_clubs) {
+            const club_definition* spare = id != club->id ? find_club(game.clubs, id) : nullptr;
+            if (spare != nullptr) { shown.carried_spares.push_back(render_bag_club{spare->model, spare->spec.static_loft_degrees, 0, 1, 0.0f}); }
+        }
     }
     if (const std::optional<shown_bag> bag = remote_bag(game, account); bag && bag->place.where == bag_where::on_back) {
         shown.bag_model = bag->model;
         shown.bag_paint = gear_paint_of(game, account);
+        shown.bag_clubs = bag_clubs_of(game, account);
     }
     const std::optional<remote_address> address = shown.seated ? std::nullopt : remote_address_pose(game, account);
-    if (address) {
-        const address_stance stance = stance_at_address(game.area, address->setup, game.tuning);
-        shown.swing = club_pose_at(game, address->setup, address->club_raise, shown_club_model(game, account), props);
+    if (const club_definition* club = address ? find_club(game.clubs, address->setup.club_id) : nullptr) {
+        const float scale = golfer_scale_of(game, account);
+        const address_stance stance = stance_at_address(game.area, address->setup, club->spec, scale, game.tuning);
+        shown.swing = club_pose_at(game, address->setup, address->club_raise, scale, shown_club_model(game, account), props);
         shown.position = stance.position;
         shown.yaw = stance.facing;
+        const address_feet feet = address_feet_for(game.area, address->setup, club->spec, scale, game.tuning);
+        shown.stance_feet = std::array<glm::vec3, 2>{feet.lead_foot, feet.trail_foot};
     }
     return shown;
 }
@@ -89,19 +101,23 @@ std::optional<shown_bag> remote_bag(const game_state& game, const std::uint64_t 
 void add_online_render_data(render_data& data, const game_state& game, const text_assets& text, const prop_catalog& props,
                              cart_fit_memo& fits) {
     // One notice, by priority: a refusal or consequence the player must read, then
-    // what is only progress. Travel is shown by its own screen, never here.
+    // what is only progress. Travel is shown by its own screen, never here,
+    // and a room handoff (connected, between rooms) shows nothing.
     if (game.notice) {
         data.notice_label = lookup_text(text, game.notice->text_key.c_str());
         data.notice_severity = game.notice->severity;
-    } else if (game.hub_flow.ball_request) {
+    } else if (game.hub_flow.ball_request && game.hub_flow.ball_wait_seconds >= game.tuning.net.notice_seconds) {
         data.notice_label = lookup_text(text, text_hub_pending);
         data.notice_severity = message_severity::status;
+    } else if (is_online(game) && game.online.status != net_status::connected) {
+        data.notice_label = lookup_text(text, text_hud_reconnecting);
+        data.notice_severity = message_severity::error;
     }
     if (!is_online(game)) {
         return;
     }
     if (const auto pair = active_dap(game, game.online.account_id); pair && game.mode == game_mode::walking && !game.shot) {
-        data.dap_hand = paired_dap_pose(*pair, game.online.account_id, game.online.server_now, game.tuning);
+        data.dap_hand = paired_dap_pose(*pair, game.online.account_id, game.online.server_now, game.tuning, my_golfer_scale(game));
         if (data.my_figure) {
             pose_for_dap(*data.my_figure, *data.dap_hand,
                          game.online.account_id == pair->first ? pair->first_position : pair->second_position);
@@ -118,10 +134,11 @@ void add_online_render_data(render_data& data, const game_state& game, const tex
             add_handling(data, data.remote_avatars.back(), game, *avatar.handling, account, bag_model_of(game, account), props, fits);
         }
         if (const auto pair = active_dap(game, account)) {
-            pose_for_dap(data.remote_avatars.back(), paired_dap_pose(*pair, account, game.online.server_now, game.tuning),
+            pose_for_dap(data.remote_avatars.back(), paired_dap_pose(*pair, account, game.online.server_now, game.tuning, golfer_scale_of(game, account)),
                          account == pair->first ? pair->first_position : pair->second_position);
         }
-        const float tag_height = (data.remote_avatars.back().seated ? tag_height_seated : tag_height_on_foot) * eye_height;
+        const float tag_height = (data.remote_avatars.back().seated ? tag_height_seated : tag_height_on_foot) * eye_height *
+            data.remote_avatars.back().scale;
         const bool offered = dap_offer_to_me(game, account) && dap_available(game, account);
         data.name_tags.push_back(render_name_tag{data.remote_avatars.back().position + world_up * tag_height,
             titled_name(text, game.achievements, game.course_names, player->second.name, player->second.title),
@@ -135,7 +152,8 @@ void add_online_render_data(render_data& data, const game_state& game, const tex
             avatar->second.handling->kind == handling_kind::bag;
         if (shown && shown->place.where == bag_where::on_ground && !moving) {
             data.ground_bags.push_back(
-                render_ground_bag{shown->model, shown->place.position, shown->place.yaw, gear_paint_of(game, account)});
+                render_ground_bag{shown->model, shown->place.position, shown->place.yaw, gear_paint_of(game, account),
+                                  bag_clubs_of(game, account)});
         }
     }
     for (const shown_ball& ball : remote_balls(game)) {
@@ -143,9 +161,5 @@ void add_online_render_data(render_data& data, const game_state& game, const tex
     }
     for (const auto& [account, shot] : game.remote_shots) {
         add_flight_line(data, shot.trail, game.tuning.flight_path, 0);
-    }
-    if (waiting_for_group(game) && data.notice_label.empty()) {
-        data.notice_label = lookup_text(text, text_scorecard_waiting_for_group);
-        data.notice_severity = message_severity::status;
     }
 }

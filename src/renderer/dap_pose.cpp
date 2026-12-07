@@ -22,20 +22,26 @@ dap_hand_block block_from(const glm::vec3& start, const glm::vec3& along, const 
         glm::vec3(0.5f * width, 0.5f * length, 0.5f * thickness)};
 }
 }
-dap_hand_pose paired_dap_pose(const room_dap& pair, const std::uint64_t account, const std::int64_t now, const game_tuning& tuning) {
+dap_hand_size golfer_hand_size(const game_tuning& tuning) {
     const auto& t = tuning.dap;
     const float units = 1.0f / tuning.scale.meters_per_world_unit;
-    const float h = tuning.camera.walking_eye_height * figure_height_scale;
+    return {glm::vec3(t.palm_width_meters, t.palm_length_meters, t.palm_thickness_meters) * units,
+        glm::vec2(t.finger_width_meters, t.finger_thickness_meters) * units,
+        glm::vec3(t.finger_base_meters, t.finger_middle_meters, t.finger_tip_meters) * units, t.thumb_thickness_meters * units,
+        glm::vec3(t.thumb_base_meters, t.thumb_middle_meters, t.thumb_tip_meters) * units, glm::radians(t.grip_curl_degrees)};
+}
+dap_hand_pose paired_dap_pose(const room_dap& pair, const std::uint64_t account, const std::int64_t now, const game_tuning& tuning,
+                              const float scale) {
+    const auto& t = tuning.dap;
+    const float units = 1.0f / tuning.scale.meters_per_world_unit;
+    const float h = tuning.camera.walking_eye_height * figure_height_scale * scale;
     const bool first = account == pair.first;
     const glm::vec3 feet = first ? pair.first_position : pair.second_position;
     const glm::vec3 other = first ? pair.second_position : pair.first_position;
     const glm::vec3 front = safe_normalize(glm::vec3(other.x - feet.x, 0.0f, other.z - feet.z), yaw_direction(0.0f));
     const glm::vec3 left = yaw_left(front);
     const glm::vec3 right = -left;
-    const dap_hand_size size{glm::vec3(t.palm_width_meters, t.palm_length_meters, t.palm_thickness_meters) * units,
-        glm::vec2(t.finger_width_meters, t.finger_thickness_meters) * units,
-        glm::vec3(t.finger_base_meters, t.finger_middle_meters, t.finger_tip_meters) * units, t.thumb_thickness_meters * units,
-        glm::vec3(t.thumb_base_meters, t.thumb_middle_meters, t.thumb_tip_meters) * units, glm::radians(t.grip_curl_degrees)};
+    const dap_hand_size size = golfer_hand_size(tuning);
     // The figure's right arm.
     const glm::vec3 shoulder = feet + world_up * (figure_shoulder.y * h) + right * (figure_shoulder.x * h);
     const glm::vec3 rest = feet + world_up * (figure_hanging_hand.y * h) + right * (figure_hanging_hand.x * h);

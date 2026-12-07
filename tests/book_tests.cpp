@@ -119,7 +119,7 @@ TEST_CASE("K opens the book, Q and E turn it within its pages, and it shuts off 
     const book_contents book = book_of(game);
     const int last_spread = (static_cast<int>(book.pages.size()) - 1) / 2;
     book_view view;
-    CHECK(!update_book(view, pressed(&input_state::key_k), std::nullopt, game, book, 0.1f));
+    CHECK(!update_book(view, pressed(&input_state::key_v), std::nullopt, game, book, 0.1f));
     CHECK(view.open);
     CHECK(view.openness > 0.0f);
     CHECK(update_book(view, pressed(&input_state::key_e), std::nullopt, game, book, 0.1f));

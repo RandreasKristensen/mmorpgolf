@@ -43,22 +43,18 @@ bool meet_room_contact(game_state& state, const room_contact& met);
 // strike and its events are heard from where they happen.
 void start_remote_shot(game_state& state, const room_shot& shot);
 
-// Plays another player's use of an item from the server's event, as mine
-// plays, heard from their mouth: not restarted while it plays.
-void start_remote_item_use(game_state& state, const room_item_use& use);
-
 // Another player addressing their ball (motion_mode::address or swing), as
 // shown: the setup they stand to (their ball, the club in their hand, their
 // hand and the dials their motion sent), and their club raised as far as
 // `club_raise` (as append_swing_club draws mine). Their swing goes back on
 // their club's tempo (game/swing.h) from when it reached the server, waits
 // at the top of the sent backswing for their shot, as their own game does,
-// then comes down as the shot was struck.
+// then comes down as the shot was struck and continues to a held finish.
 struct remote_address {
     shot_setup setup;
     float club_raise = 0.0f;
 };
-// Nothing unless they address their ball, or once the shot of that swing is struck.
+// Address, takeback, downswing and finish, until they move away or address again.
 std::optional<remote_address> remote_address_pose(const game_state& state, std::uint64_t account);
 
 // Where a remote shot's ball is `shot.elapsed` into it.

@@ -68,7 +68,7 @@ bool profile_picture(const check_course& course,const game_content& content,cons
     for(const auto& vertex:water.triangles) {levels.insert(vertex.position.y);}
     const std::string suffix=std::string(night ? "night":"noon")+(isolate_components ? "_isolate":"");
     std::ofstream info(out/("benchmark_"+suffix+"_info.txt"));
-    info<<reinterpret_cast<const char*>(glGetString(GL_RENDERER))<<"\n1920 x 1080 window, "<<picture->scene_lines.front()
+    info<<reinterpret_cast<const char*>(glGetString(GL_RENDERER))<<"\n1920 x 1080 window, "<<picture->scene_lines
         <<" scene lines\n"<<warmup_frames<<" warmup + "<<measured_frames<<" measured frames per view/variant\n"
         <<"Each frame rebuilds render data, renders, swaps with vsync off, then glFinish.\n"
         <<"Serialized renderer cost; excludes simulation, network, audio and loading.\n"
@@ -82,7 +82,7 @@ bool profile_picture(const check_course& course,const game_content& content,cons
     frames<<"view,variant,frame,frame_ms,prep_ms,submit_ms,draw_calls,upload_bytes,swap_ms,finish_ms,measurement\n";
     stages<<"view,variant,stage,gpu_ms,samples,measurement\n";
     std::printf("serialized renderer probe: GPU %s, 1920x1080, scene %d lines; %s, %zu trees, %zu water levels, %.1f MiB grass field\n",
-                reinterpret_cast<const char*>(glGetString(GL_RENDERER)),picture->scene_lines.front(),night?"night":"noon",
+                reinterpret_cast<const char*>(glGetString(GL_RENDERER)),picture->scene_lines,night?"night":"noon",
                 (initial.trees ? initial.trees->size():0),levels.size(),grass_field_memory_bytes(course.grass)/1048576.0);
     const glm::vec3 start=initial.camera_position,target=initial.camera_target;
     {

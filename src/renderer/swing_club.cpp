@@ -2,6 +2,7 @@
 
 #include "physics/vector_math.h"
 #include "renderer/camera_local.h"
+#include "renderer/prop_pieces.h"
 
 #include <algorithm>
 #include <cmath>
@@ -11,8 +12,6 @@
 #include <glm/trigonometric.hpp>
 
 namespace {
-// The shaft's lean from straight up towards the golfer at address.
-constexpr float club_address_angle_degrees = 12.0f;
 // The arms swing about the chest, this far up the shaft's line from the
 // hands; at a full swing they turn arm_degrees and the wrists hinge the
 // club hinge_degrees more. A putt rocks the shoulders only: at its longest
@@ -32,7 +31,8 @@ struct club_address {
 club_address address_of(const render_club_pose& pose, const float ball_visual_radius_meters) {
     const glm::vec3 forward = yaw_direction(pose.aim_angle);
     const glm::vec3 golfer = yaw_left(forward) * (pose.left_handed ? -1.0f : 1.0f);
-    const float lean = glm::radians(club_address_angle_degrees);
+    // Leant towards the golfer at the club's lie, as it is soled.
+    const float lean = glm::radians(90.0f - pose.lie_degrees);
     const glm::vec3 shaft = glm::normalize(world_up * std::cos(lean) + golfer * std::sin(lean) +
                                            forward * std::tan(pose.shaft_lean));
     // Square to the path, then turned about the shaft as the face is opened.
@@ -46,8 +46,13 @@ club_address address_of(const render_club_pose& pose, const float ball_visual_ra
     club_address out;
     const glm::vec3 heel = glm::normalize(glm::vec3(turned * glm::vec4(1.0f, 0.0f, 0.0f, 0.0f)));
     out.grip = face_at + heel * fit.face_from_shaft + shaft * fit.shaft_length;
-    // The sole's heel on the ground under the ball, the toe lifting as the shaft leans.
-    out.grip.y = pose.ball_position.y - radius - glm::vec3(turned * glm::vec4(fit.sole, 0.0f)).y;
+    // The head's lowest corner on the ground under the ball.
+    float lowest = 0.0f;
+    for (std::size_t i = 0; i < fit.head_corners.size(); ++i) {
+        const float y = glm::vec3(turned * glm::vec4(fit.head_corners[i], 0.0f)).y;
+        lowest = i == 0 ? y : std::min(lowest, y);
+    }
+    out.grip.y = pose.ball_position.y - radius - lowest;
     // Moved back along the ground until the face's plane just touches the
     // ball, however it is turned and leant: the head is never in the ball.
     const glm::vec3 face_middle =
@@ -81,16 +86,26 @@ glm::mat4 swung(const club_address& address, const float raise, const bool putt)
 prop_part_pose club_head_pose(const prop_model& club, const float loft_degrees) {
     const bool lofted = std::any_of(club.parts.begin(), club.parts.end(),
                                     [](const prop_part& part) { return part.tag == "club_head"; });
-    return prop_part_pose{"club_head", lofted ? turned_about(club.point("face"), glm::vec3(1.0f, 0.0f, 0.0f),
-                                                            -glm::radians(loft_degrees)) : glm::mat4(1.0f)};
+    // Lofted about the head's length, from the face's middle towards the heel.
+    const glm::vec3 face = club.point("face");
+    const glm::vec3 heel = club.point("heel");
+    const glm::vec3 along = safe_normalize(glm::vec3(heel.x - face.x, heel.y - face.y, 0.0f), glm::vec3(1.0f, 0.0f, 0.0f));
+    return prop_part_pose{"club_head", lofted ? turned_about(face, along, -glm::radians(loft_degrees)) : glm::mat4(1.0f)};
 }
 
 club_fit club_fit_of(const prop_model& club, const float loft_degrees) {
     const glm::vec3 grip = club.point("grip");
     const glm::vec3 face = club.point("face");
     const glm::mat4 head = club_head_pose(club, loft_degrees).frame;
-    return club_fit{grip.y - face.y, grip.x - face.x, face.z - grip.z,
-                    glm::vec3(head * glm::vec4(club.point("sole"), 1.0f)) - grip,
+    std::vector<glm::vec3> corners;
+    for (const prop_piece& piece : prop_pieces(club, glm::mat4(1.0f), club_head_pose(club, loft_degrees))) {
+        if (piece.part->tag == "club_head" && piece.mesh == prop_mesh::quad) {
+            for (const glm::vec2 corner : {glm::vec2(-1, -1), glm::vec2(1, -1), glm::vec2(1, 1), glm::vec2(-1, 1)}) {
+                corners.push_back(glm::vec3(piece.model * glm::vec4(corner, 0.0f, 1.0f)) - grip);
+            }
+        }
+    }
+    return club_fit{grip.y - face.y, grip.x - face.x, face.z - grip.z, corners,
                     glm::vec3(head * glm::vec4(0.0f, 0.0f, 1.0f, 0.0f))};
 }
 
@@ -102,6 +117,11 @@ void append_club_model(prop_batch& batch, const prop_model& club, const glm::mat
 glm::vec3 swing_club_grip(const render_club_pose& pose, const float ball_visual_radius_meters) {
     const club_address address = address_of(pose, ball_visual_radius_meters);
     return glm::vec3(swung(address, pose.raise, pose.putt) * glm::vec4(address.grip, 1.0f));
+}
+
+glm::vec3 swing_club_shaft(const render_club_pose& pose, const float ball_visual_radius_meters) {
+    const club_address address = address_of(pose, ball_visual_radius_meters);
+    return glm::normalize(glm::vec3((swung(address, pose.raise, pose.putt) * address.frame)[1]));
 }
 
 glm::mat4 swing_club_frame(const render_club_pose& pose, const float ball_visual_radius_meters, const prop_model& club) {

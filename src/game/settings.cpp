@@ -16,7 +16,7 @@ std::optional<setting_definition> setting_from_json(const json& value) {
     const std::optional<std::string> value_text = json_string(value, "value");
     if (const std::optional<std::string> action = json_string(value, "action")) {
         if (!id || id->empty() || !label || label->empty() || !value_text || value_text->empty() ||
-            *action != setting_action_open_music_folder) {
+            (*action != setting_action_open_music_folder && *action != setting_action_show_controls)) {
             return std::nullopt;
         }
         setting_definition definition;
@@ -83,6 +83,11 @@ std::optional<std::vector<setting_definition>> parse_setting_definitions_from_te
         if (!definition || find_setting(definitions, definition->id) != nullptr) {
             return std::nullopt;
         }
+        definition->tab = json_string(value, "tab").value_or("customization");
+        if (definition->tab != "customization" && definition->tab != "sound" &&
+            definition->tab != "screen" && definition->tab != "controls") {
+            return std::nullopt;
+        }
         definitions.push_back(std::move(*definition));
     }
     return definitions;
@@ -101,9 +106,7 @@ bool has_applied_settings(const std::vector<setting_definition>& definitions) {
         find_setting(definitions, setting_field_of_view) != nullptr &&
         find_setting(definitions, setting_mouse_sensitivity) != nullptr &&
         find_setting(definitions, setting_fullscreen) != nullptr &&
-        find_setting(definitions, setting_scene_resolution) != nullptr &&
         find_setting(definitions, setting_tape_wear) != nullptr &&
-        find_setting(definitions, setting_datestamp) != nullptr &&
         find_setting(definitions, setting_interact_prompt) != nullptr &&
         find_setting(definitions, setting_handedness) != nullptr &&
         find_setting(definitions, setting_favourite_colour) != nullptr &&

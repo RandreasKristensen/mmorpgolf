@@ -9,6 +9,7 @@ layout(location = 3) in vec2 a_uv;
 layout(location = 4) in float a_textured;
 
 uniform mat4 u_view_proj;
+uniform mat4 u_model;
 
 out vec3 v_normal;
 out vec3 v_color;
@@ -17,10 +18,11 @@ out float v_textured;
 out vec3 v_world;
 
 void main() {
-    gl_Position = u_view_proj * vec4(a_pos, 1.0);
-    v_normal = a_normal;
+    vec4 world = u_model * vec4(a_pos, 1.0);
+    gl_Position = u_view_proj * world;
+    v_normal = normalize(mat3(u_model) * a_normal);
     v_color = a_color;
     v_uv = a_uv;
     v_textured = a_textured;
-    v_world = a_pos;
+    v_world = world.xyz;
 }

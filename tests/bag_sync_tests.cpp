@@ -38,7 +38,7 @@ game_state online_with_bag() {
     state.online.players[me] = self;
     state.online.carts[me] = room_cart{state.cart.pose.position, state.cart.pose.yaw, 0};
     const auto iron = std::find_if(state.clubs.begin(), state.clubs.end(), [](const club_definition& club) { return club.label == "7I"; });
-    state.online.bags[me] = room_bag{bag_place{bag_where::on_cart, cart_seat::driver, 0, glm::vec3(0.0f), 0.0f}, iron->id};
+    state.online.bags[me] = room_bag{bag_place{bag_where::on_cart, cart_seat::driver, 0, glm::vec3(0.0f), 0.0f}, iron->id, {iron->id}, std::nullopt, 0};
     update_game(state, game_input{}, 0.02f);
     CHECK(state.bag.where == bag_where::on_cart);
     CHECK(state.clubs[state.selected_club].id == iron->id);
@@ -205,7 +205,8 @@ TEST_CASE("bag sync: a row change I did not ask for is taken around what I wait 
     REQUIRE(state.handling.has_value());
     const float elapsed = state.handling->elapsed;
     state.online.bags[me].club_in_hand = putter;
-    state.online.bags[other] = room_bag{bag_place{}, iron};
+    state.online.bags[me].carried_clubs = {putter};
+    state.online.bags[other] = room_bag{bag_place{}, iron, {iron}, std::nullopt, 0};
     update_game(state, game_input{}, 0.02f);
     CHECK(held_club(state) == putter);
     CHECK(bag_on_back(state));
@@ -228,9 +229,9 @@ TEST_CASE("bag sync: a row change I did not ask for is taken around what I wait 
     update_game(state, game_input{}, 0.02f);
     stand_at(state, bag_position(state));
     update_game(state, interact_input(), 0.02f);
-    REQUIRE(state.picker.has_value());
+    REQUIRE(state.bag_view.has_value());
     game_input longer;
-    longer.picker_steps = 1;
+    longer.bag_steps = 1;
     update_game(state, longer, 0.02f);
     update_game(state, interact_input(), 0.02f);
     REQUIRE(count_commands(state, net_command_type::take_club) == 1U);
@@ -244,6 +245,7 @@ TEST_CASE("bag sync: a row change I did not ask for is taken around what I wait 
     REQUIRE(state.handling.has_value());
     CHECK(state.handling->kind == handling_kind::club);
     state.online.bags[me].club_in_hand = taken;
+    state.online.bags[me].carried_clubs = {taken};
     update_game(state, game_input{}, 0.02f);
     CHECK(!state.bag_expected.has_value());
     CHECK(held_club(state) == taken);
@@ -283,6 +285,7 @@ TEST_CASE("bag sync: a course warmup hands me my putter with my ball, sending no
     state.online.players[me].motion->position = tee_stance_position(state.area, ball, state.area.cups[0].centre,
                                                                     state.tuning.player.ball_stand_off_distance);
     state.online.bags[me].club_in_hand = putter;
+    state.online.bags[me].carried_clubs = {putter};
     update_game(state, game_input{}, 0.02f);
     REQUIRE(!state.hub_flow.ball_request.has_value());
     CHECK(held_club(state) == putter);

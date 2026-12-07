@@ -1,14 +1,15 @@
 #include "renderer/effect_shelf_layout.h"
 
 #include "renderer/hud_boxes.h"
+#include "renderer/carried_clubs_overlay.h"
 
 #include <algorithm>
 #include <cmath>
 
 namespace {
-// Clear of the club label and of the mode label's box.
+// Clear of the club label and of the top centre.
 constexpr int club_gap_pixels = 3;
-constexpr int mode_label_gap_pixels = 6;
+constexpr int centre_gap_pixels = 6;
 // The seconds' box under a square.
 constexpr int seconds_gap_pixels = 1;
 constexpr int seconds_height_pixels = 8;
@@ -21,7 +22,7 @@ glm::vec2 effect_pixels(const overlay_grid& grid, const float size_px) {
     return glm::vec2(size_px * 2.0f / static_cast<float>(grid.width), size_px * 2.0f / static_cast<float>(grid.height));
 }
 
-effect_shelf_layout layout_effect_shelf(const std::size_t source_count, const overlay_grid& grid) {
+effect_shelf_layout layout_effect_shelf(const std::size_t source_count, const overlay_grid& grid, const std::size_t club_count) {
     effect_shelf_layout layout;
     if (grid.width <= 0 || grid.height <= 0 || source_count == 0) {
         return layout;
@@ -30,9 +31,9 @@ effect_shelf_layout layout_effect_shelf(const std::size_t source_count, const ov
     const float slot = static_cast<float>(effect_square_pixels + effect_square_gap_pixels) * one.x;
     const float row_height =
         static_cast<float>(effect_square_pixels + seconds_gap_pixels + seconds_height_pixels) * one.y;
-    const ui_rect club = club_label_box();
+    const ui_rect club = carried_clubs_box(grid, club_count);
     const float right = rect_left(club) - static_cast<float>(club_gap_pixels) * one.x;
-    const float left_limit = rect_right(mode_label_box()) + static_cast<float>(mode_label_gap_pixels) * one.x;
+    const float left_limit = effect_shelf_left_limit() + static_cast<float>(centre_gap_pixels) * one.x;
     layout.per_row = static_cast<std::size_t>(
         std::max(0.0f, std::floor((right - left_limit + static_cast<float>(effect_square_gap_pixels) * one.x) / slot)));
     layout.rows = shelf_rows;

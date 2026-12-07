@@ -17,17 +17,47 @@
     "jump_speed": 3.5,
     "jump_gravity": 14.0,
     "body_radius": 0.3,
-    "step_up": 0.3
+    "step_up": 0.3,
+    "address_posture": {
+      "hands_meet_share": 0.5,
+      "hand_height_share": 0.4,
+      "bend_per_meter_degrees": 45.0,
+      "min_bend_degrees": 15.0,
+      "max_bend_degrees": 55.0
+    },
+    "watch": {
+      "raise_seconds": 0.35,
+      "lower_seconds": 0.25,
+      "ahead_meters": 0.42,
+      "below_eye_meters": 0.18,
+      "side_meters": 0.1,
+      "elbow_out_meters": 0.08,
+      "view_tilt_radians": 0.08,
+      "fist_curl_degrees": 80.0
+    },
+    "bag_view": {
+      "ease_seconds": 0.35,
+      "lift_seconds": 0.15,
+      "lift": 0.12,
+      "look_height": 0.85,
+      "frame_back_meters": 0.75,
+      "frame_above_meters": 0.9
+    },
+    "club_carry": {
+      "second_total_level": 100,
+      "third_total_level": 250,
+      "laid_behind": 0.6,
+      "laid_apart": 0.15,
+      "pickup_reach": 1.2
+    }
   },
   "camera": {
     "walking_eye_height": 1.65,
     "walking_look_distance": 10.0,
-    "address_eye_height": 1.5,
-    "address_eye_out": 0.5,
     "address_target_yaw_degrees": 90.0,
     "address_target_pitch_degrees": -6.0,
     "address_down_yaw_degrees": 0.0,
-    "address_down_pitch_degrees": -72.0,
+    "address_down_pitch_degrees": -80.0,
     "address_min_yaw_degrees": -40.0,
     "address_max_yaw_degrees": 120.0,
     "address_min_pitch_degrees": -85.0,

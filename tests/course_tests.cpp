@@ -528,46 +528,17 @@ game_state ball_in_play_at_another_tee() {
     return state;
 }
 
-game_input cancel_input() {
-    game_input input;
-    input.cancel = true;
-    return input;
-}
 }
 
-TEST_CASE("F at another tee with my ball in play asks first, and yes gives the hole up with no score") {
+TEST_CASE("F at another tee with my ball in play gives the hole up there, with no question and no score") {
     game_state state = ball_in_play_at_another_tee();
-
     update_game(state, interact_input(), 0.016f);
-    REQUIRE(state.give_up_prompt == std::optional<std::size_t>(2));
-    CHECK(state.ball->hole == 0U);
-    CHECK(!interact_available(state));
-
-    update_game(state, interact_input(), 0.016f);
-    CHECK(!state.give_up_prompt.has_value());
     REQUIRE(state.ball.has_value());
     CHECK(state.ball->hole == 2U);
     CHECK(state.ball->strokes == 0);
     CHECK(state.mode == game_mode::addressing);
     CHECK(!hole_played(*state.round, 0));
     CHECK(state.save.holes_completed == 0);
-}
-
-TEST_CASE("Esc, or walking away, keeps playing the hole the tee asked about") {
-    game_state state = ball_in_play_at_another_tee();
-    update_game(state, interact_input(), 0.016f);
-    REQUIRE(state.give_up_prompt.has_value());
-    update_game(state, cancel_input(), 0.016f);
-    CHECK(!state.give_up_prompt.has_value());
-    CHECK(state.ball->hole == 0U);
-    CHECK(state.ball->strokes == 2);
-
-    update_game(state, interact_input(), 0.016f);
-    REQUIRE(state.give_up_prompt.has_value());
-    walk_to(state, state.world.hole_starts[2].position + glm::vec3(200.0f, 0.0f, 0.0f));
-    update_game(state, game_input{}, 0.016f);
-    CHECK(!state.give_up_prompt.has_value());
-    CHECK(state.ball->hole == 0U);
 }
 
 TEST_CASE("teeing up refuses a ball in play elsewhere unless giving it up") {

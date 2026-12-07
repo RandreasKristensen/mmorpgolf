@@ -1,8 +1,10 @@
 #include "game/address_play.h"
+#include "game/left_club_play.h"
 
 #include "game/address_view.h"
 #include "game/ball_hit_rules.h"
 #include "game/golf_bag.h"
+#include "game/carried_clubs.h"
 #include "game/golf_cart.h"
 #include "game/hub_flow.h"
 #include "game/knockout.h"
@@ -22,10 +24,6 @@
 #include <optional>
 
 namespace {
-const club_definition* club_in_hand(const game_state& state) {
-    return state.selected_club < state.clubs.size() ? &state.clubs[state.selected_club] : nullptr;
-}
-
 // One dial key: how long it has been held now, and the steps that made.
 int held_steps(float& held, const bool down, const float dt, const setup_tuning& tuning) {
     const float before = held;
@@ -129,7 +127,7 @@ int swiped(float& progress, const float moved) {
 // Standing where the setup puts me, facing along it.
 void stand_to_setup(game_state& state, frame_profile* profile) {
     const shot_setup& setup = state.address.setup;
-    state.player.position = stance_at_address(state.area, setup, state.tuning, profile).position;
+    state.player.position = stance_at_address(state.area, setup, my_address_club(state), my_golfer_scale(state), state.tuning, profile).position;
     // Heading along the line, the way I walk off; my figure faces the ball.
     state.player.yaw = setup.aim_angle;
     state.player.turn_rate = 0.0f;
@@ -195,10 +193,14 @@ void launch_shot(game_state& state) {
         }
     }
     state.address.swing_elapsed.reset();
+    state.address.follow_elapsed = 0.0f;
     state.address.answer.reset();
     ++ball.strokes;
     ball.place = ball_place::at_rest;
     push_club_hit(state, *club, result, setup.ball_start);
+    if (setup.strike_timing != 0.0f) {
+        push_world_word(state, setup.strike_timing < 0.0f ? text_hud_early : text_hud_late, setup.ball_start);
+    }
 }
 
 // The setup committed and the downswing under way from the top.
@@ -223,7 +225,7 @@ void step_up_to_ball(game_state& state) {
         return;
     }
     if (bag_on_back(state)) {
-        state.notice = game_notice{text_hud_bag_on_back, 0.0f, message_severity::error};
+        push_world_word(state, text_hud_bag_on_back, state.ball->position);
         return;
     }
     if (state.ball->kind == ball_kind::warmup) { select_putter(state); club = club_in_hand(state); }
@@ -242,6 +244,7 @@ void step_up_to_ball(game_state& state) {
     state.address = address;
     state.mode = game_mode::addressing;
     stand_to_setup(state, nullptr);
+    lay_spare_clubs(state);
     refresh_shot_preview(state);
 }
 
@@ -283,10 +286,6 @@ void update_addressing(game_state& state, const game_input& input, const float d
         }
         return;
     }
-    if (input.toggle_flag) {
-        toggle_flag_in_reach(state);
-    }
-
     look_at_address(state, input, turn_head(address, dt, state.tuning.camera));
     const bool down = !address.snap && looking_down(address.look, state.tuning.camera);
     const ball_lie lie = lie_at(state.area, address.setup.ball_start);
@@ -317,6 +316,7 @@ void update_addressing(game_state& state, const game_input& input, const float d
     }
     if (swiped(address.swipe, input.swipe) > 0 || input.swing) {
         address.meter_elapsed = 0.0f;
+        address.swing_started_at = shared_unix_ms(state, state.local_unix_ms) * 1000;
         address.swipe = 0.0f;
     }
 }
@@ -333,7 +333,7 @@ shot_preview preview_shot(const game_state& state, const shot_setup& setup) {
     course.weather.wind = glm::vec3(0.0f);
     if (club->club_class == "putter") {
         const ball_on_lie on =
-            ball_on_lie_at(state.area, setup.ball_start, setup.aim_angle, setup.hand, course.weather.wetness, state.tuning);
+            ball_on_lie_at(state.area, setup.ball_start, setup.aim_angle, setup.hand, club->spec, course.weather.wetness, state.tuning);
         const glm::vec3 along = yaw_direction(club_strike(*club, setup, on, state.tuning).launch.direction);
         const shot_preview_tuning& tuning = state.tuning.shot_preview;
         const float unit = state.tuning.scale.meters_per_world_unit;
@@ -381,10 +381,29 @@ void refresh_shot_preview(game_state& state) {
     }
 }
 
+const club_spec& my_address_club(const game_state& state) {
+    const club_definition* club = find_club(state.clubs, state.address.setup.club_id);
+    return club != nullptr ? club->spec : state.clubs.at(std::min(state.selected_club, state.clubs.size() - 1)).spec;
+}
+
+float my_golfer_scale(const game_state& state) {
+    return state.height_cm ? golfer_scale(*state.height_cm, state.tuning) : 1.0f;
+}
+
+float golfer_scale_of(const game_state& state, const std::uint64_t account) {
+    if (account == 0 || account == state.online.account_id) {
+        return my_golfer_scale(state);
+    }
+    const auto player = state.online.players.find(account);
+    return player != state.online.players.end() && player->second.height_cm != 0
+        ? golfer_scale(player->second.height_cm, state.tuning) : 1.0f;
+}
+
 eye_view my_address_eye(const game_state& state) {
-    return address_eye(state.area, state.address.setup, state.address.look, state.tuning);
+    return address_eye(state.area, state.address.setup, my_address_club(state), my_golfer_scale(state), state.address.look,
+                       state.tuning);
 }
 
 address_feet my_address_feet(const game_state& state) {
-    return address_feet_for(state.area, state.address.setup, state.tuning);
+    return address_feet_for(state.area, state.address.setup, my_address_club(state), my_golfer_scale(state), state.tuning);
 }

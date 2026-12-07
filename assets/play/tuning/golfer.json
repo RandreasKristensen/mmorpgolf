@@ -16,7 +16,6 @@
     "curve_full_degrees": 4.0,
     "ball_full": 0.6,
     "flop_start_degrees": 15.0,
-    "flop_full_degrees": 25.0,
-    "word_threshold": 0.5
+    "flop_full_degrees": 25.0
   }
 }

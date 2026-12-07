@@ -14,7 +14,8 @@
 inline constexpr int effect_icon_cells = 10;
 
 // Whether `icon` is drawn: "dazed", an item kind ("smokable", "drinkable"),
-// or "plain", which every other item kind is drawn as.
+// "plain", which every other item kind is drawn as, or a standing square's
+// ("offline", "bag_cart", "bag_back", "bag_ground").
 bool effect_icon_known(const std::string& icon);
 
 // `icon` filling `box`, a cell being a tenth of it, one UI pixel in the shelf. Draws nothing for an

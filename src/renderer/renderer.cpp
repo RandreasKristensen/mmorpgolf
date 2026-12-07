@@ -9,6 +9,7 @@
 #include "renderer/gl_loader.h"
 #include "renderer/hud_overlay.h"
 #include "renderer/menu_overlay.h"
+#include "renderer/menu_backdrop.h"
 #include "renderer/online_overlay.h"
 #include "renderer/primitive_mesh.h"
 #include "renderer/remote_avatar_batch.h"
@@ -88,6 +89,7 @@ bool renderer::init(SDL_Window* window, const std::string& asset_root, const pic
         lamp_shadow_pass_.init(path("shadow_map.vert"), path("shadow_map.frag"), palette.shafts) &&
         sun_shaft_pass_.init(path(""), screen_vao_, palette.shafts, shadow_map_unit, lamp_map_unit) &&
         hole_sign_renderer_.init(path("hole_sign.vert"), path("hole_sign.frag")) &&
+        watch_display_.init(path("hole_sign.vert"), path("hole_sign.frag")) &&
         fence_renderer_.init(path("fence.vert"), path("fence.frag"),
                              (std::filesystem::path(asset_root) / fence_net_texture_path).string()) &&
         floodlight_renderer_.init(path("floodlight.vert"), path("floodlight.frag")) &&
@@ -139,6 +141,7 @@ void renderer::shutdown() {
     sun_shaft_pass_.shutdown();
     lamp_shadow_pass_.shutdown();
     hole_sign_renderer_.shutdown();
+    watch_display_.shutdown();
     fence_renderer_.shutdown();
     floodlight_renderer_.shutdown();
     water_renderer_.shutdown();
@@ -195,25 +198,30 @@ void renderer::render(const render_data& data, const text_assets& text) {
     // Rebuilt with the course; the bus's doors are drawn each frame.
     const bool new_course = refresh_static_geometry(data, profile);
     advance_bus_doors(data, new_course);
+    const bool menu = data.startup_menu.screen != startup_menu_screen::none;
+    if (!menu) { watch_display_.prepare(data, text, props_); }
     const glm::mat4 proj = scene_projection(data.camera_fov_degrees, data.area_extent);
-    const glm::mat4 view = glm::lookAt(data.camera_position, data.camera_target, glm::vec3(0.0f, 1.0f, 0.0f));
-    if (!data.vcr.still_frame || !camcorder_pass_.has_frame()) {
+    const glm::mat4 view = menu ? menu_backdrop_view(data)
+        : glm::lookAt(data.camera_position, data.camera_target, glm::vec3(0.0f, 1.0f, 0.0f));
+    if (menu || !data.vcr.still_frame || !camcorder_pass_.has_frame()) {
         const profile_scope scene_timer(profile, profile_stage::render_scene);
-        const std::vector<tree_body> no_trees;
-        tree_renderer_.set_trees(data.trees != nullptr ? *data.trees : no_trees, data.trees_revision, profile);
-        tree_renderer_.set_seasons(data.tree_species, profile);
-        tree_renderer_.set_motion(data.clock_seconds, glm::vec2(data.weather.surface_wind.x, data.weather.surface_wind.z));
-        stage_frame_geometry(data, profile);
-        grass_renderer_.fetch_ahead(data.grass, data.camera_position, grass_style_);
-        const prop_caster_source casting{prop_renderer_.static_buffer(), prop_renderer_.static_opaque_runs(),
-                                         prop_renderer_.frame_buffer(), prop_frame_.ranges(prop_view::sun_shadow, false),
-                                         prop_renderer_.static_revision(), &prop_frame_.batch()};
-        shadow_map_pass_.draw(tree_renderer_, floodlight_renderer_, data.floodlights,
-                              marker_caster_source{world_marker_renderer_.buffer(), world_marker_renderer_.instance_buffer(),
-                                                   &world_marker_batch_},
-                              casting,
-                              data.lighting.sun_direction, data.lighting.shadows.sun_share, data.camera_position,
-                              gpu_timers_, profile);
+        if (!menu) {
+            const std::vector<tree_body> no_trees;
+            tree_renderer_.set_trees(data.trees != nullptr ? *data.trees : no_trees, data.trees_revision, profile);
+            tree_renderer_.set_seasons(data.tree_species, profile);
+            tree_renderer_.set_motion(data.clock_seconds, glm::vec2(data.weather.surface_wind.x, data.weather.surface_wind.z));
+            stage_frame_geometry(data, profile);
+            grass_renderer_.fetch_ahead(data.grass, data.camera_position, grass_style_);
+            const prop_caster_source casting{prop_renderer_.static_buffer(), prop_renderer_.static_opaque_runs(),
+                                             prop_renderer_.frame_buffer(), prop_frame_.ranges(prop_view::sun_shadow, false),
+                                             prop_renderer_.static_revision(), &prop_frame_.batch()};
+            shadow_map_pass_.draw(tree_renderer_, floodlight_renderer_, data.floodlights,
+                                  marker_caster_source{world_marker_renderer_.buffer(), world_marker_renderer_.instance_buffer(),
+                                                       &world_marker_batch_},
+                                  casting,
+                                  data.lighting.sun_direction, data.lighting.shadows.sun_share, data.camera_position,
+                                  gpu_timers_, profile);
+        }
         glEnable(GL_DEPTH_TEST);
         const glm::vec3 sky = data.lighting.sky_zenith;
         // A pond's pixels read what lies beside them, so with one in either view nothing is masked.
@@ -237,7 +245,7 @@ void renderer::render(const render_data& data, const text_assets& text) {
         const draw_target scene_view{scene_fbo_.id(), picture_.width, picture_.height, false};
         const hidden_disc hidden = mask_eyepiece ? eyepiece_pass_.mask_scene(proj * view, picture_.width, picture_.height) : hidden_disc{};
         render_scene(view, proj, data, scene_view, profile, false, nullptr, 0.0f, false, hidden);
-        if (!data.camera_underwater) {
+        if (!menu && !data.camera_underwater) {
             const frame_lighting_block& lighting = lighting_uniforms_.block();
             lamp_shadow_pass_.update(lighting_uniforms_.lights(), glm::vec3(lighting.haze_eye), tree_renderer_,
                                      floodlight_renderer_, data.floodlights, shadow_map_pass_.pose_tolerance_meters(),
@@ -250,7 +258,7 @@ void renderer::render(const render_data& data, const text_assets& text) {
         if (data.camera_underwater) {
             water_renderer_.draw_underwater(proj * view, scene_view, water_style_, data.camera_water_level, data.clock_seconds, gpu_timers_, profile);
         }
-        render_viewmodel(view, data, profile);
+        if (!menu) { render_viewmodel(view, data, profile); }
         const unsigned int scene = data.show_rangefinder
             ? eyepiece_pass_.draw(scene_fbo_.color_texture(), data.rangefinder_eyepiece, gpu_timers_)
             : scene_fbo_.color_texture();
@@ -357,9 +365,7 @@ glm::mat4 renderer::scene_projection(const float fov_degrees, const float area_e
 }
 
 bool renderer::ensure_framebuffer_size(const int screen_width, const int screen_height) {
-    const int preset = std::clamp(scene_preset_, 0, static_cast<int>(picture_style_.scene_lines.size()) - 1);
-    picture_ = picture_size_for_window(screen_width, screen_height, picture_style_.scene_lines[static_cast<std::size_t>(preset)],
-                                       picture_style_.ui_lines);
+    picture_ = picture_size_for_window(screen_width, screen_height, picture_style_.scene_lines, picture_style_.ui_lines);
     camcorder_pass_.set_grain_cell(picture_.unit);
     const bool scene_ok = (scene_fbo_.width() == picture_.width && scene_fbo_.height() == picture_.height) ||
         scene_fbo_.init(picture_.width, picture_.height,
@@ -496,7 +502,6 @@ void renderer::render_overlay(const glm::mat4& view_proj, const render_data& dat
         if (data.god_menu) {
             draw_god_menu(overlay_pass_.batch(), text, *data.god_menu);
         }
-        draw_datestamp(overlay_pass_.batch(), text, data.vcr);
         draw_vcr_title(overlay_pass_.batch(), text, data.vcr);
         draw_startup_menu(overlay_pass_.batch(), text, data.startup_menu, colors_.ground);
     }

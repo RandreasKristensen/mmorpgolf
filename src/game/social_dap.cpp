@@ -23,7 +23,7 @@ const room_dap_offer* dap_offer_to_me(const game_state& state, const std::uint64
 }
 bool dap_available(const game_state& state, const std::uint64_t target) {
     if (!is_online(state) || !state.online.room_ready || !state.online.room || state.mode != game_mode::walking ||
-        !on_foot(state) || state.shot || state.handling || state.picker || state.smoking || state.drinking ||
+        !on_foot(state) || state.shot || state.handling || state.bag_view || state.smoking || state.drinking ||
         !state.player.vertical.grounded || state.crouch > 0.0f || state.dap_pending ||
         state.hub_flow.screen != hub_screen::none || state.hub_flow.ball_request || !state.hub_flow.travel_course.empty() ||
         active_dap(state, state.online.account_id) || active_dap(state, target)) { return false; }

@@ -56,20 +56,20 @@ button_state* button_for_scancode(input_state& input, const SDL_Scancode scancod
         return &input.key_b;
     case SDL_SCANCODE_C:
         return &input.key_c;
-    case SDL_SCANCODE_M:
-        return &input.key_m;
+    case SDL_SCANCODE_Z:
+        return &input.key_z;
     case SDL_SCANCODE_1:
         return &input.key_1;
     case SDL_SCANCODE_2:
         return &input.key_2;
-    case SDL_SCANCODE_K:
-        return &input.key_k;
+    case SDL_SCANCODE_V:
+        return &input.key_v;
     case SDL_SCANCODE_Q:
         return &input.key_q;
     case SDL_SCANCODE_E:
         return &input.key_e;
-    case SDL_SCANCODE_P:
-        return &input.key_p;
+    case SDL_SCANCODE_X:
+        return &input.key_x;
     case SDL_SCANCODE_T:
         return &input.key_t;
     case SDL_SCANCODE_F1:
@@ -122,7 +122,11 @@ input_state poll_events(const input_state& previous) {
         case SDL_EVENT_MOUSE_WHEEL:
             input.wheel_steps += wheel_steps_away(event.wheel.integer_y, event.wheel.x, event.wheel.y,
                                                   event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED);
-            input.wheel_x += event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -event.wheel.x : event.wheel.x;
+            if (touchpad_scroll(event.wheel.x, event.wheel.y)) {
+                // The fingers' own way: a page scrolls against them.
+                const float flip = event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -1.0f : 1.0f;
+                input.touchpad_travel += glm::vec2(-event.wheel.x, event.wheel.y) * flip;
+            }
             break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         case SDL_EVENT_MOUSE_BUTTON_UP:

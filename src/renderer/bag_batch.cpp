@@ -3,6 +3,7 @@
 #include "physics/vector_math.h"
 #include "renderer/camera_local.h"
 #include "renderer/cart_batch.h"
+#include "renderer/figure_shape.h"
 #include "renderer/swing_club.h"
 
 #include <algorithm>
@@ -26,15 +27,25 @@ constexpr float back_tilt_degrees = 22.0f;
 // Its bottom against the hips, as shares of the figure's eye height: this
 // high, this far behind the figure.
 constexpr float back_bottom_height_share = 0.3f;
-constexpr float back_out_share = 0.11f;
-// A carried club: held at this share of the eye height, this far out to
-// the golfer's side, its shaft this far from upright, head forward.
-constexpr float carry_hand_height_share = 0.5f;
-constexpr float carry_side_meters = 0.26f;
+constexpr float back_out_share = 0.135f;
+// A carried club: in the hanging hand on the golfer's side, its shaft this
+// far from upright, head forward.
 constexpr float carry_lean_degrees = 46.0f;
+// Spares bundled with it turn this far apart about the grip.
+constexpr float carried_fan_degrees = 12.0f;
 // Leave room under the grip and above the mouth for the club's head.
 constexpr float bag_bottom_clearance = 0.04f;
 constexpr float bag_head_clearance = 0.08f;
+// Clubs stand in the bag's mouth in this many rows, this far apart (world
+// units, the bag's frame), the outer ones of a row this far from its middle;
+// each row nearer the back stands this much higher, as a divider top's tiers
+// do, so every head shows.
+constexpr std::size_t bag_club_rows = 4;
+constexpr float bag_row_spacing = 0.075f;
+constexpr float bag_club_spread = 0.12f;
+constexpr float bag_row_tier = 0.05f;
+// A club lying on the ground: its head this high, resting on the grass.
+constexpr float lying_club_lift = 0.03f;
 
 const prop_model* find_model(const prop_catalog& props, const std::string& id) {
     const auto found = props.find(id);
@@ -75,7 +86,10 @@ glm::mat4 carried_club_frame(const render_remote_avatar& figure, const float eye
     const float lean = glm::radians(carry_lean_degrees);
     // The model's y runs up the shaft from the head; its z is where the face looks.
     const glm::vec3 up = world_up * std::cos(lean) - forward * std::sin(lean);
-    const glm::vec3 grip = figure.position + world_up * (eye_height * carry_hand_height_share) + side * carry_side_meters;
+    const float h = eye_height * figure_height_scale;
+    const float drop = figure_crouch_drop * glm::clamp(figure.crouch, 0.0f, 1.0f);
+    const glm::vec3 grip =
+        figure.position + world_up * ((figure_hanging_hand.y - drop) * h) + side * (figure_hanging_hand.x * h);
     return posed_model(grip, up, forward, glm::vec3(1.0f)) * glm::translate(glm::mat4(1.0f), -model.point("grip"));
 }
 
@@ -90,14 +104,22 @@ void append_carts_and_bags(prop_batch& batch, const render_data& data, const pro
         for (const auto& [mount, bag] : cart.bags) {
             const prop_model* bag_model = find_model(props, bag.model);
             if (bag_model != nullptr && cart_model->mounts.count(mount) != 0) {
-                append_prop_model(batch, *bag_model, mounted_frame(cart_frame(cart), cart_model->mount(mount), *bag_model), glow,
-                                  std::nullopt, bag_paint_color(colors.figures, bag.paint));
+                const glm::mat4 frame = mounted_frame(cart_frame(cart), cart_model->mount(mount), *bag_model);
+                append_prop_model(batch, *bag_model, frame, glow, std::nullopt, bag_paint_color(colors.figures, bag.paint));
+                append_bag_clubs(batch, frame, *bag_model, bag.clubs, props, glow);
             }
         }
     }
     for (const render_ground_bag& bag : data.ground_bags) {
         if (const prop_model* model = find_model(props, bag.model)) {
-            append_prop_model(batch, *model, ground_bag_frame(bag, *model), glow, std::nullopt, bag_paint_color(colors.figures, bag.paint));
+            const glm::mat4 frame = ground_bag_frame(bag, *model);
+            append_prop_model(batch, *model, frame, glow, std::nullopt, bag_paint_color(colors.figures, bag.paint));
+            append_bag_clubs(batch, frame, *model, bag.clubs, props, glow);
+        }
+    }
+    for (const render_lying_club& club : data.lying_clubs) {
+        if (const prop_model* model = find_model(props, club.model)) {
+            append_club_model(batch, *model, lying_club_frame(club, *model), club.loft_degrees, glow);
         }
     }
     for (const render_lying_body& body : data.lying_bodies) {
@@ -116,6 +138,37 @@ void append_carts_and_bags(prop_batch& batch, const render_data& data, const pro
             }
         }
     }
+}
+
+glm::mat4 bag_club_frame(const glm::mat4& bag_frame, const prop_model& bag, const prop_model& model, const render_bag_club& club) {
+    const std::size_t slots = std::max<std::size_t>(club.slots, 1);
+    const std::size_t per_row = (slots + bag_club_rows - 1) / bag_club_rows;
+    const std::size_t row = std::min(club.slot / per_row, bag_club_rows - 1);
+    const std::size_t in_row = std::min(per_row, slots - row * per_row);
+    const float column = static_cast<float>(club.slot - row * per_row) - 0.5f * static_cast<float>(in_row - 1);
+    // Rows run from the pocket side (+z), the longest clubs there, highest,
+    // to the strap side: looked into from the strap, as a bag on a cart is,
+    // the short clubs stand lowest and nearest.
+    const float across = 2.0f * bag_club_spread / std::max(1.0f, static_cast<float>(per_row - 1));
+    const float tier = static_cast<float>(bag_club_rows - 1 - row) * bag_row_tier;
+    const glm::vec3 offset(column * across, club.lift + tier,
+                           (0.5f * static_cast<float>(bag_club_rows - 1) - static_cast<float>(row)) * bag_row_spacing);
+    return glm::translate(bag_frame, offset) * club_in_bag_frame(glm::mat4(1.0f), bag, model);
+}
+
+void append_bag_clubs(prop_batch& batch, const glm::mat4& bag_frame, const prop_model& bag,
+                      const std::vector<render_bag_club>& clubs, const prop_catalog& props, const glow_floors& glow) {
+    for (const render_bag_club& club : clubs) {
+        if (const prop_model* model = find_model(props, club.model)) {
+            append_club_model(batch, *model, bag_club_frame(bag_frame, bag, *model, club), club.loft_degrees, glow);
+        }
+    }
+}
+
+glm::mat4 lying_club_frame(const render_lying_club& club, const prop_model& model) {
+    // The model's y runs up the shaft from the head; its z is where the face looks: up, lying.
+    return posed_model(club.position + world_up * lying_club_lift, yaw_direction(club.yaw), world_up, glm::vec3(1.0f)) *
+        glm::translate(glm::mat4(1.0f), -model.point("face"));
 }
 
 glm::mat4 club_in_bag_frame(const glm::mat4& bag_frame, const prop_model& bag, const prop_model& club) {
@@ -172,12 +225,27 @@ void append_figure_gear(prop_batch& batch, const render_remote_avatar& figure, c
     const glow_floors& glow = colors.glow;
     if (figure.dap) { append_dap_hand(batch, *figure.dap, colors.figures.skin, remote_tint(colors.figures, figure.player_id), false); }
     if (const prop_model* bag = find_model(props, figure.bag_model)) {
-        append_prop_model(batch, *bag, back_bag_frame(figure, eye_height, *bag), glow, std::nullopt, bag_paint_color(colors.figures, figure.bag_paint));
+        const glm::mat4 frame = back_bag_frame(figure, eye_height, *bag);
+        append_prop_model(batch, *bag, frame, glow, std::nullopt, bag_paint_color(colors.figures, figure.bag_paint));
+        append_bag_clubs(batch, frame, *bag, figure.bag_clubs, props, glow);
     }
     if (figure.swing || figure.seated) {
         return;
     }
     if (const prop_model* club = find_model(props, figure.carried_club_model)) {
         append_club_model(batch, *club, carried_club_frame(figure, eye_height, *club), figure.carried_club_loft_degrees, glow);
+    }
+    // Spares fanned either side of it about the grip, as golfers carry two or three.
+    for (std::size_t i = 0; i < figure.carried_spares.size(); ++i) {
+        const render_bag_club& spare = figure.carried_spares[i];
+        if (const prop_model* club = find_model(props, spare.model)) {
+            const glm::mat4 frame = carried_club_frame(figure, eye_height, *club);
+            const float side = (i % 2 == 0 ? 1.0f : -1.0f) * static_cast<float>(i / 2 + 1);
+            const glm::vec3 grip(frame * glm::vec4(club->point("grip"), 1.0f));
+            const glm::mat4 fanned = glm::translate(glm::mat4(1.0f), grip) *
+                glm::rotate(glm::mat4(1.0f), glm::radians(carried_fan_degrees) * side, world_up) *
+                glm::translate(glm::mat4(1.0f), -grip) * frame;
+            append_club_model(batch, *club, fanned, spare.loft_degrees, glow);
+        }
     }
 }

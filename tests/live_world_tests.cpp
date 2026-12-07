@@ -148,7 +148,7 @@ TEST_CASE("live world: with the tee book open my shot, another's shot and item u
     update_game(state, smoke, 0.02f);
     REQUIRE(state.smoking.has_value());
     shoots(state, other);
-    state.online.item_uses.push_back(room_item_use{other, state.default_loadout.drinkable});
+    state.online.item_uses[1] = room_item_use{other, state.default_loadout.drinkable, state.online.server_now};
     state.hub_flow.screen = hub_screen::book;
     state.net_commands.clear();
 
@@ -203,7 +203,7 @@ TEST_CASE("live world: waiting for my group my bag handling finishes") {
     waiting_on_group(state);
 
     // My bag off my cart onto my back: the handling plays out.
-    state.online.bags[me] = room_bag{state.bag, state.clubs[state.selected_club].id};
+    state.online.bags[me] = room_bag{state.bag, state.clubs[state.selected_club].id, {state.clubs[state.selected_club].id}, std::nullopt, 0};
     update_game(state, game_input{}, 0.02f);
     state.player.position = bag_position(state);
     game_input b;

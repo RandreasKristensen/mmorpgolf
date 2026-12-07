@@ -70,6 +70,35 @@ does), so client and server agree on where each animation is. A test for each
 animation poses it in the first-person and figure frames and fails when the
 two differ, compared in the holder's frame.
 
+**My own view is my figure, cut to what eyes see (owner, 2026-12-07).** One
+pose, two ways of looking at it (`figure_view`). Others, mirrors and shadows
+see my whole figure. From my eyes, through a picture far narrower than real
+sight, only what is out in front is drawn (`world_marker_batch`'s `my_body`):
+my forearms (an arm without an elbow from halfway down), the hands and what
+they hold, my watch, and over the ball my shoes where the stance puts them,
+the golfer's check of where the ball sits. Never shoulders, upper arms,
+torso, head or legs, and never a first-person copy of any part. At address
+the camera is my figure's eye (`figure_eye`), with the body scaled to my height
+and bent by `posture_at_address`. The swing leaves that eye still. Tests
+hold the camera at the figure's eyes for every club and both height extremes,
+and sight the ball and the clubhead past my arms. The standard golfer soles
+the club at its lie; other heights use the shared posture's shaft angle. Only the
+watch is enlarged in my view, and only as it comes up. These shapes stand
+until the figure's rig (`docs/todo/figure_cart_covers.md`) replaces them.
+
+The swing's arms (`renderer/swing_pose.h`) follow the club's actual grip
+and shaft, with bent elbows and two hands, from the same takeback share in
+first person and on a figure. The figure's arms cast its shadow; its hands
+and club use the shared prop upload. A stronger shot takes those arms
+further back. After impact it continues through to a held finish; putts use
+a short through-stroke. `swing.json` owns the follow and hold times, and
+`swing_club_raise` supplies the same curve to my figure, mirrors, shadows
+and other players. My finish has its own presentation clock, so a short putt
+stopping does not cut it off; moving away or beginning another action ends it.
+An idle motion sent at impact likewise preserves another golfer's finish.
+The can and cigarette share `item_use_grip` and the can's
+tip-to-pour timeline; a figure supplies only a mouth-anchored frame and scale.
+
 **The dap** (`src/renderer/dap_pose.h`) is a right-hand greeting for everyone,
 whatever their golf handedness: the hand raised thumb up with the fingers at
 the partner, swung in faster and faster until the palms slap side by side at
@@ -82,6 +111,18 @@ figure and in first person. Figures have no hands otherwise
 (`docs/todo/figure_cart_covers.md`). Its placement tests project both hands for
 first person, the partner and an observer; `golfpp-picture-check --dap=<label>`
 writes review frames of all three.
+
+**Every bag holds its clubs' heads** (`renderer/bag_batch.h`
+`append_bag_clubs`): the club models themselves, one per club still in the bag
+(not carried, not laid down), in four rows of its mouth, longest at the back;
+the bag model has no heads of its own. **Looking into my bag**
+(`game/bag_view.h`) the view eases down to its mouth
+(`player.bag_view.ease_seconds`, `frame_back_meters`, `frame_above_meters`) and the highlighted club lifts
+`bag_view.lift` out; with the cursor freed the head under it is highlighted
+(`bag_club_at`, through the camera as drawn). The prompt names the club and
+whether F adds, swaps or puts it back; no carry distances or recommendations. Clubs laid down
+lie on the ground, face up (`lying_club_frame`), drawn to everyone in their
+owner's room.
 
 **The crowd is instances, never rebuilt vertices.** Every piece of a model,
 and every part of a figure and its ball, is a `mesh_instance`
@@ -223,27 +264,23 @@ and fails on any cut-off label: make the box bigger or the string shorter.
 **The camcorder, tape and TV passes are never optional.** Scene (low-res HDR)
 → camcorder (`camcorder.frag`: iris, white balance, tone curve, bloom, smear,
 gain noise; the rangefinder's eyepiece is part of the scene) → tape
-(`tape.frag`) → overlay (HUD, menus, datestamp, never bloomed or noisy) → TV
+(`tape.frag`) → overlay (HUD, menus, never bloomed or noisy) → TV
 (`crt.frag`, window resolution, last; nearest vertically, soft horizontally).
 The camcorder doesn't repeat what the tape owns. Paused, the scene and
 camcorder hold their last frame while the tape plays on. The tape wear setting
-blends the whole tape look between `picture.json`'s fresh and worn. The line count is art direction (`picture.json`), not a free
-number: the player picks one of its `scene_lines` presets (360, 720; the setting
-"picture detail", 360 the default and the performance reference). **Owner decision
-(2026-11-22):** these presets replace "never a setting"; 480 and 540 were dropped
-because the HUD's whole-pixel blocks need whole multiples of `ui_lines` (360) and
-because 480/720 resolved identically on a 1080 window; 1080 was dropped as too costly. Each scene line is a whole
-number of window rows (`picture_size.h`); square pixels, even scaling and the whole
-pipeline hold at every preset, and the two presets resolve differently at every
-window height (the scene never exceeds one scene pixel per window pixel). Effect sizes keep their size on screen: tape effects (grain, blur, wobble,
+blends the whole tape look between `picture.json`'s fresh and worn. The line count is art direction (`picture.json`'s `scene_lines`, 360), never a
+setting (owner, 2026-12-06: the earlier finer preset was removed because the
+standard picture looks better). Each scene line is a whole
+number of window rows (`picture_size.h`); square pixels and even scaling hold at
+every window size. Effect sizes keep their size on screen: tape effects (grain, blur, wobble,
 dropouts, tracking, head switch), bloom, smear and halation are fractions of the
-picture height; the HUD, text, datestamp, the camcorder's gain grain and the TV's
+picture height; the HUD, text, the camcorder's gain grain and the TV's
 horizontal beam blur are in "UI pixels", blocks of `unit` scene pixels
-(`picture_size::unit`, about `scene lines / ui_lines`), so they look the same at every
-preset; scanlines fade with window rows per scene line (none at one). Deliberately
+(`picture_size::unit`, about `scene lines / ui_lines`), so they keep their size if
+the line count changes; scanlines fade with window rows per scene line (none at one). Deliberately
 fixed in scene pixels instead: anti-aliasing floors (`blade_min_pixels`, flagpole
 width, the eyepiece mask margin), so a finer scene shows finer detail. Layout
-tests cover every preset's UI grid. Nothing flashes the whole screen during play
+tests cover the UI grid at 4:3, 16:9 and 21:9. Nothing flashes the whole screen during play
 (never at address or during a shot; lightning only while walking). The
 renderer's clock never reaches gameplay. For every rendering decision, ask
 whether it looks more like a consumer camcorder tape from 1989 or less.
@@ -376,32 +413,111 @@ rendered rough's motion (`--motion`: scene against a twice-the-lines
 reference, by distance band); the
 `GRASS_DEBUG_RINGS` shader define colours the density levels.
 
-**Messages say how serious they are.** A message is a status or an error
-(`game/message_severity.h`), named by its producer and carried to the picture:
-`game_notice::severity`, `render_data::notice_severity`, `render_startup_menu::severity`
-(set with `set_message`, which replaces text and severity together, so a retry
-never inherits an earlier error). Never infer it from the wording, a text key's
-prefix or where the message came from. Only an error is red, and fully: the `error`
-text style, border and background of the HUD notice; a status uses the neutral
-style, border and panel. Refused actions, an instruction explaining a refusal and
-failed requests are errors; progress (waiting on the server, ball preparation,
-checking bookings), a group wait and a rules consequence (a stroke penalty) are
-statuses. Travel is shown by the travel screen alone, with no HUD notice; the HUD
-shows one notice, an error before progress.
+**Messages say how serious they are.** A failed request, lost connection or
+unexpected invalid action is an error (`game/message_severity.h`), named by
+its producer and carried through `game_notice::severity`,
+`render_data::notice_severity` and `render_startup_menu::severity`. `set_message`
+replaces text and severity together; never infer severity from wording or ids.
+Only errors use the red text, border and background. Ordinary preparation is
+silent until `net.notice_seconds` has passed, then a neutral status says it is
+still waiting. Travel has its own screen; a connected room handoff says nothing.
+The scorecard owns a group's wait.
+
+Consequences are short world words (`game/world_word.h`), rising and fading
+at their event's position through the shot-number drawing path: `+1 WATER`,
+`+2 BALL HIT`, `EARLY`, `LATE`, `TAKEN`, and `BAG ON BACK`. They share the
+shot-number lifetime, rise distance, size and fade tuning. Repeated attempts
+at the same obstruction share one word while it lives. A server race still
+restores the complete authoritative row before showing its word. Prompts do
+not offer occupied tees or an unbooked hub bus, or address with a bag on the
+golfer's back; holding F to lift a practice ball remains available.
+
+**Prompts are actions, never controls.** A prompt line says what a key does
+here now (`game/prompts.h`): `PRESS F TO <ACTION>`, `HOLD F TO <ACTION>` or
+`WALK IN TO <ACTION>`, one text style in one box at the bottom centre, stacked
+when there are more, the first what F does. Only what can be done is offered
+(a taken seat offers nothing). Controls that always work (G, B, C, Caps Lock,
+Ctrl, Tab, the wheel) never get a prompt; they are listed with the controls.
+The `interact_prompt` setting hides every prompt.
+
+**Menus.** The main menu has the logo over PLAY, PLAY ONLINE and QUIT,
+then SETTINGS, CONTROLS and LICENCES as icons, labelled when selected.
+The title logo (`renderer/menu_logo.h`, also on the loading screen) is drawn
+by code: the name in white letters standing in a hill of grass, feet sunk in
+it, each O a golf ball; under the words a divot (`renderer/menu_panel.h`), a
+ball on a tee by the selected one. All of it is lit from the upper left and
+shaded in blocks of the menu text's font pixel (`renderer/overlay_shading.h`),
+and all its grass is one blade texture.
+Menu backgrounds use a fixed camera aimed straight up in the current place,
+with that place's normal in-game clock and weather. Draw only the existing sky
+and weather through the camcorder, tape and TV passes; keep them live while a
+menu is open, including pause and settings. No course geometry or held props
+show behind a menu. `renderer/menu_backdrop.h` frames the view without changing
+the gameplay camera.
+The visual tour starts only from `GOLFPP_TOUR`. Esc while walking opens
+RESUME (selected), HOME, QUIT and the settings icon, with no title or
+confirmation. Esc resumes. HOME returns to the hub online or practice ground
+offline; QUIT exits the game.
+
+Settings have Customization, Sound, Screen, Controls and Account tabs,
+changed by Q/E or a click. Typing searches all settings across tabs, while
+keeping the current tab selected; clearing the search restores that tab's
+list. Account holds linking and signing out. Each screen has one frame;
+titles name places, never questions. No menu has a key-hint footer. The
+controls screen owns those instructions. Licences are pages from
+`interface/licences.json`; full distribution notices remain in `THIRD_PARTY.txt`.
+
+**What is on screen.** One place decides every HUD element from the game state
+(`core/hud_frame.h`); nothing else turns one on. The startup menus and the visual
+tour show no HUD.
+
+| Element | Shows | Where |
+|---|---|---|
+| Effect shelf: OFFLINE | offline play | top right, left of the club display |
+| Effect shelf: my bag | play started: on the cart, on my back or set down | top right |
+| Effect shelf: effects | while one runs on me | top right |
+| Club display | a row per carry slot: each carried club (class icon and name, the one in hand bright, the one F swaps underlined looking into my bag), mine laid down (DOWN), free hands and locked slots (their level); burned in like the camcorder's text so it reads over cloud and dark | top right |
+| XP drops | as XP is paid | under the club display |
+| Name tags | online: other golfers in view | over their heads |
+| Prompt lines | what F does in reach, holding F to lift a ball or work a flag, walking into a free cart seat (setting `interact_prompt`); looking into my bag, the highlighted club's name | bottom centre |
+| Shot preview | at address, until the swing | over the ball |
+| Swing dial | at address, never with the putter (`renderer/swing_dial.h`) | bottom right |
+| Putt meter | at address with the putter: the head's way back along the ground behind the ball, lit to the dialled backswing, dim to the longest (`draw_putt_meter`) | on the ground |
+| Shot number, paces | my shot struck; pacing a putt | over the ball |
+| World words | a penalty, timing miss or physical obstruction | where it happened |
+| Green read | crouched on a green | on the green |
+| Rangefinder | Ctrl held | the eyepiece |
+| Scorecard | Tab held; the round's results | middle |
+| Course map | Z held: the course and, online, my room | the paper |
+| Notice | an error, or a status (above) | bottom centre |
+| Vignette | dazed | the screen's edge |
+
+The shot dial curves right from its straight left edge (owner, 2026-12-06).
+It is large and tucked against the bottom edge, with a fuller lower half
+tapering to a smaller top. Its face, ticks, bands and hand share that shape
+from `interface/swing_dial.json`.
 
 **The effect shelf** is two rows of small squares (12 UI pixels, buff-icon style) left of
-the club label spanning its height, one square per running effect source (an item with
-three effects is one square), newest leftmost in the top row, a full row continuing in
+the club label spanning its height: first its standing squares, which say what holds
+without seconds (OFFLINE in offline play, so its progress is never taken for online;
+where my bag is once play has started), then one square per running effect source (an
+item with three effects is one square), newest leftmost, a full row continuing in
 the one below, its seconds under it (`45`, then `2M` past 99 s; none while equipped). Built from
 `current_effects` (`core/effect_shelf_frame.h`, words from en.json), laid out once in UI
 pixels for drawing and hit tests (`renderer/effect_shelf_layout.h`: square on screen, a
-`+N` square when the rows would reach the mode label) and drawn by
+`+N` square when the rows would reach the top centre) and drawn by
 `renderer/effect_shelf_overlay.h` with code-drawn icons (`effect_icons.h`; a shipped
 effect naming an icon it cannot draw fails a test). Holding the right button while
 walking on foot or sat in either seat of a cart (`wants_effect_cursor`,
 `core/effect_cursor.h`; driving keys still drive) frees the mouse; the
 square under it shows a tooltip. The mouse's counts never turn the look while it is
 free or for two frames after it is captured again.
+
+**Toggled screens free the mouse (owner, 2026-12-07).** Every screen toggled open
+and left open (the menus, the book, my bag looked into) frees the cursor for as
+long as it is open, so its things can be pointed at and clicked. Views held open
+(the course map, the rangefinder) keep it captured: the look stays on the mouse.
+A new screen picks one of the two and follows it.
 
 **Screen vignettes** (the dazed red edge) are overlay quads (`renderer/vignette_overlay.h`),
 drawn first in the HUD so the tape and TV take them: the event's colour at the screen

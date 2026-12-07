@@ -8,6 +8,7 @@
 #include "game/ball_kind.h"
 #include "game/contact_blend.h"
 #include "game/bag_handling.h"
+#include "game/bag_view.h"
 #include "game/bag_sync.h"
 #include "game/bag_place.h"
 #include "game/club_definition.h"
@@ -39,6 +40,7 @@
 #include "game/spare_ball.h"
 #include "game/swing.h"
 #include "game/weather.h"
+#include "game/world_word.h"
 #include "physics/body_collision.h"
 #include "physics/cart_rollover.h"
 #include "physics/terrain.h"
@@ -97,6 +99,7 @@ struct look_state {
 struct item_use_shown {
     std::string item;
     float elapsed = 0.0f;
+    std::int64_t used_at = 0;  // others': their item_in_use row's start (server time)
 };
 
 // Plays `use` on for `dt`; it ends after its item's seconds_per_use.
@@ -128,11 +131,6 @@ struct my_ball {
     // When it was first put on the ground, as spare_ball::placed_at counts it.
     std::int64_t placed_at = 0;
     hole_tally tally{};  // offline, a scored ball's shots so far (game/statistics.h)
-};
-
-// The club picker open at my bag: the club it has highlighted (in bag order).
-struct club_picker {
-    std::size_t highlighted = 0;
 };
 
 // How long each dial key has been held at address, seconds; negative while
@@ -173,9 +171,12 @@ struct address_state {
     // towards setup.backswing, until the swipe left.
     float swipe = 0.0f;
     std::optional<float> meter_elapsed;
+    std::int64_t swing_started_at = 0;  // presentation: predicted, then acknowledged server time
     // Seconds into the swing since the downswing started from the top
     // (tempo.back_seconds in).
     std::optional<float> swing_elapsed;
+    // Presentation after impact, independent of how soon the ball stops.
+    std::optional<float> follow_elapsed;
     // Online, the server's answer to my swing: the shot it played, launched
     // at impact. Until it comes the swing holds at its top.
     std::optional<room_shot> answer;
@@ -224,16 +225,22 @@ struct remote_avatar {
     glm::vec3 correction{0.0f};      // shown minus followed when that motion arrived
     float correction_seconds = 0.0f;  // the blend's length: longer stepping into or out of a cart
     float correction_left = 0.0f;    // seconds of the blend still to run
-    // What they smoke and drink, from the server's item use events.
+    // When I first saw them (server time): uses and handling begun before
+    // resume silently, part way through.
+    std::int64_t seen_from = 0;
+    // What they smoke and drink, from their item_in_use rows, and the start of
+    // the latest use of each shown: one never plays twice.
     std::optional<item_use_shown> smoking;
     std::optional<item_use_shown> drinking;
-    // The motion (server time) their last shot was hit from: its swing is over.
-    std::int64_t hit_motion_at = 0;
+    std::int64_t smoked_at = 0;
+    std::int64_t drank_at = 0;
+    // The takeback their last shot was hit from: downswing and finish use that shot.
+    std::int64_t hit_swing_started_at = 0;
     // Up and down as shown: hopping when a motion of theirs came from the
     // air, falling off what they walk off (game/player_jump.h).
     vertical_body vertical;
-    // Their bag and club as last shown, and them handling either since
-    // their player_bag row changed (game/bag_handling.h).
+    // Their bag row as last shown, and the handling it says they are in
+    // (game/bag_handling.h), from its start.
     std::optional<room_bag> bag_seen;
     std::optional<bag_handling> handling;
     // Crouched reading the green as shown, 0 standing .. 1 down, going down
@@ -257,8 +264,8 @@ struct remote_shot {
     flight_line trail;
 };
 
-// A message shown for a moment: a refused action (error) or a rules consequence
-// (status). Every producer names its severity.
+// A failure (error) or a delayed operation (status). Ordinary consequences
+// are world_word entries. Every producer names its severity.
 struct game_notice {
     std::string text_key;
     float age = 0.0f;
@@ -337,10 +344,11 @@ struct hub_flow_state {
     // The departures whose boarding the PA has called, by time, and how far
     // each has got (game/boarding.h); a call is made once, at the change.
     std::map<std::int64_t, boarding_phase> boarding_seen;
+    float ball_wait_seconds = 0.0f;
 };
 
-// F held at my ball: for how long since the hold began or the last lift, and
-// whether it has lifted a ball already (game/ball_lift.h).
+// F held at my ball or a flag: for how long since the hold began or the last
+// lift, and whether it has lifted a ball or worked the flag (game/ball_lift.h).
 struct ball_hold {
     float seconds = 0.0f;
     bool lifted = false;
@@ -416,6 +424,7 @@ struct game_state {
     std::map<std::uint64_t, remote_avatar> remote_avatars;
     std::map<std::uint64_t, remote_shot> remote_shots;
     std::optional<game_notice> notice;
+    std::vector<world_word> world_words;
 
     // nullopt: in my pocket. Not saved: leaving the course puts it away.
     std::optional<my_ball> ball;
@@ -425,9 +434,6 @@ struct game_state {
     std::vector<spare_ball> spare_balls;
     std::int64_t balls_placed = 0;
     std::optional<shot_playback> shot;  // while my ball moves
-    // F at an unplayed tee with my ball in play on another hole: that tee,
-    // until F gives the hole up there or Esc keeps playing it.
-    std::optional<std::size_t> give_up_prompt;
     player_state player;
     // Whether I take my cart round (where the course has carts): chosen
     // before a course starts; else I carry my bag.
@@ -443,6 +449,7 @@ struct game_state {
     std::optional<ride_view> ride_shown;
     std::optional<cart_righting> righting;  // standing a tipped cart back up
     look_state look;
+    watch_state watch;
     // What I smoke and drink while I use it; offline, the timed effects of
     // what I used (online the server's: online_view::effects).
     std::optional<item_use_shown> smoking;
@@ -450,12 +457,15 @@ struct game_state {
     std::vector<active_effect> effects;
     game_mode mode = game_mode::walking;
     std::size_t selected_club = 0;  // the club in hand
+    std::vector<std::string> carried_clubs;
     bag_place bag;  // not saved: it stays where it is from hole to hole
-    std::optional<club_picker> picker;
+    std::optional<bag_look> bag_view;  // looking into my bag (game/bag_view.h)
     std::optional<bag_handling> handling;  // my bag or club being handled
     // My favourite colour (a setting, game/settings.h), which app sets
     // every frame: my bag's and cart's paint (game/gear_paint.h).
     std::uint8_t favourite_colour = 0;
+    // The height setting, centimetres (game/body_shape.h); the standard golfer until set.
+    std::optional<int> height_cm;
     std::uint8_t tracer_colour = 0;  // likewise a setting: my flight line's colour
     address_state address;
     // The setup I last stepped away from or swung, at its ball: stepping up

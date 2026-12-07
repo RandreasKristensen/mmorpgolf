@@ -29,6 +29,9 @@ pub(super) struct UpdateMotionArgs {
     pub setup_ball_position: i8,
     pub setup_backswing: u16,
     pub crouched: bool,
+    pub watch_held: bool,
+    pub gaze_yaw: f32,
+    pub gaze_pitch: f32,
 }
 
 impl From<UpdateMotionArgs> for super::Reducer {
@@ -54,6 +57,9 @@ impl From<UpdateMotionArgs> for super::Reducer {
             setup_ball_position: args.setup_ball_position,
             setup_backswing: args.setup_backswing,
             crouched: args.crouched,
+            watch_held: args.watch_held,
+            gaze_yaw: args.gaze_yaw,
+            gaze_pitch: args.gaze_pitch,
         }
     }
 }
@@ -95,6 +101,9 @@ pub trait update_motion {
         setup_ball_position: i8,
         setup_backswing: u16,
         crouched: bool,
+        watch_held: bool,
+        gaze_yaw: f32,
+        gaze_pitch: f32,
     ) -> __sdk::Result<()> {
         self.update_motion_then(
             expected_room,
@@ -117,6 +126,9 @@ pub trait update_motion {
             setup_ball_position,
             setup_backswing,
             crouched,
+            watch_held,
+            gaze_yaw,
+            gaze_pitch,
             |_, _| {},
         )
     }
@@ -149,6 +161,9 @@ pub trait update_motion {
         setup_ball_position: i8,
         setup_backswing: u16,
         crouched: bool,
+        watch_held: bool,
+        gaze_yaw: f32,
+        gaze_pitch: f32,
 
         callback: impl FnOnce(&super::ReducerEventContext, Result<Result<(), String>, __sdk::InternalError>)
             + Send
@@ -179,6 +194,9 @@ impl update_motion for super::RemoteReducers {
         setup_ball_position: i8,
         setup_backswing: u16,
         crouched: bool,
+        watch_held: bool,
+        gaze_yaw: f32,
+        gaze_pitch: f32,
 
         callback: impl FnOnce(&super::ReducerEventContext, Result<Result<(), String>, __sdk::InternalError>)
             + Send
@@ -206,6 +224,9 @@ impl update_motion for super::RemoteReducers {
                 setup_ball_position,
                 setup_backswing,
                 crouched,
+                watch_held,
+                gaze_yaw,
+                gaze_pitch,
             },
             callback,
         )

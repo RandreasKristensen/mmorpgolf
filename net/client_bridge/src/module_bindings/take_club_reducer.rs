@@ -9,6 +9,7 @@ use spacetimedb_sdk::__codegen::{self as __sdk, __lib, __sats, __ws};
 pub(super) struct TakeClubArgs {
     pub expected_room: u64,
     pub club_id: String,
+    pub replacement: u32,
 }
 
 impl From<TakeClubArgs> for super::Reducer {
@@ -16,6 +17,7 @@ impl From<TakeClubArgs> for super::Reducer {
         Self::TakeClub {
             expected_room: args.expected_room,
             club_id: args.club_id,
+            replacement: args.replacement,
         }
     }
 }
@@ -35,8 +37,13 @@ pub trait take_club {
     /// The reducer will run asynchronously in the future,
     ///  and this method provides no way to listen for its completion status.
     /// /// Use [`take_club:take_club_then`] to run a callback after the reducer completes.
-    fn take_club(&self, expected_room: u64, club_id: String) -> __sdk::Result<()> {
-        self.take_club_then(expected_room, club_id, |_, _| {})
+    fn take_club(
+        &self,
+        expected_room: u64,
+        club_id: String,
+        replacement: u32,
+    ) -> __sdk::Result<()> {
+        self.take_club_then(expected_room, club_id, replacement, |_, _| {})
     }
 
     /// Request that the remote module invoke the reducer `take_club` to run as soon as possible,
@@ -49,6 +56,7 @@ pub trait take_club {
         &self,
         expected_room: u64,
         club_id: String,
+        replacement: u32,
 
         callback: impl FnOnce(&super::ReducerEventContext, Result<Result<(), String>, __sdk::InternalError>)
             + Send
@@ -61,6 +69,7 @@ impl take_club for super::RemoteReducers {
         &self,
         expected_room: u64,
         club_id: String,
+        replacement: u32,
 
         callback: impl FnOnce(&super::ReducerEventContext, Result<Result<(), String>, __sdk::InternalError>)
             + Send
@@ -70,6 +79,7 @@ impl take_club for super::RemoteReducers {
             TakeClubArgs {
                 expected_room,
                 club_id,
+                replacement,
             },
             callback,
         )

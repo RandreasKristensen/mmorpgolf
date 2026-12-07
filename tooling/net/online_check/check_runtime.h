@@ -56,5 +56,6 @@ bool check_social(live_check& run);
 bool check_round(live_check& run);
 
 bool check_practice(live_check& run);
+bool check_hud(live_check& run);
 // Measured, not asserted: the tee book's list requests, booking and cold travel.
 bool measure_tee_book(live_check& run);

@@ -12,6 +12,8 @@
 #include "physics/land_relief.h"
 #include "physics/terrain.h"
 #include "game/tree_season.h"
+#include "game/watch_state.h"
+#include "game/club_carry_rules.h"
 
 #include <algorithm>
 #include <array>
@@ -140,11 +142,17 @@ struct tuning_curve {
 
 struct swing_tuning {
     // The swing's tempo (game/swing.h), whatever its length: back to the
-    // top, then down to impact. A putter's stroke has its own.
+    // top, down to impact, then through to the finish, held a while. The
+    // finish is finish_share of the backswing past address, the other way.
+    // A putter's stroke has its own.
     float backswing_seconds = 0.0f;
     float downswing_seconds = 0.0f;
+    float follow_seconds = 0.0f;
     float putt_backswing_seconds = 0.0f;
     float putt_downswing_seconds = 0.0f;
+    float putt_follow_seconds = 0.0f;
+    float finish_hold_seconds = 0.0f;
+    float finish_share = 0.0f;
     // The swipe's meter (game/swing.h): seconds to a full backswing, and
     // the strike's timing, on time this near the top and as mistimed as it
     // gets this much further off.
@@ -195,9 +203,44 @@ struct setup_tuning {
     // counts), or the touchpad's two fingers scrolling this far across.
     int swipe_drag_counts = 0;
     float swipe_wheel_amount = 0.0f;
+    // A touchpad holds the right button this long after two fingers stop (core/touchpad_drag.h).
+    float touchpad_grace_seconds = 0.0f;
+};
+
+// Looking into my bag (game/bag_view.h): how long the view takes to ease to
+// it and the highlighted club to lift, how far it lifts (world units), the
+// height above the bag's foot my head turns to before the bag is drawn, and
+// the framed view the eyes ease to: this many metres out from the mouth on
+// its strap side and above it, looking down into it.
+struct bag_view_tuning {
+    float ease_seconds = 0.0f;
+    float lift_seconds = 0.0f;
+    float lift = 0.0f;
+    float look_height = 0.0f;
+    float frame_back_meters = 0.0f;
+    float frame_above_meters = 0.0f;
+};
+
+// Standing to the ball at my height (game/address_view.h address_posture):
+// one set of clubs fits the standard golfer, so a taller one's hands meet
+// the club higher (hands_meet_share of the gap between where the club wants
+// them and where their own body puts them, hand_height_share of the height
+// difference), the shaft more upright and the stance closer, and they bend
+// bend_per_meter_degrees more per metre taller, within the bend limits; a
+// shorter one the other way.
+struct address_posture_tuning {
+    float hands_meet_share = 0.0f;
+    float hand_height_share = 0.0f;
+    float bend_per_meter_degrees = 0.0f;
+    float min_bend_degrees = 0.0f;
+    float max_bend_degrees = 0.0f;
 };
 
 struct player_tuning {
+    watch_tuning watch;
+    club_carry_tuning club_carry;
+    bag_view_tuning bag_view;
+    address_posture_tuning address_posture;
     float walk_speed = 0.0f;
     float run_factor = 0.0f;  // Shift held: walking speed times this
     float turn_rate = 0.0f;
@@ -302,13 +345,11 @@ struct cart_tuning {
 struct camera_tuning {
     float walking_eye_height = 0.0f;
     float walking_look_distance = 0.0f;
-    // At address, my eyes (game/address_view.h): this high over the
-    // ground under the stance and this far out from the ball towards it.
+    // At address my eyes are my bent figure's (game/address_view.h).
     // The head turns from facing the ball (yaw 0, positive towards the
     // target) within the look's limits; the target and down views are two
     // framed looks in them, which R turns between in address_snap_seconds.
-    float address_eye_height = 0.0f;
-    float address_eye_out = 0.0f;
+
     float address_target_yaw_degrees = 0.0f;
     float address_target_pitch_degrees = 0.0f;
     float address_down_yaw_degrees = 0.0f;
@@ -826,8 +867,9 @@ struct lie_tuning {
     // A ball picked clean from sand, and one exploded out of it.
     float sand_grip_share = 0.0f;
     sand_cushion sand;
-    // Metres from the ball to the middle of the stance, and between the feet.
-    float stance_ball_distance_meters = 0.0f;
+    // At address the hands hang over the toes, holding the club this far
+    // below its butt (stance_ball_distance_meters); metres between the feet.
+    float hands_below_butt_meters = 0.0f;
     float stance_width_meters = 0.0f;
     // A shoe's footprint, whose four corners average the ground under a foot.
     float foot_length_meters = 0.0f;
@@ -869,13 +911,11 @@ struct golfer_tuning {
     float natural_face_bias_degrees = 0.0f;
     // A shape in full: the face this far open or closed to the path (a fade
     // or a draw), the ball this far back or forward of stock (a punch or
-    // high), a wedge's face opened from start to full (a flop); and how
-    // much of a shape names it.
+    // high), a wedge's face opened from start to full (a flop).
     float curve_full_degrees = 0.0f;
     float ball_full = 0.0f;
     float flop_start_degrees = 0.0f;
     float flop_full_degrees = 0.0f;
-    float word_threshold = 0.0f;
 };
 
 // Shared paired greeting: real metres and server-clock seconds.

@@ -347,7 +347,7 @@ TEST_CASE("at address and in the swing I stand to my own ball as my setup puts m
         REQUIRE(stance.error.empty());
         const sent_setup kept = clamped_sent_setup(address.setup, *world.club, state.tuning.setup);
         CHECK(stance.shown.setup == kept);
-        const glm::vec3 expected = stance_at_address(state.area, with_sent_setup(stood, kept), state.tuning).position;
+        const glm::vec3 expected = stance_at_address(state.area, with_sent_setup(stood, kept), world.club->spec, world.scale, state.tuning).position;
         CHECK(near(stance.mover.position, expected));
         CHECK(near(stance.shown.position, expected));
         CHECK(stance.mover.mode == address.mode);

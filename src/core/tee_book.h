@@ -41,9 +41,9 @@ std::vector<ui_sound> update_tee_book(tee_book_state& menu, game_state& game, co
     const input_state& input, const menu_pointer& pointer, const std::vector<reducer_failure>& refusals);
 render_startup_menu render_tee_book(const tee_book_state& menu, const game_state& game,
     const startup_catalog& catalog, const text_assets& text);
-// A tee time (real UTC microseconds) as the hub's in-game clock reads it, like
-// the camcorder datestamp, with TOMORROW before a time on the next in-game
-// day. Never a real date or time.
+// A tee time (real UTC microseconds) as the hub's in-game clock reads it
+// (core/vcr_frame.h), with TOMORROW before a time on the next in-game day.
+// Never a real date or time.
 std::string tee_clock_text(std::int64_t micros, const game_state& game, const text_assets& text);  // the time alone
 std::string tee_time_text(std::int64_t micros, const game_state& game, const text_assets& text);
 // The part of the day's text key for the sun `sun_elevation_deg` up, before
@@ -67,7 +67,7 @@ std::string course_name(const startup_catalog& catalog, const std::string& id);
 std::string booking_text(const game_state& game, const startup_catalog& catalog, const text_assets& text);
 // One per game.area.props: what its board says, empty for none. The tee book
 // is titled; the bus shows where it goes (the booked course, or the hub); the
-// clocks say `clock` (the hub's in-game time, as the datestamp reads it); a
+// clocks say `clock` (the hub's in-game time); a
 // target's board its distance; the departure board's rows the next departures
 // (core/departure_board.h).
 std::vector<std::string> prop_board_labels(const game_state& game, const startup_catalog& catalog, const text_assets& text,

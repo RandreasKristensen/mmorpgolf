@@ -28,9 +28,6 @@
 //   GOLFPP_SCREENSHOT=path.bmp
 //                     after loading, run a few frames, save the window's
 //                     picture (after the TV pass) as a BMP and quit.
-//   GOLFPP_SCENE_RESOLUTION=n
-//                     with GOLFPP_SCREENSHOT: draw at the n-th scene
-//                     resolution preset (0 the standard), as the setting does.
 //   GOLFPP_GAME_TIME=hour or YYYY-MM-DDThour
 //                     pin the sky at this hour on the course's clock (0 to
 //                     24, e.g. 19.5) on the course's date or the given one
@@ -68,7 +65,6 @@ struct startup_options {
     int window_height = 0;
     std::optional<std::array<float, 4>> screenshot_view; // x, z, yaw, pitch; screenshot runs only
     std::string screenshot_path;  // empty: no screenshot
-    std::optional<int> scene_resolution;  // screenshot runs only: the setting's value, else the default
     std::optional<float> game_hour;  // none: the sky's clock runs
     // With game_hour: days since 1970-01-01 of the game date; none: the
     // sky timeline's anchor date.
@@ -97,10 +93,8 @@ startup_options with_benchmark_options(startup_options options, const char* dire
 // Adds the review switches. Pure, like parse_startup_options: the raw
 // environment strings or null. The window is "WxH" with positive whole
 // numbers ('x' or 'X', surrounding whitespace trimmed); anything else keeps
-// the default size. The screenshot path is trimmed. The scene resolution is
-// a whole number of digits; anything else leaves the default.
-startup_options with_review_options(startup_options options, const char* window_value, const char* screenshot_value,
-                                    const char* scene_resolution_value);
+// the default size. The screenshot path is trimmed.
+startup_options with_review_options(startup_options options, const char* window_value, const char* screenshot_value);
 
 // Adds the pinned time of day. Pure, like parse_startup_options: the raw
 // environment string or null. A number from 0 to 24, optionally after a

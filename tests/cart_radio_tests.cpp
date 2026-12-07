@@ -157,8 +157,10 @@ TEST_CASE("the music folder's tile opens it and shows where it is, and is never 
         labels.push_back(lookup_text(shipped_text_assets(), definition.label_key.c_str()));
     }
     const auto index = static_cast<int>(folder - content.settings.data());
+    // Found by its name across the tabs, the only match.
     settings_view view;
-    view.selection = index;
+    view.search = labels[static_cast<std::size_t>(index)];
+    view.selection = 0;
     settings_values values;
     input_state input;
     input.enter.pressed = true;

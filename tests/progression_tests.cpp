@@ -7,6 +7,7 @@
 #include "game/save_data.h"
 #include "game/save_manager.h"
 #include "game/skill_catalog.h"
+#include "game/club_carry_rules.h"
 
 #include "test_support.h"
 
@@ -35,6 +36,22 @@ TEST_CASE("a level follows its curve and xp counts on past the top") {
     CHECK(level_at(curve, 5000000) == 3);
     CHECK(xp_to_next_level(curve, 40) == 60);
     CHECK(xp_to_next_level(curve, 250) == 0);
+}
+
+TEST_CASE("carried club gates use the book total and unlock at 100 and 250") {
+    const auto& tuning = shipped_content().tuning.player.club_carry;
+    CHECK(tuning.second_total_level == 100);
+    CHECK(tuning.third_total_level == 250);
+    for (const auto& boundary : std::vector<std::pair<int, int>>{{0, 1}, {99, 1}, {100, 2}, {249, 2}, {250, 3}, {1000, 3}}) {
+        CHECK(carried_club_capacity(boundary.first, tuning) == boundary.second);
+    }
+    const skill_catalog skills = test_skills();
+    skill_progression progression;
+    CHECK(total_skill_level(skills, progression) == 2);
+    progression["fitness"].xp = 100;
+    progression["smoking"].xp = 250;
+    progression["not_in_catalog"].xp = 99999;
+    CHECK(total_skill_level(skills, progression) == 5);
 }
 
 TEST_CASE("adding xp reports what was applied and never throws xp away") {
@@ -247,23 +264,12 @@ TEST_CASE("save data round trips") {
     CHECK(parsed->world_flags == save.world_flags);
 }
 
-TEST_CASE("old saves migrate and newer saves are refused") {
-    const std::optional<save_data> v5 = parse_save_data(R"({
-      "version": 5, "money": 5, "current_hole_index": 3, "hole_scores": {"0": 4},
-      "skills": {"smoking": 12, "future_skill": 17},
-      "repeatable_collectibles": {"token": {"claim_count": 2, "last_claimed_hole_index": 5}}
-    })");
-    REQUIRE(v5.has_value());
-    CHECK(v5->version == current_save_version);
-    CHECK(v5->holes_completed == 0);
-    CHECK(skill_xp(v5->skills, "smoking") == 12);
-    CHECK(skill_xp(v5->skills, "future_skill") == 17);
-    CHECK(v5->repeatable_collectibles.at("token").claim_count == 2);
-    CHECK(!v5->repeatable_collectibles.at("token").claimed_at_holes_completed);
-
-    CHECK(parse_save_data("{}").has_value());
-    CHECK(!parse_save_data(R"({"version": 99})").has_value());
-    CHECK(!parse_save_data("not json").has_value());
+TEST_CASE("only the current save shape reads") {
+    CHECK(!parse_save_data(R"({"version": 5})"));
+    CHECK(!parse_save_data("{}"));
+    CHECK(!parse_save_data(R"({"version": 99})"));
+    CHECK(!parse_save_data("not json"));
+    CHECK(parse_save_data(save_data_to_json(save_data{})));
 }
 
 TEST_CASE("the save file is written and read back") {

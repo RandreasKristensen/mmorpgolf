@@ -23,6 +23,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <optional>
 #include <vector>
 
 #include <glm/vec2.hpp>
@@ -40,6 +41,7 @@ struct render_hole_sign {
     rgba_image face;
     std::size_t first_vertex = 0;  // its model's range in render_hole_signs::vertices
     std::size_t vertex_count = 0;
+    float glow = 0.0f;
 };
 
 // What one sign's face says (core/render_frame.h hole_sign_texts).
@@ -59,6 +61,8 @@ struct prop_board {
     glm::vec2 half_size{0.0f};
     glm::vec3 paint{0.0f};
     std::string label;
+    std::optional<glm::vec3> ink = std::nullopt;
+    float glow = 0.0f;
 };
 
 // The boards of area.props whose labels[i] is not empty.

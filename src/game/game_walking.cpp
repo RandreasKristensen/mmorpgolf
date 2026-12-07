@@ -1,8 +1,10 @@
 #include "game/game_state.h"
+#include "game/left_club_play.h"
 #include "game/address_play.h"
 #include "game/ball_lift.h"
 #include "game/course_session.h"
 #include "game/golf_bag.h"
+#include "game/carried_clubs.h"
 #include "game/my_balls.h"
 #include "game/hub_flow.h"
 #include "game/hub_session.h"
@@ -21,11 +23,14 @@
 namespace {
 // F with what is in reach (game/interactables.h). Teeing up also takes up the
 // ball teed there, like any press beside the ball; with my ball in play on
-// another hole the tee asks first (give_up_prompt). Online the server checks
-// reach from where it last had me: it hears where I stand first.
+// another hole it gives that hole up (owner: giving up happens at a tee, with
+// no question). Online the server checks reach from where it last had me: it
+// hears where I stand first.
 void interact(game_state& state) {
     const std::optional<interactable> near = nearest_interactable(state);
     if (!near) {
+        // Only the flag: holding F takes it out or puts it back.
+        if (flag_to_hold(state)) { state.ball_holding = ball_hold{}; }
         return;
     }
     switch (near->kind) {
@@ -44,6 +49,10 @@ void interact(game_state& state) {
     case interactable_kind::fallen_bag:
         take_bag_on_back(state);
         return;
+    case interactable_kind::left_clubs:
+        send_motion_now(state);
+        pick_up_left_clubs(state);
+        return;
     case interactable_kind::tipped_cart:
         start_righting(state, near->tipped);
         return;
@@ -53,7 +62,7 @@ void interact(game_state& state) {
         begin_ball_hold(state);
         return;
     case interactable_kind::bag:
-        open_club_picker(state);
+        open_bag_view(state);
         return;
     case interactable_kind::collectible:
         send_motion_now(state);
@@ -63,50 +72,22 @@ void interact(game_state& state) {
         if (state.place.rules.stations) {
             send_motion_now(state);
             if (tee_up_hub(state, near->index)) { step_up_to_ball(state); }
-        } else if (ball_in_play(state)) {
-            state.give_up_prompt = near->index;
         } else {
             send_motion_now(state);
-            if (tee_up(state, near->index, false)) { step_up_to_ball(state); }
+            if (tee_up(state, near->index, ball_in_play(state))) { step_up_to_ball(state); }
         }
         return;
     }
     }
 }
 
-// The give-up question at a tee: F gives my hole up and tees up there. Esc,
-// or walking out of the tee's reach, keeps playing it. True when F answered.
-bool answer_give_up_prompt(game_state& state, const game_input& input) {
-    if (!state.give_up_prompt) {
-        return false;
-    }
-    const std::size_t tee = *state.give_up_prompt;
-    const std::vector<interactable> near = interactables_in_reach(state);
-    const bool in_reach = std::any_of(near.begin(), near.end(), [tee](const interactable& thing) {
-        return thing.kind == interactable_kind::tee && thing.index == tee;
-    });
-    if (!in_reach || !ball_in_play(state) || !on_foot(state)) {
-        state.give_up_prompt.reset();
-        return false;
-    }
-    if (!input.interact) {
-        return false;
-    }
-    state.give_up_prompt.reset();
-    send_motion_now(state);
-    if (tee_up(state, tee, true)) {
-        step_up_to_ball(state);
-    }
-    return true;
-}
-
 // The arrow keys and the mouse: on foot they turn me, in a cart my head,
-// slower through the rangefinder's zoom. With the club picker open the
-// arrows pick a club instead.
+// slower through the rangefinder's zoom. Looking into my bag the arrows
+// choose a club instead.
 void look_around(game_state& state, const game_input& input, const float dt) {
     const player_tuning& tuning = state.tuning.player;
     const float slow = 1.0f / rangefinder_magnification(state);
-    const float arrows = state.picker ? 0.0f : 1.0f;
+    const float arrows = state.bag_view ? 0.0f : 1.0f;
     const float turn = tuning.turn_rate * turn_direction(input) * arrows * slow;
     const float look_yaw = input.look_yaw * slow;
     if (state.ride) {
@@ -131,11 +112,12 @@ void update_walking(game_state& state, const game_input& input, const float dt, 
         return;
     }
 
-    const bool picking = update_club_picker(state, input);
-    if (picking && state.picker) {
+    const bool picking = update_bag_view(state, input, dt);
+    if (picking && state.bag_view) {
         stop_walking(state);
         return;
     }
+    if (!picking) { switch_carried_club(state, input.carried_steps); }
     const glm::vec3 before = state.player.position;
     // Reading the green keeps its slow steps, without a sprint or hop.
     game_input moving = input;
@@ -149,15 +131,12 @@ void update_walking(game_state& state, const game_input& input, const float dt, 
     if (!picking && !state.handling && input.move_bag) {
         move_bag(state);
     }
-    if (input.toggle_flag) {
-        toggle_flag_in_reach(state);
-    }
 
     const float meters = horizontal_distance(state.player.position, before) * state.tuning.scale.meters_per_world_unit;
     record_movement(state, state.rewards.walking, state.walk_meters_pending, meters);
     record_distance(state, stat_walked_m, meters);
 
-    if (!picking && !state.handling && !answer_give_up_prompt(state, input)) {
+    if (!picking && !state.handling) {
         if (input.interact) {
             interact(state);
         }

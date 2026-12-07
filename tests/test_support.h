@@ -217,6 +217,22 @@ inline game_input interact_input() {
     return input;
 }
 
+// F pressed, held past player.ball_pickup_hold_seconds, then let go.
+inline void hold_f(game_state& state) {
+    game_input press;
+    press.interact = true;
+    press.interact_held = true;
+    update_game(state, press, 0.016f);
+    game_input held;
+    held.interact_held = true;
+    for (float t = 0.0f; t < state.tuning.player.ball_pickup_hold_seconds + 0.05f; t += 0.02f) {
+        update_game(state, held, 0.02f);
+    }
+    game_input release;
+    release.interact_released = true;
+    update_game(state, release, 0.016f);
+}
+
 // Plays my bag or club being handled to its end (game/bag_handling.h).
 inline void finish_handling(game_state& state) {
     for (int i = 0; i < 100 && state.handling; ++i) {

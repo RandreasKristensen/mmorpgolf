@@ -26,14 +26,12 @@ inline constexpr const char* setting_radio_volume = "radio_volume";  // the cart
 inline constexpr const char* setting_field_of_view = "field_of_view";  // the gameplay camera's, in degrees
 inline constexpr const char* setting_mouse_sensitivity = "mouse_sensitivity";  // percent of the tuning's mouse look
 inline constexpr const char* setting_fullscreen = "fullscreen";  // 0 windowed, 1 borderless fullscreen
-// Which of picture.json's scene_lines presets the picture is drawn at (0 the standard).
-inline constexpr const char* setting_scene_resolution = "scene_resolution";
 inline constexpr const char* setting_tape_wear = "tape_wear";    // from a fresh tape (min) to a worn one (max)
-inline constexpr const char* setting_datestamp = "datestamp";    // 0 off, 1 the camcorder's date and time in the corner
 inline constexpr const char* setting_interact_prompt = "interact_prompt";  // 0 off, 1 the F key shown when F would act
 inline constexpr const char* setting_handedness = "handedness";  // 0 right-handed, 1 left-handed
 // 0 any, else the paint my bag and cart wear (game/gear_paint.h).
 inline constexpr const char* setting_favourite_colour = "favourite_colour";
+inline constexpr const char* setting_height = "height";
 // My shots' tracer: an index into flight_path.colors (game/game_tuning.h).
 inline constexpr const char* setting_tracer_colour = "tracer_colour";
 // A golfer setting: game/golfer.h natural_shape by its index.
@@ -61,10 +59,12 @@ struct setting_definition {
     // min 0 to max, filled in before the screen shows it ("titles": true).
     bool runtime_values = false;
     std::vector<std::string> value_texts{};
+    std::string tab = "customization";
 };
 
 // What an action tile does.
 inline constexpr const char* setting_action_open_music_folder = "open_music_folder";
+inline constexpr const char* setting_action_show_controls = "show_controls";
 
 // The player's values by setting id. A setting missing here has its default.
 using settings_values = std::map<std::string, int>;

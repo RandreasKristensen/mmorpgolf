@@ -2,6 +2,7 @@
 
 #include "core/menu_controls.h"
 #include "game/text_ids.h"
+#include "renderer/settings_search_box.h"
 
 #include <algorithm>
 #include <cctype>
@@ -54,6 +55,44 @@ std::vector<int> matching_settings(const std::vector<std::string>& labels, const
     return matches;
 }
 
+namespace {
+std::vector<int> settings_matches(const std::vector<setting_definition>& definitions,
+    const std::vector<std::string>& labels, const settings_view& view) {
+    const char* tabs[] = {"customization", "sound", "screen", "controls"};
+    const auto matches = matching_settings(labels, view.search);
+    std::vector<int> filtered;
+    for (const int index : matches) {
+        if (!view.search.empty() || (view.tab < 4 && definitions[static_cast<std::size_t>(index)].tab == tabs[view.tab])) {
+            filtered.push_back(index);
+        }
+    }
+    return filtered;
+}
+}
+
+bool update_settings_tab(settings_view& view, const input_state& input, const menu_pointer& pointer,
+    std::vector<ui_sound>& sounds) {
+    const ui_rect search_box = settings_search_box();
+    if (pointer.click && pointer.click->x >= rect_left(search_box) && pointer.click->x <= rect_right(search_box) &&
+        pointer.click->y >= rect_bottom(search_box) && pointer.click->y <= rect_top(search_box)) {
+        view.search_active = true;
+        return true;
+    }
+    const int clicked = pointer.click ? startup_tab_at(5, *pointer.click) : -1;
+    if (clicked < 0 && (view.search_active || !view.search.empty())) { return false; }
+    const int tab = clicked >= 0 ? clicked : (view.tab + 5 + (input.key_e.pressed ? 1 : 0) - (input.key_q.pressed ? 1 : 0)) % 5;
+    if (tab == view.tab) { return false; }
+    view.tab = tab; view.selection = 0; view.scroll = 0; view.search.clear(); view.search_active = false;
+    sounds.push_back(ui_sound::move);
+    return true;
+}
+
+void add_settings_tabs(render_startup_menu& menu, const text_assets& text, const int selected) {
+    for (const char* key : {text_menu_tab_customization, text_menu_tab_sound, text_menu_tab_screen,
+        text_menu_tab_controls, text_menu_tab_account}) { menu.tabs.push_back(lookup_text(text, key)); }
+    menu.selected_tab = selected;
+}
+
 settings_menu_result update_settings_menu(settings_view& view,
                                           settings_values& values,
                                           const std::vector<setting_definition>& definitions,
@@ -73,9 +112,10 @@ settings_menu_result update_settings_menu(settings_view& view,
                                               : (view.search + typed).substr(0, search_max_length);
         view.selection = 0;
         view.scroll = 0;
+        view.search_active = !view.search.empty();
     }
 
-    const std::vector<int> matches = matching_settings(labels, view.search);
+    const std::vector<int> matches = settings_matches(definitions, labels, view);
     const int count = static_cast<int>(matches.size());
     const int previous = view.selection;
     view.selection = std::min(view.selection, count);
@@ -94,11 +134,11 @@ settings_menu_result update_settings_menu(settings_view& view,
     }
 
     const int tiles = shown_rows(count) + 1;
-    const int hovered = pointer.hover ? startup_tile_at(startup_menu_screen::main, tiles, *pointer.hover) : -1;
+    const int hovered = pointer.hover ? startup_tile_at(startup_menu_screen::settings, tiles, *pointer.hover) : -1;
     if (hovered >= 0) {
         view.selection = tile_selection(view, hovered, count);
     }
-    const int hit = pointer.click ? startup_tile_at(startup_menu_screen::main, tiles, *pointer.click) : -1;
+    const int hit = pointer.click ? startup_tile_at(startup_menu_screen::settings, tiles, *pointer.click) : -1;
     if (hit >= 0) {
         view.selection = tile_selection(view, hit, count);
     }
@@ -126,7 +166,7 @@ settings_menu_result update_settings_menu(settings_view& view,
     // A click steps the way of the arrow on its side of the value; a list of
     // values (on and off) goes round, so a click always switches it.
     if (hit >= 0) {
-        const int steps = pointer.click->x >= startup_tile_center(startup_menu_screen::main, hit, tiles).x ? 1 : -1;
+        const int steps = pointer.click->x >= startup_tile_center(startup_menu_screen::settings, hit, tiles).x ? 1 : -1;
         adjusted = definition.value_keys.empty() && definition.value_texts.empty() ? adjust_setting(adjusted, definition, steps)
                                                                                    : cycle_setting(adjusted, definition, steps);
     }
@@ -144,10 +184,9 @@ render_startup_menu make_settings_menu_render_data(const settings_view& view,
                                                    const text_assets& text,
                                                    const std::string& music_folder) {
     render_startup_menu menu;
-    menu.screen = startup_menu_screen::main;
+    menu.screen = startup_menu_screen::settings;
     menu.title = lookup_text(text, text_menu_settings_title);
-    menu.subtitle = lookup_text(text, text_menu_settings_subtitle);
-    menu.footer = lookup_text(text, text_menu_settings_footer);
+    add_settings_tabs(menu, text, view.tab);
     set_message(menu, view.search.empty() ? lookup_text(text, text_menu_settings_search_hint)
                                           : format_text(text, text_menu_settings_search, {{"search", view.search}}),
                 message_severity::status);
@@ -156,7 +195,7 @@ render_startup_menu make_settings_menu_render_data(const settings_view& view,
     for (const setting_definition& definition : definitions) {
         labels.push_back(lookup_text(text, definition.label_key.c_str()));
     }
-    const std::vector<int> matches = matching_settings(labels, view.search);
+    const std::vector<int> matches = settings_matches(definitions, labels, view);
     const int count = static_cast<int>(matches.size());
     const int rows = shown_rows(count);
     for (int row = 0; row < rows; ++row) {
@@ -176,7 +215,7 @@ render_startup_menu make_settings_menu_render_data(const settings_view& view,
             set_message(menu, format_text(text, definition.hint_key.c_str(), {{"folder", music_folder}}), message_severity::status);
         }
     }
-    add_tile(menu, lookup_text(text, text_menu_settings_back), lookup_text(text, text_menu_settings_back_hint),
+    add_tile(menu, lookup_text(text, text_menu_settings_back), "",
              view.selection >= count);
     menu.more_above = view.scroll > 0;
     menu.more_below = view.scroll + rows < count;

@@ -67,7 +67,7 @@ typedef enum stdb_table {
     STDB_TABLE_AVATAR_MOTION = 9,
     STDB_TABLE_BALL = 10,
     STDB_TABLE_SHOT_EVENT = 11,
-    STDB_TABLE_ITEM_USE_EVENT = 12,
+    STDB_TABLE_ITEM_IN_USE = 12,
     STDB_TABLE_MY_ACCOUNT = 13,
     STDB_TABLE_MY_LINK_CODE = 14,
     STDB_TABLE_MY_LINK_STATUS = 15,
@@ -94,7 +94,8 @@ typedef enum stdb_table {
     STDB_TABLE_MY_ACHIEVEMENTS = 37,
     STDB_TABLE_MY_ROUND_HISTORY = 38,
     STDB_TABLE_MY_HISTORY_PAGE = 39,
-    STDB_TABLE_MY_TEE_BOOK_STATUS = 26
+    STDB_TABLE_MY_TEE_BOOK_STATUS = 26,
+    STDB_TABLE_LEFT_CLUB = 40
 } stdb_table;
 
 typedef enum stdb_row_change {
@@ -111,6 +112,7 @@ typedef struct stdb_player {  // also my_account
     uint8_t natural_shape;  // natural_shape in game/golfer.h, or natural_shape_unset
     uint8_t favourite_colour;  // game/gear_paint.h, 0 for none
     stdb_string title;         // an earned achievement giving a title (game/achievements.h), empty for none
+    uint16_t height_cm;        // game/body_shape.h, 0 for the standard golfer
 } stdb_player;
 
 // My progress, through the my_* views: my permanent golfer's.
@@ -228,6 +230,12 @@ typedef struct stdb_motion {
     double client_time;
     stdb_setup setup;  // avatar motion only
     bool crouched;     // avatar motion only
+    bool watch_held;
+    int64_t watch_changed_at;
+    float watch_from;
+    float gaze_yaw;
+    float gaze_pitch;
+    int64_t swing_started_at;
 } stdb_motion;
 
 // A run of fixed steps with the same input (game/movement_step.h move_run).
@@ -432,11 +440,24 @@ typedef struct stdb_dap_offer {
     int64_t expires_at;
 } stdb_dap_offer;
 
-typedef struct stdb_item_use_event {
+typedef struct stdb_item_in_use {
+    uint64_t id;
     uint64_t room_id;
     uint64_t account_id;
     stdb_string item_id;
-} stdb_item_use_event;
+    int64_t used_at;  // UTC microseconds
+} stdb_item_in_use;
+
+typedef struct stdb_left_club {
+    uint64_t id;
+    uint64_t account_id;
+    uint64_t room_id;
+    stdb_string club_id;
+    float x;
+    float y;
+    float z;
+    float yaw;
+} stdb_left_club;
 
 typedef struct stdb_loadout_mount {
     stdb_string mount;
@@ -464,6 +485,21 @@ typedef struct stdb_player_bag {
     float z;
     float yaw;
     stdb_string club_in_hand;
+    stdb_string carried_clubs[3];
+    size_t carried_club_count;
+    // The last handling (game/bag_handling.h): 0 none, its start in UTC
+    // microseconds, the bag's place before it, the clubs put back and drawn.
+    uint8_t handled_kind;
+    int64_t handled_at;
+    uint8_t from_place;
+    uint8_t from_seat;
+    uint64_t from_cart_owner;
+    float from_x;
+    float from_y;
+    float from_z;
+    float from_yaw;
+    stdb_string club_out;
+    stdb_string club_in;
 } stdb_player_bag;
 
 typedef struct stdb_green_flag {
@@ -570,7 +606,8 @@ typedef union stdb_row {
     stdb_shot_event shot_event;
     stdb_ball_contact ball_contact;
     stdb_lightning_strike lightning_strike;
-    stdb_item_use_event item_use_event;
+    stdb_item_in_use item_in_use;
+    stdb_left_club left_club;
     stdb_dap dap;
     stdb_dap_offer dap_offer;
     stdb_link_code link_code;
@@ -672,9 +709,11 @@ void stdb_take_shot(stdb_client* client, uint64_t expected_room, const stdb_shot
 void stdb_set_flag(stdb_client* client, uint64_t expected_room, int32_t hole, bool out);
 void stdb_god_strike(stdb_client* client, uint64_t expected_room, bool knock_out);
 void stdb_place_bag(stdb_client* client, uint64_t expected_room, uint8_t place, uint8_t seat, uint64_t cart_owner, float x, float y, float z, float yaw);
-void stdb_take_club(stdb_client* client, uint64_t expected_room, const char* club_id, size_t len);
+void stdb_take_club(stdb_client* client, uint64_t expected_room, const char* club_id, size_t len, uint32_t replacement);
+void stdb_select_carried_club(stdb_client* client, uint64_t expected_room, const char* club_id, size_t len);
+void stdb_pick_up_clubs(stdb_client* client, uint64_t expected_room);
 void stdb_set_golfer(stdb_client* client, uint8_t hand, uint8_t natural_shape, uint8_t favourite_colour, const char* title,
-                     size_t title_len);
+                     size_t title_len, uint16_t height_cm);
 void stdb_offer_dap(stdb_client* client, uint64_t expected_room, uint64_t target);
 // My book's history turns to the rounds before `before_id` (0: the newest);
 // my_history_page answers with `request_id`.

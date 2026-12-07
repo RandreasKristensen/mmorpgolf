@@ -17,8 +17,6 @@
 
 // The course pickers show this many rows of tiles at a time, scrolling
 // through the rest.
-inline constexpr int picker_columns = 3;
-inline constexpr int picker_rows = 3;
 
 // Moves `selection` by arrow keys (left/right by one, up/down by a row of
 // `columns`) or onto the tile the mouse moved over or clicked; queues a move
@@ -49,10 +47,6 @@ int select_course(int& selection,
 void add_tile(render_startup_menu& menu, std::string title, std::string subtitle, bool selected);
 // A heading in the list of tiles: text in its cell, no tile, never selected.
 void add_heading(render_startup_menu& menu, std::string title);
-// One tile per catalog course shown from `top_row`, with hole 1's preview.
-void add_course_tiles(render_startup_menu& menu, const startup_catalog& catalog, const text_assets& text, int selection,
-                      int top_row);
-
 // Shows `flow` from its first tile, with no message, field or wait left
 // over from the screen before.
 void open_screen(startup_flow_state& state, startup_flow flow);

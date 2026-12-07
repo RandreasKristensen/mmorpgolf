@@ -11,6 +11,7 @@
 // handling plays on. Offline nothing here runs.
 
 #include "game/bag_place.h"
+#include "game/club_inventory.h"
 
 #include <optional>
 #include <string>
@@ -21,14 +22,14 @@ struct game_state;
 struct bag_expectation {
     std::optional<bag_place> place;
     float place_seconds = 0.0f;
-    std::optional<std::string> club;
+    std::optional<club_inventory> club;
     float club_seconds = 0.0f;
 };
 
 // A place_bag sent: the row should come to have my bag where it now is.
 void expect_bag_move(game_state& state);
 // A take_club sent: the row should come to have `club_id` in my hand.
-void expect_club_taken(game_state& state, const std::string& club_id);
+void expect_club_taken(game_state& state);
 
 // My bag and club as my row has them, whole, waiting for nothing: arrival,
 // a refused move or club. Nothing until the row exists.

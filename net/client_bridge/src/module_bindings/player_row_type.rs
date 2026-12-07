@@ -17,6 +17,7 @@ pub struct PlayerRow {
     pub natural_shape: u8,
     pub favourite_colour: u8,
     pub title: String,
+    pub height_cm: u16,
 }
 
 impl __sdk::InModule for PlayerRow {
@@ -37,6 +38,7 @@ pub struct PlayerRowCols {
     pub natural_shape: __sdk::__query_builder::Col<PlayerRow, u8>,
     pub favourite_colour: __sdk::__query_builder::Col<PlayerRow, u8>,
     pub title: __sdk::__query_builder::Col<PlayerRow, String>,
+    pub height_cm: __sdk::__query_builder::Col<PlayerRow, u16>,
 }
 
 impl __sdk::__query_builder::HasCols for PlayerRow {
@@ -53,6 +55,7 @@ impl __sdk::__query_builder::HasCols for PlayerRow {
             natural_shape: __sdk::__query_builder::Col::new(table_name, "natural_shape"),
             favourite_colour: __sdk::__query_builder::Col::new(table_name, "favourite_colour"),
             title: __sdk::__query_builder::Col::new(table_name, "title"),
+            height_cm: __sdk::__query_builder::Col::new(table_name, "height_cm"),
         }
     }
 }

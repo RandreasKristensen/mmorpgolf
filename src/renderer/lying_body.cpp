@@ -2,6 +2,7 @@
 
 #include "physics/vector_math.h"
 #include "renderer/remote_avatar_batch.h"
+#include "renderer/camera_local.h"
 
 #include <glm/geometric.hpp>
 #include <glm/gtc/matrix_transform.hpp>
@@ -35,11 +36,10 @@ constexpr float cap_from = 0.07f;
 constexpr float cap_to = 0.115f;
 constexpr float cap_radius_share = 0.7f;  // of the head's
 
-class body_painter {
+class body_frame {
 public:
-    body_painter(world_marker_batch& batch, const render_lying_body& body)
-        : batch_(batch), body_(body), along_(yaw_direction(body.yaw)), left_(yaw_left(along_)) {}
-
+    explicit body_frame(const render_lying_body& body)
+        : body_(body), along_(yaw_direction(body.yaw)), left_(yaw_left(along_)) {}
     // The point `t` of the figure's length from the feet, `across` of the half-width to the left, `lift` metres over the ground.
     glm::vec3 point(const float t, const float across, const float lift) const {
         const float s = (t - 0.5f) * body_.length;
@@ -51,6 +51,18 @@ public:
         return at;
     }
     float up(const float share) const { return share * body_.height; }
+    const glm::vec3& along() const { return along_; }
+private:
+    const render_lying_body& body_;
+    glm::vec3 along_;
+    glm::vec3 left_;
+};
+
+class body_painter {
+public:
+    body_painter(world_marker_batch& batch, const render_lying_body& body) : batch_(batch), frame_(body) {}
+    glm::vec3 point(const float t, const float across, const float lift) const { return frame_.point(t, across, lift); }
+    float up(const float share) const { return frame_.up(share); }
 
     // A part of the figure from `a` to `b`, `across` wide and `thick` high (radii).
     void limb(const glm::vec3& a, const glm::vec3& b, const float across, const float thick, const glm::vec3& color) const {
@@ -69,13 +81,11 @@ public:
         batch_.append_instance(prop_mesh::sphere, glm::scale(glm::translate(glm::mat4(1.0f), centre), glm::vec3(radius)), color,
                                no_glow);
     }
-    const glm::vec3& along() const { return along_; }
+    const glm::vec3& along() const { return frame_.along(); }
 
 private:
     world_marker_batch& batch_;
-    const render_lying_body& body_;
-    glm::vec3 along_;
-    glm::vec3 left_;
+    body_frame frame_;
 };
 }
 
@@ -105,4 +115,11 @@ void append_lying_body(world_marker_batch& batch, const render_lying_body& body,
         figure.limb(figure.point(shoulder_at, side * shoulder_across, arm_rest), figure.point(hand_at, side * hand_across, arm_rest),
                     arm_rest, arm_rest, shirt);
     }
+}
+
+glm::mat4 lying_wristwatch_frame(const render_lying_body& body, const bool left_handed, const float meters_per_unit) {
+    const body_frame figure(body);
+    const float side = left_handed ? -1.0f : 1.0f;
+    const glm::vec3 wrist = figure.point(hand_at, side * hand_across, 2.0f * figure.up(arm_up));
+    return posed_model(wrist, figure.along(), world_up, glm::vec3(1.0f / meters_per_unit));
 }

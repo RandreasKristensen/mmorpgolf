@@ -14,8 +14,8 @@ namespace {
 const glm::vec2 name_tag_half(0.20f, 0.026f);
 // A dap offer over the name: wider, for the name and the key.
 const glm::vec2 dap_prompt_half(0.34f, 0.026f);
-// Bottom centre, left of the swing clock.
-const ui_rect notice_box = rect_from_edges(-0.34f, -0.86f, 0.42f, -0.70f);
+// Bottom centre, over the prompt lines.
+const ui_rect notice_box = rect_from_edges(-0.40f, -0.76f, 0.40f, -0.60f);
 // The notice's panel: warm for an error, the menus' neutral grey otherwise.
 const glm::vec3 notice_error_fill(0.03f, 0.02f, 0.02f);
 const glm::vec3 notice_error_border(0.62f, 0.30f, 0.22f);

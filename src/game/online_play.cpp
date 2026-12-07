@@ -50,7 +50,6 @@ void adopt_ball_row(game_state& state) {
     state.shot.reset();
     state.ball_correction.reset();
     state.my_flight_line = flight_line{};
-    state.give_up_prompt.reset();
     state.mode = game_mode::walking;
     state.address = address_state{};
     if (server && server->kind == ball_kind::practice && !state.place.rules.scored) {
@@ -110,7 +109,7 @@ void take_refusals(game_state& state) {
             state.notice = game_notice{online_error_text_key(refusal.error), 0.0f, message_severity::error};
             continue;
         }
-        if (refusal.reducer == reducer_place_bag || refusal.reducer == reducer_take_club) {
+        if (refusal.reducer == reducer_place_bag || refusal.reducer == reducer_take_club || refusal.reducer == reducer_select_carried_club) {
             adopt_bag_row(state);
         }
         state.motion_sync.last_refusal = refusal.reducer + ":" + refusal.error;
@@ -144,7 +143,11 @@ void take_refusals(game_state& state) {
             (refusal.reducer == reducer_update_motion && !driving_cart(state))) {
             return_to_server(state);
         }
-        state.notice = game_notice{online_error_text_key(refusal.error), 0.0f, message_severity::error};
+        if (refusal.error == error_seat_taken || refusal.error == error_bag_spot_taken || refusal.error == error_tee_in_use) {
+            push_world_word(state, text_hud_taken, state.player.position);
+        } else {
+            state.notice = game_notice{online_error_text_key(refusal.error), 0.0f, message_severity::error};
+        }
     }
     state.online.refusals.clear();
 }
@@ -201,10 +204,6 @@ void take_room_events(game_state& state) {
         }
     }
     state.online.contacts.clear();
-    for (const room_item_use& use : state.online.item_uses) {
-        start_remote_item_use(state, use);
-    }
-    state.online.item_uses.clear();
     for (const room_strike& strike : state.online.strikes) {
         state.strike_points.push_back(strike.position);
     }
@@ -308,6 +307,8 @@ void adopt_online_arrival(game_state& state) {
 
 void update_online_play(game_state& state, const float dt) {
     age_notice(state, dt);
+    state.hub_flow.ball_wait_seconds = state.hub_flow.ball_request
+        ? state.hub_flow.ball_wait_seconds + std::max(0.0f, dt) : 0.0f;
     if (!is_online(state)) {
         return;
     }
@@ -320,7 +321,7 @@ void update_online_play(game_state& state, const float dt) {
         adopt_ball_row(state);
         return_to_server(state);
         reset_motion_sync(state);
-        state.notice = game_notice{text_online_error_booking_expired, 0.0f, message_severity::error};
+        push_world_word(state, text_online_error_booking_expired, state.player.position);
     }
     if (preparation_ready(state)) {
         const net_command_type request = *state.hub_flow.ball_request;

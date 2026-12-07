@@ -1,8 +1,9 @@
 #pragma once
 
-// Everything F acts on, in reach of me on foot: my ball (practice or scored), a
-// collectible, a nearby online golfer, an unplayed hole's tee (every station's on a practice
-// ground), my bag, my bag on a cart that has gone over, a tipped cart.
+// Everything a tap of F acts on, in reach of me on foot: my ball (practice or
+// scored), a collectible, a nearby online golfer, an unplayed hole's tee (every station's on a practice
+// ground), my bag, my bag on a cart that has gone over, my clubs laid down, a
+// tipped cart.
 // Anything in reach can be used at any time; the nearest wins, and where two
 // are as near, the kind listed first. Cart seats are walked into, not F'd
 // (golf_cart.h walk_into_seat).
@@ -27,6 +28,7 @@ enum class interactable_kind {
     tee,          // an unplayed hole's tee, by hole index
     bag,          // my bag, set down or on a cart: its club picker
     fallen_bag,   // my bag on a cart on its side or sunk: onto my back
+    left_clubs,   // my clubs laid down here, while my hands have room: pick them up
     tipped_cart   // a cart on its side: stand it back up
 };
 
@@ -39,6 +41,10 @@ struct interactable {
 
 // Every interactable in reach, in no particular order.
 std::vector<interactable> interactables_in_reach(const game_state& state);
+
+// The flag F held takes out or puts back (index: its cup), on foot and with
+// no shot playing. Never a tap's: a tap at the cup is the ball's.
+std::optional<std::size_t> flag_to_hold(const game_state& state);
 
 // The one F acts on, or nullopt when nothing is in reach.
 std::optional<interactable> nearest_interactable(const game_state& state);

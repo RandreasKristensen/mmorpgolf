@@ -14,8 +14,10 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <optional>
 
 #include <glm/vec3.hpp>
+#include <glm/mat4x4.hpp>
 
 struct render_lying_body {
     glm::vec3 position{0.0f};  // the middle of the body, on the ground
@@ -30,6 +32,8 @@ struct render_lying_body {
     // The bag lying beside it; empty model for none.
     std::string bag_model;
     gear_paint bag_paint;
+    std::optional<glm::mat4> watch;
 };
 
 void append_lying_body(world_marker_batch& batch, const render_lying_body& body, const scene_colors& colors);
+glm::mat4 lying_wristwatch_frame(const render_lying_body& body, bool left_handed, float meters_per_unit);

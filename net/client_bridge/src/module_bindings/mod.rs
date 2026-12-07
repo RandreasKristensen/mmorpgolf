@@ -48,8 +48,8 @@ pub mod golfer_statistic_row_type;
 pub mod green_flag_row_type;
 pub mod green_flag_table;
 pub mod history_page_row_type;
-pub mod item_use_event_row_type;
-pub mod item_use_event_table;
+pub mod item_in_use_row_type;
+pub mod item_in_use_table;
 pub mod item_use_row_type;
 pub mod join_course_reducer;
 pub mod knockout_notice_row_type;
@@ -57,6 +57,8 @@ pub mod leave_cart_reducer;
 pub mod leave_group_reducer;
 pub mod leave_room_reducer;
 pub mod leave_wheel_reducer;
+pub mod left_club_row_type;
+pub mod left_club_table;
 pub mod lightning_run_row_type;
 pub mod lightning_strike_event_row_type;
 pub mod lightning_strike_event_table;
@@ -92,6 +94,7 @@ pub mod offer_dap_reducer;
 pub mod open_round_history_reducer;
 pub mod open_tee_book_reducer;
 pub mod pick_up_ball_reducer;
+pub mod pick_up_clubs_reducer;
 pub mod place_bag_reducer;
 pub mod place_practice_ball_reducer;
 pub mod play_ball_reducer;
@@ -115,6 +118,7 @@ pub mod room_table;
 pub mod round_history_row_type;
 pub mod running_effect_row_type;
 pub mod running_effect_table;
+pub mod select_carried_club_reducer;
 pub mod server_config_row_type;
 pub mod server_content_hash_table;
 pub mod server_content_info_type;
@@ -190,8 +194,8 @@ pub use golfer_statistic_row_type::GolferStatisticRow;
 pub use green_flag_row_type::GreenFlagRow;
 pub use green_flag_table::*;
 pub use history_page_row_type::HistoryPageRow;
-pub use item_use_event_row_type::ItemUseEventRow;
-pub use item_use_event_table::*;
+pub use item_in_use_row_type::ItemInUseRow;
+pub use item_in_use_table::*;
 pub use item_use_row_type::ItemUseRow;
 pub use join_course_reducer::join_course;
 pub use knockout_notice_row_type::KnockoutNoticeRow;
@@ -199,6 +203,8 @@ pub use leave_cart_reducer::leave_cart;
 pub use leave_group_reducer::leave_group;
 pub use leave_room_reducer::leave_room;
 pub use leave_wheel_reducer::leave_wheel;
+pub use left_club_row_type::LeftClubRow;
+pub use left_club_table::*;
 pub use lightning_run_row_type::LightningRunRow;
 pub use lightning_strike_event_row_type::LightningStrikeEventRow;
 pub use lightning_strike_event_table::*;
@@ -234,6 +240,7 @@ pub use offer_dap_reducer::offer_dap;
 pub use open_round_history_reducer::open_round_history;
 pub use open_tee_book_reducer::open_tee_book;
 pub use pick_up_ball_reducer::pick_up_ball;
+pub use pick_up_clubs_reducer::pick_up_clubs;
 pub use place_bag_reducer::place_bag;
 pub use place_practice_ball_reducer::place_practice_ball;
 pub use play_ball_reducer::play_ball;
@@ -257,6 +264,7 @@ pub use room_table::*;
 pub use round_history_row_type::RoundHistoryRow;
 pub use running_effect_row_type::RunningEffectRow;
 pub use running_effect_table::*;
+pub use select_carried_club_reducer::select_carried_club;
 pub use server_config_row_type::ServerConfigRow;
 pub use server_content_hash_table::*;
 pub use server_content_info_type::ServerContentInfo;
@@ -372,6 +380,9 @@ pub enum Reducer {
         expected_room: u64,
         ball_id: u64,
     },
+    PickUpClubs {
+        expected_room: u64,
+    },
     PlaceBag {
         expected_room: u64,
         place: u8,
@@ -402,6 +413,10 @@ pub enum Reducer {
         expected_room: u64,
         owner: u64,
     },
+    SelectCarriedClub {
+        expected_room: u64,
+        club_id: String,
+    },
     SetFlag {
         expected_room: u64,
         hole: i32,
@@ -412,6 +427,7 @@ pub enum Reducer {
         natural: u8,
         colour: u8,
         title: String,
+        height_cm: u16,
     },
     StartBookedRound {
         room_id: u64,
@@ -424,6 +440,7 @@ pub enum Reducer {
     TakeClub {
         expected_room: u64,
         club_id: String,
+        replacement: u32,
     },
     TakeShot {
         expected_room: u64,
@@ -466,6 +483,9 @@ pub enum Reducer {
         setup_ball_position: i8,
         setup_backswing: u16,
         crouched: bool,
+        watch_held: bool,
+        gaze_yaw: f32,
+        gaze_pitch: f32,
     },
     UpdateRide {
         expected_room: u64,
@@ -509,12 +529,14 @@ impl __sdk::Reducer for Reducer {
             Reducer::OpenRoundHistory { .. } => "open_round_history",
             Reducer::OpenTeeBook { .. } => "open_tee_book",
             Reducer::PickUpBall { .. } => "pick_up_ball",
+            Reducer::PickUpClubs { .. } => "pick_up_clubs",
             Reducer::PlaceBag { .. } => "place_bag",
             Reducer::PlacePracticeBall { .. } => "place_practice_ball",
             Reducer::PlayBall { .. } => "play_ball",
             Reducer::RedeemLinkCode { .. } => "redeem_link_code",
             Reducer::ReturnToHub { .. } => "return_to_hub",
             Reducer::RightCart { .. } => "right_cart",
+            Reducer::SelectCarriedClub { .. } => "select_carried_club",
             Reducer::SetFlag { .. } => "set_flag",
             Reducer::SetGolfer { .. } => "set_golfer",
             Reducer::StartBookedRound { .. } => "start_booked_round",
@@ -663,6 +685,11 @@ impl __sdk::Reducer for Reducer {
                 expected_room: expected_room.clone(),
                 ball_id: ball_id.clone(),
             }),
+            Reducer::PickUpClubs { expected_room } => {
+                __sats::bsatn::to_vec(&pick_up_clubs_reducer::PickUpClubsArgs {
+                    expected_room: expected_room.clone(),
+                })
+            }
             Reducer::PlaceBag {
                 expected_room,
                 place,
@@ -717,6 +744,13 @@ impl __sdk::Reducer for Reducer {
                 expected_room: expected_room.clone(),
                 owner: owner.clone(),
             }),
+            Reducer::SelectCarriedClub {
+                expected_room,
+                club_id,
+            } => __sats::bsatn::to_vec(&select_carried_club_reducer::SelectCarriedClubArgs {
+                expected_room: expected_room.clone(),
+                club_id: club_id.clone(),
+            }),
             Reducer::SetFlag {
                 expected_room,
                 hole,
@@ -731,11 +765,13 @@ impl __sdk::Reducer for Reducer {
                 natural,
                 colour,
                 title,
+                height_cm,
             } => __sats::bsatn::to_vec(&set_golfer_reducer::SetGolferArgs {
                 hand: hand.clone(),
                 natural: natural.clone(),
                 colour: colour.clone(),
                 title: title.clone(),
+                height_cm: height_cm.clone(),
             }),
             Reducer::StartBookedRound {
                 room_id,
@@ -754,9 +790,11 @@ impl __sdk::Reducer for Reducer {
             Reducer::TakeClub {
                 expected_room,
                 club_id,
+                replacement,
             } => __sats::bsatn::to_vec(&take_club_reducer::TakeClubArgs {
                 expected_room: expected_room.clone(),
                 club_id: club_id.clone(),
+                replacement: replacement.clone(),
             }),
             Reducer::TakeShot {
                 expected_room,
@@ -816,6 +854,9 @@ impl __sdk::Reducer for Reducer {
                 setup_ball_position,
                 setup_backswing,
                 crouched,
+                watch_held,
+                gaze_yaw,
+                gaze_pitch,
             } => __sats::bsatn::to_vec(&update_motion_reducer::UpdateMotionArgs {
                 expected_room: expected_room.clone(),
                 mode: mode.clone(),
@@ -837,6 +878,9 @@ impl __sdk::Reducer for Reducer {
                 setup_ball_position: setup_ball_position.clone(),
                 setup_backswing: setup_backswing.clone(),
                 crouched: crouched.clone(),
+                watch_held: watch_held.clone(),
+                gaze_yaw: gaze_yaw.clone(),
+                gaze_pitch: gaze_pitch.clone(),
             }),
             Reducer::UpdateRide {
                 expected_room,
@@ -881,7 +925,8 @@ pub struct DbUpdate {
     departure_board: __sdk::TableUpdate<DepartureView>,
     golf_group: __sdk::TableUpdate<GolfGroupRow>,
     green_flag: __sdk::TableUpdate<GreenFlagRow>,
-    item_use_event: __sdk::TableUpdate<ItemUseEventRow>,
+    item_in_use: __sdk::TableUpdate<ItemInUseRow>,
+    left_club: __sdk::TableUpdate<LeftClubRow>,
     lightning_strike_event: __sdk::TableUpdate<LightningStrikeEventRow>,
     my_account: __sdk::TableUpdate<PlayerRow>,
     my_achievements: __sdk::TableUpdate<AchievementRow>,
@@ -946,9 +991,12 @@ impl TryFrom<__ws::v2::TransactionUpdate> for DbUpdate {
                 "green_flag" => db_update
                     .green_flag
                     .append(green_flag_table::parse_table_update(table_update)?),
-                "item_use_event" => db_update
-                    .item_use_event
-                    .append(item_use_event_table::parse_table_update(table_update)?),
+                "item_in_use" => db_update
+                    .item_in_use
+                    .append(item_in_use_table::parse_table_update(table_update)?),
+                "left_club" => db_update
+                    .left_club
+                    .append(left_club_table::parse_table_update(table_update)?),
                 "lightning_strike_event" => db_update.lightning_strike_event.append(
                     lightning_strike_event_table::parse_table_update(table_update)?,
                 ),
@@ -1090,7 +1138,12 @@ impl __sdk::DbUpdate for DbUpdate {
         diff.green_flag = cache
             .apply_diff_to_table::<GreenFlagRow>("green_flag", &self.green_flag)
             .with_updates_by_pk(|row| &row.id);
-        diff.item_use_event = self.item_use_event.into_event_diff();
+        diff.item_in_use = cache
+            .apply_diff_to_table::<ItemInUseRow>("item_in_use", &self.item_in_use)
+            .with_updates_by_pk(|row| &row.id);
+        diff.left_club = cache
+            .apply_diff_to_table::<LeftClubRow>("left_club", &self.left_club)
+            .with_updates_by_pk(|row| &row.id);
         diff.lightning_strike_event = self.lightning_strike_event.into_event_diff();
         diff.player = cache
             .apply_diff_to_table::<PlayerRow>("player", &self.player)
@@ -1205,8 +1258,11 @@ impl __sdk::DbUpdate for DbUpdate {
                 "green_flag" => db_update
                     .green_flag
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
-                "item_use_event" => db_update
-                    .item_use_event
+                "item_in_use" => db_update
+                    .item_in_use
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
+                "left_club" => db_update
+                    .left_club
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 "lightning_strike_event" => db_update
                     .lightning_strike_event
@@ -1341,8 +1397,11 @@ impl __sdk::DbUpdate for DbUpdate {
                 "green_flag" => db_update
                     .green_flag
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
-                "item_use_event" => db_update
-                    .item_use_event
+                "item_in_use" => db_update
+                    .item_in_use
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
+                "left_club" => db_update
+                    .left_club
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 "lightning_strike_event" => db_update
                     .lightning_strike_event
@@ -1463,7 +1522,8 @@ pub struct AppliedDiff<'r> {
     departure_board: __sdk::TableAppliedDiff<'r, DepartureView>,
     golf_group: __sdk::TableAppliedDiff<'r, GolfGroupRow>,
     green_flag: __sdk::TableAppliedDiff<'r, GreenFlagRow>,
-    item_use_event: __sdk::TableAppliedDiff<'r, ItemUseEventRow>,
+    item_in_use: __sdk::TableAppliedDiff<'r, ItemInUseRow>,
+    left_club: __sdk::TableAppliedDiff<'r, LeftClubRow>,
     lightning_strike_event: __sdk::TableAppliedDiff<'r, LightningStrikeEventRow>,
     my_account: __sdk::TableAppliedDiff<'r, PlayerRow>,
     my_achievements: __sdk::TableAppliedDiff<'r, AchievementRow>,
@@ -1525,11 +1585,12 @@ impl<'r> __sdk::AppliedDiff<'r> for AppliedDiff<'r> {
         );
         callbacks.invoke_table_row_callbacks::<GolfGroupRow>("golf_group", &self.golf_group, event);
         callbacks.invoke_table_row_callbacks::<GreenFlagRow>("green_flag", &self.green_flag, event);
-        callbacks.invoke_table_row_callbacks::<ItemUseEventRow>(
-            "item_use_event",
-            &self.item_use_event,
+        callbacks.invoke_table_row_callbacks::<ItemInUseRow>(
+            "item_in_use",
+            &self.item_in_use,
             event,
         );
+        callbacks.invoke_table_row_callbacks::<LeftClubRow>("left_club", &self.left_club, event);
         callbacks.invoke_table_row_callbacks::<LightningStrikeEventRow>(
             "lightning_strike_event",
             &self.lightning_strike_event,
@@ -2330,7 +2391,8 @@ impl __sdk::SpacetimeModule for RemoteModule {
         departure_board_table::register_table(client_cache);
         golf_group_table::register_table(client_cache);
         green_flag_table::register_table(client_cache);
-        item_use_event_table::register_table(client_cache);
+        item_in_use_table::register_table(client_cache);
+        left_club_table::register_table(client_cache);
         lightning_strike_event_table::register_table(client_cache);
         my_account_table::register_table(client_cache);
         my_achievements_table::register_table(client_cache);
@@ -2373,7 +2435,8 @@ impl __sdk::SpacetimeModule for RemoteModule {
         "departure_board",
         "golf_group",
         "green_flag",
-        "item_use_event",
+        "item_in_use",
+        "left_club",
         "lightning_strike_event",
         "my_account",
         "my_achievements",

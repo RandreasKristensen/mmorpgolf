@@ -36,6 +36,8 @@ std::optional<skill_catalog> parse_skill_catalog_from_text(const std::string& sk
 const skill_definition* find_skill(const skill_catalog& catalog, const std::string& skill_id);
 // 1 for a skill the catalog does not list.
 int skill_level(const skill_catalog& catalog, const skill_progression& progression, const std::string& skill_id);
+// The book's total, including listed retired skills; unknown ids add nothing.
+int total_skill_level(const skill_catalog& catalog, const skill_progression& progression);
 std::int64_t xp_to_next_level(const skill_catalog& catalog, const skill_progression& progression, const std::string& skill_id);
 // Every listed skill's level: a golfer's (golfer_profile::levels).
 std::map<std::string, int> skill_levels(const skill_catalog& catalog, const skill_progression& progression);

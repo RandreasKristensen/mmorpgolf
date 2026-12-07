@@ -1,5 +1,6 @@
 #include "game/remote_players.h"
 
+#include "game/address_play.h"
 #include "game/course_session.h"
 #include "game/ball_contact.h"
 #include "game/mode_dispatch.h"
@@ -86,35 +87,52 @@ void follow(game_state& state, remote_avatar& avatar, const std::uint64_t accoun
     tick_item_use(avatar.drinking, state.items, dt);
 }
 
-// Their bag or club handled as their bag row changes: a new place carries
-// the bag there, a new club in hand swaps it.
+// Their bag or clubs handled as their bag row says, from its start: a row
+// arriving late resumes it part way, and choosing among carried clubs is no
+// handling at all.
 void follow_bag(game_state& state, remote_avatar& avatar, const room_bag& bag, const float dt) {
     if (avatar.handling) {
         avatar.handling = handling_after(*avatar.handling, state.tuning.player, dt);
     }
-    if (avatar.bag_seen && !same_place(avatar.bag_seen->place, bag.place)) {
-        bag_handling handling;
-        handling.kind = handling_kind::bag;
-        handling.from = avatar.bag_seen->place;
-        handling.to = bag.place;
-        avatar.handling = handling;
-    } else if (avatar.bag_seen && avatar.bag_seen->club_in_hand != bag.club_in_hand) {
-        bag_handling handling;
-        handling.kind = handling_kind::club;
-        handling.from = bag.place;
-        handling.to = bag.place;
-        handling.club_out = avatar.bag_seen->club_in_hand;
-        handling.club_in = bag.club_in_hand;
-        avatar.handling = handling;
+    if (bag.handling && (!avatar.bag_seen || avatar.bag_seen->handled_at != bag.handled_at) && state.online.server_now != 0) {
+        avatar.handling = handling_since(*bag.handling, bag.handled_at, state.online.server_now, state.tuning.player);
     }
     avatar.bag_seen = bag;
+}
+
+// What they smoke and drink, from their item_in_use rows' starts: a use
+// begun before I saw them resumes part way and silently.
+void follow_item_uses(game_state& state, const std::uint64_t account, remote_avatar& avatar) {
+    if (state.online.server_now == 0) {
+        return;
+    }
+    for (const auto& [id, use] : state.online.item_uses) {
+        const item_definition* item = state.items.find(use.item_id);
+        if (use.account_id != account || item == nullptr || !item->use) {
+            continue;
+        }
+        const bool smokes = item->kind == item_kind::smokable;
+        std::optional<item_use_shown>& playing = smokes ? avatar.smoking : avatar.drinking;
+        std::int64_t& shown_at = smokes ? avatar.smoked_at : avatar.drank_at;
+        const float since = std::max(0.0f, server_seconds_between(use.used_at, state.online.server_now));
+        if (use.used_at <= shown_at || since >= item->use->seconds_per_use) {
+            continue;
+        }
+        shown_at = use.used_at;
+        playing = item_use_shown{item->id, since, use.used_at};
+        if (use.used_at >= avatar.seen_from) {
+            push_item_use(state, *item, avatar.position);
+        }
+    }
 }
 
 // The swing of their club in `setup`: theirs, else the full swing's.
 swing_tempo remote_tempo(const game_state& state, const shot_setup& setup) {
     const club_definition* club = find_club(state.clubs, setup.club_id);
-    return club != nullptr ? swing_tempo_for(*club, state.tuning.swing)
-                           : swing_tempo{state.tuning.swing.backswing_seconds, state.tuning.swing.downswing_seconds};
+    const swing_tuning& swing = state.tuning.swing;
+    return club != nullptr ? swing_tempo_for(*club, swing)
+                           : swing_tempo{swing.backswing_seconds, swing.downswing_seconds, swing.follow_seconds,
+                                         swing.finish_hold_seconds, swing.finish_share};
 }
 
 }
@@ -129,7 +147,11 @@ void update_remote_players(game_state& state, const float dt) {
         }
         const bool known = state.remote_avatars.count(account) != 0;
         remote_avatar& avatar = state.remote_avatars[account];
+        if (!known) {
+            avatar.seen_from = state.online.server_now;
+        }
         follow(state, avatar, account, player, known, dt);
+        follow_item_uses(state, account, avatar);
         if (const auto bag = state.online.bags.find(account); bag != state.online.bags.end()) {
             follow_bag(state, avatar, bag->second, dt);
         }
@@ -230,7 +252,7 @@ void start_remote_shot(game_state& state, const room_shot& shot) {
     const auto avatar = state.remote_avatars.find(shot.account_id);
     const auto player = state.online.players.find(shot.account_id);
     if (avatar != state.remote_avatars.end() && player != state.online.players.end()) {
-        avatar->second.hit_motion_at = player->second.motion_at;
+        avatar->second.hit_swing_started_at = player->second.motion ? player->second.motion->swing_started_at : 0;
     }
     const bool valid_hole = !state.place.rules.scored ? shot.hole == -1
         : shot.hole >= 0 && static_cast<std::size_t>(shot.hole) < state.holes.size();
@@ -248,20 +270,6 @@ void start_remote_shot(game_state& state, const room_shot& shot) {
     state.remote_shots[shot.account_id] = std::move(playing);
 }
 
-void start_remote_item_use(game_state& state, const room_item_use& use) {
-    const auto avatar = state.remote_avatars.find(use.account_id);
-    const item_definition* item = state.items.find(use.item_id);
-    if (avatar == state.remote_avatars.end() || item == nullptr || !item->use) {
-        return;  // not shown (yet), or nothing to show
-    }
-    std::optional<item_use_shown>& playing =
-        item->kind == item_kind::smokable ? avatar->second.smoking : avatar->second.drinking;
-    if (!playing) {
-        playing = item_use_shown{item->id, 0.0f};
-        push_item_use(state, *item, avatar->second.position);
-    }
-}
-
 std::optional<remote_address> remote_address_pose(const game_state& state, const std::uint64_t account) {
     const auto avatar = state.remote_avatars.find(account);
     const auto player = state.online.players.find(account);
@@ -271,18 +279,29 @@ std::optional<remote_address> remote_address_pose(const game_state& state, const
         return std::nullopt;
     }
     const net_motion& motion = *player->second.motion;
+    const bool struck_motion = avatar->second.hit_swing_started_at != 0 &&
+        motion.swing_started_at == avatar->second.hit_swing_started_at;
+    // At impact the owner sends idle while watching the ball. That heartbeat
+    // must not erase the finish, but walking away or a fresh address must.
+    if (struck_motion || motion.mode == motion_mode::idle) {
+        // Struck: the club comes down as the shot has it, through the ball to
+        // the finish, held a while.
+        const auto shot = state.remote_shots.find(account);
+        if (shot != state.remote_shots.end()) {
+            const shot_setup& setup = shot->second.input;
+            const swing_tempo tempo = remote_tempo(state, setup);
+            const club_definition* club = find_club(state.clubs, setup.club_id);
+            const bool at_stance = club != nullptr && horizontal_distance(motion.position,
+                stance_at_address(state.area, setup, club->spec, golfer_scale_of(state, account), state.tuning).position)
+                <= state.tuning.net.motion_correction_distance;
+            if (shot->second.elapsed < tempo.follow_seconds + tempo.hold_seconds && (struck_motion || at_stance)) {
+                return remote_address{setup, swing_club_raise(swing_impact_seconds(tempo) + shot->second.elapsed, setup.backswing, tempo)};
+            }
+        }
+        if (struck_motion) { return std::nullopt; }
+    }
     if (!at_ball(motion.mode)) {
         return std::nullopt;
-    }
-    if (player->second.motion_at == avatar->second.hit_motion_at) {
-        // Struck: the club comes down as the shot has it, until impact.
-        const auto shot = state.remote_shots.find(account);
-        if (shot == state.remote_shots.end() || shot->second.elapsed >= 0.0f) {
-            return std::nullopt;
-        }
-        const shot_setup& setup = shot->second.input;
-        const swing_tempo tempo = remote_tempo(state, setup);
-        return remote_address{setup, swing_club_raise(swing_impact_seconds(tempo) + shot->second.elapsed, setup.backswing, tempo)};
     }
     shot_setup stood;
     stood.ball_start = ball->second.position;
@@ -292,11 +311,10 @@ std::optional<remote_address> remote_address_pose(const game_state& state, const
     stood.hand = player->second.hand;
     remote_address address{with_sent_setup(stood, motion.setup), 0.0f};
     if (motion.mode == motion_mode::swing) {
-        const swing_tempo tempo = remote_tempo(state, address.setup);
         const float since = state.online.server_now != 0
-            ? std::max(0.0f, server_seconds_between(player->second.motion_at, state.online.server_now))
+            ? std::max(0.0f, server_seconds_between(motion.swing_started_at, state.online.server_now))
             : 0.0f;
-        address.club_raise = swing_club_raise(std::min(since, tempo.back_seconds), address.setup.backswing, tempo);
+        address.club_raise = swing_meter_at(since, address.setup.backswing, state.tuning.swing);
     }
     return address;
 }

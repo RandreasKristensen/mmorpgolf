@@ -245,7 +245,7 @@ TEST_CASE("the save keeps what is equipped, and a save without it plays with the
     CHECK(back->equipped.bag == "golf_bag");
 
     const game_content& content = shipped_content();
-    const game_state state = make_game_state(content, *parse_save_data(R"({"version": 6})"));
+    const game_state state = make_game_state(content, save_data{});
     CHECK(state.save.equipped.cart == content.default_loadout.cart);
     CHECK(state.save.equipped.smokable == content.default_loadout.smokable);
 }

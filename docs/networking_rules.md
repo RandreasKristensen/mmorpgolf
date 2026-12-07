@@ -138,6 +138,11 @@ assert that no unexpected breach occurs. Server cart decisions live in
 `cart_rules.h`: confirmed seats, righting and towing; driving, tipping and
 sinking are the server's steps. Removing a cart cancels its pending tow.
 
+A seat, bag-slot or tee race restores its affected rows as above and shows a
+short TAKEN word at the attempt; other unexpected refusals retain an error
+notice. Ball preparation is silent for `net.notice_seconds` before showing
+its waiting status. Neither presentation path changes authoritative outcomes.
+
 **Progress lasts.** Skill ids are forever: one no longer earned stays in
 `skills.json` as `retired`, and saves and rows naming any id are kept. XP is
 stored (64-bit, never capped or thrown away); levels follow from each
@@ -217,7 +222,7 @@ bus and return bus go through mode_dispatch in both modes.
   deleted when nobody holds it. The book lists every time itself, under TODAY
   and TOMORROW headings, with counts from `my_tee_slots`.
 - Owner decision: every time a player sees (book, booking, start hint, expiry)
-  is the hub's in-game clock (`tee_time_text`, the camcorder datestamp's format),
+  is the hub's in-game clock (`tee_time_text`, in `clock_time_text`'s format),
   never a real time or date, even on a course with its own clock. A time on the
   next in-game day reads `TOMORROW <time>` (never "+1D"); today's is the time alone.
 - A booked time's group id is its slot id (`group_of_slot`).
@@ -234,7 +239,7 @@ bus and return bus go through mode_dispatch in both modes.
   `world.hub.book`; `take_bus` needs reach of the parked bus (`play_area::bus`,
   `server.bus_reach_meters`), opening `server.bus_early_minutes` before the time and leaving at it: an
   unstarted booking still in the hub at its time is missed and deleted then.
-  `return_to_hub` works from anywhere on a course (the pause menu offers it)
+  `return_to_hub` works from anywhere on a course (the pause menu's HOME sends it)
   and ends the booking once played (started or completed) or past its time;
   completed holes' scores are already progress.
   No fees or late penalties.
@@ -276,8 +281,8 @@ the shot snapshot, and deleted when a golfer leaves the room (the bus).
 self, group and occupied seats. Native spread/crowded tests extend to 200;
 these assert selection and query counts, not production capacity. Crowding
 retains every nearby avatar/cart and can still approach quadratic deliveries.
-Membership, names/loadouts, bags, balls, flags, shot and item-use events remain
-room-wide. Shot snapshots/collisions and movement collision inputs scan room
+Membership, names/loadouts, bags, laid-down clubs, balls, flags, item uses and
+shot events remain room-wide. Shot snapshots/collisions and movement collision inputs scan room
 state; more people also increase reducer work. Measure server time, bytes and
 Maincloud TeV for both spread and crowded populations before capacity claims.
 
@@ -356,6 +361,27 @@ before the prediction could be retracted. While a flight's boxes for the time st
 to come pass within `net.contact_send_meters` of me, motion goes at least every
 `net.contact_send_interval_seconds` while steps are unsent (`should_send_motion`,
 `motion_sync_state::near_flight`), so the server hears my steps in time.
+
+**Bags, carried and laid-down clubs.** `player_bag` holds a player's carried
+club ids and the one in hand, and the last handling everyone sees: its kind,
+its start (`handled_at`, server microseconds), the bag's place before a move
+and the clubs put back and drawn. `place_bag` and `take_club` (with the marked
+slot it replaces) start one; `select_carried_club` and server changes (a warmup
+putter, a towed cart setting bags down) change the row without one, so
+choosing among carried clubs never animates. The row outlives a room (room 0
+between rooms) so carrying survives travel and reconnects. My prediction plays
+its own handling and keeps it when the row shows my request; a refusal, a
+timeout or a change I did not ask for adopts the row's handling from its start,
+and others follow it the same way (`handling_since`): a late snapshot resumes it
+part way. The server lays the spares when a motion first reaches the ball
+(`lay_spare_clubs_of`, the shared `game/left_clubs.h`) as Public `left_club`
+rows (room and account indexed) and takes them back with `pick_up_clubs`;
+`take_club` refuses a club laid down anywhere. The client subscribes to mine in
+every room (the bag must know they are missing) and the room's (to draw them).
+**Item uses** are Public `item_in_use` rows, one per account and item, with
+`used_at`: others' uses play from that start and a use begun before I saw the
+golfer resumes part way, silently; a use plays once (`smoked_at`, `drank_at`).
+Leaving a room deletes its item rows.
 
 **The server starts effects from shots.** Clients never start `dazed`; they follow
 their own `running_effect` rows. Offline the same rules start it in

@@ -5,7 +5,7 @@
 // laid out in groups so each view draws the groups it shows from the one
 // upload (renderer/prop_renderer.h): the picture's main and zoomed views,
 // the mirrored views (my figure and its gear instead of my club and hand) and
-// the sun's shadow map (what casts: carts, bags and the gear figures carry).
+// the sun's shadow map (carts, bags, moving doors, clubs and held props).
 // Each group is a run of every mesh's instance list (prop_batch.h), so a view
 // draws a group as one instanced draw per mesh. GL-free.
 
@@ -46,11 +46,11 @@ private:
     enum group : std::size_t {
         carts,             // every view
         others_gear,       // every view
-        doors,             // scene, mirror
-        others_held,       // scene, mirror
-        mine_in_view,      // scene: my club and hand
-        mine_gear,         // mirror, shadow: my figure's gear
-        mine_in_mirror,    // mirror: my figure's club and what it holds
+        doors,             // every view
+        others_held,       // every view
+        mine_in_view,      // scene: my watch as I read it
+        mine_gear,         // every view: my figure's gear and the club over my ball
+        mine_in_mirror,    // mirror, shadow: what my figure smokes and drinks, its watch
         group_count
     };
     // How long each list was: [blended][mesh].

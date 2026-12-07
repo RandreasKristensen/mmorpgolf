@@ -23,6 +23,7 @@ def main():
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--exe", type=Path, default=ROOT / "build/test/golfpp-preview-prop.exe")
     parser.add_argument("--label", help="board text (default: the book's title, the longest course name)")
+    parser.add_argument("--wrist", action="store_true", help="watch poses: right, left, observer, lowered, seated and night")
     parser.add_argument("--close", help="model point to photograph up close")
     args = parser.parse_args()
     prop = Path(args.prop)
@@ -32,6 +33,7 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     names = NAMES + (("close", "seat") if args.close else ())
     env = dict(os.environ, **({"GOLFPP_PREVIEW_CLOSE": args.close} if args.close else {}))
+    if args.wrist: env["GOLFPP_PREVIEW_WRIST"] = "1"
     subprocess.run([str(args.exe), str(prop.resolve()), str(output)] + ([args.label] if args.label else []),
                    cwd=ROOT, env=env, check=True)
     sheet = Image.new("RGB", (1600, 1240), (30, 30, 30))
@@ -42,7 +44,8 @@ def main():
             if i >= 4:
                 continue
             sheet.paste(capture.resize((800, 600)), ((i % 2)*800, (i // 2)*620+20))
-        labels.text(((i % 2)*800+12, (i // 2)*620+4), name, fill="white")
+        caption = ("right-handed POV", "left-handed POV", "observer", "lowered")[i] if args.wrist else name
+        labels.text(((i % 2)*800+12, (i // 2)*620+4), caption, fill="white")
     sheet.save(output / "views.png")
     print(output / "views.png")
 

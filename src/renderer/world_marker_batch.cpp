@@ -132,7 +132,7 @@ bool world_marker_batch::shown_in(const marker_part part, const marker_view view
         return true;
     }
     switch (part) {
-    case marker_part::address_feet: return view == marker_view::scene || view == marker_view::zoom;
+    case marker_part::my_body: return view == marker_view::scene;
     case marker_part::my_figure: return view == marker_view::mirror || view == marker_view::sun_shadow;
     case marker_part::poles: return view != marker_view::zoom && view != marker_view::sun_shadow;
     case marker_part::zoom_poles: return view == marker_view::zoom;
@@ -478,20 +478,6 @@ void append_lying_flagstick(world_marker_batch& batch, const glm::vec3& foot, co
                             hoist + side * flag_length, colors.flag, glow.flag, true);
 }
 
-namespace {
-// My shoes at address.
-constexpr glm::vec3 shoe_half_size(0.05f, 0.045f, 0.14f);
-}
-
-void append_address_feet(world_marker_batch& batch, const render_address_feet& marks, const scene_colors& colors) {
-    for (const glm::vec3& foot : {marks.lead_foot, marks.trail_foot}) {
-        // Toes towards the ball.
-        const glm::vec3 toes = safe_normalize(horizontal(marks.ball - foot), glm::vec3(0.0f, 0.0f, 1.0f));
-        const glm::mat4 shoe = posed_model(foot + world_up * shoe_half_size.y, world_up, toes, shoe_half_size);
-        batch.append_sphere(shoe, colors.figures.shoes, 0.0f, true);
-    }
-}
-
 void build_tee_box_batch(world_marker_batch& batch, const std::vector<tee_box>* boxes, const marker_colors& colors) {
     batch.clear();
     if (boxes != nullptr) {
@@ -562,7 +548,7 @@ void build_world_marker_batch(world_marker_batch& batch, const world_marker_scen
     batch.end_part(marker_part::collectibles);
     if (scene.remote_avatars != nullptr) {
         for (const render_remote_avatar& avatar : *scene.remote_avatars) {
-            append_remote_avatar(batch, avatar, scene.avatar_eye_height, scene.ball_visual_radius_meters, colors);
+            append_remote_avatar(batch, avatar, scene.avatar_eye_height * avatar.scale, scene.ball_visual_radius_meters, colors);
         }
     }
     if (scene.lying_bodies != nullptr) {
@@ -577,12 +563,13 @@ void build_world_marker_batch(world_marker_batch& batch, const world_marker_scen
         }
     }
     batch.end_part(marker_part::balls);
-    if (scene.address_feet != nullptr) {
-        append_address_feet(batch, *scene.address_feet, colors);
-    }
-    batch.end_part(marker_part::address_feet);
     if (scene.my_figure != nullptr) {
-        append_remote_avatar(batch, *scene.my_figure, scene.avatar_eye_height, scene.ball_visual_radius_meters, colors);
+        append_remote_avatar(batch, *scene.my_figure, scene.avatar_eye_height * scene.my_figure->scale, scene.ball_visual_radius_meters, colors,
+                             figure_view::own_eyes);
+    }
+    batch.end_part(marker_part::my_body);
+    if (scene.my_figure != nullptr) {
+        append_remote_avatar(batch, *scene.my_figure, scene.avatar_eye_height * scene.my_figure->scale, scene.ball_visual_radius_meters, colors);
     }
     batch.end_part(marker_part::my_figure);
 }

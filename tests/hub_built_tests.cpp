@@ -73,7 +73,7 @@ TEST_CASE("from the arrival facing north the clubhouse is to the left and the ra
     CHECK(!project_to_screen(arrival_view(state, 16.0f / 9.0f), glm::vec3(state.player.position.x, 0, state.player.position.z + 30)));
 }
 
-TEST_CASE("the clocks write the hub's in-game time, the camcorder datestamp's, never the real time") {
+TEST_CASE("the clocks write the hub's in-game time, never the real time") {
     auto state = shipped_hub();
     const auto& text = shipped_text_assets();
     sky_controls sky; sky.pinned_hour = 14.5f;
@@ -81,8 +81,6 @@ TEST_CASE("the clocks write the hub's in-game time, the camcorder datestamp's, n
     CHECK(clock.find("2:30") != std::string::npos);
     // The same whatever this machine's UTC says: it is the pinned hour.
     CHECK(place_clock_text(text, state, sky, 987654321000LL) == clock);
-    const auto vcr = make_render_vcr(text, state, sky, 0, vcr_signals{false, false, true});
-    CHECK(vcr.datestamp.time == clock);
 
     startup_catalog catalog;
     const auto labels = prop_board_labels(state, catalog, text, clock);
@@ -517,7 +515,7 @@ TEST_CASE("the departure board lists the next groups: in-game time, course, name
     const auto& row_model = shipped_content().hub_props.at(departure_row_model);
     const int width = prop_board_face_width(glm::vec2(row_model.point("board_size")) * 0.5f);
     for (std::size_t i = 0; i < rows.size(); ++i) {
-        // The hub's in-game clock, as the datestamp writes it: never the real UTC time.
+        // The hub's in-game clock: never the real UTC time.
         const std::string time = tee_time_text(state.online.departures[i].scheduled_at, state, text);
         CHECK(rows[i].rfind(time, 0) == 0);
         CHECK(rows[i].find("UTC") == std::string::npos);

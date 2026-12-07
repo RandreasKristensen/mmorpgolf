@@ -9,11 +9,15 @@
 // instance of a canonical mesh (world_marker_batch.h), never a placed vertex. GL-free.
 
 #include "game/gear_paint.h"
+#include "renderer/bag_club.h"
 #include "renderer/dap_pose.h"
 #include "renderer/held_props.h"
 #include "renderer/swing_club.h"
+#include "renderer/watch_pose.h"
 #include "renderer/world_marker_batch.h"
 
+#include <array>
+#include <vector>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -27,22 +31,30 @@ struct render_remote_avatar {
     bool seated = false;    // in a cart's seat, `position` under it
     bool at_wheel = false;  // seated in the driver's seat
     std::uint64_t player_id = 0;  // picks the tint
+    float scale = 1.0f;  // their height over the standard golfer's (game/body_shape.h)
     std::uint64_t group_id = 0;   // 0: none
     // What they smoke and drink while they use it.
     std::optional<render_item_use> smoking;
     std::optional<render_item_use> drinking;
-    // Addressing their ball: the club in their hands, as append_swing_club draws it.
+    // Addressing their ball: the club in their hands, as append_swing_club
+    // draws it, and their feet where the stance puts them (lead, trail).
     std::optional<render_club_pose> swing;
+    std::optional<std::array<glm::vec3, 2>> stance_feet;
     // Their bag's model while it is on their back, and the club in their
     // hand (bag_batch.h); empty for none.
     std::string bag_model;
     gear_paint bag_paint;
+    std::vector<render_bag_club> bag_clubs;  // the clubs standing in it
     std::string carried_club_model;
     float carried_club_loft_degrees = 0.0f;
+    // The other clubs carried, bundled in the same hand behind it, heads
+    // fanned out (renderer/bag_batch.h carried_club_frame).
+    std::vector<render_bag_club> carried_spares;
     bool left_handed = false;
     // Handling their bag or a club: their hand reaching to this point.
     std::optional<glm::vec3> reach;
     std::optional<dap_hand_pose> dap;
+    std::optional<watch_pose> watch;
     // How far they bend their knees (0 to 1): handling a bag or a club, or
     // crouched reading the green.
     float crouch = 0.0f;
@@ -59,8 +71,13 @@ glm::vec3 group_highlight(const figure_colors& colors, std::uint64_t group_id);
 // `eye_height` is the walking eye height: the figure stands a little taller,
 // and sits on a cart's seat where my eyes are at its wheel. `ball_radius` is the
 // ball's drawn radius, which places a swinging club.
+// Who looks at a figure. Others, mirrors and shadows see all of it. From
+// its own eyes, as in life through a narrower picture, only what is out in
+// front: the forearms (an arm without an elbow from halfway down) and, over
+// the ball, the shoes on the stance. One pose either way.
+enum class figure_view : std::uint8_t { whole, own_eyes };
 void append_remote_avatar(world_marker_batch& batch, const render_remote_avatar& avatar, float eye_height, float ball_radius,
-                          const scene_colors& colors);
+                          const scene_colors& colors, figure_view view = figure_view::whole);
 // `glow` is the ball's glow floor (glow_floors::ball).
 void append_remote_ball(world_marker_batch& batch, const render_remote_ball& ball, float radius, const figure_colors& colors,
                         float glow);

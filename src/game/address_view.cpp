@@ -1,5 +1,8 @@
 #include "game/address_view.h"
 
+#include "game/body_shape.h"
+#include "game/shot_simulation.h"
+#include "physics/det_math.h"
 #include "physics/vector_math.h"
 
 #include <algorithm>
@@ -62,9 +65,36 @@ bool snap_done(const look_snap& snap, const camera_tuning& tuning) {
     return snap.elapsed >= tuning.address_snap_seconds;
 }
 
-glm::vec3 address_stance_position(const play_area& area, const shot_setup& setup, const game_tuning& tuning,
-                                  frame_profile* profile) {
-    const float out = tuning.lies.stance_ball_distance_meters / tuning.scale.meters_per_world_unit;
+float standard_height_meters(const game_tuning& tuning) {
+    return tuning.camera.walking_eye_height * figure_height_scale * tuning.scale.meters_per_world_unit;
+}
+
+float golfer_scale(const int height_cm, const game_tuning& tuning) {
+    return static_cast<float>(clamped_height_cm(height_cm)) * 0.01f / standard_height_meters(tuning);
+}
+
+address_posture posture_at_address(const club_spec& club, const float scale, const game_tuning& tuning) {
+    const address_posture_tuning& shape = tuning.player.address_posture;
+    const float taller = (scale - 1.0f) * standard_height_meters(tuning);
+    const float reach = club.length_meters - tuning.lies.hands_below_butt_meters;
+    const float lie = glm::radians(club.lie_degrees);
+    // The hands meet the club part way between where it wants them and
+    // where this body puts them, the shaft never flat or upright.
+    const float wanted = reach * det_sin(lie) + shape.hands_meet_share * shape.hand_height_share * taller;
+    const float hands = std::clamp(wanted, reach * det_sin(glm::radians(20.0f)), reach * det_sin(glm::radians(85.0f)));
+    const float along = std::sqrt(reach * reach - hands * hands);
+    address_posture posture;
+    posture.scale = scale;
+    posture.stance_meters = 0.5f * tuning.lies.foot_length_meters * scale + along;
+    posture.shaft_degrees = glm::degrees(det_atan2(hands, along));
+    posture.bend_radians = glm::radians(std::clamp(glm::degrees(figure_address_bend_radians) + shape.bend_per_meter_degrees * taller,
+                                                   shape.min_bend_degrees, shape.max_bend_degrees));
+    return posture;
+}
+
+glm::vec3 address_stance_position(const play_area& area, const shot_setup& setup, const club_spec& club, const float scale,
+                                  const game_tuning& tuning, frame_profile* profile) {
+    const float out = posture_at_address(club, scale, tuning).stance_meters / tuning.scale.meters_per_world_unit;
     const glm::vec3 middle =
         setup.ball_start + stance_side(setup) * out + yaw_direction(setup.aim_angle) * stance_ahead(setup, tuning);
     return on_ground(area, middle, profile);
@@ -74,29 +104,28 @@ float address_facing_yaw(const shot_setup& setup) {
     return wrap_angle(setup.aim_angle - hand_sign(setup.hand) * glm::half_pi<float>());
 }
 
-address_stance stance_at_address(const play_area& area, const shot_setup& setup, const game_tuning& tuning,
-                                 frame_profile* profile) {
-    return address_stance{address_stance_position(area, setup, tuning, profile), address_facing_yaw(setup)};
+address_stance stance_at_address(const play_area& area, const shot_setup& setup, const club_spec& club, const float scale,
+                                 const game_tuning& tuning, frame_profile* profile) {
+    return address_stance{address_stance_position(area, setup, club, scale, tuning, profile), address_facing_yaw(setup)};
 }
 
 float address_view_yaw(const shot_setup& setup, const address_look& look) {
     return wrap_angle(address_facing_yaw(setup) + hand_sign(setup.hand) * look.yaw);
 }
 
-eye_view address_eye(const play_area& area, const shot_setup& setup, const address_look& look,
-                     const game_tuning& tuning) {
-    const camera_tuning& camera = tuning.camera;
-    const glm::vec3 stance = address_stance_position(area, setup, tuning);
-    glm::vec3 eye = setup.ball_start + stance_side(setup) * camera.address_eye_out +
-        yaw_direction(setup.aim_angle) * stance_ahead(setup, tuning);
-    eye.y = stance.y + camera.address_eye_height;
+eye_view address_eye(const play_area& area, const shot_setup& setup, const club_spec& club, const float scale,
+                     const address_look& look, const game_tuning& tuning) {
+    const float height = standard_height_meters(tuning) * scale / tuning.scale.meters_per_world_unit;
+    const glm::vec3 bent = bent_at_hips(figure_eye, posture_at_address(club, scale, tuning).bend_radians) * height;
+    const glm::vec3 eye = address_stance_position(area, setup, club, scale, tuning) - stance_side(setup) * bent.z + world_up * bent.y;
     const glm::vec3 level = yaw_direction(address_view_yaw(setup, look));
     return eye_view{eye, glm::normalize(level * std::cos(look.pitch) + world_up * std::sin(look.pitch))};
 }
 
-address_feet address_feet_for(const play_area& area, const shot_setup& setup, const game_tuning& tuning) {
+address_feet address_feet_for(const play_area& area, const shot_setup& setup, const club_spec& club, const float scale,
+                              const game_tuning& tuning) {
     const glm::vec3 forward = yaw_direction(setup.aim_angle);
-    const glm::vec3 stance = address_stance_position(area, setup, tuning);
+    const glm::vec3 stance = address_stance_position(area, setup, club, scale, tuning);
     const float half_width = 0.5f * tuning.lies.stance_width_meters / tuning.scale.meters_per_world_unit;
     return address_feet{setup.ball_start, on_ground(area, stance + forward * half_width),
                         on_ground(area, stance - forward * half_width)};

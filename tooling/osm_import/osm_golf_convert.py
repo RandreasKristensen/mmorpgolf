@@ -3436,6 +3436,9 @@ Examples:
     course_id = slugify(course_name)
     config = load_generation_config(args.config, course_id)
     print(f"  Found: {course_name}  (id: {course_id})", file=sys.stderr)
+    # What players see: the course's invented name (content rules: no real
+    # club names), else the mapped one for a course not yet given one.
+    shown_name = str(config.get("display_name", course_name))
 
     # ── 2. Fetch golf elements ────────────────────────────────────────────────
     print("→ Fetching golf elements...", file=sys.stderr)
@@ -3543,7 +3546,7 @@ Examples:
         import osm_aerial
         aerial_paths = osm_aerial.paths(aerial, aerial.rules)
     world_json = course_world_to_json(course_id,
-                                      course_name,
+                                      shown_name,
                                       course_el,
                                       holes,
                                       path_elements,
@@ -3571,7 +3574,7 @@ Examples:
     if not args.no_course:
         course_json = {
             "id": course_id,
-            "name": course_name,
+            "name": shown_name,
             # Drawn by tooling/art/make_art.py, whose sky meets the haze at
             # the horizon. A mild summer haze; tune it per course by hand.
             "backdrop": {

@@ -30,14 +30,15 @@ bool same_intent(const net_motion& a, const net_motion& b) {
     return a.mode == b.mode && a.on_road == b.on_road &&
         direction(a.speed, still_speed) == direction(b.speed, still_speed) &&
         direction(a.turn_rate, still_turn_rate) == direction(b.turn_rate, still_turn_rate) &&
-        a.crouched == b.crouched &&
+        a.crouched == b.crouched && a.watch.held == b.watch.held &&
+        (!a.watch.held || (a.gaze_yaw == b.gaze_yaw && a.gaze_pitch == b.gaze_pitch)) &&
         (!on_foot_mode(a.mode) || a.speed == b.speed) && (!at_ball(a.mode) || a.setup == b.setup);
 }
 
 motion_mode current_motion_mode(const game_state& state) {
     switch (state.mode) {
     case game_mode::addressing:
-        return state.address.swing_elapsed ? motion_mode::swing : motion_mode::address;
+        return state.address.meter_elapsed || state.address.swing_elapsed ? motion_mode::swing : motion_mode::address;
     case game_mode::following_shot:
         return motion_mode::idle;
     case game_mode::walking:
@@ -89,8 +90,13 @@ net_motion current_motion(const game_state& state) {
     motion.on_road = driving_cart(state) && cart_on_road(state);
     if (at_ball(motion.mode)) {
         motion.setup = sent_setup_of(state.address.setup);
+        motion.swing_started_at = state.address.swing_started_at;
     }
     motion.crouched = on_foot_mode(motion.mode) && reading_green(state);
+    motion.watch = state.watch;
+    motion.gaze_yaw = state.mode == game_mode::addressing
+        ? address_view_yaw(state.address.setup, state.address.look) : view_yaw(state);
+    motion.gaze_pitch = state.mode == game_mode::addressing ? state.address.look.pitch : state.look.pitch;
     return motion;
 }
 

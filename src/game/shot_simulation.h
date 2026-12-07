@@ -159,17 +159,22 @@ const club_definition* find_club(const std::vector<club_definition>& clubs, cons
 // What a ball at `position` lies on: a tee box, else the material under it.
 ball_lie lie_at(const play_area& area, const glm::vec3& position);
 
-// The slope a stance stands on to strike a ball at `ball` along `aim`:
-// the ground under both feet (tuning.lies' stance, on the ball's left for
-// a right-hander, its right for a left-hander) against the ground under
-// the ball.
-stance_slope stance_at(const play_area& area, const glm::vec3& ball, float aim, handedness hand,
+// Metres from the ball to the middle of the stance addressing it with
+// `club`, as real golfers stand: the club soled at its lie, the hands over
+// the toes. Longer, flatter clubs stand farther away.
+float stance_ball_distance_meters(const club_spec& club, const lie_tuning& lies);
+
+// The slope a stance stands on to strike a ball at `ball` along `aim` with
+// `club`: the ground under both feet (tuning.lies' stance, on the ball's
+// left for a right-hander, its right for a left-hander) against the ground
+// under the ball.
+stance_slope stance_at(const play_area& area, const glm::vec3& ball, float aim, handedness hand, const club_spec& club,
                        const game_tuning& tuning);
 
-// A ball at `ball` struck along `aim` by a `hand` golfer on a course
-// `wetness` wet.
-ball_on_lie ball_on_lie_at(const play_area& area, const glm::vec3& ball, float aim, handedness hand, float wetness,
-                           const game_tuning& tuning);
+// A ball at `ball` struck along `aim` with `club` by a `hand` golfer on a
+// course `wetness` wet.
+ball_on_lie ball_on_lie_at(const play_area& area, const glm::vec3& ball, float aim, handedness hand,
+                           const club_spec& club, float wetness, const game_tuning& tuning);
 
 // `club` swung as `setup` says, held within the club's limits
 // (setup_limits_for), straying by `errors`, struck from `on`

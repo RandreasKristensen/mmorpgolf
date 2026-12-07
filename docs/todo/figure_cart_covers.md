@@ -98,6 +98,10 @@ cart model's `mounts`. What this todo adds:
   (mirror, dash, canopy edge, rear bumper), each with an envelope box: a cosmetic stays inside its
   mount's envelope, so nothing pokes through (the "joints meet" rule) and
   nothing grows a silhouette the lineup has not seen.
+- **Clubs from parts, later.** A club will be a head, a shaft and a grip
+  bought separately (`docs/todo/skills.md` part 11), so the club model is
+  built from part models: head (lying at its lie, `heel` and `face`
+  points), shaft (its length) and grip.
 - **Looks never touch play.** A cosmetic is a model only: it never changes a
   solid, seat, door, mount used by play, or a club's numbers. A club look is a
   club item's `base` with another model; a different club is its own item with
@@ -169,8 +173,12 @@ the before/after for this todo and the standing check for any later model.
    and the solver lands it exactly. Renderer time never drives gameplay.
 6. **Port every motion**: reach, crouch, seated, at the wheel, smoking and
    drinking, hands on the club, the dap, lying. First person draws the same
-   rig's arm and hand. Its forearm today is the figure's 16 cm pipe seen from
-   about 30 cm, covering the dap's clasp: decide its first-person look here.
+   rig, cut to what eyes see (owner, 2026-12-07; rendering rules): segments
+   flagged seen by me or by others only, my view the forearms, hands and what
+   they hold, and over the ball the shoes. At address the camera is a tuned
+   eye point and the posture (and any later swing style) is solved to put the
+   head there: the head is one more target, like the hands. Arms keep real
+   thickness; the chunky proportions question applies to the rest.
 7. **Tooling**: a picture_check review flag per clip (as `--dap` renders
    first person, partner and observer sheets at chosen moments) and the lineup
    (part 2).

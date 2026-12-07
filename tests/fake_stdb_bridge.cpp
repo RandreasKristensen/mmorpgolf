@@ -263,12 +263,18 @@ void stdb_place_bag(stdb_client*, uint64_t, const uint8_t place, const uint8_t s
     call.position[3] = yaw;
 }
 
-void stdb_take_club(stdb_client*, uint64_t, const char* club_id, const size_t len) {
-    record("stdb_take_club", text_of(club_id, len));
+void stdb_take_club(stdb_client*, uint64_t, const char* club_id, const size_t len, const uint32_t replacement) {
+    record("stdb_take_club", text_of(club_id, len), replacement);
+}
+void stdb_select_carried_club(stdb_client*, uint64_t, const char* club_id, const size_t len) {
+    record("stdb_select_carried_club", text_of(club_id, len));
+}
+void stdb_pick_up_clubs(stdb_client*, uint64_t) {
+    record("stdb_pick_up_clubs", std::string());
 }
 
 void stdb_set_golfer(stdb_client*, const uint8_t hand, const uint8_t natural_shape, const uint8_t favourite_colour,
-                     const char* title, const size_t title_len) {
+                     const char* title, const size_t title_len, const uint16_t) {
     record("stdb_set_golfer", text_of(title, title_len), hand * 256 + natural_shape);
     fake_bridge().calls.back().extra = favourite_colour;
 }

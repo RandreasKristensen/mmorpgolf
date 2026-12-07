@@ -32,7 +32,7 @@ struct course_backdrop {
 struct course_sky {
     int month = 1;  // 1..12
     int day = 1;    // 1..31
-    // The clock the datestamp shows there: hours ahead of UTC (Danish summer
+    // The clock its boards and the watch show: hours ahead of UTC (Danish summer
     // time is 2; longitude / 15 is local solar time).
     float utc_offset_hours = 0.0f;
     // Degrees: the sun never sinks below this, so a course can have the

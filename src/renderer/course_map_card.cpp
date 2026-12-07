@@ -5,6 +5,7 @@
 
 #include <array>
 #include <cmath>
+#include <optional>
 #include <string>
 
 #include <glm/common.hpp>
@@ -26,8 +27,9 @@ constexpr float scale_label_height = 9.0f;
 constexpr float scale_bar_height = 7.0f;
 constexpr float scale_bar_thickness = 2.0f;
 constexpr float scale_tick_width = 1.0f;
-// The scale bar is at most this share of the paper's width.
+// The scale bar is at most this share of the paper's width; the title chip this share.
 constexpr float scale_widest_share = 0.25f;
+constexpr float title_width_share = 0.45f;
 constexpr float chip_alpha = 0.88f;
 constexpr float chip_outline_alpha = 0.45f;
 constexpr std::array<int, 3> scale_steps{1, 2, 5};
@@ -52,6 +54,16 @@ ui_rect scale_chip(const course_map_layout& layout, const overlay_grid grid, con
     const float bar = scale_bar_pixels(layout, grid, meters_per_unit, course_map_scale_meters(layout, grid, meters_per_unit));
     return corner_chip(layout, grid, false, false,
                        glm::vec2(bar + chip_pad * 2.0f, scale_label_height + scale_bar_height + chip_pad));
+}
+
+// Top left: the course's name over, online, my room; none without a name.
+std::optional<ui_rect> title_chip(const course_map_layout& layout, const overlay_grid grid, const render_data& data) {
+    if (data.map_course_name.empty()) {
+        return std::nullopt;
+    }
+    const float lines = data.map_room_label.empty() ? 1.0f : 2.0f;
+    const float width = layout.half_size.x * 2.0f * pixels_per_clip(grid).x * title_width_share;
+    return corner_chip(layout, grid, false, true, glm::vec2(width, lines * scale_label_height + chip_pad * 2.0f));
 }
 
 void draw_chip(overlay_batch& batch, const ui_rect& chip, const glm::vec3 paper, const glm::vec3 outline) {
@@ -101,6 +113,23 @@ void draw_scale_bar(overlay_batch& batch, const text_assets& text, const course_
                           glm::vec2(scale_tick_width * 0.5f, scale_bar_height * 0.5f) / per_clip, inks.marker_outline);
     }
 }
+
+void draw_title(overlay_batch& batch, const text_assets& text, const course_map_layout& layout, const render_data& data,
+                const map_inks& inks) {
+    const std::optional<ui_rect> chip = title_chip(layout, batch.grid, data);
+    if (!chip) {
+        return;
+    }
+    draw_chip(batch, *chip, inks.paper, inks.marker_outline);
+    const glm::vec2 per_clip = pixels_per_clip(batch.grid);
+    const glm::vec2 line(chip->half_size.x - chip_pad / per_clip.x, scale_label_height * 0.5f / per_clip.y);
+    const float top = rect_top(*chip) - chip_pad / per_clip.y;
+    const text_style& style = find_text_style(text, style_course_map_scale);
+    draw_label(batch, text.font, style, data.map_course_name, ui_rect{glm::vec2(chip->center.x, top - line.y), line});
+    if (!data.map_room_label.empty()) {
+        draw_label(batch, text.font, style, data.map_room_label, ui_rect{glm::vec2(chip->center.x, top - line.y * 3.0f), line});
+    }
+}
 }
 
 int course_map_scale_meters(const course_map_layout& layout, const overlay_grid grid, const float meters_per_unit) {
@@ -117,7 +146,11 @@ int course_map_scale_meters(const course_map_layout& layout, const overlay_grid 
 }
 
 std::vector<ui_rect> course_map_card_boxes(const course_map_layout& layout, const overlay_grid grid, const render_data& data) {
-    return {compass_chip(layout, grid), scale_chip(layout, grid, data.map_meters_per_unit)};
+    std::vector<ui_rect> boxes{compass_chip(layout, grid), scale_chip(layout, grid, data.map_meters_per_unit)};
+    if (const std::optional<ui_rect> title = title_chip(layout, grid, data)) {
+        boxes.push_back(*title);
+    }
+    return boxes;
 }
 
 void draw_course_map_card(overlay_batch& batch,
@@ -127,4 +160,5 @@ void draw_course_map_card(overlay_batch& batch,
                           const map_inks& inks) {
     draw_north_arrow(batch, text, layout, inks);
     draw_scale_bar(batch, text, layout, data, inks);
+    draw_title(batch, text, layout, data, inks);
 }

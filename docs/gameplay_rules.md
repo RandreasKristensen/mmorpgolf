@@ -27,9 +27,11 @@ of its own either: the surface is the ground or a walkable solid's top
 (`sample_area`), and people and carts step up onto it within their
 `step_up`, fall off what is higher and land.
 
-**A shot is decided by its setup, the golfer's skills and dice.** No timing,
-no meter, no aim arc: the player sees only the preview's start line (the shot
-as set up, in still air, its first `start_line_share` of the shot's carry, at
+**A shot is decided by its setup, the golfer's skills and dice.** No aim arc
+and no distance read-out: the swing dial shows the backswing dialled and the
+swipe's meter, which times the strike (early or late of its on-time window,
+`game/swing.h`), and the player sees the preview's start line (the shot as
+set up, in still air, its first `start_line_share` of the shot's carry, at
 least `start_line_min_meters`, a chip's only as far as it first comes down,
 fading out on the way); distances are learnt by playing. The backswing dial steps finer
 the shorter the swing (`stepped_backswing`, the tuning's
@@ -153,6 +155,23 @@ shuts the face more (`lies.heavy_rough_*`), and lets a ball roll less; a
 bush's tangle catches a ball (`solids.bush_density`).
 
 **Stances are read from footprints, and the golfer absorbs part of the slope.**
+A golfer stands as far from the ball as the club makes them, as real golfers
+do: the club soled at its lie, the hands over the toes
+(`stance_ball_distance_meters`, `lies.hands_below_butt_meters`): about 0.7 m
+with the driver, 0.5 m with a wedge, 0.4 m putting. A shot reads the slope
+under the feet over that standard golfer's distance.
+
+**Golfers are 1.40 to 2.10 m tall, with one set of clubs (owner, 2026-12-07).**
+The height setting scales the whole body (`game/body_shape.h`); online the
+player row carries it (`set_golfer`, 0 for the standard golfer) and the server
+stands each golfer to their own height. The clubs fit the standard golfer, so
+at address a golfer stands as their height makes them
+(`game/address_view.h` `address_posture`, `player.address_posture`): a tall
+one's hands meet the club higher, the shaft more upright and toe down, nearer
+the ball and bent over more; a short one's lower, flatter and toe up, farther
+away and more upright. Height is drawn and stood to only: it never changes a
+shot, its slope or its numbers. Fitted clubs that would are planned
+(`docs/todo/skills.md`).
 Each foot's height is the mean of the ground under four corners of its
 footprint (`lies.foot_*`); in sand the feet dig in 3 cm (about an inch, the
 usual instruction, `lies.bunker_feet_dig_meters`). The club takes
@@ -185,7 +204,9 @@ giving up transition the state of my ball (`game_state::ball`: in my pocket, tee
 at rest, in flight, in its cup). Anything in reach can be used at any time, through the one
 interaction list. Teeing up, holing out and giving up change only the ball, its
 strokes and the shot, never the player's seat, an item in use or its effects,
-the area or its meshes. Holing out is one transition, `complete_current_hole`,
+the area or its meshes. A hole is given up at a tee (owner, 2026-12-05): F at
+another unplayed tee with my ball in play gives that hole up and tees off
+there, with no question; the prompt says so. Holing out is one transition, `complete_current_hole`,
 on the hub and on a course: `place_rules::scored` decides whether the hole's
 strokes are recorded. Online the ball row is the server's word on my ball.
 
@@ -198,7 +219,7 @@ first strike, with no lateness penalty. See networking rules for row lifecycle.
 Course warmup stations lie `server.warmup_distance_meters` from each cup, on its
 near side; F reach is `server.warmup_reach_meters`. The shared helper chooses the
 same point for the client and server. A warmup ball is on a practice green, so it accepts only putters: preparing
-or addressing it puts the putter in hand, while the club picker stays open for any club. A prepared first scored ball cannot be given up before its first
+or addressing it puts the putter in hand, while the bag stays open for any club. A prepared first scored ball cannot be given up before its first
 accepted strike (leave the group to cancel an unstarted booking). Practice
 ground stations retain every club. The first scored preparation is always
 `start_booked_round` at the first tee; tee_up cannot replace it before the first
@@ -242,7 +263,7 @@ is a deliberately simple first version (owner, 2026-11-30); its full plan is
 section 13 of `docs/todo/skills.md`.
 
 Every place has a parked bus (`world.bus_stop`). In the hub F in reach of its door
-boards it, with no menu, for the booked course (without a booking a notice says so),
+boards it, with no menu, for the booked course (without a booking it is not offered),
 in both modes; cart or carry was chosen with the booking in the tee book (a course
 without carts offers only carry). On a course F at the bus offers RETURN TO PRACTICE
 GROUND. Travel is a camcorder cut (a fade to black and a burst of tracking noise),
@@ -252,7 +273,7 @@ chimes and calls and the bus's doors stand open with its engine idling, and
 `server.last_call_seconds` before it leaves the horn sounds. They are per departure,
 not per listener (a starter calls every group): the board's groups and my booking
 (offline the bus is open for as long as I have one). The pause menu on a course
-offers RETURN TO HUB at any time, leaving the round; online the completed holes' scores stay.
+offers HOME at any time, leaving the round; online the completed holes' scores stay.
 
 In the hub, G drops a practice ball at the golfer's feet, on whatever surface
 is there, whatever they are doing (owner decision: the hub is for fooling
@@ -276,7 +297,9 @@ face; teeing up puts me beside the ball without turning me. Stepping back up to
 the ball I last stepped away from or swung at, with the same club, keeps that
 setup's face, ball position and backswing (`game_state::kept_setup`, one at
 most); a club swap forgets it. A ball already in a cup,
-including a holed spare, lifts on a tap in every place. F held
+including a holed spare, lifts on a tap in every place. A green's flag is
+never a tap's (owner, 2026-12-06): F held beside it takes it out or puts it back
+where the hold lifts no ball, so a tap at the cup is always the ball's. F held
 (`player.ball_pickup_hold_seconds`) lifts the nearest practice ball or spare
 in reach and, held on, the next one after another hold time, so a cluster
 clears one by one. Space swings at address and jumps
@@ -284,7 +307,48 @@ otherwise, never addressing. Neither drop, swap nor pickup
 moves the golfer, bag, items, effects or meshes, or changes progress. Online
 drop, swap and pickup wait for the complete authoritative rows; refusals restore them.
 
+**Carried clubs (owner, 2026-12-06).** A golfer takes up to three clubs out of
+the bag (Rule 4.1b caps only the bag at 14): one at first, two from a total
+skill level of 100 and three from 250 (`player.club_carry`, the same total the
+book shows; offline and the server alike, `game/club_carry_rules.h`). The
+wheel and E switch the club in hand among those carried, walking or standing;
+at address the wheel dials the backswing. Choices are value updates
+(`game/club_inventory.h`) applied as membership plus the club in hand
+(`game/carried_clubs.h`); empty hands are allowed and kept. The club display
+lists every carry slot, so it teaches the cap: carried clubs, clubs laid down
+(DOWN, until picked up), free hands, and slots still locked with their level.
+Spares are carried in the same hand as the club, fanned, seen by everyone.
+
+**At address the spares are laid down, on purpose (owner).** Nobody swings
+holding three clubs: stepping up to the ball lays the others in a row behind
+the golfer (`game/left_clubs.h`, `club_carry.laid_behind`, `laid_apart`). They
+stay there indefinitely, missing from the bag, until their owner picks them up
+with F in reach (`pickup_reach`, offered only while the hands have room) and
+are drawn to everyone in that room. Offline the save keeps them
+(`save_data::clubs.left`, save version 12); online the `left_club` rows. A
+warmup station still hands its putter, in place of the club in hand.
+
+**The bag is looked into (owner).** F at my bag (on a cart, set down, or after
+setting it down with B) turns the view down into it (`game/bag_view.h`);
+movement waits while it is open and Esc closes it. The wheel, W and S or the
+arrows move along the clubs, or the cursor (free while the bag is open) picks
+the one under it; F or a left click takes it: added while the hands have room,
+else in place of the carried club marked in the club display (A and D, the left
+and right arrows, or Shift+wheel; Q stays the watch and E selects the next
+carried club here too), and a club already carried goes back. The prompt says which:
+PRESS F TO ADD, SWAP ... FOR ..., or PUT BACK. The view eases to one framing
+from the bag's strap side above its mouth (`player.bag_view.frame_*`), however
+the golfer walked up. Taking one plays a handling (`game/bag_handling.h`); a club alone, put
+back or drawn, takes the whole handling's time.
+Holding Q temporarily eases back to my eyes to read the watch; releasing it
+returns to the still-open bag with the same highlight and replacement mark.
+
 **A touchpad can do everything the right button does (owner).** Two fingers
-moving are the right button held and dragged, 1:1: every right-button action
-has the two-finger equivalent, and a new one gets it in the same change
-(`src/core/key_bindings.cpp`).
+moving are the right button held and dragged, 1:1, made in one place before
+any input is read (`src/core/touchpad_drag.h`), so every right-button action
+has the two-finger equivalent with no work of its own. Their travel is the
+mouse's, scaled so two fingers across `setup.swipe_wheel_amount` are a mouse's
+`swipe_drag_counts`; the button stays held `setup.touchpad_grace_seconds`
+after they stop (so a one-finger move then hovers), and a two-finger touch is
+always a drag, never a right-click. The gesture consumes its scroll deltas:
+it never also turns the backswing or club-selection wheel.

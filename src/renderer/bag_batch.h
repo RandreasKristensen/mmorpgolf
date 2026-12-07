@@ -22,9 +22,19 @@ glm::mat4 back_bag_frame(const render_remote_avatar& figure, float eye_height, c
 // The club `figure` carries: its grip in the hand on the golfer's side, its head ahead, just off the ground.
 glm::mat4 carried_club_frame(const render_remote_avatar& figure, float eye_height, const prop_model& model);
 
+// A club lying on the ground: its head at `club.position`, face up, its
+// shaft along the ground the way `club.yaw` points.
+glm::mat4 lying_club_frame(const render_lying_club& club, const prop_model& model);
+
 // A club stood head up in the bag whose frame is `bag_frame`, its grip down
 // in the bag, its head just out of `bag`'s mouth.
 glm::mat4 club_in_bag_frame(const glm::mat4& bag_frame, const prop_model& bag, const prop_model& club);
+// The same in its own slot of the mouth (rows from the back, longest first),
+// lifted `club.lift` out.
+glm::mat4 bag_club_frame(const glm::mat4& bag_frame, const prop_model& bag, const prop_model& model, const render_bag_club& club);
+// Every club standing in the bag whose frame is `bag_frame`.
+void append_bag_clubs(prop_batch& batch, const glm::mat4& bag_frame, const prop_model& bag,
+                      const std::vector<render_bag_club>& clubs, const prop_catalog& props, const glow_floors& glow);
 
 // The club and the hand holding it during a return (grip first) or draw
 // (lifted by its head, then turned and passed to the grip). Progress is 0..1

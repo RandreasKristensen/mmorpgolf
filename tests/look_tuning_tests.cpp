@@ -278,11 +278,11 @@ TEST_CASE("the look's files are polled, and a good save after a bad one recovers
     CHECK(near(reload->next.lighting.weather.mist, 0.7f));
     CHECK(!watch.error.has_value());
 
-    folder.save(folder.picture, with(shipped_picture(), "\"scene_lines\": [360, 720]", "\"scene_lines\": [240]"));
+    folder.save(folder.picture, with(shipped_picture(), "\"scene_lines\": 360", "\"scene_lines\": 240"));
     reload = poll_look(watch, look_poll_seconds);
     REQUIRE(reload.has_value());
     CHECK(reload->changes.picture);
-    CHECK((reload->next.picture.scene_lines == std::vector<int>{240}));
+    CHECK(reload->next.picture.scene_lines == 240);
 }
 
 TEST_CASE("a panel step is written to lighting.json and shown once, without the poll applying it again") {

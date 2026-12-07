@@ -16,6 +16,7 @@
 #include "renderer/rangefinder_overlay.h"
 #include "renderer/scorecard_overlay.h"
 #include "renderer/shot_number_overlay.h"
+#include "renderer/swing_dial.h"
 #include "renderer/ui_rect.h"
 #include "renderer/vcr_overlay.h"
 #include "renderer/xp_drop_layout.h"
@@ -51,26 +52,9 @@ void draw_profile_overlay(overlay_batch& batch, const text_assets& text, const f
     draw_label(batch, text.font, find_text_style(text, style_debug_profile), lines, rect_from_edges(-0.97f, -0.95f, 0.95f, 0.85f));
 }
 
-// Top right, under the VCR tag: the club's short name over its full name.
-void draw_club_label(overlay_batch& batch, const text_assets& text, const std::string& label, const std::string& name) {
-    const ui_rect panel = club_label_box();
-    draw_hud_panel(batch, panel);
-
-    const ui_rect inner = inset_rect(panel, glm::vec2(0.02f, 0.012f));
-    draw_label(batch, text.font, find_text_style(text, style_hud_club), label, slice_y(inner, 0.0f, 0.66f));
-    const ui_rect rule = slice_y(inset_rect(inner, glm::vec2(inner.half_size.x * 0.25f, 0.0f)), 0.67f, 0.69f);
-    draw_overlay_quad(batch, rule.center, rule.half_size, hud_outline_color, 0.30f);
-    draw_label(batch, text.font, find_text_style(text, style_hud_club_name), name, slice_y(inner, 0.70f, 1.0f));
-}
-
-// Top centre, clear of the cart panel, club and XP drops. Empty offline.
-void draw_mode_label(overlay_batch& batch, const text_assets& text, const std::string& label) {
-    draw_label(batch, text.font, find_text_style(text, style_hud_mode), label, mode_label_box());
-}
-
-void draw_xp_drops(overlay_batch& batch, const text_assets& text, const std::vector<render_xp_drop>& drops) {
+void draw_xp_drops(overlay_batch& batch, const text_assets& text, const std::vector<render_xp_drop>& drops, const std::size_t club_count) {
     const text_style& label_style = find_text_style(text, style_xp_drop);
-    for (const xp_drop_slot& slot : layout_xp_drops(drops)) {
+    for (const xp_drop_slot& slot : layout_xp_drops(drops, batch.grid, club_count)) {
         const render_xp_drop& drop = drops[slot.drop];
         const ui_rect& box = slot.box;
         if (batch.grid.width > 0 && batch.grid.height > 0) {
@@ -114,40 +98,26 @@ void draw_hud(overlay_batch& batch, const text_assets& text, const render_data& 
     if (data.show_rangefinder) {
         draw_rangefinder(batch, text, data, view_proj);
     }
-    draw_mode_label(batch, text, data.mode_label);
-    draw_club_label(batch, text, data.selected_club_label, data.selected_club_name);
-    draw_effect_shelf(batch, text, data.effect_squares, data.effect_cursor);
-    draw_xp_drops(batch, text, data.xp_drops);
+    draw_carried_clubs(batch, text, data.carried_clubs);
+    draw_effect_shelf(batch, text, data.effect_squares, data.effect_cursor, data.carried_clubs.size());
+    draw_xp_drops(batch, text, data.xp_drops, data.carried_clubs.size());
     if (data.shot_number) {
         draw_shot_number(batch, text, *data.shot_number, view_proj);
     }
     if (data.pace_number) {
         draw_shot_number(batch, text, *data.pace_number, view_proj);
     }
+    for (const render_shot_number& word : data.world_words) { draw_shot_number(batch, text, word, view_proj); }
     draw_green_read(batch, data.green_read_dots, view_proj);
     draw_world_segments(batch, data.solid_outlines, view_proj);
     draw_shot_preview(batch, data, view_proj);
-    if (data.show_swing_clock) {
-        draw_swing_clock(batch, text, data.swing_backswing, data.swing_backswing_max, data.swing_meter,
-                         data.swing_mistimed);
-        draw_setup_word(batch, text, data.setup_word);
+    draw_putt_meter(batch, data, view_proj);
+    if (data.swing_dial) {
+        draw_swing_dial(batch, text, *data.swing_dial, text.swing_dial);
     }
-    if (data.bag_shown) {
-        draw_bag_pictogram(batch, *data.bag_shown);
-    }
-    if (data.club_picker) {
-        draw_club_picker(batch, text, *data.club_picker);
-    } else if (data.key_hints != nullptr) {
-        draw_key_hints(batch, text, data.key_hints);
-    } else if (data.show_bag_hints) {
-        draw_bag_hints(batch, text);
-    }
-    if (data.show_interact_prompt) {
-        draw_interact_prompt(batch, text);
-    }
-    draw_give_up_prompt(batch, text, data.give_up_label);
+    draw_prompts(batch, text, data.prompts);
     draw_notice(batch, text, data.notice_label, data.notice_severity);
-    draw_effect_tooltip(batch, text, data.effect_squares, data.effect_cursor);
+    draw_effect_tooltip(batch, text, data.effect_squares, data.effect_cursor, data.carried_clubs.size());
     if (data.book) {
         draw_book(batch, text, *data.book);
     }

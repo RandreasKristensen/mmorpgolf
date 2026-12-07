@@ -26,6 +26,12 @@ pub struct AvatarMotionRow {
     pub area_x: i32,
     pub area_z: i32,
     pub area_key: String,
+    pub watch_held: bool,
+    pub watch_changed_at: i64,
+    pub watch_from: f32,
+    pub gaze_yaw: f32,
+    pub gaze_pitch: f32,
+    pub swing_started_at: i64,
 }
 
 impl __sdk::InModule for AvatarMotionRow {
@@ -55,6 +61,12 @@ pub struct AvatarMotionRowCols {
     pub area_x: __sdk::__query_builder::Col<AvatarMotionRow, i32>,
     pub area_z: __sdk::__query_builder::Col<AvatarMotionRow, i32>,
     pub area_key: __sdk::__query_builder::Col<AvatarMotionRow, String>,
+    pub watch_held: __sdk::__query_builder::Col<AvatarMotionRow, bool>,
+    pub watch_changed_at: __sdk::__query_builder::Col<AvatarMotionRow, i64>,
+    pub watch_from: __sdk::__query_builder::Col<AvatarMotionRow, f32>,
+    pub gaze_yaw: __sdk::__query_builder::Col<AvatarMotionRow, f32>,
+    pub gaze_pitch: __sdk::__query_builder::Col<AvatarMotionRow, f32>,
+    pub swing_started_at: __sdk::__query_builder::Col<AvatarMotionRow, i64>,
 }
 
 impl __sdk::__query_builder::HasCols for AvatarMotionRow {
@@ -83,6 +95,12 @@ impl __sdk::__query_builder::HasCols for AvatarMotionRow {
             area_x: __sdk::__query_builder::Col::new(table_name, "area_x"),
             area_z: __sdk::__query_builder::Col::new(table_name, "area_z"),
             area_key: __sdk::__query_builder::Col::new(table_name, "area_key"),
+            watch_held: __sdk::__query_builder::Col::new(table_name, "watch_held"),
+            watch_changed_at: __sdk::__query_builder::Col::new(table_name, "watch_changed_at"),
+            watch_from: __sdk::__query_builder::Col::new(table_name, "watch_from"),
+            gaze_yaw: __sdk::__query_builder::Col::new(table_name, "gaze_yaw"),
+            gaze_pitch: __sdk::__query_builder::Col::new(table_name, "gaze_pitch"),
+            swing_started_at: __sdk::__query_builder::Col::new(table_name, "swing_started_at"),
         }
     }
 }

@@ -33,6 +33,9 @@ std::map<std::string, std::string> with_required(std::map<std::string, std::stri
     files["fence"] = R"({"kind": "fence", "colors": {"post": [0, 0, 0]}})";
     files["floodlight"] = R"({"kind": "floodlight", "colors": {"pole": [0, 0, 0], "head": [0, 0, 0]}})";
     files["hole_sign"] = R"({"kind": "hole_sign", "colors": {"board": [0, 0, 0], "post": [0, 0, 0]}})";
+    files["wristwatch"] = R"({"kind": "wristwatch", "colors": {"glass": [0,0,0], "digits": [0,1,0]},
+        "points": {"board_center": [0,0,0], "board_size": [0.03,0.012,0], "board_normal": [0,0,1]},
+        "numbers": {"first_person_magnification": 1}})";
     return files;
 }
 

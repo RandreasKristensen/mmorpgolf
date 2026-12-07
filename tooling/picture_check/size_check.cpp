@@ -1,4 +1,4 @@
-#include "preset_check.h"
+#include "size_check.h"
 
 #include "game/picture_loader.h"
 #include "picture_rig.h"
@@ -21,9 +21,9 @@ bool varies(const std::vector<glm::vec4>& pixels) {
 }
 }
 
-preset_check_result check_presets(const check_course& course, const game_content& content, const lighting_palette& palette,
+size_check_result check_sizes(const check_course& course, const game_content& content, const lighting_palette& palette,
                                   const std::string& asset_root, SDL_Window* window) {
-    preset_check_result result;
+    size_check_result result;
     const std::optional<picture_style> picture = load_picture_style(asset_root);
     if (!picture) { return result; }
     result.ran = true;
@@ -31,10 +31,10 @@ preset_check_result check_presets(const check_course& course, const game_content
     camera.eye = course.game.player.position + glm::vec3(0.0f, 1.7f, 0.0f);
     camera.target = camera.eye + glm::vec3(0.0f, -0.1f, 1.0f);
     for (const int height : window_heights) {
-        for (const int lines : picture->scene_lines) {
+        for (const int lines : {picture->scene_lines}) {
             picture_rig rig;
             if (!rig.init(window, course, content, palette, asset_root, height, lines)) {
-                std::printf("  presets: cannot draw %d lines at %d rows\n", lines, height);
+                std::printf("  sizes: cannot draw %d lines at %d rows\n", lines, height);
                 ++result.failures;
                 continue;
             }
@@ -51,7 +51,7 @@ preset_check_result check_presets(const check_course& course, const game_content
             ++result.pictures;
             if (!ok) {
                 ++result.failures;
-                std::printf("  presets: %d lines at %dx%d: scene %dx%d, factor %d, unit %d, expected %dx%d, %d, %d\n", lines,
+                std::printf("  sizes: %d lines at %dx%d: scene %dx%d, factor %d, unit %d, expected %dx%d, %d, %d\n", lines,
                             width, height, capture.scene_width, capture.scene_height, drawn.factor, drawn.unit, expected.width,
                             expected.height, expected.factor, expected.unit);
             }

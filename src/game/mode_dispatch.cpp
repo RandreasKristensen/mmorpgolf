@@ -1,4 +1,6 @@
+#include "game/body_shape.h"
 #include "game/mode_dispatch.h"
+#include "game/carried_clubs.h"
 #include "game/bag_sync.h"
 
 #include "game/motion_sync.h"
@@ -106,7 +108,7 @@ void record_natural_shape(game_state& state, const natural_shape shape) {
     net_command command;
     command.type = net_command_type::set_golfer;
     command.golfer = golfer_row{state.hand, static_cast<std::uint8_t>(natural_shape_index(shape)), state.favourite_colour,
-                                my_title(state)};
+                                my_title(state), my_height_cm(state)};
     state.golfer_sent = command.golfer;
     push_command(state, std::move(command));
 }
@@ -150,6 +152,10 @@ void request_round_history(game_state& state, const bool newest) {
     push_command(state, std::move(command));
 }
 
+std::uint16_t my_height_cm(const game_state& state) {
+    return state.height_cm ? static_cast<std::uint16_t>(clamped_height_cm(*state.height_cm)) : std::uint16_t{0};
+}
+
 std::string my_title(const game_state& state) {
     if (!is_online(state)) {
         return state.save.title;
@@ -169,7 +175,7 @@ void record_title(game_state& state, const std::string& title) {
     }
     net_command command;
     command.type = net_command_type::set_golfer;
-    command.golfer = golfer_row{state.hand, me->natural, state.favourite_colour, title};
+    command.golfer = golfer_row{state.hand, me->natural, state.favourite_colour, title, my_height_cm(state)};
     state.golfer_sent = command.golfer;
     push_command(state, std::move(command));
 }
@@ -181,7 +187,7 @@ void sync_golfer(game_state& state) {
     if (!is_online(state) || !me || !natural_shape_from_index(me->natural)) {
         return;
     }
-    const golfer_row wanted{state.hand, me->natural, state.favourite_colour, me->title};
+    const golfer_row wanted{state.hand, me->natural, state.favourite_colour, me->title, my_height_cm(state)};
     if (wanted == *me || state.golfer_sent == wanted) {
         return;
     }
@@ -247,15 +253,59 @@ void record_bag_moved(game_state& state) {
     expect_bag_move(state);
 }
 
-void record_club_taken(game_state& state, const std::string& club_id) {
+void record_club_taken(game_state& state, const std::string& club_id, const std::size_t replacement) {
     if (!is_online(state)) {
+        state.save.clubs.carried = my_carried_clubs(state);
+        state.save_requested = true;
         return;
     }
     net_command command;
     command.type = net_command_type::take_club;
     command.club_id = club_id;
+    command.club_slot = replacement;
     push_command(state, std::move(command));
-    expect_club_taken(state, club_id);
+    expect_club_taken(state);
+}
+
+void record_clubs_laid(game_state& state, const std::vector<left_club>& laid) {
+    if (!is_online(state)) {
+        state.save.clubs.carried = my_carried_clubs(state);
+        state.save.clubs.left.insert(state.save.clubs.left.end(), laid.begin(), laid.end());
+        state.save_requested = true;
+        return;
+    }
+    send_motion_now(state);
+    expect_club_taken(state);
+}
+
+void record_clubs_picked(game_state& state, const std::vector<std::size_t>& picked) {
+    if (!is_online(state)) {
+        std::vector<left_club> kept;
+        for (std::size_t i = 0; i < state.save.clubs.left.size(); ++i) {
+            if (std::find(picked.begin(), picked.end(), i) == picked.end()) { kept.push_back(state.save.clubs.left[i]); }
+        }
+        state.save.clubs.left = std::move(kept);
+        state.save.clubs.carried = my_carried_clubs(state);
+        state.save_requested = true;
+        return;
+    }
+    net_command command;
+    command.type = net_command_type::pick_up_clubs;
+    push_command(state, std::move(command));
+    expect_club_taken(state);
+}
+
+void record_carried_club_selected(game_state& state, const std::string& club_id) {
+    if (!is_online(state)) {
+        state.save.clubs.carried = my_carried_clubs(state);
+        state.save_requested = true;
+        return;
+    }
+    net_command command;
+    command.type = net_command_type::select_carried_club;
+    command.club_id = club_id;
+    push_command(state, std::move(command));
+    expect_club_taken(state);
 }
 
 void record_item_use(game_state& state, const item_definition& item) {

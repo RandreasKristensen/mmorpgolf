@@ -47,7 +47,8 @@ void append_smokable(prop_batch& batch, const prop_holder& holder, const held_us
     const float s = holder.scale;
     const float t = std::max(0.0f, use.elapsed);
     const float ember = 0.55f + 0.45f * std::sin(t * 24.0f);
-    const glm::mat4 own = frame * smokable_frame(holder.grip.smokable_filter, holder.grip.smokable_tip);
+    const glm::mat4 own = frame * glm::scale(glm::mat4(1.0f), glm::vec3(s)) *
+        smokable_frame(holder.grip.smokable_filter, holder.grip.smokable_tip);
     append_prop_model(batch, model, own, glow, glm::mix(model.color("ember_dim"), model.color("ember_bright"), ember));
 
     const glm::vec3 tip_world(own * glm::vec4(model.point("smoke"), 1.0f));
@@ -98,12 +99,12 @@ glm::mat4 held_can_frame(const prop_holder& holder, const float drink_elapsed) {
     const can_pose& held = holder.grip.can_held;
     const can_pose& pouring = holder.grip.can_pouring;
     const float bob = std::sin(t * 9.0f) * 0.035f;
-    const glm::vec3 centre = glm::mix(held.centre, pouring.centre, tipped) + glm::vec3(0.0f, bob * s, 0.0f);
-    return holder.frame * posed_model(centre, glm::mix(held.top, pouring.top, tipped),
+    const glm::vec3 centre = glm::mix(held.centre, pouring.centre, tipped) + glm::vec3(0.0f, bob, 0.0f);
+    return holder.frame * posed_model(centre * s, glm::mix(held.top, pouring.top, tipped),
                                       glm::mix(held.front, pouring.front, tipped), glm::vec3(s));
 }
 
-held_grip camera_held_grip() {
+held_grip item_use_grip() {
     held_grip grip;
     grip.smokable_filter = glm::vec3(0.08f, -0.42f, 0.78f);
     grip.smokable_tip = glm::vec3(0.30f, -0.47f, 1.12f);

@@ -75,11 +75,17 @@ float foot_height(const play_area& area, const glm::vec3& centre, const glm::vec
 }
 }
 
+float stance_ball_distance_meters(const club_spec& club, const lie_tuning& lies) {
+    const float soled = (club.length_meters - lies.hands_below_butt_meters) *
+        det_cos(club.lie_degrees * glm::pi<float>() / 180.0f);
+    return 0.5f * lies.foot_length_meters + soled;
+}
+
 stance_slope stance_at(const play_area& area, const glm::vec3& ball, const float aim, const handedness hand,
-                       const game_tuning& tuning) {
+                       const club_spec& club, const game_tuning& tuning) {
     const lie_tuning& lies = tuning.lies;
     const float unit = tuning.scale.meters_per_world_unit;
-    const float out = lies.stance_ball_distance_meters / unit;
+    const float out = stance_ball_distance_meters(club, lies) / unit;
     const float width = lies.stance_width_meters / unit;
     const glm::vec3 forward = yaw_direction(aim);
     const glm::vec3 towards_ball = yaw_left(forward) * -hand_sign(hand);
@@ -94,8 +100,8 @@ stance_slope stance_at(const play_area& area, const glm::vec3& ball, const float
 }
 
 ball_on_lie ball_on_lie_at(const play_area& area, const glm::vec3& ball, const float aim, const handedness hand,
-                           const float wetness, const game_tuning& tuning) {
-    return ball_on_lie{lie_at(area, ball), stance_at(area, ball, aim, hand, tuning), wetness, hand};
+                           const club_spec& club, const float wetness, const game_tuning& tuning) {
+    return ball_on_lie{lie_at(area, ball), stance_at(area, ball, aim, hand, club, tuning), wetness, hand};
 }
 
 strike_outcome club_strike(const club_definition& club, const shot_setup& setup, const ball_on_lie& on,
@@ -327,7 +333,7 @@ std::optional<shot_launch> launch_shot(const shot_setup& setup, const shot_cours
     }
     const shot_setup held = clamped_setup(setup, setup_limits_for(*club, tuning.setup));
     const ball_on_lie on =
-        ball_on_lie_at(course.area, held.ball_start, held.aim_angle, held.hand, course.weather.wetness, tuning);
+        ball_on_lie_at(course.area, held.ball_start, held.aim_angle, held.hand, club->spec, course.weather.wetness, tuning);
     const strike_outcome strike = club_strike(*club, held, on, tuning, errors);
     return shot_launch{launched_ball(held.ball_start, tuning.scale.ball_physics_radius_meters, strike.launch),
                        strike.centredness};

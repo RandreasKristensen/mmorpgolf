@@ -28,7 +28,6 @@ void end_ball_play(game_state& state) {
     state.my_flight_line = flight_line{};
     state.online_hole = online_hole_state{};
     state.ball_correction.reset();
-    state.give_up_prompt.reset();
 }
 
 std::optional<std::vector<hole_data>> load_course_holes(const std::string& asset_root, const course_definition& course) {
@@ -80,11 +79,12 @@ bool start_course(game_state& state, const course_definition& course) {
     state.history_round.reset();
     state.round_seed = round_shot_seed(static_cast<std::uint64_t>(state.local_unix_ms), 0);
     state.shots_hit = 0;
-    state.picker.reset();
+    state.bag_view.reset();
     state.bag_row_seen.reset();
     state.bag_expected.reset();
     state.xp_drops.clear();
     state.shot_number.reset();
+    state.world_words.clear();
     state.pending_xp_drop_amounts.clear();
     state.ball.reset(); state.spare_balls.clear();
     end_ball_play(state);

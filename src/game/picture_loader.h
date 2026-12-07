@@ -106,10 +106,9 @@ struct picture_style {
     // The HUD, text, grain and the TV's beam are sized for a picture this many
     // lines high (renderer/picture_size.h's UI pixel).
     int ui_lines = 0;
-    // The scene resolution presets, fewest lines first, the first the default:
-    // about how many lines each has, each a whole number of window rows, the
-    // width following the window.
-    std::vector<int> scene_lines;
+    // About how many lines the scene has, a whole number of window rows; the
+    // width follows the window. One picture for everyone (owner, 2026-12-06).
+    int scene_lines = 0;
     camcorder_style camcorder;
     tape_style tape;
     tv_style tv;

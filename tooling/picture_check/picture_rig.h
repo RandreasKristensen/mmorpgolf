@@ -58,6 +58,10 @@ struct rig_camera {
     std::vector<cart_in_world> carts;
     std::vector<render_name_tag> name_tags;  // drawn over the picture as the HUD draws them
     std::optional<dap_hand_pose> dap_hand;   // my hand in a dap, in view
+    // A game drawn as its own frame, its camera included (eye, target and the
+    // field of view above are then unused), in place of the course's.
+    const game_state* game = nullptr;
+    std::string watch_clock;  // the time on the watches shown, as app sets it
 };
 
 class picture_rig {

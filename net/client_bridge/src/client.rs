@@ -254,10 +254,11 @@ impl StdbClient {
         watch_keyed!(player_loadout, PlayerLoadout);
         watch_keyed!(running_effect, RunningEffect);
         watch_keyed!(player_bag, PlayerBag);
+        watch_keyed!(item_in_use, ItemInUse);
+        watch_keyed!(left_club, LeftClub);
         watch_keyed!(green_flag, GreenFlag);
         watch_keyed!(ride_motion, RideMotion);
         watch_events!(shot_event, ShotEvent);
-        watch_events!(item_use_event, ItemUseEvent);
         watch_events!(ball_contact_event, BallContactEvent);
         watch_events!(lightning_strike_event, LightningStrikeEvent);
         watch!(my_account, MyAccount);

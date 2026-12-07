@@ -21,6 +21,8 @@ struct dap_hand_size {
     glm::vec3 thumb_segments{0.0f};    // base, middle and tip lengths
     float curl_radians = 0.0f;         // each finger joint's bend at a full grip
 };
+// The same anatomical hand for every procedural action, in world units.
+dap_hand_size golfer_hand_size(const game_tuning& tuning);
 struct dap_hand_pose {
     glm::vec3 shoulder{0.0f};
     glm::vec3 elbow{0.0f};
@@ -34,7 +36,9 @@ struct dap_hand_pose {
     float arm_radius = 0.0f;
     dap_hand_size size;
 };
-dap_hand_pose paired_dap_pose(const room_dap& pair, std::uint64_t account, std::int64_t now, const game_tuning& tuning);
+// `scale`: the account's height over the standard golfer's, its shoulder's height.
+dap_hand_pose paired_dap_pose(const room_dap& pair, std::uint64_t account, std::int64_t now, const game_tuning& tuning,
+                              float scale = 1.0f);
 // One block of the hand: its centre, its axes (across, along, through) and
 // half its size along each.
 struct dap_hand_block {

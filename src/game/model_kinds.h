@@ -25,6 +25,7 @@ const model_kind* find_model_kind(const std::string& name);
 inline constexpr const char* fence_model = "fence";
 inline constexpr const char* floodlight_model = "floodlight";
 inline constexpr const char* hole_sign_model = "hole_sign";
+inline constexpr const char* wristwatch_model = "wristwatch";
 // The hub models whose board the code writes by name (core/tee_book.h
 // prop_board_labels): the clocks, a target's distance board, the departure
 // board's rows.

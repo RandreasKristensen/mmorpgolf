@@ -9,15 +9,17 @@
 
 #include "game/bag_place.h"
 
+#include <cstdint>
 #include <optional>
 #include <string>
 
 struct game_state;
 struct player_tuning;
 
-enum class handling_kind {
-    bag,  // the bag from one place to another
-    club  // the club in hand back in the bag, another out of it
+// The values are the player_bag row's handled_kind (0: none).
+enum class handling_kind : std::uint8_t {
+    bag = 1,  // the bag from one place to another
+    club = 2  // a club back in the bag, another out of it, or only one of those
 };
 
 // A bag on its way is lifted this high (world units) over the straight way
@@ -29,7 +31,8 @@ struct bag_handling {
     // bag: where it was and where it goes; club: where it stands.
     bag_place from;
     bag_place to;
-    // club: the club put back, and the one drawn (club ids).
+    // club: the club put back, and the one drawn (club ids); either may be
+    // empty, and the other then takes the whole handling.
     std::string club_out;
     std::string club_in;
     float elapsed = 0.0f;
@@ -43,9 +46,13 @@ float handling_progress(const bag_handling& handling, const player_tuning& tunin
 // Starts handling my bag from `from` to where it now is; and the club
 // `club_out` swapped for the one in hand.
 void start_bag_handling(game_state& state, const bag_place& from);
-void start_club_swap(game_state& state, const std::string& club_out);
+void start_club_swap(game_state& state, const std::string& club_out, const std::string& club_in);
 
 void update_bag_handling(game_state& state, float dt);
 
 // Steps `handling` on by `dt`; nullopt once it has played.
 std::optional<bag_handling> handling_after(const bag_handling& handling, const player_tuning& tuning, float dt);
+// A handling a row says started at `started_at`, as far on as `now` (UTC
+// microseconds, the server's clock): a late snapshot resumes it part way.
+std::optional<bag_handling> handling_since(const bag_handling& handling, std::int64_t started_at, std::int64_t now,
+                                           const player_tuning& tuning);

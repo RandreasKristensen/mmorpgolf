@@ -303,6 +303,17 @@ void draw_text_layout(overlay_batch& batch, const pixel_font_data& font, const t
     }
 }
 
+void draw_burned_in_layout(overlay_batch& batch, const pixel_font_data& font, const text_layout& layout, const glm::vec3 color,
+                           const glm::vec3 edge) {
+    text_layout shadow = layout;
+    for (text_line& line : shadow.lines) {
+        line.top_left += glm::vec2(layout.cell.x, -layout.cell.y);
+    }
+    shadow.truncated = false;
+    draw_text_layout(batch, font, shadow, edge);
+    draw_text_layout(batch, font, layout, color);
+}
+
 void draw_label(overlay_batch& batch,
                 const pixel_font_data& font,
                 const text_style& style,

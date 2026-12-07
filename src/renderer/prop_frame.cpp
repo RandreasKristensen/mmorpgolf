@@ -5,7 +5,14 @@
 #include "renderer/held_props.h"
 #include "renderer/remote_avatar_batch.h"
 #include "renderer/swing_club.h"
+#include "renderer/swing_pose.h"
 #include "renderer/water_reflection.h"
+#include "game/model_kinds.h"
+
+#include <optional>
+
+#include <glm/common.hpp>
+#include <glm/gtc/matrix_transform.hpp>
 
 namespace {
 const prop_model* find_prop(const prop_catalog& props, const std::string& id) {
@@ -13,17 +20,45 @@ const prop_model* find_prop(const prop_catalog& props, const std::string& id) {
     return found != props.end() ? &found->second : nullptr;
 }
 
-// What an avatar swings and holds, drawn in front of or beside it.
-void append_in_hand(prop_batch& batch, const render_remote_avatar& avatar, const render_data& data, const prop_catalog& props,
-                    const scene_colors& colors) {
+int watch_arm(const render_remote_avatar& avatar) {
+    return avatar.watch && avatar.watch->raised > 0.0f ? (avatar.watch->right ? 1 : 0) : -1;
+}
+
+// `eye`: read in first person from there (read_watch_frame); seen by others
+// it is its own size on the wrist.
+void append_watch(prop_batch& batch, const render_remote_avatar& avatar, const prop_catalog& props,
+    const scene_colors& colors, const std::optional<glm::vec3>& eye) {
+    const auto model = props.find(wristwatch_model);
+    if (!avatar.watch || model == props.end()) { return; }
+    const glm::mat4 frame = eye ? read_watch_frame(*avatar.watch, *eye, model->second.number("first_person_magnification"))
+                                : avatar.watch->frame;
+    append_prop_model(batch, model->second, frame, colors.glow);
+    if (avatar.watch->raised > 0.0f) {
+        append_watch_hand(batch, *avatar.watch, colors.figures.skin, remote_tint(colors.figures, avatar.player_id), false);
+    }
+}
+
+// The club an avatar addresses or swings, and its hands on the grip.
+void append_swing(prop_batch& batch, const render_remote_avatar& avatar, const render_data& data, const prop_catalog& props,
+                  const scene_colors& colors) {
     if (avatar.swing) {
         if (const prop_model* club = find_prop(props, avatar.swing->club_model)) {
             append_swing_club(batch, *avatar.swing, data.ball_visual_radius_meters, *club, colors.glow);
+            append_swing_hands(batch, swing_arms_at(avatar.position, avatar.yaw, *avatar.swing,
+                data.avatar_eye_height * avatar.scale, data.ball_visual_radius_meters), colors.figures.skin,
+                remote_tint(colors.figures, avatar.player_id), false, watch_arm(avatar));
         }
     }
-    if (const std::optional<prop_holder> holder = remote_prop_holder(avatar, data.avatar_eye_height, props)) {
+}
+
+// What an avatar swings and holds, drawn in front of or beside it.
+void append_in_hand(prop_batch& batch, const render_remote_avatar& avatar, const render_data& data, const prop_catalog& props,
+                    const scene_colors& colors) {
+    append_swing(batch, avatar, data, props, colors);
+    if (const std::optional<prop_holder> holder = remote_prop_holder(avatar, data.avatar_eye_height * avatar.scale, props)) {
         append_held_props(batch, *holder, colors.glow);
     }
+    append_watch(batch, avatar, props, colors, std::nullopt);
 }
 }
 
@@ -38,9 +73,14 @@ void prop_frame::close(const group finished) {
 void prop_frame::build(const render_data& data, const prop_catalog& props, const scene_colors& colors, const float door_progress) {
     batch_.clear();
     append_carts_and_bags(batch_, data, props, colors);
+    if (const auto model = props.find(wristwatch_model); model != props.end()) {
+        for (const auto& body : data.lying_bodies) {
+            if (body.watch) { append_prop_model(batch_, model->second, *body.watch, colors.glow); }
+        }
+    }
     close(carts);
     for (const render_remote_avatar& avatar : data.remote_avatars) {
-        append_figure_gear(batch_, avatar, data.avatar_eye_height, props, colors);
+        append_figure_gear(batch_, avatar, data.avatar_eye_height * avatar.scale, props, colors);
     }
     close(others_gear);
     if (data.world_props) { append_bus_doors(batch_, *data.world_props, props, colors.glow, door_progress); }
@@ -49,22 +89,23 @@ void prop_frame::build(const render_data& data, const prop_catalog& props, const
         append_in_hand(batch_, avatar, data, props, colors);
     }
     close(others_held);
-    if (data.dap_hand) {
-        append_dap_hand(batch_, *data.dap_hand, colors.figures.skin,
-                        remote_tint(colors.figures, data.my_figure ? data.my_figure->player_id : 0), true);
-    }
-    if (data.my_club) {
-        if (const prop_model* club = find_prop(props, data.my_club->club_model)) {
-            append_swing_club(batch_, *data.my_club, data.ball_visual_radius_meters, *club, colors.glow);
-        }
-    }
+    // My view alone: my watch as I read it. My body is the figure everyone sees
+    // (world_marker_batch's my_body), so its arms are not drawn here.
+    if (data.my_figure) { append_watch(batch_, *data.my_figure, props, colors, data.camera_position); }
     close(mine_in_view);
+    // Every view: my figure's gear and the club over my ball, as anyone's.
     if (data.my_figure) {
-        append_figure_gear(batch_, *data.my_figure, data.avatar_eye_height, props, colors);
+        append_figure_gear(batch_, *data.my_figure, data.avatar_eye_height * data.my_figure->scale, props, colors);
+        append_swing(batch_, *data.my_figure, data, props, colors);
     }
     close(mine_gear);
+    // Mirrors and shadows: what I smoke and drink as others see it, and my watch at its size.
     if (data.my_figure) {
-        append_in_hand(batch_, mirrored_figure(data), data, props, colors);
+        const render_remote_avatar mirrored = mirrored_figure(data);
+        if (const std::optional<prop_holder> holder = remote_prop_holder(mirrored, data.avatar_eye_height * mirrored.scale, props)) {
+            append_held_props(batch_, *holder, colors.glow);
+        }
+        append_watch(batch_, mirrored, props, colors, std::nullopt);
     }
     close(mine_in_mirror);
 }
@@ -83,15 +124,15 @@ prop_ranges prop_frame::ranges(const prop_view view, const bool blended) const {
         };
         switch (view) {
         case prop_view::scene:
-            add(span(carts, mine_in_view, blended, mesh));
+            add(span(carts, mine_gear, blended, mesh));
             break;
         case prop_view::mirror:
             add(span(carts, others_held, blended, mesh));
             add(span(mine_gear, mine_in_mirror, blended, mesh));
             break;
         case prop_view::sun_shadow:
-            add(span(carts, others_gear, blended, mesh));
-            add(span(mine_gear, mine_gear, blended, mesh));
+            add(span(carts, others_held, blended, mesh));
+            add(span(mine_gear, mine_in_mirror, blended, mesh));
             break;
         }
     }

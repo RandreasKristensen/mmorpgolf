@@ -16,6 +16,10 @@ net_motion motion_of(const stdb_motion& m) {
     motion.turn_rate = m.turn_rate;
     motion.setup = sent_setup{m.setup.aim, m.setup.face_open, m.setup.ball_position, m.setup.backswing};
     motion.crouched = m.crouched;
+    motion.watch = watch_state{m.watch_held, m.watch_changed_at, m.watch_from};
+    motion.gaze_yaw = m.gaze_yaw;
+    motion.gaze_pitch = m.gaze_pitch;
+    motion.swing_started_at = m.swing_started_at;
     return motion;
 }
 
@@ -85,6 +89,24 @@ room_bag bag_of(const stdb_player_bag& row) {
     bag.place.position = glm::vec3(row.x, row.y, row.z);
     bag.place.yaw = row.yaw;
     bag.club_in_hand = text_of(row.club_in_hand);
+    for (std::size_t i = 0; i < std::min<std::size_t>(row.carried_club_count, 3); ++i) {
+        bag.carried_clubs.push_back(text_of(row.carried_clubs[i]));
+    }
+    if (row.handled_kind == static_cast<std::uint8_t>(handling_kind::bag) ||
+        row.handled_kind == static_cast<std::uint8_t>(handling_kind::club)) {
+        bag_handling handling;
+        handling.kind = static_cast<handling_kind>(row.handled_kind);
+        handling.from.where = bag_where_from_index(row.from_place).value_or(bag_where::on_back);
+        handling.from.seat = cart_seat_from_index(row.from_seat).value_or(cart_seat::driver);
+        handling.from.cart_owner = row.from_cart_owner;
+        handling.from.position = glm::vec3(row.from_x, row.from_y, row.from_z);
+        handling.from.yaw = row.from_yaw;
+        handling.to = bag.place;
+        handling.club_out = text_of(row.club_out);
+        handling.club_in = text_of(row.club_in);
+        bag.handling = handling;
+        bag.handled_at = row.handled_at;
+    }
     return bag;
 }
 }
@@ -121,7 +143,7 @@ bool room_rows::apply(const stdb_event& event,
     case STDB_TABLE_SHOT_EVENT: room = row.shot_event.room_id; break;
     case STDB_TABLE_BALL_CONTACT_EVENT: room = row.ball_contact.room_id; break;
     case STDB_TABLE_LIGHTNING_STRIKE_EVENT: room = row.lightning_strike.room_id; break;
-    case STDB_TABLE_ITEM_USE_EVENT: room = row.item_use_event.room_id; break;
+    case STDB_TABLE_ITEM_IN_USE: room = row.item_in_use.room_id; break;
     default: break;
     }
     if (room_id_ == 0 || room != room_id_) {
@@ -132,7 +154,7 @@ bool room_rows::apply(const stdb_event& event,
     case STDB_TABLE_PLAYER:
         apply_change(names_, row.player.account_id, change,
                      named{text_of(row.player.display_name), hand_of(row.player.hand), row.player.natural_shape,
-                           row.player.favourite_colour, text_of(row.player.title)});
+                           row.player.favourite_colour, text_of(row.player.title), row.player.height_cm});
         break;
     case STDB_TABLE_ROOM_MEMBER: {
         const stdb_room_member& m = row.room_member;
@@ -248,14 +270,13 @@ bool room_rows::apply(const stdb_event& event,
         apply_change(dap_offers_, o.asker, change, room_dap_offer{o.asker, o.target, o.room_id, o.expires_at});
         break;
     }
-    case STDB_TABLE_ITEM_USE_EVENT: {
+    case STDB_TABLE_ITEM_IN_USE: {
         // Mine played as I used it.
-        const std::uint64_t account = row.item_use_event.account_id;
-        if (change != STDB_ROW_DELETE && account != my_account) {
-            item_uses_.push_back(room_item_use{account, text_of(row.item_use_event.item_id)});
+        const stdb_item_in_use& use = row.item_in_use;
+        if (use.account_id != my_account) {
+            apply_change(item_uses_, use.id, change, room_item_use{use.account_id, text_of(use.item_id), use.used_at});
         }
-        changed_ = true;
-        return true;
+        break;
     }
     default:
         return false;
@@ -280,6 +301,7 @@ void room_rows::publish(game_state& state) {
             player.natural_shape = name->second.natural_shape;
             player.favourite_colour = name->second.favourite_colour;
             player.title = name->second.title;
+            player.height_cm = name->second.height_cm;
         }
         player.group_id = m.group_id;
         player.round_started = m.round_started;
@@ -296,12 +318,11 @@ void room_rows::publish(game_state& state) {
         ? ride_ : std::nullopt;
     state.online.shots.insert(state.online.shots.end(), shots_.begin(), shots_.end());
     state.online.contacts.insert(state.online.contacts.end(), contacts_.begin(), contacts_.end());
-    state.online.item_uses.insert(state.online.item_uses.end(), item_uses_.begin(), item_uses_.end());
     state.online.strikes.insert(state.online.strikes.end(), strikes_.begin(), strikes_.end());
     shots_.clear();
     contacts_.clear();
-    item_uses_.clear();
     strikes_.clear();
+    state.online.item_uses = item_uses_;
     state.online.daps = daps_;
     state.online.dap_offers = dap_offers_;
     state.online.balls = balls_;

@@ -1,6 +1,7 @@
 #include "game/save_data.h"
 
 #include "game/json_util.h"
+#include "game/club_save.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -159,21 +160,6 @@ std::vector<fallen_body> bodies_from_json(const json& root) {
 }
 }
 
-save_data migrate_save_data(save_data save) {
-    // v1-v4: fields since removed (money, unlocks, quests, current course and
-    // hole, hole scores). Parsing ignores them, so nothing to convert.
-    if (save.version < 6) {
-        // v6 counts completed holes for cooldowns; old claim positions were
-        // per-round hole indices and are dropped.
-        save.holes_completed = 0;
-        for (auto& [id, state] : save.repeatable_collectibles) {
-            state.claimed_at_holes_completed.reset();
-        }
-    }
-    save.version = current_save_version;
-    return save;
-}
-
 std::optional<save_data> parse_save_data(const std::string& text) {
     const std::optional<json> root = parse_json(text);
     if (!root || !root->is_object()) {
@@ -182,9 +168,13 @@ std::optional<save_data> parse_save_data(const std::string& text) {
 
     save_data save;
     save.version = json_int(*root, "version").value_or(0);
-    if (save.version > current_save_version) {
+    if (save.version != current_save_version) {
         return std::nullopt;
     }
+    const auto club_value = root->find("clubs");
+    const auto clubs = club_value != root->end() ? parse_club_holdings(*club_value) : std::nullopt;
+    if (!clubs) { return std::nullopt; }
+    save.clubs = *clubs;
     save.completed_course_ids = json_string_array(*root, "completed_course_ids");
     save.holes_completed = std::max(0, json_int(*root, "holes_completed").value_or(0));
     const std::optional<skill_progression> skills = skills_from_json(*root);
@@ -206,12 +196,13 @@ std::optional<save_data> parse_save_data(const std::string& text) {
     if (const json* equipped = json_object(*root, "loadout")) {
         save.equipped = parse_loadout_from_text(equipped->dump()).value_or(loadout{});
     }
-    return migrate_save_data(save);
+    return save;
 }
 
 std::string save_data_to_json(const save_data& save) {
     json root = json::object();
     root["version"] = current_save_version;
+    root["clubs"] = club_holdings_to_json(save.clubs);
     root["completed_course_ids"] = save.completed_course_ids;
     root["holes_completed"] = save.holes_completed;
     root["collected_ids"] = save.collected_ids;

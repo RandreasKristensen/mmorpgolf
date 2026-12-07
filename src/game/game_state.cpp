@@ -1,4 +1,5 @@
 #include "game/game_state.h"
+#include "game/shot_playback.h"
 #include "game/lightning_play.h"
 
 #include "game/address_play.h"
@@ -7,6 +8,7 @@
 #include "game/contact_play.h"
 #include "game/course_session.h"
 #include "game/golf_bag.h"
+#include "game/carried_clubs.h"
 #include "game/green_read.h"
 #include "game/group_round.h"
 #include "game/interactables.h"
@@ -25,6 +27,7 @@
 #include "game/text_ids.h"
 #include "game/walking.h"
 #include "game/world_sounds.h"
+#include "game/watch_action.h"
 #include "physics/vector_math.h"
 
 #include <algorithm>
@@ -45,7 +48,7 @@ void use_item(game_state& state, std::optional<item_use_shown>& shown, const std
     if (item == nullptr || !item->use || shown) {
         return;
     }
-    shown = item_use_shown{item->id, 0.0f};
+    shown = item_use_shown{item->id, 0.0f, 0};
     record_item_use(state, *item);
     push_item_use(state, *item, state.player.position);
 }
@@ -69,78 +72,13 @@ void update_overlays(game_state& state, const game_input& input, const float dt)
     state.scorecard_active = walking && input.scorecard_held && state.round.has_value();
 }
 
-// Every way out of following a shot: I face what the shot camera was
-// watching, so the walking view takes over looking at my ball (or where it
-// was lost), never wherever I last faced.
-void stop_following(game_state& state, const glm::vec3& watched) {
-    state.mode = game_mode::walking;
-    if (horizontal_distance(state.player.position, watched) > 0.0001f) {
-        state.player.yaw = yaw_towards(state.player.position, watched);
-    }
-}
-
 // Anything I do to move or act takes over from the shot camera, as it
 // breaks a pacing count (game/pacing.h); the ball plays on.
 bool takes_over_from_follow(const game_input& input) {
     return input.forward_held || input.back_held || input.run_held || input.strafe_left_held ||
         input.strafe_right_held || input.turn_left_held || input.turn_right_held || input.look_up_held ||
         input.look_down_held || input.jump || input.interact || input.move_bag || input.toggle_pacing ||
-        input.crouch_held || input.toggle_flag || input.course_map_held || input.scorecard_held;
-}
-
-// Moves the ball along the playing shot; a holed shot completes the hole
-// once it has finished playing.
-void update_shot_playback(game_state& state, const float dt) {
-    if (!state.shot) {
-        flight_line& line = state.my_flight_line;
-        if (!line.points.empty()) {
-            line.rested_seconds += dt;
-            if (flight_line_faded(line, state.tuning.flight_path)) {
-                line = flight_line{};
-            }
-        }
-        return;
-    }
-    shot_playback& shot = *state.shot;
-    shot.elapsed += dt;
-    shot.blend.elapsed += dt;
-    const float duration = shot.result.duration;
-    const float progress = duration > 0.0f ? std::min(1.0f, shot.elapsed / duration) : 1.0f;
-    my_ball& ball = *state.ball;
-    ball.position = shot_position_at(shot.result, shot.elapsed) + shot.correction * progress +
-        blend_offset(shot.blend);
-    shot.next_event = push_shot_events(state, shot.result, shot.correction, shot.next_event, shot.elapsed);
-    // The flight line is the shot's, drawn whichever way I look.
-    extend_flight_line(state.my_flight_line, ball.position, state.tuning.flight_path);
-    const bool following = state.mode == game_mode::following_shot;
-    if (following && shot.elapsed >= shot.follow_seconds && shot.elapsed < shot.result.duration) {
-        // Rolling out: I walk again, looking at my ball, which plays on.
-        stop_following(state, ball.position);
-    }
-    if (shot.elapsed < shot.result.duration) {
-        return;
-    }
-
-    const bool holed = shot.result.holed;
-    // A lost ball is back where it was hit from: the camera was watching
-    // where it went in.
-    const glm::vec3 watched =
-        shot.result.lost && !shot.result.trajectory.empty() ? shot.result.trajectory.back() + shot.correction : ball.position;
-    // Lost in water, the ball is back where it was hit from, a stroke later;
-    // a ball hit on the green costs two.
-    ball.strokes += shot.result.penalty_strokes;
-    if (shot.result.penalty_strokes > 0) {
-        state.notice = game_notice{shot.result.lost ? text_hud_water_penalty : text_hud_ball_hit_penalty, 0.0f, message_severity::status};
-    }
-    state.shot.reset();
-    if (following) {
-        stop_following(state, watched);
-    }
-    if (holed) {
-        push_audio_event(state, audio_event_type::ball_cup, ball.position);
-    }
-    // Online the hole is over when the server says so (game/online_play.h).
-    if (holed && !is_online(state)) { complete_current_hole(state); }
+        input.crouch_held || input.course_map_held || input.scorecard_held || input.watch_held;
 }
 
 // What this frame's input may begin; the world plays on whatever it is.
@@ -168,10 +106,6 @@ void begin_play(game_state& state, const game_input& input, const float dt, fram
     // Whatever I am doing: the hub's balls are for fooling about.
     if (input.drop_practice_ball) {
         request_practice_drop(state);
-    }
-    if (input.cancel && state.give_up_prompt) {
-        state.give_up_prompt.reset();
-        return;
     }
     if (input.cancel && state.mode == game_mode::addressing && !state.address.swing_elapsed && !state.address.meter_elapsed) {
         state.kept_setup = state.address.setup;
@@ -215,6 +149,7 @@ game_state make_game_state(const game_content& content, const save_data& save) {
     state.hub_sky = content.hub.sky;
     state.tuning = content.tuning;
     state.clubs = content.clubs;
+    if (!state.clubs.empty()) { state.carried_clubs = {state.clubs.front().id}; }
     state.rewards = content.rewards;
     state.skills = content.skills;
     state.icons = content.icons;
@@ -226,6 +161,8 @@ game_state make_game_state(const game_content& content, const save_data& save) {
     state.event_effects = content.effects;
     state.default_loadout = content.default_loadout;
     state.save = save;
+    if (save.clubs.carried) { apply_carried_clubs(state, *save.clubs.carried); }
+    state.save.clubs.carried = my_carried_clubs(state);
     state.save.equipped = fitted_loadout(save.equipped, content.default_loadout, content.items);
     return state;
 }
@@ -243,6 +180,7 @@ void update_game(game_state& state, const game_input& input, const float raw_dt,
     refresh_static_anchor_cache(state, profile);
     update_xp_drops(state, dt);
     update_shot_number(state, dt);
+    update_world_words(state, dt);
     update_pace_count(state, dt);
     state.weather = course_weather_at(state, shot_unix_ms(state));
     update_offline_lightning(state);
@@ -266,6 +204,7 @@ void update_game(game_state& state, const game_input& input, const float raw_dt,
     update_carts(state, dt);
     update_bag_handling(state, dt);
     update_overlays(state, scope == input_scope::none ? game_input{} : input, dt);
+    update_watch(state, scope == input_scope::none ? game_input{} : input);
     update_online_play(state, dt);
     update_boarding(state);
     update_remote_players(state, dt);
@@ -354,7 +293,7 @@ void play_shot(game_state& state, shot_result result) {
 }
 
 bool interact_available(const game_state& state) {
-    return state.mode == game_mode::walking && on_foot(state) && !state.give_up_prompt && nearest_interactable(state);
+    return state.mode == game_mode::walking && on_foot(state) && nearest_interactable(state);
 }
 
 bool cart_on_road(const game_state& state) {

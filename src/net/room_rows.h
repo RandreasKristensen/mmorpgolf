@@ -57,6 +57,7 @@ private:
         std::uint8_t natural_shape = natural_shape_unset;
         std::uint8_t favourite_colour = 0;
         std::string title;
+        std::uint16_t height_cm = 0;
     };
 
     std::map<std::uint64_t, member> members_;
@@ -70,6 +71,7 @@ private:
     std::map<std::uint64_t, room_cart> carts_;
     std::map<std::uint64_t, loadout> loadouts_;
     std::map<std::uint64_t, room_bag> bags_;
+    std::map<std::uint64_t, room_item_use> item_uses_;  // others' item_in_use rows by id
     std::map<std::uint64_t, int> flags_;  // green_flag rows by id: their hole
     std::map<std::uint64_t, int> group_sizes_;
     std::uint64_t room_id_ = 0;
@@ -77,7 +79,6 @@ private:
     std::optional<room_ride> ride_;
     std::vector<room_shot> shots_;
     std::vector<room_contact> contacts_;
-    std::vector<room_item_use> item_uses_;
     std::vector<room_strike> strikes_;
     bool changed_ = false;
 };

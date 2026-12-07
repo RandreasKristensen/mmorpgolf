@@ -17,9 +17,9 @@ game_input pressing_b() {
     return input;
 }
 
-game_input picker_steps(const int steps) {
+game_input bag_steps(const int steps) {
     game_input input;
-    input.picker_steps = steps;
+    input.bag_steps = steps;
     return input;
 }
 
@@ -77,14 +77,14 @@ TEST_CASE("B unstraps my bag onto my back, sets it down at my feet, shoulders it
     CHECK(state.bag.seat == cart_seat::passenger);
 }
 
-TEST_CASE("with my bag on my back F at my ball is refused with a hint; set down, it addresses") {
+TEST_CASE("with my bag on my back addressing shows a world word; set down, it addresses") {
     game_state state = started_hole();
     state.bag.where = bag_where::on_back;
     enter_addressing(state);
     CHECK(state.mode == game_mode::walking);
-    REQUIRE(state.notice.has_value());
-    CHECK(state.notice->text_key == text_hud_bag_on_back);
-    CHECK(lookup_text(shipped_text_assets(), text_hud_bag_on_back) == "SET YOUR BAG DOWN (B)");
+    CHECK(!state.notice);
+    REQUIRE(state.world_words.size() == 1U);
+    CHECK(state.world_words.front().text_key == text_hud_bag_on_back);
 
     update_game(state, pressing_b(), 0.016f);
 
@@ -92,9 +92,11 @@ TEST_CASE("with my bag on my back F at my ball is refused with a hint; set down,
     REQUIRE(state.bag.where == bag_where::on_ground);
     // F at my bag opens its picker; a step nearer my ball than my bag, F addresses it.
     update_game(state, interact_input(), 0.016f);
-    CHECK(state.picker.has_value());
-    update_game(state, interact_input(), 0.016f);
-    CHECK(!state.picker);
+    CHECK(state.bag_view.has_value());
+    game_input escape;
+    escape.cancel = true;
+    update_game(state, escape, 0.016f);
+    CHECK(!state.bag_view);
     state.player.position += safe_normalize(horizontal(state.ball->position - state.player.position), glm::vec3(1.0f, 0.0f, 0.0f)) * 1.2f;
     enter_addressing(state);
     CHECK(state.mode == game_mode::addressing);
@@ -109,8 +111,8 @@ TEST_CASE("clubs change only at my bag, within reach, in its picker: up the list
     stand_by_bag(state, state.tuning.player.bag_reach + 1.0f);
     CHECK(!bag_in_reach(state));
     update_game(state, interact_input(), 0.016f);
-    CHECK(!state.picker);
-    update_game(state, picker_steps(1), 0.016f);
+    CHECK(!state.bag_view);
+    update_game(state, bag_steps(1), 0.016f);
     CHECK(club_label(state) == "7I");
 
     stand_by_bag(state, 0.5f);
@@ -118,16 +120,16 @@ TEST_CASE("clubs change only at my bag, within reach, in its picker: up the list
     REQUIRE(near_bag.has_value());
     CHECK(near_bag->kind == interactable_kind::bag);
     update_game(state, interact_input(), 0.016f);
-    REQUIRE(state.picker.has_value());
-    CHECK(state.picker->highlighted == state.selected_club);
+    REQUIRE(state.bag_view.has_value());
+    CHECK(state.bag_view->highlighted == state.selected_club);
 
     // Up is longer, down shorter; the list stops at its ends.
-    update_game(state, picker_steps(1), 0.016f);
-    CHECK(state.clubs[state.picker->highlighted].label == "6I");
-    update_game(state, picker_steps(-2), 0.016f);
-    CHECK(state.clubs[state.picker->highlighted].label == "8I");
-    update_game(state, picker_steps(40), 0.016f);
-    CHECK(state.picker->highlighted == 0U);
+    update_game(state, bag_steps(1), 0.016f);
+    CHECK(state.clubs[state.bag_view->highlighted].label == "6I");
+    update_game(state, bag_steps(-2), 0.016f);
+    CHECK(state.clubs[state.bag_view->highlighted].label == "8I");
+    update_game(state, bag_steps(40), 0.016f);
+    CHECK(state.bag_view->highlighted == 0U);
     // The picker takes W and S: I do not walk while it is open.
     const glm::vec3 standing = state.player.position;
     game_input walk;
@@ -146,20 +148,20 @@ TEST_CASE("clubs change only at my bag, within reach, in its picker: up the list
     CHECK(state.player.yaw == yaw);
     CHECK(state.look.pitch == pitch);
 
-    update_game(state, picker_steps(-3), 0.016f);
+    update_game(state, bag_steps(-3), 0.016f);
     update_game(state, interact_input(), 0.016f);
-    CHECK(!state.picker);
+    CHECK(!state.bag_view);
     CHECK(club_label(state) == "4H");
     finish_handling(state);
 
     // Escape closes it with the club in hand kept.
     update_game(state, interact_input(), 0.016f);
-    REQUIRE(state.picker.has_value());
-    update_game(state, picker_steps(2), 0.016f);
+    REQUIRE(state.bag_view.has_value());
+    update_game(state, bag_steps(2), 0.016f);
     game_input escape;
     escape.cancel = true;
     update_game(state, escape, 0.016f);
-    CHECK(!state.picker);
+    CHECK(!state.bag_view);
     CHECK(club_label(state) == "4H");
 }
 

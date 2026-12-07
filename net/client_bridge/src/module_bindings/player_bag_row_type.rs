@@ -17,6 +17,18 @@ pub struct PlayerBagRow {
     pub z: f32,
     pub yaw: f32,
     pub club_in_hand: String,
+    pub carried_clubs: Vec<String>,
+    pub handled_kind: u8,
+    pub handled_at: i64,
+    pub from_place: u8,
+    pub from_seat: u8,
+    pub from_cart_owner: u64,
+    pub from_x: f32,
+    pub from_y: f32,
+    pub from_z: f32,
+    pub from_yaw: f32,
+    pub club_out: String,
+    pub club_in: String,
 }
 
 impl __sdk::InModule for PlayerBagRow {
@@ -37,6 +49,18 @@ pub struct PlayerBagRowCols {
     pub z: __sdk::__query_builder::Col<PlayerBagRow, f32>,
     pub yaw: __sdk::__query_builder::Col<PlayerBagRow, f32>,
     pub club_in_hand: __sdk::__query_builder::Col<PlayerBagRow, String>,
+    pub carried_clubs: __sdk::__query_builder::Col<PlayerBagRow, Vec<String>>,
+    pub handled_kind: __sdk::__query_builder::Col<PlayerBagRow, u8>,
+    pub handled_at: __sdk::__query_builder::Col<PlayerBagRow, i64>,
+    pub from_place: __sdk::__query_builder::Col<PlayerBagRow, u8>,
+    pub from_seat: __sdk::__query_builder::Col<PlayerBagRow, u8>,
+    pub from_cart_owner: __sdk::__query_builder::Col<PlayerBagRow, u64>,
+    pub from_x: __sdk::__query_builder::Col<PlayerBagRow, f32>,
+    pub from_y: __sdk::__query_builder::Col<PlayerBagRow, f32>,
+    pub from_z: __sdk::__query_builder::Col<PlayerBagRow, f32>,
+    pub from_yaw: __sdk::__query_builder::Col<PlayerBagRow, f32>,
+    pub club_out: __sdk::__query_builder::Col<PlayerBagRow, String>,
+    pub club_in: __sdk::__query_builder::Col<PlayerBagRow, String>,
 }
 
 impl __sdk::__query_builder::HasCols for PlayerBagRow {
@@ -53,6 +77,18 @@ impl __sdk::__query_builder::HasCols for PlayerBagRow {
             z: __sdk::__query_builder::Col::new(table_name, "z"),
             yaw: __sdk::__query_builder::Col::new(table_name, "yaw"),
             club_in_hand: __sdk::__query_builder::Col::new(table_name, "club_in_hand"),
+            carried_clubs: __sdk::__query_builder::Col::new(table_name, "carried_clubs"),
+            handled_kind: __sdk::__query_builder::Col::new(table_name, "handled_kind"),
+            handled_at: __sdk::__query_builder::Col::new(table_name, "handled_at"),
+            from_place: __sdk::__query_builder::Col::new(table_name, "from_place"),
+            from_seat: __sdk::__query_builder::Col::new(table_name, "from_seat"),
+            from_cart_owner: __sdk::__query_builder::Col::new(table_name, "from_cart_owner"),
+            from_x: __sdk::__query_builder::Col::new(table_name, "from_x"),
+            from_y: __sdk::__query_builder::Col::new(table_name, "from_y"),
+            from_z: __sdk::__query_builder::Col::new(table_name, "from_z"),
+            from_yaw: __sdk::__query_builder::Col::new(table_name, "from_yaw"),
+            club_out: __sdk::__query_builder::Col::new(table_name, "club_out"),
+            club_in: __sdk::__query_builder::Col::new(table_name, "club_in"),
         }
     }
 }

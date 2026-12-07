@@ -26,6 +26,12 @@ shot_preview preview_shot(const game_state& state, const shot_setup& setup);
 // Previews my setup again when it is not what the preview shows.
 void refresh_shot_preview(game_state& state);
 
+// The club my setup addresses the ball with.
+const club_spec& my_address_club(const game_state& state);
+// My height over the standard golfer's (game/address_view.h golfer_scale),
+// and anyone's by account: online their player row's, mine my setting.
+float my_golfer_scale(const game_state& state);
+float golfer_scale_of(const game_state& state, std::uint64_t account);
 // Where my eyes are and look at address.
 eye_view my_address_eye(const game_state& state);
 // My shoes on the ground at address.

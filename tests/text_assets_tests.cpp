@@ -4,6 +4,8 @@
 #include "game/text_assets.h"
 #include "game/text_ids.h"
 #include "game/utf8.h"
+#include "game/content_files.h"
+#include "game/json_util.h"
 
 #include <fstream>
 #include <optional>
@@ -61,6 +63,25 @@ TEST_CASE("shipped text assets load") {
     CHECK(text->font.height == 7);
     CHECK(!text->strings.entries.empty());
     CHECK(!text->styles.styles.empty());
+}
+
+TEST_CASE("the swing dial style is required data and malformed fields refuse it") {
+    const std::string root = GOLFPP_ASSETS_DIR;
+    const auto font = read_text_file(root + "/" + text_font_path);
+    const auto strings = read_text_file(root + "/" + text_strings_path);
+    const auto styles = read_text_file(root + "/" + text_styles_path);
+    const auto source = read_text_file(root + "/" + swing_dial_style_path);
+    REQUIRE(font && strings && styles && source);
+    const auto dial = parse_json(*source);
+    REQUIRE(dial);
+    for (auto it = dial->begin(); it != dial->end(); ++it) {
+        json missing = *dial;
+        missing.erase(it.key());
+        CHECK(!parse_text_assets(*font, *strings, *styles, missing.dump()));
+        json malformed = *dial;
+        malformed[it.key()] = "invalid";
+        CHECK(!parse_text_assets(*font, *strings, *styles, malformed.dump()));
+    }
 }
 
 TEST_CASE("every text id in text_ids.h exists in en.json and every style id in text_styles.json") {

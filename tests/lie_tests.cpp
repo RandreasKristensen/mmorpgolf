@@ -143,6 +143,7 @@ TEST_CASE("a sand wedge from a bunker bank steeper than anyone stands on launche
 
 TEST_CASE("a stance's slope is the ground under the feet against the ground under the ball") {
     const game_tuning& tuning = shipped_content().tuning;
+    const club_spec& driver = find_club(shipped_content().clubs, "driver")->spec;
     // Rising one in ten towards the pin.
     const play_area area = hole_area(straight_hole(glm::vec3(0.0f), glm::vec3(0.0f, 12.0f, 120.0f), 30.0f), tuning);
     const glm::vec3 ball = resting_ball_position(area, glm::vec3(0.0f, 0.0f, 60.0f), tuning.scale.ball_physics_radius_meters);
@@ -150,21 +151,22 @@ TEST_CASE("a stance's slope is the ground under the feet against the ground unde
     const float grade = std::atan(0.1f);
     const float tolerance = glm::radians(1.0f);
 
-    const stance_slope towards = stance_at(area, ball, 0.0f, handedness::right, tuning);
+    const stance_slope towards = stance_at(area, ball, 0.0f, handedness::right, driver, tuning);
     CHECK(near(towards.uphill, grade, tolerance));
     CHECK(near(towards.ball_above_feet, 0.0f, tolerance));
-    const stance_slope away = stance_at(area, ball, glm::pi<float>(), handedness::right, tuning);
+    const stance_slope away = stance_at(area, ball, glm::pi<float>(), handedness::right, driver, tuning);
     CHECK(near(away.uphill, -grade, tolerance));
     // Aimed across the slope, a right-hander stands on the ball's left.
-    const stance_slope across_right = stance_at(area, ball, glm::radians(90.0f), handedness::right, tuning);  // feet down the slope
+    const stance_slope across_right = stance_at(area, ball, glm::radians(90.0f), handedness::right, driver, tuning);  // feet down the slope
     CHECK(near(across_right.ball_above_feet, grade, tolerance));
     CHECK(near(across_right.uphill, 0.0f, tolerance));
-    const stance_slope across_left = stance_at(area, ball, glm::radians(-90.0f), handedness::right, tuning);
+    const stance_slope across_left = stance_at(area, ball, glm::radians(-90.0f), handedness::right, driver, tuning);
     CHECK(near(across_left.ball_above_feet, -grade, tolerance));
 }
 
 TEST_CASE("a bunker's lip does not tilt a stance more than the lip itself, and its floor reads level") {
     const game_tuning& tuning = shipped_content().tuning;
+    const club_spec& driver = find_club(shipped_content().clubs, "driver")->spec;
     const terrain_zone_tuning& zones = tuning.terrain.zones;
     const float radius = 7.0f;
     const glm::vec3 centre(0.0f, 0.0f, 150.0f);
@@ -174,13 +176,13 @@ TEST_CASE("a bunker's lip does not tilt a stance more than the lip itself, and i
     // Steepest slope of a smoothstep lip: 1.5 * depth / lip width.
     const float lip_steepest = std::atan(1.5f * zones.bunker_depth / zones.bunker_lip_meters);
     // Digging in lowers the feet a little under the ball, which reads as a small ball above the feet.
-    const float dig_slope = std::atan(tuning.lies.bunker_feet_dig_meters / tuning.lies.stance_ball_distance_meters);
+    const float dig_slope = std::atan(tuning.lies.bunker_feet_dig_meters / stance_ball_distance_meters(driver, tuning.lies));
     const float tolerance = glm::radians(1.0f);
     // The ball `inside` metres from the bunker's edge at +x. Aimed along +z a right-hander's feet stand
     // 0.7 m to +x (the edge side); aimed along -z, to -x (the centre side); a left-hander's are opposite.
     const auto ball_at = [&](const float inside) { return centre + glm::vec3(radius - inside, 0.0f, 0.0f); };
     const auto stance = [&](const float inside, const float aim_degrees, const handedness hand) {
-        return stance_at(area, ball_at(inside), glm::radians(aim_degrees), hand, tuning);
+        return stance_at(area, ball_at(inside), glm::radians(aim_degrees), hand, driver, tuning);
     };
     // Far enough in that the feet, 0.7 m out and a foot's length wide, stand on the floor for any aim.
     for (const handedness hand : {handedness::right, handedness::left}) {

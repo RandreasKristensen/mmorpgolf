@@ -132,21 +132,21 @@ TEST_CASE("GOLFPP_GAME_TIME can pin the hour on a game date of its own") {
 }
 
 TEST_CASE("GOLFPP_WINDOW sets the window size and GOLFPP_SCREENSHOT the picture's path") {
-    const startup_options none = with_review_options(startup_options{}, nullptr, nullptr, nullptr);
+    const startup_options none = with_review_options(startup_options{}, nullptr, nullptr);
     CHECK(none.window_width == 0);
     CHECK(none.window_height == 0);
     CHECK(none.screenshot_path.empty());
 
-    const startup_options sized = with_review_options(startup_options{}, " 3440x1440 ", " shots/wide.bmp\n", " 2 ");
+    const startup_options sized = with_review_options(startup_options{}, " 3440x1440 ", " shots/wide.bmp\n");
     CHECK(sized.window_width == 3440);
     CHECK(sized.window_height == 1440);
     CHECK(sized.screenshot_path == "shots/wide.bmp");
-    CHECK(with_review_options(startup_options{}, "1024X768", nullptr, nullptr).window_width == 1024);
+    CHECK(with_review_options(startup_options{}, "1024X768", nullptr).window_width == 1024);
 
     // Anything but two positive whole numbers keeps the default size.
     for (const char* bad : {"", "1920", "1920x", "x1080", "0x1080", "1920x0", "-5x10", "19.5x10", "1920 x 1080", "axb",
                             "999999x10"}) {
-        const startup_options options = with_review_options(startup_options{}, bad, nullptr, nullptr);
+        const startup_options options = with_review_options(startup_options{}, bad, nullptr);
         CHECK(options.window_width == 0);
         CHECK(options.window_height == 0);
     }

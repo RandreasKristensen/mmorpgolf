@@ -51,6 +51,7 @@ input_state typed(const std::string& text) {
 }
 
 startup_menu_result update(startup_flow_state& state, const input_state& input, const online_menu_status& online) {
+    if (state.flow == startup_flow::main && state.selection == 0) { state.selection = 1; }
     return update_startup_menu(state, input, menu_pointer{}, one_course(), online);
 }
 
@@ -70,6 +71,7 @@ bool requested(const startup_menu_result& result, const online_request_type type
 // Signed in on a new account, at name entry.
 startup_flow_state at_name_entry() {
     startup_flow_state state;
+    state.selection = 1;
     open_online_login(state);
     update(state, input_state{}, signed_in_as(""));
     return state;
@@ -78,6 +80,7 @@ startup_flow_state at_name_entry() {
 
 TEST_CASE("PLAY ONLINE signs in silently first, and only opens the browser when asked") {
     startup_flow_state state;
+    state.selection = 1;
     startup_menu_result result = update(state, enter(), signed_out());
     CHECK(state.flow == startup_flow::online_login);
     CHECK(requested(result, online_request_type::begin_silent_login));
@@ -121,6 +124,7 @@ TEST_CASE("PLAY ONLINE signs in silently first, and only opens the browser when 
 
 TEST_CASE("cancelling sign-in stops it and goes back to the main menu") {
     startup_flow_state state;
+    state.selection = 1;
     open_online_login(state);
     online_menu_status online = signed_out();
     online.status = net_status::waiting_for_browser;
@@ -133,6 +137,7 @@ TEST_CASE("cancelling sign-in stops it and goes back to the main menu") {
 
 TEST_CASE("without online play the sign-in screen only says so") {
     startup_flow_state state;
+    state.selection = 1;
     const startup_menu_result result = update(state, enter(), online_menu_status{});
     CHECK(state.flow == startup_flow::online_login);
     CHECK(result.requests.empty());
@@ -238,6 +243,7 @@ TEST_CASE("a link code from another login switches to that account") {
 
 TEST_CASE("online entry sends only a hub join and waits for the complete hub room") {
     startup_flow_state state;
+    state.selection = 1;
     const online_menu_status named = signed_in_as("ANNA");
     auto result = update(state, enter(), named);
     REQUIRE(state.flow == startup_flow::joining);
@@ -251,6 +257,7 @@ TEST_CASE("online entry sends only a hub join and waits for the complete hub roo
 }
 TEST_CASE("a refused or cancelled hub entry returns to main") {
     startup_flow_state state;
+    state.selection = 1;
     const auto named = signed_in_as("ANNA");
     update(state, enter(), named);
     auto refused = named;
@@ -275,10 +282,11 @@ TEST_CASE("losing the connection on an online screen goes back to signing in") {
 
 TEST_CASE("LINK ANOTHER LOGIN shows the code, asking for one only when there is none") {
     startup_flow_state state;
-    state.selection = 3;
+    state.selection = 1;
+    state.flow = startup_flow::settings; state.settings_view.tab = 4;
     online_menu_status online = signed_in_as("ANNA");
     startup_menu_result result = update(state, enter(), online);
-    CHECK(state.flow == startup_flow::link_code_show);
+    CHECK(state.account_code);
     CHECK(requested(result, online_request_type::create_link_code));
     CHECK(render(state, online).message == "MAKING A CODE...");
 
@@ -289,9 +297,9 @@ TEST_CASE("LINK ANOTHER LOGIN shows the code, asking for one only when there is 
     CHECK(menu.message == "EXPIRES IN 5 MIN");
 
     return_to_main_menu(state);
-    state.selection = 3;
+    state.flow = startup_flow::settings; state.settings_view.tab = 4;
     result = update(state, enter(), online);
-    CHECK(state.flow == startup_flow::link_code_show);
+    CHECK(state.account_code);
     CHECK(result.requests.empty());
 
     // Refused: says why, and does not ask again.
@@ -306,6 +314,7 @@ TEST_CASE("LINK ANOTHER LOGIN shows the code, asking for one only when there is 
 
 TEST_CASE("replacing a menu message replaces its severity: a retry never inherits an earlier error") {
     startup_flow_state state;
+    state.selection = 1;
     open_online_login(state);
     state.message_key = "online.error.connect_failed";
     online_menu_status online = signed_out();

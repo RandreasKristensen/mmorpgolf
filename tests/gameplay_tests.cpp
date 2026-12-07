@@ -1,10 +1,12 @@
 #include "doctest.h"
 
+#include "game/flight_line.h"
 #include "game/course_session.h"
 #include "game/game_state.h"
 #include "game/golf_bag.h"
 #include "game/mode_dispatch.h"
 #include "game/progression.h"
+#include "game/shot_simulation.h"
 #include "game/swing.h"
 #include "game/text_ids.h"
 
@@ -284,7 +286,7 @@ TEST_CASE("addressing puts the player on the left of the ball") {
     // Out to the side by the stance's distance from the ball.
     const glm::vec3 side = yaw_left(yaw_direction(state.address.setup.aim_angle));
     CHECK(near(glm::dot(state.player.position - state.ball->position, side),
-               state.tuning.lies.stance_ball_distance_meters / state.tuning.scale.meters_per_world_unit, 0.001f));
+               stance_ball_distance_meters(my_address_club(state), state.tuning.lies) / state.tuning.scale.meters_per_world_unit, 0.001f));
 
     // A left-hander stands on the other side.
     game_state lefty = started_hole();
@@ -389,10 +391,10 @@ TEST_CASE("stepping back up to my ball keeps the setup I left, aimed where I fac
     update_game(state, cancel, 0.016f);
     REQUIRE(state.kept_setup.has_value());
     state.player.position = bag_position(state) - yaw_direction(state.cart.pose.yaw) * 0.5f;
-    open_club_picker(state);
-    REQUIRE(state.picker.has_value());
+    open_bag_view(state);
+    REQUIRE(state.bag_view.has_value());
     game_input choose;
-    choose.picker_steps = state.selected_club == 0 ? -1 : 1;
+    choose.bag_steps = state.selected_club == 0 ? -1 : 1;
     update_game(state, choose, 0.02f);
     update_game(state, interact_input(), 0.02f);
     CHECK(state.clubs[state.selected_club].id != club.id);
@@ -647,6 +649,26 @@ TEST_CASE("a shot lost in water costs a stroke and is played again from where it
     CHECK(!state.shot.has_value());
     CHECK(state.ball->strokes == 2);  // the shot was 1; the next one is played as 3
     CHECK(near(state.ball->position, start, 0.001f));
-    REQUIRE(state.notice.has_value());
-    CHECK(state.notice->text_key == text_hud_water_penalty);
+    CHECK(!state.notice);
+    REQUIRE(state.world_words.size() == 1U);
+    CHECK(state.world_words.front().text_key == text_hud_water_penalty);
+    CHECK(near(state.world_words.front().position, pond, 0.001f));
+}
+
+TEST_CASE("a long shot's tracer keeps its whole flight from the strike, thinned evenly") {
+    const game_state state = started_game(fixture_hub_course());
+    const flight_path_tuning& tuning = state.tuning.flight_path;
+    flight_line line;
+    // A 300 m flight, sampled finer than the line keeps.
+    for (int i = 0; i <= 3000; ++i) {
+        const float x = 0.1f * static_cast<float>(i);
+        extend_flight_line(line, glm::vec3(x, 0.002f * x * (300.0f - x), 0.0f), tuning);
+    }
+    REQUIRE(line.points.size() <= static_cast<std::size_t>(tuning.max_points));
+    CHECK(line.points.front() == glm::vec3(0.0f));
+    CHECK(line.points.back().x > 299.0f);
+    // No gap along the way is longer than a few metres.
+    for (std::size_t i = 1; i < line.points.size(); ++i) {
+        CHECK(glm::length(line.points[i] - line.points[i - 1]) < 8.0f);
+    }
 }

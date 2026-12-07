@@ -130,28 +130,9 @@ void add_heading(render_startup_menu& menu, std::string title) {
     menu.tiles.push_back(std::move(tile));
 }
 
-void add_course_tiles(render_startup_menu& menu, const startup_catalog& catalog, const text_assets& text, const int selection,
-                      const int top_row) {
-    const std::size_t first = static_cast<std::size_t>(std::max(0, top_row) * startup_picker_columns(startup_menu_screen::course_picker));
-    const std::size_t end = std::min(catalog.courses.size(), first + static_cast<std::size_t>(startup_picker_columns(startup_menu_screen::course_picker) * startup_picker_rows(startup_menu_screen::course_picker)));
-    menu.more_above = first > 0;
-    menu.more_below = end < catalog.courses.size();
-    for (std::size_t i = first; i < end; ++i) {
-        const startup_course_option& option = catalog.courses[i];
-        add_tile(menu,
-                 option.course.name,
-                 format_text(text,
-                             text_menu_course_picker_tile,
-                             {{"holes", std::to_string(option.course.holes.size())}, {"par", std::to_string(option.total_par)}}),
-                 static_cast<int>(i) == selection);
-        menu.tiles.back().preview = option.preview;
-    }
-}
-
 void open_screen(startup_flow_state& state, const startup_flow flow) {
     state.flow = flow;
     state.selection = 0;
-    state.picker_top_row = 0;
     state.message_key.clear();
     state.field = text_input_state{};
     state.waiting = false;

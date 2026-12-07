@@ -3,6 +3,7 @@
 #include "core/scene_signs.h"
 #include "core/departure_board.h"
 #include "core/tee_book.h"
+#include "game/carried_clubs.h"
 #include "game/picture_loader.h"
 #include "renderer/menu_overlay.h"
 #include "renderer/picture_size.h"
@@ -84,8 +85,13 @@ TEST_CASE("hub F anchors match reachable models and physical collision, offline 
     CHECK(std::none_of(found.begin(), found.end(), [](const auto& item){ return item.kind == interactable_kind::tee_book; }));
     REQUIRE(game.area.bus);
     game.player.position = game.area.bus->position;
+    CHECK(!nearest_interactable(game));
+    tee_reservation_info booking;
+    booking.scheduled_at = game.online.server_now + minute;
+    game.online.reservation = booking;
     REQUIRE(nearest_interactable(game)); CHECK(nearest_interactable(game)->kind == interactable_kind::bus);
     game.play = play_mode::offline;
+    game.offline_booking = booking;
     REQUIRE(nearest_interactable(game)); CHECK(nearest_interactable(game)->kind == interactable_kind::bus);
     play_area area = game.area; area.props.clear();
     const auto count = area.solids.size(); place_hub_scene(area, game.world, test_props(), game.tuning);
@@ -158,13 +164,18 @@ TEST_CASE("offline tee book chooses PLAY NOW and both buses preserve solo progre
     catalog.courses.push_back({fixture_hub_course(), 0, std::nullopt});
     tee_book_state menu;
     game.hub_flow.screen = hub_screen::book;
-    const auto progress = save_data_to_json(game.save);
+    // What I carry is not progress: the warmup hands me my putter.
+    const auto progress_of = [](const save_data& save) {
+        json value = *parse_json(save_data_to_json(save));
+        value.erase("clubs");
+        return value;
+    };
+    const auto progress = progress_of(game.save);
     update_tee_book(menu, game, catalog, {}, {}, {});
     const auto page = render_tee_book(menu, game, catalog, shipped_text_assets());
     // The cart or carry choice, then the course.
     REQUIRE(page.tiles.size() == 2);
     // Esc and R do the rest: no back or refresh rows, no key footer.
-    CHECK(page.footer.empty());
     CHECK(page.tiles.front().title == "TRANSPORT: TAKE A CART");
     // The course's card: its time of day there, then its season.
     CHECK(page.screen == startup_menu_screen::course_book);
@@ -188,8 +199,8 @@ TEST_CASE("offline tee book chooses PLAY NOW and both buses preserve solo progre
     REQUIRE(game.ball); CHECK(game.ball->kind == ball_kind::warmup);
     CHECK(game.clubs[game.selected_club].club_class == "putter");
     // Any club can be picked before the round; the warmup ball is still putted.
-    open_club_picker(game); CHECK(game.picker); game.picker.reset();
-    game.selected_club = 0; REQUIRE(game.clubs[0].club_class != "putter");
+    open_bag_view(game); CHECK(game.bag_view); game.bag_view.reset();
+    apply_carried_clubs(game, club_inventory{{game.clubs[0].id}, 0}); REQUIRE(game.clubs[0].club_class != "putter");
     step_up_to_ball(game);
     CHECK(game.mode == game_mode::addressing); CHECK(game.clubs[game.selected_club].club_class == "putter");
     game.mode = game_mode::walking; game.address = address_state{};
@@ -205,7 +216,7 @@ TEST_CASE("offline tee book chooses PLAY NOW and both buses preserve solo progre
     CHECK(game.hub_flow.travel_course == online_hub_course);
     REQUIRE(enter_place(game, game.hub_flow.travel_course));
     CHECK(game.kind == place_kind::hub); CHECK(!game.round); CHECK(!game.ball);
-    CHECK(save_data_to_json(game.save) == progress);
+    CHECK(progress_of(game.save) == progress);
     CHECK(game.net_commands.empty());
 }
 
@@ -309,13 +320,13 @@ TEST_CASE("tee times read the hub's in-game clock: 15 real minutes apart, never 
     game.hub_sky.utc_offset_hours = 2.0f;
     // Real 12:00 UTC is in-game 72 hours on: midnight UTC, 02:00 at the hub.
     game.online.server_now = 12LL * 60 * minute;
-    CHECK(tee_time_text(game.online.server_now, game, text) == make_datestamp(text, 3.0, 2.0).time);
+    CHECK(tee_time_text(game.online.server_now, game, text) == clock_time_text(text, 3.0, 2.0));
     const auto next = tee_time_text(game.online.server_now + 15 * minute, game, text);
-    CHECK(next == make_datestamp(text, 3.0 + 1.5 / 24.0, 2.0).time);
+    CHECK(next == clock_time_text(text, 3.0 + 1.5 / 24.0, 2.0));
     CHECK(next.find("UTC") == std::string::npos);
     // Four real hours on is the next in-game day: TOMORROW, never a "+1D".
     const auto later = tee_time_text(game.online.server_now + 240 * minute, game, text);
-    CHECK(later == "TOMORROW " + make_datestamp(text, 4.0, 2.0).time);
+    CHECK(later == "TOMORROW " + clock_time_text(text, 4.0, 2.0));
 }
 
 namespace {
@@ -375,7 +386,7 @@ TEST_CASE("every shipped course's card fits its text at every aspect, and an ove
             const auto page = render_tee_book(menu, game, catalog, text);
             bool shows_long_name = false;
             for (const auto& tile : page.tiles) { shows_long_name = shows_long_name || tile.title == std::string(80, 'W'); }
-            for (const int lines : picture.scene_lines) {
+            for (const int lines : {picture.scene_lines}) {
                 for (const auto& [width, height] : std::vector<std::pair<int, int>>{{1440, 1080}, {1920, 1080}, {2560, 1080}}) {
                     const picture_size size = picture_size_for_window(width, height, lines, picture.ui_lines);
                     overlay_batch batch;
@@ -463,12 +474,12 @@ TEST_CASE("each course's clock runs its own hours ahead, so the tee book shows w
     // Real 12:00 UTC is in-game midnight UTC: 02:00 there, a summer night.
     const std::int64_t now_ms = 12LL * 60 * 60 * 1000;
     const std::string night = course_time_text(course, game, text, now_ms);
-    CHECK(night.find(make_datestamp(text, 3.0, 2.0).time) == 0);
+    CHECK(night.find(clock_time_text(text, 3.0, 2.0)) == 0);
     CHECK(night.find(lookup_text(text, text_hub_part_night)) != std::string::npos);
     // Shifted 8 hours on, the same moment is 10:00 there: morning.
     course.sky.clock_shift_hours = 8.0f;
     const std::string morning = course_time_text(course, game, text, now_ms);
-    CHECK(morning.find(make_datestamp(text, 3.0 + 8.0 / 24.0, 2.0).time) == 0);
+    CHECK(morning.find(clock_time_text(text, 3.0 + 8.0 / 24.0, 2.0)) == 0);
     CHECK(morning.find(lookup_text(text, text_hub_part_morning)) != std::string::npos);
     // The sun low before its noon is a sunrise, after it a sunset.
     CHECK(std::string(part_of_day_key(3.0f, true, 7.0f)) == text_hub_part_sunrise);
@@ -624,7 +635,7 @@ TEST_CASE("offline PLAY NOW takes the same choice: cart or carry, carry on a cou
     REQUIRE(active_booking(walking)); CHECK(!active_booking(walking)->takes_cart);
 }
 
-TEST_CASE("F at the hub's bus boards it with no menu; without a booking it says so") {
+TEST_CASE("F at the hub's bus boards it with no menu; without a booking it offers nothing") {
     auto game = hub_game();
     REQUIRE(game.area.bus);
     game.player.position = game.area.bus->position;
@@ -633,7 +644,7 @@ TEST_CASE("F at the hub's bus boards it with no menu; without a booking it says 
     update_game(game, press, 0.016f);
     CHECK(game.hub_flow.screen == hub_screen::none);
     CHECK(game.hub_flow.travel_course.empty());
-    REQUIRE(game.notice); CHECK(game.notice->text_key == text_online_error_booking_required);
+    CHECK(!game.notice);
     CHECK(last_command(game, net_command_type::take_bus) == nullptr);
     // Booked: F boards at once, taking the booking's carry or cart.
     tee_reservation_info row; row.reservation_id = 4; row.course_id = "course"; row.scheduled_at = 105 * minute; row.takes_cart = true;

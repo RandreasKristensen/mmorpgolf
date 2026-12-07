@@ -12,7 +12,7 @@ namespace {
 constexpr item_kind all_kinds[] = {item_kind::smokable, item_kind::drinkable, item_kind::cart, item_kind::trinket,
                                    item_kind::club,     item_kind::bag};
 const std::vector<std::string> merged_keys{"use", "spec"};
-constexpr const char* club_classes[] = {"driver", "woods", "hybrids", "long_irons", "short_irons", "wedges", "putter"};
+constexpr const char* club_classes[] = {"driver", "woods", "hybrids", "mid_irons", "short_irons", "wedges", "putter"};
 
 std::optional<item_use_rules> parse_use(const json& object) {
     const std::optional<float> seconds = json_float(object, "seconds_per_use");

@@ -20,8 +20,7 @@ bool is_online_flow(startup_flow flow);
 // PLAY ONLINE from the main menu: enter the hub when signed in with a
 // name, else the sign-in screen, starting a silent sign-in.
 void open_play_online(startup_flow_state& state, const online_menu_status& online, startup_menu_result& result);
-// LINK ANOTHER LOGIN from the main menu.
-void open_link_code_show(startup_flow_state& state, const online_menu_status& online, startup_menu_result& result);
+
 
 void update_online_menu(startup_flow_state& state,
                         const input_state& input,

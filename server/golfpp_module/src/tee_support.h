@@ -100,8 +100,15 @@ void enter_course(ReducerContext& ctx, const std::uint64_t account, const server
         ctx.db[golf_cart].insert(row);
         bag = bag_where::on_cart;
     }
-    ctx.db[player_bag].insert(player_bag_row{account, joined.room_id, static_cast<std::uint8_t>(bag),
-        static_cast<std::uint8_t>(cart_seat::driver), 0, 0.0f, 0.0f, 0.0f, 0.0f, cached_content()->clubs.front().id});
+    const std::string first = cached_content()->clubs.front().id;
+    player_bag_row placed{account, joined.room_id, static_cast<std::uint8_t>(bag),
+        static_cast<std::uint8_t>(cart_seat::driver), 0, 0.0f, 0.0f, 0.0f, 0.0f, first, {first},
+        0, 0, 0, 0, 0, 0.0f, 0.0f, 0.0f, 0.0f, {}, {}};
+    if (const auto previous = ctx.db[player_bag_account_id].find(account)) {
+        placed.club_in_hand = previous->club_in_hand;
+        placed.carried_clubs = previous->carried_clubs;
+        ctx.db[player_bag_account_id].update(placed);
+    } else { ctx.db[player_bag].insert(placed); }
 }
 }
 

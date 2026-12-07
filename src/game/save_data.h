@@ -1,10 +1,10 @@
 #pragma once
 
 // The offline save (one JSON file per slot). Online progress never goes here.
-// Every change to this shape bumps current_save_version and adds a step to
-// migrate_save_data.
+// Shape changes bump current_save_version; unreadable saves are backed up.
 
 #include "game/fallen_body.h"
+#include "game/club_holdings.h"
 #include "game/golfer.h"
 #include "game/loadout.h"
 #include "game/progression.h"
@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-inline constexpr int current_save_version = 11;
+inline constexpr int current_save_version = 12;
 
 struct repeatable_collectible_state {
     int claim_count = 0;
@@ -26,6 +26,7 @@ struct repeatable_collectible_state {
 
 struct save_data {
     int version = current_save_version;
+    club_holdings clubs;
     std::vector<std::string> completed_course_ids;
     // Holes finished over the save's lifetime; the clock for collectible cooldowns.
     int holes_completed = 0;
@@ -50,8 +51,6 @@ struct save_data {
     std::vector<played_round> rounds;  // every round played, oldest first (v11)
 };
 
-save_data migrate_save_data(save_data save);
-// Parses any version and migrates it. nullopt for invalid JSON or a version
-// newer than current_save_version (never downgrade a newer save).
+// Only the current shape reads. load_save preserves unreadable files.
 std::optional<save_data> parse_save_data(const std::string& text);
 std::string save_data_to_json(const save_data& save);

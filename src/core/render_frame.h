@@ -1,7 +1,7 @@
 #pragma once
 
-// Builds the renderer's frame from game state: camera rigs, HUD state and
-// marker lists. GL-free, so it is unit tested.
+// Builds the renderer's frame from game state: camera rigs, marker lists and
+// the HUD (decided in core/hud_frame.h). GL-free, so it is unit tested.
 
 #include "core/render_gear.h"
 #include "game/game_state.h"
@@ -23,6 +23,8 @@ camera_rig active_camera_rig(const game_state& game);
 // This frame's view of the active rig, before any transition blending.
 // `fov_degrees` is the player's field of view setting.
 camera_view live_camera_view(const game_state& game, float fov_degrees);
+// `view` turned `ease` (0 to 1) of the way to look at `clubs`: looking into my bag.
+camera_view looking_into_bag(camera_view view, const glm::vec3& clubs, float ease, const game_state& game);
 
 // Where a ball whose physics centre is `physics_center` is drawn: right
 // over it, raised so the bigger drawn ball sits on the ground where the
@@ -38,7 +40,9 @@ glm::vec3 drawn_ball_center(const glm::vec3& physics_center, const world_scale_t
 // The club in hand drawn at `setup`'s ball, swung back `raise`: its face
 // turned and its shaft leaning as the setup has them (game/delivery.h), its
 // head where `club_model` has it. None when `props` lacks the model.
-std::optional<render_club_pose> club_pose_at(const game_state& game, const shot_setup& setup, float raise,
+// `scale`: the golfer's height over the standard's, which their hold and
+// bend follow (game/address_view.h address_posture).
+std::optional<render_club_pose> club_pose_at(const game_state& game, const shot_setup& setup, float raise, float scale,
                                              const std::string& club_model, const prop_catalog& props);
 
 // `line` drawn, at its fade and in flight_path.colors[`colour`], once it has a segment.

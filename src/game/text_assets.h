@@ -9,21 +9,25 @@
 #include "game/pixel_font_data.h"
 #include "game/string_table.h"
 #include "game/text_style.h"
+#include "game/swing_dial_style.h"
 
 struct text_assets {
     pixel_font_data font;
     string_table strings;
     text_style_set styles;
+    swing_dial_style swing_dial;
 };
 
 // Paths relative to the asset root.
 inline constexpr const char* text_font_path = "interface/fonts/pixel_font.json";
 inline constexpr const char* text_strings_path = "interface/text/en.json";
 inline constexpr const char* text_styles_path = "interface/text/styles.json";
+inline constexpr const char* swing_dial_style_path = "interface/swing_dial.json";
 
 std::optional<text_assets> parse_text_assets(const std::string& font_json,
                                              const std::string& strings_json,
-                                             const std::string& styles_json);
+                                             const std::string& styles_json,
+                                             const std::string& dial_json);
 std::optional<text_assets> load_text_assets(const std::string& asset_root);
 
 // Shorthands over the bundled parts.

@@ -9,27 +9,31 @@
 // shoulders' short pendulum with quiet wrists. Drawn into the
 // prop batch (prop_batch.h). GL-free.
 
+#include "game/body_shape.h"
 #include "game/lighting_loader.h"
 #include "game/prop_loader.h"
 #include "renderer/prop_batch.h"
 
 #include <string>
+#include <vector>
 
 #include <glm/mat4x4.hpp>
 #include <glm/vec3.hpp>
 
 // Where a club model's head is from its grip, from its points: the face's
 // middle down the shaft, out from the shaft's line and ahead of it, and the
-// sole's heel end, which rests on the ground at address.
+// lofted head's corners, the lowest of which rests on the ground at address.
 struct club_fit {
     float shaft_length = 0.0f;
     float face_from_shaft = 0.0f;
     float face_ahead = 0.0f;
-    glm::vec3 sole{0.0f};  // from the grip, in the model's frame
+    std::vector<glm::vec3> head_corners;  // from the grip, in the model's frame
     glm::vec3 face_normal{0.0f, 0.0f, 1.0f};  // the lofted head's
 };
 
-// Iron heads tagged club_head are lofted from their item's spec, about the face.
+// A head (parts tagged club_head, built lying along the ground at its model's lie)
+// lofted from its item's spec about its length through the face (from the
+// face's middle to its `heel` point, the heel end at the same height).
 prop_part_pose club_head_pose(const prop_model& club, float loft_degrees);
 club_fit club_fit_of(const prop_model& club, float loft_degrees = 0.0f);
 void append_club_model(prop_batch& batch, const prop_model& club, const glm::mat4& frame,
@@ -44,12 +48,16 @@ struct render_club_pose {
     bool left_handed = false;
     bool putt = false;
     float loft_degrees = 0.0f;  // club spec, for its head's model
+    float lie_degrees = 0.0f;   // the held shaft's angle from the ground at address (address_posture)
+    float bend_radians = figure_address_bend_radians;  // the golfer's, from the hips (address_posture)
     std::string club_model;
     club_fit fit;  // club_model's
 };
 
 // Where the golfer's hands hold the club now.
 glm::vec3 swing_club_grip(const render_club_pose& pose, float ball_visual_radius_meters);
+// The shaft towards the grip, through the same arm turn and wrist hinge.
+glm::vec3 swing_club_shaft(const render_club_pose& pose, float ball_visual_radius_meters);
 
 // The club model's own frame in the world: its grip point in the hands,
 // its y up the shaft from the head, its z where the face looks.

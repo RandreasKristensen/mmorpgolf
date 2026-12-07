@@ -117,12 +117,13 @@ TEST_CASE("a golfer setting is listed with the rest but never kept in the settin
 
 TEST_CASE("the settings list scrolls, and the mouse hovers, clicks the side of each arrow and wheels it") {
     const startup_catalog catalog = *load_startup_catalog(shipped_content(), shipped_text_assets()).catalog;
-    const std::vector<setting_definition>& definitions = catalog.settings;
+    std::vector<setting_definition> definitions = catalog.settings;
+    for (auto& definition : definitions) { definition.tab = "customization"; }
     const auto index_of = [&definitions](const char* id) {
         return static_cast<int>(find_setting(definitions, id) - definitions.data());
     };
     const int volume = index_of(setting_music_volume);
-    const int datestamp = index_of(setting_datestamp);
+    const int prompt = index_of(setting_interact_prompt);
     settings_view view;
     const auto tiles = [&] {
         return static_cast<int>(make_settings_menu_render_data(view, {}, definitions, shipped_text_assets(), "C:/music").tiles.size());
@@ -131,11 +132,11 @@ TEST_CASE("the settings list scrolls, and the mouse hovers, clicks the side of e
     const int count = tiles();
     REQUIRE(count < static_cast<int>(definitions.size()) + 1);
     REQUIRE(volume < count - 1);
-    REQUIRE(datestamp >= count - 1);
+    REQUIRE(prompt >= count - 1);
     CHECK(make_settings_menu_render_data(view, {}, definitions, shipped_text_assets(), "C:/music").more_below);
 
-    const glm::vec2 half = startup_tile_half_size(startup_menu_screen::main, count);
-    const auto tile = [&](const int index) { return startup_tile_center(startup_menu_screen::main, index, count); };
+    const glm::vec2 half = startup_tile_half_size(startup_menu_screen::settings, count);
+    const auto tile = [&](const int index) { return startup_tile_center(startup_menu_screen::settings, index, count); };
     const glm::vec2 right(half.x * 0.5f, 0.0f);
     settings_values values;
     values[setting_music_volume] = 50;
@@ -158,20 +159,20 @@ TEST_CASE("the settings list scrolls, and the mouse hovers, clicks the side of e
 
     // The wheel scrolls the list, not the value.
     input_state wheel;
-    wheel.wheel_steps = -(datestamp - (count - 2));
+    wheel.wheel_steps = -(prompt - (count - 2));
     update(wheel, menu_pointer{});
     CHECK(values.at(setting_music_volume) == 40);
-    CHECK(view.scroll == datestamp - (count - 2));
+    CHECK(view.scroll == prompt - (count - 2));
     const render_startup_menu scrolled = make_settings_menu_render_data(view, values, definitions, shipped_text_assets(), "C:/music");
     CHECK(scrolled.more_above);
-    CHECK(scrolled.tiles[static_cast<std::size_t>(count - 2)].title == "DATESTAMP");
+    CHECK(scrolled.tiles[static_cast<std::size_t>(count - 2)].title == "INTERACT PROMPT");
 
     // On and off switch with a click on either side.
     update(input_state{}, menu_pointer{std::nullopt, tile(count - 2) + right});
-    CHECK(view.selection == datestamp);
-    CHECK(values.at(setting_datestamp) == 0);
+    CHECK(view.selection == prompt);
+    CHECK(values.at(setting_interact_prompt) == 0);
     update(input_state{}, menu_pointer{std::nullopt, tile(count - 2) - right});
-    CHECK(values.at(setting_datestamp) == 1);
+    CHECK(values.at(setting_interact_prompt) == 1);
 
     // BACK stays under the list.
     result = update(input_state{}, menu_pointer{std::nullopt, tile(count - 1)});
@@ -180,7 +181,7 @@ TEST_CASE("the settings list scrolls, and the mouse hovers, clicks the side of e
 
 TEST_CASE("typing on the settings screen searches the settings by name, backspace takes it back, and never leaves") {
     const startup_catalog catalog = *load_startup_catalog(shipped_content(), shipped_text_assets()).catalog;
-    settings_view view;
+    settings_view view; view.tab = 1;
     settings_values values;
     std::vector<ui_sound> sounds;
     input_state typed;
@@ -259,29 +260,27 @@ TEST_CASE("settings open from the main menu and the in-round menu, and are kept 
     CHECK(state.settings.at("music_volume") == 90);
 
     enter_playing(state);
-    open_confirm_menu(state);
-    state.confirm_selection = 2;
+    open_pause_menu(state);
+    state.pause_selection = 3;
     input_state accept;
     accept.enter.pressed = true;
-    confirm_menu_result result = update_confirm_menu(state, accept, menu_pointer{}, catalog);
-    CHECK(state.confirm_settings);
-    CHECK(state.confirm_active);
+    pause_menu_result result = update_pause_menu(state, accept, menu_pointer{}, catalog);
+    CHECK(state.pause_settings);
+    CHECK(state.pause_active);
     CHECK(wants_text_input(state));
-    result = update_confirm_menu(state, pressed_left(), menu_pointer{}, catalog);
+    result = update_pause_menu(state, pressed_left(), menu_pointer{}, catalog);
     CHECK(result.settings_changed);
     CHECK(state.settings.at("music_volume") == 80);
-    update_confirm_menu(state, escape, menu_pointer{}, catalog);
-    CHECK(!state.confirm_settings);
-    CHECK(state.confirm_active);
-    CHECK(!result.leave_round);
+    update_pause_menu(state, escape, menu_pointer{}, catalog);
+    CHECK(!state.pause_settings);
+    CHECK(state.pause_active);
+    CHECK(!result.quit);
 }
 
 TEST_CASE("the shipped settings have their text and include the ones the game applies") {
     const game_content& content = shipped_content();
     REQUIRE(has_applied_settings(content.settings));
-    // The camcorder's datestamp shows unless the player turns it off.
-    CHECK(setting_value({}, *find_setting(content.settings, setting_datestamp)) == 1);
-    // So does the interact prompt.
+    // The interact prompt shows unless the player turns it off.
     CHECK(setting_value({}, *find_setting(content.settings, setting_interact_prompt)) == 1);
     for (const setting_definition& definition : content.settings) {
         CHECK(shipped_text_assets().strings.entries.count(definition.label_key) == 1U);
@@ -294,29 +293,13 @@ TEST_CASE("the shipped settings have their text and include the ones the game ap
     }
 }
 
-TEST_CASE("the scene resolution setting has a step per picture preset, starts on the standard and persists") {
+TEST_CASE("there is one picture: no detail setting, and a saved one from an older build is ignored") {
     const game_content& content = shipped_content();
-    const setting_definition* resolution = find_setting(content.settings, setting_scene_resolution);
-    REQUIRE(resolution != nullptr);
-    const picture_style picture = *load_picture_style(asset_root());
-    CHECK(resolution->value_keys.size() == picture.scene_lines.size());
-    CHECK(setting_step_index({}, *resolution) == 0);
-
-    const settings_values fine = adjust_setting({}, *resolution, 99);
-    CHECK(setting_step_index(fine, *resolution) == static_cast<int>(picture.scene_lines.size()) - 1);
-    const std::filesystem::path root = std::filesystem::temp_directory_path() / "golfpp_test_scene_resolution";
-    std::error_code error;
-    std::filesystem::remove_all(root, error);
-    const std::filesystem::path path = settings_file_path(root);
-    REQUIRE(write_settings(path, fine, content.settings));
-    CHECK(setting_step_index(load_settings(path, content.settings), *resolution) ==
-          static_cast<int>(picture.scene_lines.size()) - 1);
-    // A value from a build with more presets is clamped, not refused.
-    const std::optional<settings_values> beyond =
-        parse_settings_from_text(R"({"version": 1, "values": {"scene_resolution": 9}})", content.settings);
-    REQUIRE(beyond.has_value());
-    CHECK(setting_step_index(*beyond, *resolution) == static_cast<int>(picture.scene_lines.size()) - 1);
-    std::filesystem::remove_all(root, error);
+    CHECK(find_setting(content.settings, "scene_resolution") == nullptr);
+    const std::optional<settings_values> older =
+        parse_settings_from_text(R"({"version": 1, "values": {"scene_resolution": 1}})", content.settings);
+    REQUIRE(older.has_value());
+    CHECK(older->count("scene_resolution") == 0U);
 }
 
 TEST_CASE("the master and music volume settings become the audio levels, and persist") {
@@ -348,8 +331,9 @@ TEST_CASE("master volume is the first shipped setting") {
     const game_content& content = shipped_content();
     REQUIRE(!content.settings.empty());
     CHECK(content.settings[0].id == setting_master_volume);
+    settings_view sound_view; sound_view.tab = 1;
     const render_startup_menu menu =
-        make_settings_menu_render_data(settings_view{}, {}, content.settings, shipped_text_assets(), "C:/music");
+        make_settings_menu_render_data(sound_view, {}, content.settings, shipped_text_assets(), "C:/music");
     CHECK(menu.tiles[0].title == "MASTER VOLUME");
     CHECK(menu.tiles[0].subtitle == "< 100% >");
 }
@@ -383,4 +367,52 @@ TEST_CASE("a setting can name each of its values instead of formatting the numbe
         "min": 0, "max": 1, "step": 1, "default": 0}]})"));
     CHECK(!parse_setting_definitions_from_text(R"({"settings": [{"id": "a", "label": "l",
         "min": 0, "max": 1, "step": 1, "default": 0}]})"));
+}
+
+TEST_CASE("settings search finds and changes fullscreen from every tab without moving tabs") {
+    const auto catalog = *load_startup_catalog(shipped_content(), shipped_text_assets()).catalog;
+    for (int tab = 0; tab < 5; ++tab) {
+        startup_flow_state state;
+        state.flow = startup_flow::settings;
+        state.settings_view.tab = tab;
+        input_state typed; typed.text_typed = "fullscreen";
+        update_startup_menu(state, typed, {}, catalog);
+        const auto menu = make_startup_menu_render_data(state, catalog, shipped_text_assets());
+        CHECK(state.settings_view.tab == tab);
+        REQUIRE(menu.tiles.size() == 2U);
+        CHECK(menu.tiles[0].title == "FULLSCREEN");
+        CHECK(update_startup_menu(state, pressed_right(), {}, catalog).settings_changed);
+        CHECK(state.settings.at(setting_fullscreen) == 1);
+        input_state backspace; backspace.backspace.pressed = true;
+        for (int i = 0; i < 10; ++i) { update_startup_menu(state, backspace, {}, catalog); }
+        CHECK(state.settings_view.search.empty()); CHECK(state.settings_view.tab == tab);
+    }
+}
+
+TEST_CASE("Q and E type into an active settings search and navigate tabs outside it") {
+    const auto catalog = *load_startup_catalog(shipped_content(), shipped_text_assets()).catalog;
+    startup_flow_state state; state.flow = startup_flow::settings;
+    input_state next; next.key_e.pressed = true; next.text_typed = "e";
+    update_startup_menu(state, next, {}, catalog);
+    CHECK(state.settings_view.tab == 1); CHECK(state.settings_view.search.empty());
+    const menu_pointer search_click{std::nullopt, glm::vec2(0.0f, .325f)};
+    update_startup_menu(state, {}, search_click, catalog);
+    update_startup_menu(state, next, {}, catalog);
+    CHECK(state.settings_view.tab == 1); CHECK(state.settings_view.search == "E");
+    input_state letter_q; letter_q.key_q.pressed = true; letter_q.text_typed = "q";
+    update_startup_menu(state, letter_q, {}, catalog);
+    CHECK(state.settings_view.tab == 1); CHECK(state.settings_view.search == "EQ");
+}
+
+TEST_CASE("settings search includes available Account actions from other tabs") {
+    const auto catalog = *load_startup_catalog(shipped_content(), shipped_text_assets()).catalog;
+    online_menu_status online; online.status = net_status::connected; online.account_id = 7; online.name = "ANNA";
+    startup_flow_state state; state.flow = startup_flow::settings;
+    input_state typed; typed.text_typed = "sign out";
+    update_startup_menu(state, typed, {}, catalog, online);
+    const auto menu = make_startup_menu_render_data(state, catalog, shipped_text_assets(), online);
+    REQUIRE(menu.tiles.size() == 2U); CHECK(menu.tiles[0].title == "SIGN OUT");
+    input_state enter; enter.enter.pressed = true;
+    const auto result = update_startup_menu(state, enter, {}, catalog, online);
+    REQUIRE(result.requests.size() == 1U); CHECK(result.requests[0].type == online_request_type::sign_out);
 }

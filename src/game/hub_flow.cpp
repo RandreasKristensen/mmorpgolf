@@ -1,4 +1,7 @@
 #include "game/hub_flow.h"
+#include "game/carried_clubs.h"
+#include "game/left_clubs.h"
+#include "game/left_club_play.h"
 #include "game/mode_dispatch.h"
 #include "game/course_session.h"
 #include "game/golf_bag.h"
@@ -37,7 +40,7 @@ void request_ball_preparation(game_state& state, const net_command_type type, co
         state.ball = my_ball{hole, resting_ball_position(state.area, station, state.tuning.scale.ball_physics_radius_meters),
             0, ball_place::teed, ball_kind::warmup};
         state.shot.reset(); state.address = address_state{}; state.mode = game_mode::walking;
-        state.my_flight_line = flight_line{}; state.give_up_prompt.reset(); state.ball_correction.reset();
+        state.my_flight_line = flight_line{}; state.ball_correction.reset();
         state.player.position = tee_stance_position(state.area, state.ball->position, state.area.cups[hole].centre,
             state.tuning.player.ball_stand_off_distance);
         select_putter(state);
@@ -51,6 +54,7 @@ void request_ball_preparation(game_state& state, const net_command_type type, co
             text_online_error_booking_expired, 0.0f, message_severity::error}; return;
     }
     state.hub_flow.ball_request = type;
+    state.hub_flow.ball_wait_seconds = 0.0f;
     state.hub_flow.ball_updates = state.online.ball_updates;
     net_command command;
     command.type = type;
@@ -63,18 +67,23 @@ void clear_online_presentation(game_state& state) {
     state.ball.reset(); state.shot.reset(); state.address = address_state{};
     state.mode = game_mode::walking; state.ball_correction.reset();
     state.my_flight_line = flight_line{}; state.remote_avatars.clear(); state.remote_shots.clear();
-    state.picker.reset(); state.handling.reset(); state.give_up_prompt.reset();
+    state.bag_view.reset(); state.handling.reset();
     state.bag_row_seen.reset(); state.bag_expected.reset();
     state.pacing.reset(); state.ride.reset(); state.ride_shown.reset(); state.cart_falls.clear();
     state.online_hole = online_hole_state{};
     state.shot_number.reset(); state.smoking.reset(); state.drinking.reset();
+    state.world_words.clear(); state.watch = {};
     state.audio_events.clear();
     reset_motion_sync(state);
 }
 void select_putter(game_state& state) {
     for (std::size_t i = 0; i < state.clubs.size(); ++i) {
-        if (state.clubs[i].club_class == "putter") {
-            if (state.selected_club != i) { state.selected_club = i; state.kept_setup.reset(); }
+        if (state.clubs[i].club_class == "putter" && !my_club_left_down(state, state.clubs[i].id)) {
+            const club_inventory clubs = with_club_in_hand(my_carried_clubs(state), state.clubs[i].id);
+            if (!same_inventory(clubs, my_carried_clubs(state))) {
+                apply_carried_clubs(state, clubs);
+                if (!is_online(state)) { record_carried_club_selected(state, state.clubs[i].id); }
+            }
             return;
         }
     }

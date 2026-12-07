@@ -61,6 +61,11 @@ text_layout layout_text(const pixel_font_data& font,
 // counts in batch.truncated_text_count.
 void draw_text_layout(overlay_batch& batch, const pixel_font_data& font, const text_layout& layout, glm::vec3 color,
                       float alpha = 1.0f);
+// The camcorder's burned-in text: `layout` over its dark edge one font pixel
+// down and right (`edge`, the burn_in_shadow style's colour), so it reads over
+// a bright sky and a dark one alike.
+void draw_burned_in_layout(overlay_batch& batch, const pixel_font_data& font, const text_layout& layout, glm::vec3 color,
+                           glm::vec3 edge);
 // layout_text on the batch's grid, in the style's colour. The usual way to
 // draw any overlay text.
 void draw_label(overlay_batch& batch,

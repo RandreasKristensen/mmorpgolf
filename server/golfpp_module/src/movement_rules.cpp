@@ -63,14 +63,14 @@ void start_on_foot(mover_state& m, const glm::vec3& start, const move_world& wor
 // Stood to my own ball as `sent` puts me, when I am beside it.
 std::optional<glm::vec3> address_position(const glm::vec3& at, const sent_setup& sent, const move_world& world) {
     const game_tuning& tuning = world.tuning;
-    if (!world.own_ball ||
+    if (!world.own_ball || world.club == nullptr ||
         !within_interact_reach(at, *world.own_ball, tuning.player.ball_interact_radius, tuning.server)) {
         return std::nullopt;
     }
     shot_setup stood;
     stood.ball_start = *world.own_ball;
     stood.hand = world.hand;
-    return stance_at_address(world.area, with_sent_setup(stood, sent), tuning).position;
+    return stance_at_address(world.area, with_sent_setup(stood, sent), world.club->spec, world.scale, tuning).position;
 }
 
 // Off my cart's wheel, standing out of its driver's door.

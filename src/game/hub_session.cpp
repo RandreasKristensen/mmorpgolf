@@ -24,8 +24,8 @@ bool start_hub(game_state& state, const hub_definition& hub) {
     state.flags_in.assign(state.area.cups.size(), true);
     state.ball.reset(); state.spare_balls.clear(); state.shot.reset(); state.address = address_state{};
     state.online_hole = online_hole_state{}; state.ball_correction.reset();
-    state.mode = game_mode::walking; state.give_up_prompt.reset();
-    state.my_flight_line = flight_line{}; state.picker.reset(); state.handling.reset();
+    state.mode = game_mode::walking;
+    state.my_flight_line = flight_line{}; state.bag_view.reset(); state.handling.reset();
     state.results_dismissed = false; state.shots_hit = 0;
     leave_cart_at_once(state);
     state.player = player_state{};
@@ -33,6 +33,7 @@ bool start_hub(game_state& state, const hub_definition& hub) {
     state.player.yaw = hub.arrival_heading;
     state.look = look_state{};
     state.smoking.reset(); state.drinking.reset();
+    state.world_words.clear();
     state.walk_meters_pending = state.cart_meters_pending = 0;
     park_cart(state); strap_bag_on_cart(state);
     mark_terrain_render_dirty(state);

@@ -24,9 +24,9 @@ struct input_state {
     // Notches the wheel turned this frame, or a touchpad's two fingers
     // moved up or down (wheel_steps_away): positive away from the player.
     int wheel_steps = 0;
-    // How far the wheel went across this frame, right positive: a
-    // touchpad's two fingers scrolling sideways (SDL's wheel x).
-    float wheel_x = 0.0f;
+    // How far a touchpad's two fingers moved this frame, in scroll units,
+    // right and towards the player positive (core/touchpad_drag.h).
+    glm::vec2 touchpad_travel{0.0f};
     // How far the mouse has moved (its counts, either way) since the right
     // button went down: a click or a drag (core/key_bindings.h).
     float right_drag_counts = 0.0f;
@@ -56,13 +56,13 @@ struct input_state {
     button_state key_f;
     button_state key_g;
     button_state key_r;
-    button_state key_m;
+    button_state key_z;  // the course map, held
     button_state key_1;
     button_state key_2;
-    button_state key_k;
+    button_state key_v;  // the book
     button_state key_q;  // the book: back a spread
     button_state key_e;  // the book: on a spread
-    button_state key_p;
+    button_state key_x;  // at address: the setup back to stock
     button_state key_t;  // also, with the profiler shown, scrubs the sky (core/sky_frame.h)
     button_state key_f1;  // developer: the god menu (core/god_menu.h)
     button_state key_f2;  // developer: the look tuning panel (core/look_tuning.h)
@@ -77,6 +77,8 @@ struct input_state {
 // down, as they do sideways (key_bindings.cpp). A touchpad is told by the
 // fractions of a notch it sends, which a mouse wheel's clicks never do.
 int wheel_steps_away(int y, float precise_x, float precise_y, bool flipped);
+// Whether a wheel event came from a touchpad: it sends fractions of a notch.
+bool touchpad_scroll(float precise_x, float precise_y);
 
 // Clears the per-frame flags (pressed, released, typed text, quit, mouse movement and wheel) and keeps
 // which buttons are held, and how far a held right button has dragged.

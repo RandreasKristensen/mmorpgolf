@@ -2,7 +2,10 @@
 
 #include "game/game_state.h"
 #include "game/golf_bag.h"
+#include "game/carried_clubs.h"
 #include "game/mode_dispatch.h"
+
+#include <algorithm>
 
 namespace {
 const room_bag* my_bag_row(const game_state& state) {
@@ -11,16 +14,19 @@ const room_bag* my_bag_row(const game_state& state) {
 }
 
 bool same_row(const room_bag& a, const room_bag& b) {
-    return same_place(a.place, b.place) && a.club_in_hand == b.club_in_hand;
+    return same_place(a.place, b.place) && a.club_in_hand == b.club_in_hand && a.carried_clubs == b.carried_clubs &&
+        a.handled_at == b.handled_at;
 }
 
-void hold_club(game_state& state, const std::string& club_id) {
-    for (std::size_t i = 0; i < state.clubs.size(); ++i) {
-        if (state.clubs[i].id == club_id && state.selected_club != i) {
-            state.selected_club = i;
-            state.kept_setup.reset();
-        }
-    }
+// The handling the row says, from its start: nothing once it has played.
+std::optional<bag_handling> row_handling(const game_state& state, const room_bag& row) {
+    return row.handling && state.online.server_now != 0
+        ? handling_since(*row.handling, row.handled_at, state.online.server_now, state.tuning.player) : std::nullopt;
+}
+
+club_inventory inventory_of(const room_bag& row) {
+    const auto found = std::find(row.carried_clubs.begin(), row.carried_clubs.end(), row.club_in_hand);
+    return {row.carried_clubs, static_cast<std::size_t>(found - row.carried_clubs.begin())};
 }
 
 bag_expectation& expectation(game_state& state) {
@@ -39,12 +45,12 @@ void expect_bag_move(game_state& state) {
     expected.place = state.bag;
 }
 
-void expect_club_taken(game_state& state, const std::string& club_id) {
+void expect_club_taken(game_state& state) {
     bag_expectation& expected = expectation(state);
     if (!expected.club) {
         expected.club_seconds = 0.0f;
     }
-    expected.club = club_id;
+    expected.club = my_carried_clubs(state);
 }
 
 void adopt_bag_row(game_state& state) {
@@ -53,9 +59,9 @@ void adopt_bag_row(game_state& state) {
         return;
     }
     state.bag = row->place;
-    hold_club(state, row->club_in_hand);
-    state.picker.reset();
-    state.handling.reset();
+    apply_carried_clubs(state, inventory_of(*row));
+    state.bag_view.reset();
+    state.handling = row_handling(state, *row);
     state.bag_row_seen = *row;
     state.bag_expected.reset();
 }
@@ -70,9 +76,12 @@ void reconcile_bag_row(game_state& state, const float dt) {
         return;
     }
     const bool changed = !state.bag_row_seen || !same_row(*state.bag_row_seen, *row);
+    const std::optional<room_bag> seen_before = state.bag_row_seen;
     bag_expectation waiting = state.bag_expected.value_or(bag_expectation{});
     if (changed) {
         state.bag_row_seen = *row;
+        // A change I did not ask for shows the row's own handling, if any.
+        const bool handled_unasked = row->handling && !waiting.place && !waiting.club;
         if (waiting.place) {
             if (same_place(*waiting.place, row->place)) { waiting.place.reset(); }
         } else if (!same_place(state.bag, row->place)) {
@@ -80,10 +89,13 @@ void reconcile_bag_row(game_state& state, const float dt) {
             if (state.handling && state.handling->kind == handling_kind::bag) { state.handling.reset(); }
         }
         if (waiting.club) {
-            if (*waiting.club == row->club_in_hand) { waiting.club.reset(); }
-        } else if (state.selected_club >= state.clubs.size() || state.clubs[state.selected_club].id != row->club_in_hand) {
-            hold_club(state, row->club_in_hand);
+            if (same_inventory(*waiting.club, inventory_of(*row))) { waiting.club.reset(); }
+        } else if (!same_inventory(my_carried_clubs(state), inventory_of(*row))) {
+            apply_carried_clubs(state, inventory_of(*row));
             if (state.handling && state.handling->kind == handling_kind::club) { state.handling.reset(); }
+        }
+        if (handled_unasked && (!seen_before || seen_before->handled_at != row->handled_at)) {
+            state.handling = row_handling(state, *row);
         }
     }
     waiting.place_seconds += waiting.place ? dt : 0.0f;

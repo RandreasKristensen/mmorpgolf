@@ -108,6 +108,8 @@ void refuse_motion(game_state& state) {
     if (driving && state.cart.motion.condition != cart_condition::upright) {
         leave_cart_at_once(state);
     }
+    const room_player* me = self(state);
+    state.watch = me && me->motion ? me->motion->watch : watch_state{};
     discard_pending(state);
 }
 
@@ -198,6 +200,16 @@ void reconcile_motion(game_state& state, const float dt) {
                 }
                 sync.unsent_start += correction;
             }
+        }
+        // A later local transition stays predicted until its own motion is acknowledged.
+        if (found != sync.history.end() && row.mode == motion_mode::swing && state.address.meter_elapsed &&
+            state.address.swing_started_at == found->motion.swing_started_at) {
+            state.address.swing_started_at = row.swing_started_at;
+        }
+        if ((found != sync.history.end() && state.watch.changed_at == found->motion.watch.changed_at &&
+             state.watch.held == found->motion.watch.held) ||
+            (found == sync.history.end() && !sync.queued && sync.history.empty())) {
+            state.watch = row.watch;
         }
         sync.acknowledged = row.client_time;
     }

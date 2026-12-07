@@ -207,7 +207,8 @@ drawn by AI-written code needs no AI disclosure on Steam.
 ### Our own site
 - [ ] A site with the free trial download, a form to request access to the test
   server, the Steam page link once it exists, the privacy policy and the data
-  credits.
+  credits. The domain `mmorpgolf.com` is bought; its look and running are
+  planned in `website.md`.
 
 ### Closed test server
 - [ ] A second Maincloud database for testers (`golfpp-test`), with

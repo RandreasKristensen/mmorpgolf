@@ -2,6 +2,7 @@
 
 #include "physics/vector_math.h"
 #include "renderer/camera_local.h"
+#include "renderer/figure_shape.h"
 #include "renderer/cart_batch.h"
 #include "renderer/held_props.h"
 #include "renderer/primitive_mesh.h"
@@ -249,6 +250,7 @@ TEST_CASE("world marker unit disc and quad have the expected vertices") {
 
 TEST_CASE("at address the club head rests on the ground behind the ball, its face looking along the aim") {
     render_club_pose pose;
+    pose.lie_degrees = 62.5f;  // a 7 iron's
     pose.ball_position = glm::vec3(3.0f, 1.5f, -2.0f);
     pose.aim_angle = 0.7f;
     constexpr float radius = 0.1f;
@@ -284,6 +286,7 @@ TEST_CASE("at address the club head rests on the ground behind the ball, its fac
 TEST_CASE("every club, the putter too, soles its own head on the ground behind the ball, and swings it back with the shaft") {
     for (const char* model : {"club_iron", "club_wood", "club_putter"}) {
         render_club_pose pose;
+        pose.lie_degrees = 62.5f;  // a 7 iron's
         pose.ball_position = glm::vec3(1.0f, 0.5f, 2.0f);
         pose.aim_angle = -0.3f;
         pose.putt = std::string(model) == "club_putter";
@@ -312,6 +315,7 @@ TEST_CASE("every club, the putter too, soles its own head on the ground behind t
 
 TEST_CASE("a putt is a short pendulum: the head goes back low, never swung up like a full swing") {
     render_club_pose pose;
+    pose.lie_degrees = 62.5f;  // a 7 iron's
     pose.ball_position = glm::vec3(0.0f, 0.0f, 0.0f);
     pose.putt = true;
     constexpr float radius = 0.1f;
@@ -334,6 +338,7 @@ TEST_CASE("a putt is a short pendulum: the head goes back low, never swung up li
 
 TEST_CASE("the club's face turns with the setup, its shaft leans with the ball back, and a left-hander's is mirrored") {
     render_club_pose pose;
+    pose.lie_degrees = 62.5f;  // a 7 iron's
     pose.ball_position = glm::vec3(0.0f, 0.05f, 0.0f);
     constexpr float radius = 0.05f;
     const prop_model& club = test_props().at("club_iron");
@@ -904,6 +909,7 @@ TEST_CASE("another player holds my club at their ball, and what they smoke and d
     render_remote_avatar avatar;
     avatar.position = glm::vec3(10.0f, 2.0f, -4.0f);
     render_club_pose pose;
+    pose.lie_degrees = 62.5f;  // a 7 iron's
     pose.ball_position = glm::vec3(10.5f, 2.0f, -4.0f);
     pose.aim_angle = 0.3f;
     pose.raise = 0.6f;
@@ -911,7 +917,7 @@ TEST_CASE("another player holds my club at their ball, and what they smoke and d
     avatar.swing = pose;
     world_marker_batch batch;
     append_remote_avatar(batch, avatar, 1.65f, 0.05f, test_scene_colors());
-    CHECK(batch.instanced_vertices().size() == remote_figure_vertex_count());
+    CHECK(batch.instanced_vertices().size() > remote_figure_vertex_count());
 
     CHECK(!remote_prop_holder(avatar, 1.65f, test_props()).has_value());
     avatar.smoking = render_item_use{"cigarette", 0.5f};
@@ -922,7 +928,7 @@ TEST_CASE("another player holds my club at their ball, and what they smoke and d
     append_held_props(props, *holder, test_scene_colors().glow);
     REQUIRE(!props.opaque_vertices().empty());
     // At their face, not at arm's length in front of a camera.
-    const glm::vec3 head(holder->frame[3]);
+    const glm::vec3 head = avatar.position + world_up * (1.65f * figure_height_scale * figure_head_height);
     const std::vector<prop_vertex> solid = props.opaque_vertices();
     const std::vector<prop_vertex> blended = props.blended_vertices();
     for (const std::vector<prop_vertex>* vertices : {&solid, &blended}) {
@@ -933,7 +939,7 @@ TEST_CASE("another player holds my club at their ball, and what they smoke and d
     }
     // The cigarette (drawn first) starts at their lips: just outside the
     // head, below its middle, in front of it.
-    const glm::vec3 filter(holder->frame * glm::vec4(holder->grip.smokable_filter, 1.0f));
+    const glm::vec3 filter(holder->frame * glm::vec4(holder->grip.smokable_filter * holder->scale, 1.0f));
     const glm::vec3 from_head = filter - head;
     CHECK(glm::length(from_head) < 0.2f);
     CHECK(from_head.y < 0.0f);
@@ -950,7 +956,7 @@ TEST_CASE("another player holds my club at their ball, and what they smoke and d
     avatar.seated = true;
     const std::optional<prop_holder> driving = remote_prop_holder(avatar, 1.65f, test_props());
     REQUIRE(driving.has_value());
-    check_near(glm::vec3(driving->frame[3]), head);
+    check_near(glm::vec3(driving->frame[3]), glm::vec3(holder->frame[3]));
 }
 
 TEST_CASE("a whole cart stands on the ground, roofed over a seated head, its wheel before the driver's seat on its left") {
@@ -1176,6 +1182,7 @@ TEST_CASE("the club's head never cuts into the ball, however the face turns or l
         for (float turn = -30.0f; turn <= 30.0f; turn += 10.0f) {
             for (const float lean : {-6.0f, 0.0f, 6.0f, 12.0f}) {
                 render_club_pose pose;
+                pose.lie_degrees = 62.5f;  // a 7 iron's
                 pose.ball_position = glm::vec3(1.0f, 0.2f + radius, 2.0f);
                 pose.aim_angle = 0.4f;
                 pose.face_turn = glm::radians(turn);

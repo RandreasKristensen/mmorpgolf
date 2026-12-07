@@ -151,7 +151,8 @@ TEST_CASE("the time of day runs at the timeline's rate on the course's date, whi
         for (std::int64_t minute = 0; minute < 3LL * 24 * 60; minute += 7) {
             const std::int64_t now = timeline.anchor_unix_ms + minute * 60000LL + 11LL * 86400000LL;
             const double day = frame_game_day(timeline, midsummer, running, now);
-            CHECK(make_datestamp(text, day, offset).date == "JUN 21 1989");
+            const civil_date shown = civil_from_days(static_cast<std::int64_t>(std::floor(day + offset / 24.0)));
+            CHECK((shown.month == 6 && shown.day == 21));
             CHECK(std::abs(std::remainder(clock_hour(day, offset) - clock_hour(game_day_at(timeline, now), offset), 24.0)) <
                   0.001);
         }
@@ -479,56 +480,35 @@ TEST_CASE("dates count from 1970 both ways") {
     CHECK(leap.day == 29);
 }
 
-TEST_CASE("the datestamp is the course's local solar date and time on a 12-hour clock") {
+TEST_CASE("the place's clock is the course's local solar time on a 12-hour clock") {
     const text_assets& text = shipped_text_assets();
     const double october_second = static_cast<double>(days_from_civil(1989, 10, 2));
-    const render_datestamp evening = make_datestamp(text, october_second + (19.0 + 42.0 / 60.0) / 24.0, 0.0);
-    CHECK(evening.time == "PM 7:42");
-    CHECK(evening.date == "OCT 2 1989");
-    CHECK(make_datestamp(text, october_second, 0.0).time == "AM 12:00");
-    CHECK(make_datestamp(text, october_second + 0.5, 0.0).time == "PM 12:00");
-    CHECK(make_datestamp(text, october_second + 9.0 / 1440.0, 0.0).time == "AM 12:09");
+    CHECK(clock_time_text(text, october_second + (19.0 + 42.0 / 60.0) / 24.0, 0.0) == "PM 7:42");
+    CHECK(clock_time_text(text, october_second, 0.0) == "AM 12:00");
+    CHECK(clock_time_text(text, october_second + 0.5, 0.0) == "PM 12:00");
+    CHECK(clock_time_text(text, october_second + 9.0 / 1440.0, 0.0) == "AM 12:09");
     // 23:30 UTC is already the next morning six hours ahead.
-    const render_datestamp east = make_datestamp(text, october_second + 23.5 / 24.0, 6.0);
-    CHECK(east.time == "AM 5:30");
-    CHECK(east.date == "OCT 3 1989");
+    CHECK(clock_time_text(text, october_second + 23.5 / 24.0, 6.0) == "AM 5:30");
     // A pinned hour shows as that hour, not a minute short.
     sky_controls controls;
     controls.pinned_hour = 20.0f;
     sky_timeline timeline;
     timeline.year = 1989;
     const double day = frame_game_day(timeline, course_sky{6, 21, 2.0f, -90.0f}, controls, 0);
-    CHECK(make_datestamp(text, day, 2.0).time == "PM 8:00");
-    CHECK(make_datestamp(text, day, 2.0).date == "JUN 21 1989");
+    CHECK(clock_time_text(text, day, 2.0) == "PM 8:00");
 }
 
-TEST_CASE("the VCR plays in the menus and pauses on a still frame, the datestamp follows its setting, and OFFLINE shows only offline") {
-    const text_assets& text = shipped_text_assets();
-    const game_state state = started_game(fixture_hub_course());
-    const render_vcr menu = make_render_vcr(text, state, sky_controls{}, 0, vcr_signals{true, false, true});
+TEST_CASE("the VCR plays in the menus and the visual tour and pauses on a still frame") {
+    const render_vcr menu = make_render_vcr(vcr_signals{true, false, false});
     CHECK(menu.tag == vcr_tag::play);
     CHECK(!menu.still_frame);
-    CHECK(!menu.show_datestamp);
-    CHECK(!menu.show_offline);
-    const render_vcr playing = make_render_vcr(text, state, sky_controls{}, 0, vcr_signals{false, false, true});
+    const render_vcr playing = make_render_vcr(vcr_signals{false, false, false});
     CHECK(playing.tag == vcr_tag::none);
     CHECK(!playing.still_frame);
-    CHECK(playing.show_datestamp);
-    CHECK(!playing.datestamp.time.empty());
-    CHECK(!playing.datestamp.date.empty());
-    CHECK(playing.show_offline);
-    const render_vcr paused = make_render_vcr(text, state, sky_controls{}, 0, vcr_signals{false, true, false});
+    const render_vcr paused = make_render_vcr(vcr_signals{false, true, false});
     CHECK(paused.tag == vcr_tag::pause);
     CHECK(paused.still_frame);
-    CHECK(!paused.show_datestamp);
-    CHECK(paused.show_offline);
-    game_state online = state;
-    online.play = play_mode::online;
-    CHECK(!make_render_vcr(text, online, sky_controls{}, 0, vcr_signals{false, false, true}).show_offline);
-    const render_vcr touring = make_render_vcr(text, state, sky_controls{}, 0, vcr_signals{false, false, true, true});
-    CHECK(touring.tag == vcr_tag::play);
-    CHECK(touring.show_datestamp);
-    CHECK(!touring.show_offline);
+    CHECK(make_render_vcr(vcr_signals{false, false, true}).tag == vcr_tag::play);
 }
 
 TEST_CASE("shadows fade in with the sun, the night lights come on without it, and the ball glows past white at night") {

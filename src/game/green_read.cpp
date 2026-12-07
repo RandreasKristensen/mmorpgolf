@@ -1,3 +1,4 @@
+#include "game/address_play.h"
 #include "game/green_read.h"
 
 #include "game/game_state.h"
@@ -40,7 +41,7 @@ void update_crouch(game_state& state, const game_input& input, const float dt) {
 
 float my_eye_height(const game_state& state) {
     const float standing = state.tuning.camera.walking_eye_height;
-    return standing + (state.tuning.green_read.eye_height - standing) * state.crouch;
+    return (standing + (state.tuning.green_read.eye_height - standing) * state.crouch) * my_golfer_scale(state);
 }
 
 std::vector<green_read_dot> green_read_dots(const play_area& area,

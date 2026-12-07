@@ -192,13 +192,14 @@ TEST_CASE("B at a spot where another's bag is strapped says there is no room") {
     game_state state = online_with_other_cart(glm::vec3(30.0f, 0.0f, 0.0f));
     state.bag = bag_place{};
     // Their own bag behind their driver's seat.
-    state.online.bags[other] = room_bag{bag_place{bag_where::on_cart, cart_seat::driver, 0, glm::vec3(0.0f), 0.0f}, "driver"};
+    state.online.bags[other] = room_bag{bag_place{bag_where::on_cart, cart_seat::driver, 0, glm::vec3(0.0f), 0.0f}, "driver", {"driver"}, std::nullopt, 0};
     state.player.position =
         anchor_on_terrain(state.area, bag_spot(*shown_cart(state, other), cart_seat::driver, state.tuning.cart));
     update_game(state, pressing(&game_input::move_bag), 0.016f);
     CHECK(bag_on_back(state));
-    REQUIRE(state.notice.has_value());
-    CHECK(state.notice->text_key == text_hud_bag_spot_taken);
+    CHECK(!state.notice);
+    REQUIRE(state.world_words.size() == 1U);
+    CHECK(state.world_words.front().text_key == text_hud_taken);
 }
 
 TEST_CASE("my cart crashed onto its side, F at it takes my bag off onto my back and I walk on") {
@@ -239,9 +240,9 @@ TEST_CASE("swapping clubs at my bag takes a moment: the club goes in and another
     game_state state = started_hole();
     state.player.position = bag_position(state) - yaw_direction(state.cart.pose.yaw) * 0.5f;
     update_game(state, interact_input(), 0.016f);
-    REQUIRE(state.picker.has_value());
+    REQUIRE(state.bag_view.has_value());
     game_input shorter;
-    shorter.picker_steps = -1;
+    shorter.bag_steps = -1;
     update_game(state, shorter, 0.016f);
     const std::string before = state.clubs[state.selected_club].id;
     update_game(state, interact_input(), 0.016f);
@@ -254,12 +255,12 @@ TEST_CASE("swapping clubs at my bag takes a moment: the club goes in and another
     const render_data data = frame_for(state);
     CHECK(!data.handled_props.empty());
     update_game(state, interact_input(), 0.016f);
-    CHECK(!state.picker.has_value());
+    CHECK(!state.bag_view.has_value());
     finish_handling(state);
     update_game(state, interact_input(), 0.016f);
-    CHECK(state.picker.has_value());
+    CHECK(state.bag_view.has_value());
 
-    // Another's bag row moving, or their club changing, is shown handled.
+    // Another's bag row starting a handling is shown from its start.
     game_state online = online_with_other_cart(glm::vec3(30.0f, 0.0f, 0.0f));
     room_player them;
     them.name = "THEM";
@@ -268,21 +269,43 @@ TEST_CASE("swapping clubs at my bag takes a moment: the club goes in and another
     them.motion = motion;
     them.motion_at = online.online.server_now;
     online.online.players[other] = them;
-    online.online.bags[other] = room_bag{bag_place{}, "driver"};
+    room_bag row;
+    row.club_in_hand = "driver";
+    row.carried_clubs = {"driver"};
+    online.online.bags[other] = row;
     update_game(online, game_input{}, 0.02f);
     REQUIRE(online.remote_avatars.count(other) == 1U);
     CHECK(!online.remote_avatars.at(other).handling.has_value());
-    online.online.bags[other] = room_bag{bag_place{bag_where::on_ground, cart_seat::driver, 0, motion.position, 0.0f}, "driver"};
+    bag_handling moved;
+    moved.kind = handling_kind::bag;
+    moved.from = row.place;
+    row.place = bag_place{bag_where::on_ground, cart_seat::driver, 0, motion.position, 0.0f};
+    moved.to = row.place;
+    row.handling = moved;
+    row.handled_at = online.online.server_now;
+    online.online.bags[other] = row;
     update_game(online, game_input{}, 0.02f);
     REQUIRE(online.remote_avatars.at(other).handling.has_value());
     CHECK(online.remote_avatars.at(other).handling->kind == handling_kind::bag);
     for (int i = 0; i < 60; ++i) {
         update_game(online, game_input{}, 0.05f);
     }
-    online.online.bags[other].club_in_hand = "putter";
+    bag_handling swapped;
+    swapped.kind = handling_kind::club;
+    swapped.from = row.place;
+    swapped.to = row.place;
+    swapped.club_out = "driver";
+    swapped.club_in = "putter";
+    row.club_in_hand = "putter";
+    row.carried_clubs = {"putter"};
+    row.handling = swapped;
+    online.online.server_now += 3000000;
+    row.handled_at = online.online.server_now;
+    online.online.bags[other] = row;
     update_game(online, game_input{}, 0.02f);
     REQUIRE(online.remote_avatars.at(other).handling.has_value());
     CHECK(online.remote_avatars.at(other).handling->kind == handling_kind::club);
+    CHECK(online.remote_avatars.at(other).handling->club_out == "driver");
     CHECK(online.remote_avatars.at(other).handling->club_in == "putter");
 }
 
@@ -351,15 +374,27 @@ TEST_CASE("offline carrying starts without a cart") {
     CHECK(!own_cart(state)); CHECK(bag_on_back(state)); CHECK(carts_in_world(state).empty());
 }
 
-TEST_CASE("at a seat's door the strip at the bottom says walking in sits me down") {
+TEST_CASE("at a seat's door the prompt says walking in sits me down") {
+    const text_assets& text = shipped_text_assets();
+    const auto walk_in = [&](const char* action) {
+        return format_text(text, text_prompt_walk_in, {{"action", lookup_text(text, action)}});
+    };
+    // With the prompt setting on.
+    const auto prompts = [&](const game_state& state) {
+        return make_render_data(state, text, shipped_content().skills, render_meshes{}, test_props(), 60.0f, true).prompts;
+    };
     game_state state = started_game(fixture_hub_course());
-    CHECK(frame_for(state).key_hints == nullptr);
+    for (const std::string& line : prompts(state)) {
+        CHECK(line != walk_in(text_prompt_drive));
+    }
     stand_at_door(state, state.cart.pose, cart_seat::passenger);
-    CHECK(std::string(frame_for(state).key_hints) == text_hud_seat_door_drive);
+    REQUIRE(!prompts(state).empty());
+    CHECK(prompts(state).back() == walk_in(text_prompt_drive));
 
     game_state online = online_with_other_cart(glm::vec3(30.0f, 0.0f, 0.0f));
     stand_at_door(online, *shown_cart(online, other), cart_seat::driver);
-    CHECK(std::string(frame_for(online).key_hints) == text_hud_seat_door_ride);
+    REQUIRE(!prompts(online).empty());
+    CHECK(prompts(online).back() == walk_in(text_prompt_ride));
 }
 
 TEST_CASE("a parked cart keeps its remembered ground fit, a moved one is fitted again") {

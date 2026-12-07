@@ -84,11 +84,7 @@ book_section details_section(const game_state& game, const book_sources& sources
     const std::string name = is_online(game) && !game.online.display_name.empty() ? game.online.display_name
                                                                                    : lookup_text(text, text_book_golfer);
     book_section section{titled_name(text, game.achievements, sources.course_names, name, my_title(game)), {}, {}, {}};
-    int total_level = 0;
-    for (const skill_definition& skill : sources.skills.skills) {
-        total_level += skill_level(sources.skills, progress.skills, skill.id);
-    }
-    add_line(section, lookup_text(text, text_book_total_level), std::to_string(total_level));
+    add_line(section, lookup_text(text, text_book_total_level), std::to_string(total_skill_level(sources.skills, progress.skills)));
     if (is_online(game)) {
         constexpr double seconds_per_hour = 3600.0;
         add_line(section, lookup_text(text, text_book_hours),

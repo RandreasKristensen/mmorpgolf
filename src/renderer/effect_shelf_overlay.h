@@ -19,7 +19,7 @@
 #include <glm/vec2.hpp>
 
 void draw_effect_shelf(overlay_batch& batch, const text_assets& text, const std::vector<render_effect_square>& squares,
-                       const std::optional<glm::vec2>& cursor);
+                       const std::optional<glm::vec2>& cursor, const std::size_t club_count);
 
 // The tooltip's panel and texts, in overlay clip space.
 struct effect_tooltip {
@@ -36,7 +36,7 @@ effect_tooltip layout_effect_tooltip(const text_assets& text, const render_effec
 
 // Drawn last, over the rest of the HUD; nothing without the cursor over a square.
 void draw_effect_tooltip(overlay_batch& batch, const text_assets& text, const std::vector<render_effect_square>& squares,
-                         const std::optional<glm::vec2>& cursor);
+                         const std::optional<glm::vec2>& cursor, const std::size_t club_count);
 // `square`'s tooltip for `hovered` pointed at by `cursor`; the book's too.
 void draw_tooltip(overlay_batch& batch, const text_assets& text, const render_effect_square& square, const ui_rect& hovered,
                   glm::vec2 cursor);

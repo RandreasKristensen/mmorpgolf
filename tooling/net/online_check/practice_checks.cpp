@@ -56,9 +56,10 @@ bool check_claims(live_check& run) {
     sent_setup setup; setup.aim = quantise_yaw(s.player.yaw);
     const auto bag = s.online.bags.at(s.online.account_id);
     const auto club = std::find_if(s.clubs.begin(), s.clubs.end(), [&](const auto& c) { return c.id == bag.club_in_hand; });
-    if (club != s.clubs.end()) { setup = clamped_sent_setup(setup, *club, s.tuning.setup); }
+    if (!run.require("a club in hand for address claims", club != s.clubs.end())) { return false; }
+    setup = clamped_sent_setup(setup, *club, s.tuning.setup);
     shot_setup stood; stood.ball_start = ball; stood.hand = my_room_player(s)->hand;
-    const auto stance = stance_at_address(s.area, with_sent_setup(stood, setup), s.tuning).position;
+    const auto stance = stance_at_address(s.area, with_sent_setup(stood, setup), club->spec, 1.0f, s.tuning).position;
     const auto offset = s.player.position + glm::vec3(2.5f, 0, 0);
     const auto id = claim(run, motion_mode::address, offset, {}, glm::vec3(0.0f), setup);
     if (!run.require("address beside own ball accepted", accepted(run, id))) { return false; }

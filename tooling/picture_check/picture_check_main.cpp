@@ -17,9 +17,10 @@
 #include "turf_review_check.h"
 #include "crowd_review_check.h"
 #include "dap_review_check.h"
+#include "own_view_review_check.h"
 #include "pond_review_check.h"
 #include "eyepiece_check.h"
-#include "preset_check.h"
+#include "size_check.h"
 #include "terrain_lod_check.h"
 
 #include "core/window.h"
@@ -48,11 +49,12 @@ int main(const int argc, char** argv) {
     bool eyepiece_wanted = false;
     bool horizon_wanted = false;
     bool ponds_wanted = false;
-    bool presets_wanted = false;
+    bool sizes_wanted = false;
     bool receivers_wanted = false;
     std::optional<std::string> turf_label;
     std::optional<std::string> crowd_label;
     std::optional<std::string> dap_label;
+    std::optional<std::string> own_view_label;
     std::optional<std::string> pond_label;
     std::vector<std::filesystem::path> captures;
     bool captures_wanted = false;
@@ -75,6 +77,7 @@ int main(const int argc, char** argv) {
         else if (argument.rfind("--turf=", 0) == 0) { turf_label = argument.substr(7); }
         else if (argument.rfind("--crowd=", 0) == 0) { crowd_label = argument.substr(8); }
         else if (argument.rfind("--dap=", 0) == 0) { dap_label = argument.substr(6); }
+        else if (argument.rfind("--own-view=", 0) == 0) { own_view_label = argument.substr(11); }
         else if (argument.rfind("--capture=", 0) == 0) {
             captures.emplace_back(argument.substr(10));
             captures_wanted = true;
@@ -98,7 +101,7 @@ int main(const int argc, char** argv) {
         else if (argument == "--eyepiece") { eyepiece_wanted = true; }
         else if (argument == "--horizon") { horizon_wanted = true; }
         else if (argument == "--ponds") { ponds_wanted = true; }
-        else if (argument == "--presets") { presets_wanted = true; }
+        else if (argument == "--sizes") { sizes_wanted = true; }
         else if (argument == "--shadow-receivers") { receivers_wanted = true; grass_wanted = false; water_wanted = false; }
         else if (argument.rfind("--min-pixels=", 0) == 0) { motion_min_pixels = std::stof(argument.substr(13)); }
         else if (argument.rfind("--lines=", 0) == 0) { motion_lines = {std::stoi(argument.substr(8))}; }
@@ -124,7 +127,7 @@ int main(const int argc, char** argv) {
         }
     }
     window display;
-    if (!display.init("golf++ picture check", profile_wanted ? 1920 : check_window_width, profile_wanted ? 1080 : check_window_height, false, root + "/interface/icons/golfpp-icon.bmp", true)) {
+    if (!display.init("golf++ picture check", profile_wanted ? 1920 : check_window_width, profile_wanted ? 1080 : check_window_height, false, root + "/interface/icons/mmorpgolf-icon.bmp", true)) {
         return 1;
     }
     // The rough's blades against the sky never show the scene's cleared colour.
@@ -172,7 +175,7 @@ int main(const int argc, char** argv) {
         display.shutdown();
         return trees_ok ? 0 : 1;
     }
-    bool passed = profile_wanted || receivers_wanted || ponds_wanted || pond_label || dap_label || blip_sweep_wanted ||
+    bool passed = profile_wanted || receivers_wanted || ponds_wanted || pond_label || dap_label || own_view_label || blip_sweep_wanted ||
         (check_trees(*palette,root) && check_tree_seasons(*palette,content.content->tuning.trees,root) && check_tree_images(*palette,root,tree_image_scope::gate));
     for (const std::string& id : ids) {
         const course_definition* course = nullptr;
@@ -200,6 +203,12 @@ int main(const int argc, char** argv) {
         if (dap_label) {
             const std::filesystem::path review = std::filesystem::path(GOLFPP_BUILD_DIR) / "dap_review";
             passed = run_dap_review(loaded, *content.content, *palette, root, display.sdl_window(), {*dap_label, review}) && passed;
+            SDL_SetWindowSize(display.sdl_window(), check_window_width, check_window_height);
+            continue;
+        }
+        if (own_view_label) {
+            const std::filesystem::path review = std::filesystem::path(GOLFPP_BUILD_DIR) / "own_view_review";
+            passed = run_own_view_review(loaded, *content.content, *palette, root, display.sdl_window(), {*own_view_label, review}) && passed;
             SDL_SetWindowSize(display.sdl_window(), check_window_width, check_window_height);
             continue;
         }
@@ -240,11 +249,11 @@ int main(const int argc, char** argv) {
             passed = check_horizon(loaded, out / id) && passed;
             continue;
         }
-        if (presets_wanted) {
-            const preset_check_result presets = check_presets(loaded, *content.content, *palette, root, display.sdl_window());
-            std::printf("  presets: %d pictures, %d wrong: %s\n", presets.pictures, presets.failures,
-                        presets.ran && presets.failures == 0 ? "ok" : "FAILED");
-            passed = presets.ran && presets.failures == 0 && passed;
+        if (sizes_wanted) {
+            const size_check_result sizes = check_sizes(loaded, *content.content, *palette, root, display.sdl_window());
+            std::printf("  sizes: %d pictures, %d wrong: %s\n", sizes.pictures, sizes.failures,
+                        sizes.ran && sizes.failures == 0 ? "ok" : "FAILED");
+            passed = sizes.ran && sizes.failures == 0 && passed;
             SDL_SetWindowSize(display.sdl_window(), check_window_width, check_window_height);
             continue;
         }

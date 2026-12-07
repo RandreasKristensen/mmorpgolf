@@ -36,9 +36,13 @@ TEST_CASE("the right button frees the cursor while walking on foot or sat in a c
     travelling.hub_flow.travel_course = "somewhere";
     CHECK(!wants_effect_cursor(travelling, true, false));
 
-    // The open book is pointed at wherever it is held.
+    // A screen toggled open frees it with no button held (owner): the open
+    // book, wherever it is held, and my bag looked into.
     CHECK(wants_effect_cursor(in_book, true, true));
-    CHECK(!wants_effect_cursor(in_book, false, true));
+    CHECK(wants_effect_cursor(in_book, false, true));
+    game_state into_bag = state;
+    into_bag.bag_view = bag_look{};
+    CHECK(wants_effect_cursor(into_bag, false, false));
 }
 
 TEST_CASE("the look stays still while the cursor is free and for two frames after it is captured again") {

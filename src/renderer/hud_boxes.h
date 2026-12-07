@@ -5,12 +5,7 @@
 
 #include "renderer/ui_rect.h"
 
-// The club's short name over its full name, under the VCR tag.
-inline ui_rect club_label_box() {
-    return rect_from_edges(0.60f, 0.64f, 0.95f, 0.88f);
-}
-
-// Top centre, clear of the cart panel, club and XP drops. Empty offline.
-inline ui_rect mode_label_box() {
-    return rect_from_edges(-0.27f, 0.85f, 0.27f, 0.97f);
+// How far left the effect shelf may grow, clear of the screen's top centre.
+inline float effect_shelf_left_limit() {
+    return 0.27f;
 }

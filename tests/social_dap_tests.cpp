@@ -10,6 +10,7 @@
 #include "game/text_ids.h"
 #include "core/render_frame.h"
 #include "renderer/dap_pose.h"
+#include "renderer/figure_shape.h"
 #include "renderer/hud_overlay.h"
 #include "renderer/remote_avatar_batch.h"
 #include "renderer/world_marker_batch.h"
@@ -351,7 +352,7 @@ TEST_CASE("dap arm bends at the elbow, the same limb drawn by a figure and in fi
     world_marker_batch dapping, standing;
     append_remote_avatar(dapping,figure,tuning.camera.walking_eye_height,0.05f,test_scene_colors());
     append_remote_avatar(standing,plain,tuning.camera.walking_eye_height,0.05f,test_scene_colors());
-    CHECK(dapping.instances(prop_mesh::cylinder).size()==standing.instances(prop_mesh::cylinder).size()+1);  // upper arm and forearm
+    CHECK(dapping.instances(prop_mesh::cylinder).size()==standing.instances(prop_mesh::cylinder).size());  // upper arm and forearm, as a hanging arm
     CHECK(dapping.instances(prop_mesh::sphere).size()==standing.instances(prop_mesh::sphere).size()+1);      // the elbow
     prop_batch drawn_by_figure, first_person;
     append_dap_hand(drawn_by_figure,pose,glm::vec3(1),glm::vec3(0.5f),false);
@@ -361,14 +362,15 @@ TEST_CASE("dap arm bends at the elbow, the same limb drawn by a figure and in fi
     CHECK(drawn_by_figure.instances(false,prop_mesh::cylinder).empty());
     // The first-person shoulder is the figure's: right of a figure facing +z, at its shoulder height.
     const float h=tuning.camera.walking_eye_height*1.08f;
-    CHECK(pose.shoulder.x<0); CHECK(near(pose.shoulder.y,0.78f*h)); CHECK(near(pose.arm_radius,0.045f*h));
+    CHECK(pose.shoulder.x<0); CHECK(near(pose.shoulder.y,0.78f*h)); CHECK(near(pose.arm_radius,figure_arm_radius*h));
 }
 TEST_CASE("dap hint and Social icon and XP display fit supported aspect ratios") {
     auto game=social_game();
     game.online.progress.skills["social"].xp=50;
     refresh_static_anchor_cache(game);
     const auto data=make_render_data(game,shipped_text_assets(),shipped_content().skills,render_meshes{},test_props(),60,true);
-    REQUIRE(data.key_hints); CHECK(std::string(data.key_hints)==text_dap_hint);
+    REQUIRE(!data.prompts.empty());
+    CHECK(data.prompts.front()==format_text(shipped_text_assets(),text_prompt_press,{{"key","F"},{"action",lookup_text(shipped_text_assets(),text_prompt_dap)}}));
     for (const overlay_grid grid : {overlay_grid{640,480},overlay_grid{854,480},overlay_grid{1120,480}}) {
         overlay_batch batch; batch.grid=grid; draw_hud(batch,shipped_text_assets(),data,glm::mat4(1));
         CHECK(batch.truncated_text_count==0);

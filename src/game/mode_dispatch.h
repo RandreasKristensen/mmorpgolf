@@ -39,6 +39,8 @@ void record_natural_shape(game_state& state, natural_shape shape);
 // The title I wear (an earned achievement giving one, game/achievements.h),
 // empty for none: offline the save's, online my player row's.
 std::string my_title(const game_state& state);
+// My height as my golfer row carries it: the setting, 0 for the standard golfer.
+std::uint16_t my_height_cm(const game_state& state);
 
 // I chose the title I wear (empty: none). Offline: the save's, written at
 // once. Online: set_golfer, with the rest of my row as it is.
@@ -78,7 +80,14 @@ void record_god_strike(game_state& state, bool knock_out);
 // I moved my bag to where state.bag now has it, or took `club_id` from it
 // into my hand. Online: place_bag, take_club. Offline nothing more.
 void record_bag_moved(game_state& state);
-void record_club_taken(game_state& state, const std::string& club_id);
+void record_club_taken(game_state& state, const std::string& club_id, std::size_t replacement);
+void record_carried_club_selected(game_state& state, const std::string& club_id);
+// My spare clubs laid at address (`laid`), or those left in reach picked up
+// (`picked`: indexes into the save's left clubs). Offline: the save at once.
+// Online: the server lays them as my motion reaches the ball (sent now), and
+// pick_up_clubs; both play ahead of my bag row (game/bag_sync.h).
+void record_clubs_laid(game_state& state, const std::vector<left_club>& laid);
+void record_clubs_picked(game_state& state, const std::vector<std::size_t>& picked);
 
 // I used `item` at the shared clock's now. Offline: its XP per use and its
 // timed effects. Online: use_item, which the server checks and answers with

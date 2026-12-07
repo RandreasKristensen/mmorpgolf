@@ -2,6 +2,7 @@
 
 // F at my ball: a cup ball lifts immediately; otherwise a tap steps up
 // to it and a hold (player.ball_pickup_hold_seconds) lifts where rules allow.
+// A hold with no ball to lift takes a flag in reach out, or puts it back.
 #include "game/game_input.h"
 #include "game/game_state.h"
 

@@ -1,10 +1,11 @@
 #include "core/render_frame.h"
 
-#include "core/effect_shelf_frame.h"
+#include "core/hud_frame.h"
 #include "core/render_bodies.h"
 #include "core/render_gear.h"
 #include "core/render_online.h"
 #include "core/render_putting.h"
+#include "core/watch_frame.h"
 
 #include <glm/trigonometric.hpp>
 #include "game/address_play.h"
@@ -12,6 +13,7 @@
 #include "game/area_solids.h"
 
 #include "game/golf_bag.h"
+#include "game/carried_clubs.h"
 #include "game/interactables.h"
 #include "game/hub_flow.h"
 #include "core/tee_book.h"
@@ -26,15 +28,18 @@
 #include "game/scorecard.h"
 #include "game/shot_ability.h"
 #include "game/shot_number.h"
+#include "game/shot_setup.h"
 #include "game/shot_simulation.h"
 #include "game/swing.h"
 #include "game/text_ids.h"
 #include "game/vignette_strength.h"
 #include "game/weather.h"
+#include "game/watch_action.h"
 #include "physics/flight_model.h"
 #include "physics/vector_math.h"
 #include "renderer/cart_batch.h"
 #include "renderer/remote_avatar_batch.h"
+#include "renderer/swing_club.h"
 #include "renderer/world_marker_batch.h"
 
 #include <algorithm>
@@ -49,10 +54,6 @@ namespace {
 // Where my ball is; the shot rigs and the preview only run while it is out.
 glm::vec3 my_ball_position(const game_state& game) {
     return game.ball ? game.ball->position : game.player.position;
-}
-
-const club_definition* club_in_hand(const game_state& game) {
-    return game.selected_club < game.clubs.size() ? &game.clubs[game.selected_club] : nullptr;
 }
 
 // Following a shot: beside where it was hit on its stance's side, looking at the ball.
@@ -81,64 +82,46 @@ std::optional<render_item_use> shown_use(const game_state& game, const std::opti
 
 // My figure as others see me, stood to my setup holding the club while I
 // address my ball, else carrying it, my bag on my back when it is there.
-render_remote_avatar my_figure(const game_state& game, const render_data& data) {
+render_remote_avatar my_figure(const game_state& game, const render_data& data, const prop_catalog& props) {
     render_remote_avatar me;
     me.position = game.player.position;
     me.yaw = game.player.yaw;
     me.left_handed = game.hand == handedness::left;
     me.player_id = shirt_id_of(game, 0);
+    me.scale = my_golfer_scale(game);
     me.crouch = game.crouch;
-    if (data.my_club) {
-        me.swing = data.my_club;
-        me.yaw = stance_at_address(game.area, game.address.setup, game.tuning).facing;
+    me.seated = game.ride && !game.ride->step;
+    me.at_wheel = me.seated && game.ride->seat == cart_seat::driver;
+    me.swing = data.my_club;
+    if (!me.swing && game.address.follow_elapsed) {
+        const club_definition* struck = find_club(game.clubs, game.address.setup.club_id);
+        if (struck != nullptr) {
+            const swing_tempo tempo = swing_tempo_for(*struck, game.tuning.swing);
+            if (*game.address.follow_elapsed < tempo.follow_seconds + tempo.hold_seconds) {
+                const float raise = swing_club_raise(swing_impact_seconds(tempo) + *game.address.follow_elapsed,
+                                                     game.address.setup.backswing, tempo);
+                me.swing = club_pose_at(game, game.address.setup, raise, me.scale, struck->model, props);
+            }
+        }
+    }
+    if (me.swing) {
+        me.yaw = address_facing_yaw(game.address.setup);
+        const address_feet feet = my_address_feet(game);
+        me.stance_feet = std::array<glm::vec3, 2>{feet.lead_foot, feet.trail_foot};
     } else if (const club_definition* club = club_in_hand(game)) {
         me.carried_club_model = club->model;
         me.carried_club_loft_degrees = club->spec.static_loft_degrees;
+        for (const std::string& id : game.carried_clubs) {
+            const club_definition* spare = id != club->id ? find_club(game.clubs, id) : nullptr;
+            if (spare != nullptr) { me.carried_spares.push_back(render_bag_club{spare->model, spare->spec.static_loft_degrees, 0, 1, 0.0f}); }
+        }
     }
     if (bag_on_back(game)) {
         me.bag_model = bag_model_of(game, 0);
         me.bag_paint = gear_paint_of(game, 0);
+        me.bag_clubs = bag_clubs_of(game, 0);
     }
     return me;
-}
-
-std::vector<render_xp_drop> xp_drop_rows(const game_state& game, const skill_catalog& skills) {
-    std::vector<render_xp_drop> rows;
-    const float lifetime = std::max(0.001f, game.tuning.xp_drops.lifetime_seconds);
-    for (const xp_drop& drop : game.xp_drops) {
-        const skill_definition* skill = find_skill(skills, drop.skill_id);
-        render_xp_drop row;
-        if (const pixel_icon* icon = skill ? find_pixel_icon(game.icons, skill->icon) : nullptr) {
-            row.icon = *icon;
-        }
-        row.xp = drop.xp;
-        row.progress = drop.age / lifetime;
-        rows.push_back(row);
-    }
-    return rows;
-}
-
-// My shot's number over my drawn ball: falling and shrinking, fading over
-// its last part, a crit bigger.
-render_shot_number shot_number_row(const game_state& game, const shot_number_popup& popup, const glm::vec3& ball,
-                                   const text_assets& text) {
-    const shot_number_tuning& tuning = game.tuning.shot_numbers;
-    const float progress = clamp01(popup.age / std::max(0.001f, tuning.lifetime_seconds));
-    const float length = clamp01(popup.number.meters / std::max(1.0f, tuning.long_meters));
-    float half_height = tuning.half_height + (tuning.long_half_height - tuning.half_height) * length;
-    if (popup.number.crit) {
-        half_height *= tuning.crit_size;
-    }
-    half_height *= shot_number_size(tuning, popup.age);
-    render_shot_number row;
-    row.position = ball;
-    row.label = format_text(text, text_hud_shot_number, {{"meters", std::to_string(std::lround(popup.number.meters))}});
-    row.crit = popup.number.crit;
-    row.half_height = half_height;
-    row.lift = tuning.fall * (1.0f - progress);
-    const float fade_from = 1.0f - tuning.fade_share;
-    row.alpha = progress > fade_from ? clamp01((1.0f - progress) / std::max(0.001f, tuning.fade_share)) : 1.0f;
-    return row;
 }
 
 // Every hole's pin but the one my ball is in play on, which is drawn as `pin_position`.
@@ -152,14 +135,19 @@ void add_other_pin_markers(render_data& data, const game_state& game) {
     }
 }
 
-// What the course map shows: the ground printed on it, the course's holes,
-// each numbered along its line of play, with its tee box.
+// What the course map shows: its title (the course, and online my room), the
+// ground printed on it, the course's holes, each numbered along its line of
+// play, with its tee box.
 void add_course_map(render_data& data, const game_state& game, const text_assets& text, const course_map_sheet* sheet) {
     data.course_map_outline = game.area.holes_outline;
     data.course_map = sheet;
     data.map_meters_per_unit = game.tuning.scale.meters_per_world_unit;
     if (!bag_on_back(game)) {
         data.map_bag_position = bag_position(game);
+    }
+    data.map_course_name = game.place.name;
+    if (is_online(game) && game.online.room) {
+        data.map_room_label = format_text(text, text_course_map_room, {{"room", std::to_string(game.online.room->room_id)}});
     }
     const std::vector<hole_sign_text> texts = hole_sign_texts(game);
     for (std::size_t i = 0; i < game.area.signs.size() && i < texts.size(); ++i) {
@@ -174,79 +162,47 @@ void add_course_map(render_data& data, const game_state& game, const text_assets
     }
 }
 
-// The rangefinder's reading, and the wind as it blows across my view.
-void add_rangefinder(render_data& data, const game_state& game, const text_assets& text) {
-    const rangefinder_reading& reading = game.rangefinder;
-    data.rangefinder_distance_label = reading.distance_meters
-        ? format_text(text, text_hud_rangefinder, {{"meters", std::to_string(rounded_rangefinder_meters(*reading.distance_meters))}})
-        : lookup_text(text, text_hud_rangefinder_none);
-    if (reading.height_meters) {
-        const int meters = static_cast<int>(std::lround(*reading.height_meters));
-        const char* sign = meters > 0 ? text_hud_rangefinder_uphill : text_hud_rangefinder_downhill;
-        data.rangefinder_height_label = format_text(text, text_hud_rangefinder_height,
-                                                    {{"sign", meters != 0 ? lookup_text(text, sign) : ""},
-                                                     {"meters", std::to_string(std::abs(meters))}});
-    }
-    if (const std::optional<float> plays_like = plays_like_meters(reading)) {
-        data.rangefinder_plays_like_label = format_text(
-            text, text_hud_rangefinder_plays_like, {{"meters", std::to_string(rounded_rangefinder_meters(*plays_like))}});
-    }
-    data.rangefinder_flag = reading.flag;
-    data.rangefinder_lock_lit = rangefinder_lock_lit(game);
-    const rangefinder_tuning& tuning = game.tuning.rangefinder;
-    data.rangefinder_eyepiece = render_eyepiece{rangefinder_magnification(game), tuning.surround_brightness, tuning.surround_saturation};
-    const float speed = wind_speed(game.weather);
-    char speed_text[16];
-    std::snprintf(speed_text, sizeof(speed_text), "%.1f", static_cast<double>(speed));
-    data.rangefinder_wind_label = format_text(text, text_hud_rangefinder_wind, {{"speed", speed_text}});
-    // Still air is what shows as 0.0.
-    if (speed >= 0.05f) {
-        data.rangefinder_wind_angle = wrap_angle(wind_heading(game.weather) - view_yaw(game));
-    }
-}
-
-// Standing over my ball: my club at it, my shoes on the ground, the OSD's
-// preview and setup word, the swing clock and the key hints.
-void add_address(render_data& data, const game_state& game, const club_definition& club, const text_assets& text,
-                 const prop_catalog& props) {
+// Standing over my ball: my club at it and my shoes on the ground (the
+// HUD's part is core/hud_frame.h).
+void add_address(render_data& data, const game_state& game, const club_definition& club, const prop_catalog& props) {
     const address_state& address = game.address;
+    const float takeback_seconds = is_online(game) && address.meter_elapsed
+        ? std::max(0.0f, server_seconds_between(address.swing_started_at, game.online.server_now))
+        : address.meter_elapsed.value_or(0.0f);
     const float raise = address.meter_elapsed
-        ? swing_meter_at(*address.meter_elapsed, address.setup.backswing, game.tuning.swing)
+        ? swing_meter_at(takeback_seconds, address.setup.backswing, game.tuning.swing)
         : address.swing_elapsed
         ? swing_club_raise(*address.swing_elapsed, address.setup.backswing, swing_tempo_for(club, game.tuning.swing))
         : 0.0f;
-    data.my_club = club_pose_at(game, address.setup, raise, club.model, props);
-
-    const address_feet marks = my_address_feet(game);
-    render_address_feet shown;
-    shown.lead_foot = marks.lead_foot;
-    shown.trail_foot = marks.trail_foot;
-    shown.ball = marks.ball;
-    data.address_feet = shown;
-    const bool swinging = address.swing_elapsed || address.meter_elapsed;
-    if (!swinging) {
-        data.key_hints = text_hud_address_hints;
+    data.my_club = club_pose_at(game, address.setup, raise, my_golfer_scale(game), club.model, props);
+    const auto model = props.find(club.model);
+    if (club.club_class != "putter" || !data.my_club || address.swing_elapsed || model == props.end()) {
+        return;
     }
-
-    if (address.preview && !swinging) {
-        data.osd_line = address.preview->line;
+    // The putter head's way back for a backswing, along the line behind the ball.
+    const glm::vec3 back = -yaw_direction(address.setup.aim_angle);
+    const float radius = game.tuning.scale.ball_visual_radius_meters;
+    const glm::vec3 face = model->second.point("face");
+    const auto head_at = [&](const float backswing) {
+        render_club_pose pose = *data.my_club;
+        pose.raise = backswing;
+        return glm::vec3(swing_club_frame(pose, radius, model->second) * glm::vec4(face, 1.0f));
+    };
+    const glm::vec3 rest = head_at(0.0f);
+    const auto head_back = [&](const float backswing) { return glm::dot(head_at(backswing) - rest, back); };
+    const float longest = head_back(setup_limits_for(club, game.tuning.setup).backswing_max);
+    if (longest <= 0.0f) {
+        return;
     }
-    const golfer_tuning& golfer = game.tuning.golfer;
-    const setup_word word =
-        setup_word_for(classify_setup(address.setup, club, lie_at(game.area, address.setup.ball_start), golfer), golfer);
-    data.setup_word = word.height && word.curve
-        ? format_text(text, text_hud_setup_word_pair,
-                      {{"height", lookup_text(text, word.height)}, {"curve", lookup_text(text, word.curve)}})
-        : lookup_text(text, word.height ? word.height : word.curve ? word.curve : text_hud_setup_word_stock);
-    data.show_swing_clock = true;
-    data.swing_backswing = address.setup.backswing;
-    if (address.meter_elapsed) {
-        data.swing_meter = swing_meter_rise(*address.meter_elapsed, game.tuning.swing);
-        data.swing_mistimed = strike_timing_at(*address.meter_elapsed, address.setup.backswing, game.tuning.swing) > 0.0f;
-    } else if (address.swing_elapsed) {
-        data.swing_mistimed = address.setup.strike_timing != 0.0f;
+    constexpr int track_steps = 24;
+    render_putt_meter meter;
+    for (int i = 0; i <= track_steps; ++i) {
+        glm::vec3 point = address.setup.ball_start + back * (longest * static_cast<float>(i) / static_cast<float>(track_steps));
+        point.y = terrain_height(game.area, point);
+        meter.track.push_back(point);
     }
-    data.swing_backswing_max = setup_limits_for(club, game.tuning.setup).backswing_max;
+    meter.dialled = std::clamp(head_back(address.setup.backswing) / longest, 0.0f, 1.0f);
+    data.putt_meter = meter;
 }
 
 void add_collectibles(render_data& data, const game_state& game) {
@@ -272,7 +228,7 @@ camera_rig active_camera_rig(const game_state& game) {
     return camera_rig::walking;
 }
 
-camera_view live_camera_view(const game_state& game, const float fov_degrees) {
+static camera_view base_camera_view(const game_state& game, const float fov_degrees) {
     const camera_tuning& camera = game.tuning.camera;
     switch (active_camera_rig(game)) {
     case camera_rig::walking: {
@@ -296,23 +252,27 @@ camera_view live_camera_view(const game_state& game, const float fov_degrees) {
     return camera_view{};
 }
 
-namespace {
-// The room online, so the two progress stores are never confused (offline
-// says so with the datestamp, core/vcr_frame.h). Without a connection or a
-// room, it says the game is reconnecting.
-std::string mode_label(const game_state& game, const text_assets& text) {
-    if (!is_online(game)) {
-        return "";
-    }
-    const std::optional<online_room>& room = game.online.room;
-    if (game.online.status != net_status::connected || !room) {
-        return lookup_text(text, text_hud_mode_reconnecting);
-    }
-    return format_text(text, text_hud_mode_online,
-                       {{"course", game.place.name},
-                        {"room", std::to_string(room->room_id)},
-                        {"players", std::to_string(room->player_count)}});
+camera_view looking_into_bag(camera_view view, const glm::vec3& clubs, const float ease, const game_state& game) {
+    const float distance = glm::length(view.target - view.position);
+    const glm::vec3 ahead = safe_normalize(view.target - view.position, yaw_direction(view_yaw(game)));
+    const glm::vec3 at = safe_normalize(clubs - view.position, ahead);
+    view.target = view.position + safe_normalize(glm::mix(ahead, at, ease), ahead) * distance;
+    return view;
 }
+
+camera_view live_camera_view(const game_state& game, const float fov_degrees) {
+    camera_view view = base_camera_view(game, fov_degrees);
+    // Looking into my bag: the view eases to its clubs (game/bag_view.h);
+    // make_render_data aims it at their heads as drawn, this at the bag.
+    if (const float ease = bag_view_ease(game); ease > 0.0f) {
+        return looking_into_bag(view, bag_position(game) + world_up * game.tuning.player.bag_view.look_height, ease, game);
+    }
+    const glm::vec3 direction = safe_normalize(view.target - view.position, yaw_direction(view_yaw(game)));
+    const float distance = glm::length(view.target - view.position);
+    const float pitch = std::asin(std::clamp(direction.y, -1.0f, 1.0f)) - my_watch_raise(game) * game.tuning.player.watch.view_tilt_radians;
+    const glm::vec3 level = safe_normalize(horizontal(direction), yaw_direction(view_yaw(game)));
+    view.target = view.position + (level * std::cos(pitch) + world_up * std::sin(pitch)) * distance;
+    return view;
 }
 
 glm::vec3 drawn_ball_center(const glm::vec3& physics_center, const world_scale_tuning& scale) {
@@ -340,7 +300,7 @@ glm::vec3 drawn_ball_center(const glm::vec3& physics_center, const world_scale_t
     return drawn;
 }
 
-std::optional<render_club_pose> club_pose_at(const game_state& game, const shot_setup& setup, const float raise,
+std::optional<render_club_pose> club_pose_at(const game_state& game, const shot_setup& setup, const float raise, const float scale,
                                              const std::string& club_model, const prop_catalog& props) {
     const auto model = props.find(club_model);
     if (model == props.end()) {
@@ -355,6 +315,10 @@ std::optional<render_club_pose> club_pose_at(const game_state& game, const shot_
             glm::radians(game.tuning.swing.ball_position_loft_degrees) * (club->spec.stock_ball_position - setup.ball_position);
         pose.putt = club->club_class == "putter";
         pose.loft_degrees = club->spec.static_loft_degrees;
+        // Held as this golfer's height has it: a tall one's more upright, toe down.
+        const address_posture posture = posture_at_address(club->spec, scale, game.tuning);
+        pose.lie_degrees = posture.shaft_degrees;
+        pose.bend_radians = posture.bend_radians;
     }
     pose.raise = raise;
     pose.left_handed = setup.hand == handedness::left;
@@ -456,78 +420,43 @@ render_data make_render_data(const game_state& game,
 
     const club_definition* club = club_in_hand(game);
     if (game.mode == game_mode::addressing && game.ball && club != nullptr) {
-        add_address(data, game, *club, text, props);
+        add_address(data, game, *club, props);
     }
 
     add_flight_line(data, game.my_flight_line, game.tuning.flight_path, game.tracer_colour);
     data.flight_path_width_share = game.tuning.flight_path.width_share;
 
-    if (course_started(game)) {
-        data.bag_shown = game.bag.where == bag_where::on_cart ? bag_pictogram::cart
-            : game.bag.where == bag_where::on_back            ? bag_pictogram::back
-                                                              : bag_pictogram::ground;
-    }
     data.avatar_eye_height = game.tuning.camera.walking_eye_height;
-    if (on_foot(game)) {
-        data.my_figure = my_figure(game, data);
-    }
+    data.my_figure = my_figure(game, data, props);
     add_carts_and_bags(data, game, props, data.my_figure ? &*data.my_figure : nullptr, fits, scripted_carts);
+    // Looking into my bag: the eyes ease to one framing of it, out on its
+    // strap side and above its mouth, looking down at its heads, wherever I
+    // stood when I opened it.
+    // Checking the watch temporarily returns to my eyes; releasing it eases
+    // back into the still-open bag without changing the highlight or swap mark.
+    if (const float ease = bag_view_ease(game) * (1.0f - my_watch_raise(game)); ease > 0.0f && !data.bag_heads.empty()) {
+        glm::vec3 middle(0.0f);
+        for (const auto& head : data.bag_heads) { middle += head.second; }
+        middle /= static_cast<float>(data.bag_heads.size());
+        const bag_view_tuning& framing = game.tuning.player.bag_view;
+        const float unit = game.tuning.scale.meters_per_world_unit;
+        const glm::vec3 out = safe_normalize(horizontal(data.bag_strap_side), -yaw_direction(view_yaw(game)));
+        const glm::vec3 eye = data.bag_mouth + out * (framing.frame_back_meters / unit) + world_up * (framing.frame_above_meters / unit);
+        const camera_view live = base_camera_view(game, fov_degrees);
+        data.camera_position = glm::mix(live.position, eye, ease);
+        data.camera_target = glm::mix(live.target, middle, ease);
+    }
     data.smoking = shown_use(game, game.smoking);
     data.drinking = shown_use(game, game.drinking);
 
-    data.mode_label = mode_label(game, text);
-    data.show_interact_prompt = interact_prompt && interact_available(game);
-    if (const auto near = nearest_interactable(game); near && data.show_interact_prompt) {
-        if (near->kind == interactable_kind::dap) { data.key_hints = text_dap_hint; }
-        if (near->kind == interactable_kind::tee_book) { data.key_hints = text_hub_book_hint; }
-        if (near->kind == interactable_kind::bus) { data.key_hints = text_hub_bus_hint; }
-        if (near->kind == interactable_kind::warmup) { data.key_hints = text_hub_warmup_hint; }
-        if (near->kind == interactable_kind::booked_start) { data.key_hints = text_hub_start_hint; }
-    }
-    data.show_bag_hints = interact_available(game) && nearest_interactable(game)->kind == interactable_kind::bag;
-    // At a seat's door: walking in sits me down, at the wheel or beside it.
-    if (const std::optional<seat_door> door = data.key_hints == nullptr ? seat_door_at(game) : std::nullopt) {
-        data.key_hints = door->owner == 0 ? text_hud_seat_door_drive : text_hud_seat_door_ride;
-    }
-    if (game.picker) {
-        render_club_picker picker{{}, game.picker->highlighted, game.selected_club};
-        for (const club_definition& each : game.clubs) {
-            picker.labels.push_back(each.label);
-        }
-        data.club_picker = picker;
-        data.show_interact_prompt = false;
-    }
-    if (game.give_up_prompt && game.ball) {
-        data.give_up_label = format_text(text, text_hud_give_up, {{"hole", std::to_string(*game.ball->hole + 1)}});
-    }
-    if (club != nullptr) {
-        data.selected_club_label = club->label;
-        data.selected_club_name = lookup_text(text, club->name.c_str());
-    }
-    data.show_rangefinder = game.rangefinder_active;
-    if (data.show_rangefinder) {
-        add_rangefinder(data, game, text);
-        data.show_interact_prompt = false;
-    }
+    add_hud(data, game, text, skills, interact_prompt);
     data.show_course_map = game.course_map_active;
     if (data.show_course_map) {
         add_course_map(data, game, text, meshes.course_map);
     }
-    data.show_scorecard = game.scorecard_active;
-    data.show_course_results = round_results_shown(game);
-    if (data.show_scorecard || data.show_course_results) {
-        data.scorecard = build_scorecard_data(game, text.strings);
-    }
-    if (!data.show_course_results) {
-        data.xp_drops = xp_drop_rows(game, skills);
-    }
-    if (game.shot_number && game.ball) {
-        data.shot_number = shot_number_row(game, *game.shot_number, data.ball_position, text);
-    }
     add_putting_read(data, game, text);
-    add_effect_shelf(data, game, text);
-    data.vignettes = running_vignettes(current_effects(game), game.event_effects, shot_unix_ms(game));
     add_lying_bodies(data, game);
     add_online_render_data(data, game, text, props, fits);
+    add_watches(data, game);
     return data;
 }

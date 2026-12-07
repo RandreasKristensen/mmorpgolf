@@ -11,7 +11,10 @@
 #include "game/prop_loader.h"
 #include "renderer/render_data.h"
 
+#include <cstddef>
 #include <cstdint>
+#include <optional>
+#include <utility>
 #include <string>
 #include <vector>
 
@@ -46,3 +49,13 @@ void add_handling(render_data& data, render_remote_avatar& figure, const game_st
 
 // The model of the bag `account` (0: me) has equipped.
 std::string bag_model_of(const game_state& game, std::uint64_t account);
+
+// The club in my bag whose head is nearest `cursor` (overlay clip space),
+// seen through `view_proj` on a picture `aspect` wide for its height, within
+// reach of the cursor; nullopt for none.
+std::optional<std::size_t> bag_club_at(const glm::mat4& view_proj, const std::vector<std::pair<std::size_t, glm::vec3>>& heads,
+                                       const glm::vec2& cursor, float aspect);
+
+// The clubs standing in `account`'s bag (0: me): every club less those carried
+// and laid down; mine lifted as I look into it (game/bag_view.h).
+std::vector<render_bag_club> bag_clubs_of(const game_state& game, std::uint64_t account);

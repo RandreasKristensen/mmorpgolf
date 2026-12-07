@@ -58,10 +58,10 @@ std::string course_time_text(const course_definition& course, const game_state& 
                                             static_cast<double>(game.world.longitude_deg));
     const float from_noon = 24.0f * (sky.day_fraction - 0.5f);
     const char* part = part_of_day_key(glm::degrees(sky.sun_elevation), from_noon < 0.0f, std::abs(from_noon));
-    return format_text(text, text_hub_course_time, {{"time", make_datestamp(text, day, offset).time}, {"part", lookup_text(text, part)}});
+    return format_text(text, text_hub_course_time, {{"time", clock_time_text(text, day, offset)}, {"part", lookup_text(text, part)}});
 }
 std::string tee_clock_text(const std::int64_t micros, const game_state& game, const text_assets& text) {
-    return make_datestamp(text, game_day_at(game.tuning.sky_clock, micros / 1000), static_cast<double>(game.hub_sky.utc_offset_hours)).time;
+    return clock_time_text(text, game_day_at(game.tuning.sky_clock, micros / 1000), static_cast<double>(game.hub_sky.utc_offset_hours));
 }
 std::string tee_time_text(const std::int64_t micros, const game_state& game, const text_assets& text) {
     const hub_clock clock = tee_book_clock(game);

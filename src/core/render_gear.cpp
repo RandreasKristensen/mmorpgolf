@@ -5,6 +5,7 @@
 #include "game/gear_paint.h"
 #include "game/golf_bag.h"
 #include "game/golf_cart.h"
+#include "game/left_club_play.h"
 #include "game/mode_dispatch.h"
 #include "game/play_area.h"
 #include "physics/vector_math.h"
@@ -93,9 +94,9 @@ std::optional<glm::mat4> bag_frame_at(const game_state& game, const bag_place& p
                                       cart_fit_memo& fits) {
     switch (place.where) {
     case bag_where::on_ground:
-        return ground_bag_frame(render_ground_bag{std::string(), place.position, place.yaw, {}}, model);
+        return ground_bag_frame(render_ground_bag{std::string(), place.position, place.yaw, {}, {}}, model);
     case bag_where::on_back:
-        return back_bag_frame(figure, game.tuning.camera.walking_eye_height, model);
+        return back_bag_frame(figure, game.tuning.camera.walking_eye_height * figure.scale, model);
     case bag_where::on_cart: {
         const auto cart = find_drawn_cart(game, strapped_on(game, place, owner), props, fits);
         if (!cart || cart->second->mounts.count(mount_of(place.seat)) == 0) {
@@ -127,6 +128,49 @@ std::string bag_model_of(const game_state& game, const std::uint64_t account) {
     return theirs ? theirs->model : std::string();
 }
 
+std::optional<std::size_t> bag_club_at(const glm::mat4& view_proj, const std::vector<std::pair<std::size_t, glm::vec3>>& heads,
+                                       const glm::vec2& cursor, const float aspect) {
+    // A head is under the cursor within this much of the picture's half height.
+    constexpr float pick_reach = 0.08f;
+    std::optional<std::size_t> nearest;
+    float best = pick_reach;
+    for (const auto& [slot, head] : heads) {
+        const glm::vec4 clip = view_proj * glm::vec4(head, 1.0f);
+        if (clip.w <= 0.0f) {
+            continue;
+        }
+        const glm::vec2 off = glm::vec2(clip) / clip.w - cursor;
+        const float distance = glm::length(glm::vec2(off.x * aspect, off.y));
+        if (distance < best) {
+            best = distance;
+            nearest = slot;
+        }
+    }
+    return nearest;
+}
+
+std::vector<render_bag_club> bag_clubs_of(const game_state& game, const std::uint64_t account) {
+    std::vector<render_bag_club> clubs;
+    const bool mine = is_me(game, account);
+    const auto row = mine ? game.online.bags.end() : game.online.bags.find(account);
+    for (std::size_t i = 0; i < game.clubs.size(); ++i) {
+        const club_definition& club = game.clubs[i];
+        bool standing = mine ? club_in_my_bag(game, i) : row != game.online.bags.end();
+        if (!mine && standing) {
+            const std::vector<std::string>& carried = row->second.carried_clubs;
+            standing = std::find(carried.begin(), carried.end(), club.id) == carried.end() &&
+                std::none_of(game.online.left_clubs.begin(), game.online.left_clubs.end(), [&](const auto& left) {
+                    return left.second.account_id == account && left.second.club_id == club.id;
+                });
+        }
+        if (standing) {
+            const float lift = mine ? bag_club_lift(game, i) * game.tuning.player.bag_view.lift : 0.0f;
+            clubs.push_back(render_bag_club{club.model, club.spec.static_loft_degrees, i, game.clubs.size(), lift});
+        }
+    }
+    return clubs;
+}
+
 void add_handling(render_data& data, render_remote_avatar& figure, const game_state& game, const bag_handling& handling,
                   const std::uint64_t owner, const std::string& bag_model, const prop_catalog& props, cart_fit_memo& fits) {
     const auto bag = props.find(bag_model);
@@ -135,7 +179,7 @@ void add_handling(render_data& data, render_remote_avatar& figure, const game_st
     }
     const prop_model& model = bag->second;
     const float t = handling_progress(handling, game.tuning.player);
-    const float eye_height = game.tuning.camera.walking_eye_height;
+    const float eye_height = game.tuning.camera.walking_eye_height * figure.scale;
     if (handling.kind == handling_kind::bag) {
         const std::optional<glm::mat4> from = bag_frame_at(game, handling.from, owner, figure, model, props, fits);
         const std::optional<glm::mat4> to = bag_frame_at(game, handling.to, owner, figure, model, props, fits);
@@ -155,15 +199,17 @@ void add_handling(render_data& data, render_remote_avatar& figure, const game_st
     if (!at) {
         return;
     }
-    // The club in hand down into the bag, then the other drawn out of it.
-    const bool putting_back = t < 0.5f;
+    // A club down into the bag, then another drawn out of it; one alone
+    // takes the whole handling.
+    const bool both = !handling.club_out.empty() && !handling.club_in.empty();
+    const bool putting_back = both ? t < 0.5f : !handling.club_out.empty();
     const club_definition* club = find_club(game.clubs, putting_back ? handling.club_out : handling.club_in);
     const auto club_prop = club != nullptr ? props.find(club->model) : props.end();
     if (club_prop == props.end()) {
         return;
     }
-    const float half = putting_back ? t * 2.0f : (t - 0.5f) * 2.0f;
-    const handled_club_pose pose = handling_club_pose(figure, eye_height, *at, model, club_prop->second, half, !putting_back);
+    const float part = !both ? t : putting_back ? t * 2.0f : (t - 0.5f) * 2.0f;
+    const handled_club_pose pose = handling_club_pose(figure, eye_height, *at, model, club_prop->second, part, !putting_back);
     data.handled_props.push_back(render_handled_prop{club->model, std::nullopt, pose.frame, pose.frame, 0.0f, 0.0f,
                                                     club->spec.static_loft_degrees});
     figure.carried_club_model.clear();
@@ -190,14 +236,14 @@ void add_carts_and_bags(render_data& data, const game_state& game, const prop_ca
         drawn.model = model->first;
         drawn.owner = cart.owner;
         if (game.bag.where == bag_where::on_cart && strapped_on(game, game.bag, 0) == cart.owner && !bag_moving(game, 0)) {
-            drawn.bags[mount_of(game.bag.seat)] = render_strapped_bag{bag_model_of(game, 0), gear_paint_of(game, 0)};
+            drawn.bags[mount_of(game.bag.seat)] = render_strapped_bag{bag_model_of(game, 0), gear_paint_of(game, 0), bag_clubs_of(game, 0)};
         }
         if (is_online(game)) {
             for (const auto& [account, bag] : game.online.bags) {
                 if (!is_me(game, account) && bag.place.where == bag_where::on_cart &&
                     strapped_on(game, bag.place, account) == cart.owner && !bag_moving(game, account)) {
                     drawn.bags[mount_of(bag.place.seat)] =
-                        render_strapped_bag{bag_model_of(game, account), gear_paint_of(game, account)};
+                        render_strapped_bag{bag_model_of(game, account), gear_paint_of(game, account), bag_clubs_of(game, account)};
                 }
             }
         }
@@ -205,7 +251,30 @@ void add_carts_and_bags(render_data& data, const game_state& game, const prop_ca
     }
     if (game.bag.where == bag_where::on_ground && !bag_moving(game, 0)) {
         data.ground_bags.push_back(
-            render_ground_bag{bag_model_of(game, 0), game.bag.position, game.bag.yaw, gear_paint_of(game, 0)});
+            render_ground_bag{bag_model_of(game, 0), game.bag.position, game.bag.yaw, gear_paint_of(game, 0), bag_clubs_of(game, 0)});
+    }
+    // Looking into my bag: where each club's head is, for the cursor to pick.
+    const auto bag = props.find(bag_model_of(game, 0));
+    if (game.bag_view && bag != props.end()) {
+        render_remote_avatar standing;
+        standing.position = game.player.position;
+        standing.yaw = game.player.yaw;
+        if (const std::optional<glm::mat4> frame = bag_frame_at(game, game.bag, 0, me != nullptr ? *me : standing, bag->second, props, fits)) {
+            data.bag_mouth = glm::vec3(*frame * glm::vec4(bag->second.point("mouth"), 1.0f));
+            data.bag_strap_side = -glm::normalize(glm::vec3((*frame)[2]));
+            for (const render_bag_club& club : bag_clubs_of(game, 0)) {
+                if (const auto model = props.find(club.model); model != props.end()) {
+                    const glm::mat4 at = bag_club_frame(*frame, bag->second, model->second, club);
+                    data.bag_heads.emplace_back(club.slot, glm::vec3(at * glm::vec4(model->second.point("face"), 1.0f)));
+                }
+            }
+        }
+    }
+    for (const lying_club& lying : clubs_lying_here(game)) {
+        if (const club_definition* club = find_club(game.clubs, lying.club.club_id)) {
+            data.lying_clubs.push_back(
+                render_lying_club{club->model, lying.club.position, lying.club.yaw, club->spec.static_loft_degrees});
+        }
     }
     if (game.handling) {
         render_remote_avatar standing;

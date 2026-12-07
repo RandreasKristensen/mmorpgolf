@@ -229,9 +229,11 @@ ui_rect prop_board_label_box(const int width) {
 }
 }
 
-void draw_prop_board_face(overlay_batch& batch, const text_assets& text, const std::string& label, const int width) {
+void draw_prop_board_face(overlay_batch& batch, const text_assets& text, const std::string& label, const int width,
+    const std::optional<glm::vec3>& ink) {
     batch.grid = overlay_grid{width, prop_board_face_height};
-    draw_label(batch, text.font, find_text_style(text, style_prop_board), label, prop_board_label_box(width));
+    const text_style& style = find_text_style(text, style_prop_board);
+    draw_label(batch, text.font, ink ? with_color(style, *ink) : style, label, prop_board_label_box(width));
 }
 
 int prop_board_face_width(const glm::vec2& board_half_size) {

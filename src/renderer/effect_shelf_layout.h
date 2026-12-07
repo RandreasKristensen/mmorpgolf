@@ -6,7 +6,7 @@
 // are, the newest leftmost. A full row continues in a row below it, right-aligned
 // to the same edge, two rows spanning the club label box's height. The one layout
 // the drawing and the hit test both use. When there are more sources than fit
-// before the mode label, the last slot is a `+N` square. GL-free.
+// before the top centre, the last slot is a `+N` square. GL-free.
 
 #include "renderer/overlay_batch.h"
 #include "renderer/ui_rect.h"
@@ -36,7 +36,7 @@ struct effect_shelf_layout {
 };
 
 // The slots for `source_count` sources, newest first, on `grid`.
-effect_shelf_layout layout_effect_shelf(std::size_t source_count, const overlay_grid& grid);
+effect_shelf_layout layout_effect_shelf(std::size_t source_count, const overlay_grid& grid, const std::size_t club_count);
 
 // The source whose square holds `point` (overlay clip space); none over the
 // `+N` square or off the shelf.

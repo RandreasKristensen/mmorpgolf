@@ -1,14 +1,19 @@
 // The normal app loop and delivery of its completed frame records.
+#include "core/touchpad_drag.h"
 #include "core/app.h"
 #include "core/benchmark_driver.h"
 #include "audio/sound_ids.h"
 #include "core/event_loop.h"
 #include "core/key_bindings.h"
 #include "core/play_screen.h"
+#include "core/render_gear.h"
 #include "game/settings.h"
 #include "game/text_ids.h"
 #include <SDL3/SDL.h>
+#include <algorithm>
 #include <chrono>
+
+#include <glm/gtc/matrix_transform.hpp>
 
 std::int64_t app::unix_now_ms() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
@@ -26,33 +31,41 @@ void app::update_round(const float dt, frame_profile* profile) {
         : handedness::right;
     game_.favourite_colour = static_cast<std::uint8_t>(
         setting_value(menu_.settings, *find_setting(content_.settings, setting_favourite_colour)));
+    game_.height_cm = setting_value(menu_.settings, *find_setting(content_.settings, setting_height));
     game_.tracer_colour = static_cast<std::uint8_t>(
         setting_value(menu_.settings, *find_setting(content_.settings, setting_tracer_colour)));
-    // Right held on foot, in a seat or with the book open frees the cursor over the effect shelf, the radio and
-    // the book; its counts never turn the look.
-    effect_cursor_ = next_effect_cursor(effect_cursor_, wants_effect_cursor(game_, input_.mouse_right.is_down, book_.open));
+    // Two fingers on a touchpad are the right button held and dragged.
+    const input_state keys = with_touchpad_drag(input_, touchpad_, game_.tuning.setup, dt);
+    // A screen toggled open (the book, my bag) frees the cursor, as right held on foot or in a seat does over the
+    // effect shelf and the radio; its counts never turn the look.
+    effect_cursor_ = next_effect_cursor(effect_cursor_, wants_effect_cursor(game_, keys.mouse_right.is_down, book_.open));
     std::optional<glm::vec2> cursor;
     if (effect_cursor_.freed) {
         int width = 1;
         int height = 1;
         SDL_GetWindowSize(window_.sdl_window(), &width, &height);
-        cursor = mouse_clip_position(input_, width, height);
+        cursor = mouse_clip_position(keys, width, height);
     }
     book_contents book;
-    if (book_.open || book_.openness > 0.0f || input_.key_k.pressed) {
+    if (book_.open || book_.openness > 0.0f || keys.key_v.pressed) {
         book = make_book(game_, book_sources{text_, content_.skills, game_.course_names});
     }
-    if (update_book(book_, input_, cursor, game_, book, dt)) {
+    if (update_book(book_, keys, cursor, game_, book, dt)) {
         audio_.play(sound_book_page);
     }
     // Both hands hold the open book: the mouse's buttons are its.
-    input_state played = god_.open ? without_god_menu_keys(input_) : input_;
+    input_state played = god_.open ? without_god_menu_keys(keys) : keys;
     if (book_.open) {
         played.mouse_left = {};
         played.mouse_right = {};
     }
-    advance_game(game_input_from_keys(played, look_blocked(effect_cursor_) ? 0.0f : mouse_look_radians(), game_.tuning.setup), dt,
-                 profile);
+    game_input input = game_input_from_keys(played, look_blocked(effect_cursor_) ? 0.0f : mouse_look_radians(),
+                                          game_.tuning.setup, game_.bag_view.has_value());
+    // Looking into my bag, the club head under the freed cursor, as last drawn.
+    if (game_.bag_view && cursor) {
+        input.bag_pointed = bag_club_at(bag_view_proj_, bag_heads_, *cursor, bag_aspect_);
+    }
+    advance_game(input, dt, profile);
     set_mouse_captured(window_.sdl_window(), !benchmark_ && !effect_cursor_.freed);
     set_text_input_enabled(window_.sdl_window(), false);
     if (game_.save_requested) {
@@ -66,6 +79,15 @@ void app::update_round(const float dt, frame_profile* profile) {
     }
 
     render_data data = make_frame(dt, false, profile, benchmark_ ? benchmark_->camera() : std::nullopt);
+    bag_heads_ = data.bag_heads;
+    if (!bag_heads_.empty()) {
+        int width = 1;
+        int height = 1;
+        SDL_GetWindowSize(window_.sdl_window(), &width, &height);
+        bag_aspect_ = static_cast<float>(width) / static_cast<float>(std::max(1, height));
+        bag_view_proj_ = glm::perspective(glm::radians(std::max(1.0f, data.camera_fov_degrees)), bag_aspect_, 0.1f, 1000.0f) *
+            glm::lookAt(data.camera_position, data.camera_target, glm::vec3(0.0f, 1.0f, 0.0f));
+    }
     data.book = book_render(book_, book, cursor);
     data.effect_cursor = cursor;
     update_radio(data, dt);
@@ -105,7 +127,7 @@ void app::run(const frame_profile_sink& sink) {
             update_tour(dt, profile);
         } else if (menu_.flow != startup_flow::playing) {
             update_menu(dt, profile);
-        } else if (const play_frame frame = play_frame_for(game_, menu_.confirm_active, input_.escape.pressed);
+        } else if (const play_frame frame = play_frame_for(game_, menu_.pause_active, input_.escape.pressed);
                    frame.screen == play_screen::hub_menu) {
             update_hub_menu(dt, profile);
         } else if (frame.screen == play_screen::results) {
@@ -124,7 +146,7 @@ void app::run(const frame_profile_sink& sink) {
             if (frame.world_updates) {
                 advance_game(game_input{}, dt, profile);
             }
-            update_confirm_menu(profile);
+            update_pause_menu(dt, profile);
         } else {
             update_round(dt, profile);
         }

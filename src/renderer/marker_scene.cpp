@@ -27,7 +27,6 @@ world_marker_scene marker_scene_for(const render_data& data, const int scene_hei
         ? markers.pixel_per_meter / std::max(1.0f, data.rangefinder_eyepiece.magnification)
         : 0.0f;
     markers.flag =flag_pose{data.weather.flag_wind, data.weather.flag_lift, data.weather.flag_phase, data.weather.flag_flap};
-    markers.address_feet = data.address_feet ? &*data.address_feet : nullptr;
     markers.my_figure = data.my_figure ? &*data.my_figure : nullptr;
     markers.ball_visual_radius_meters = data.ball_visual_radius_meters;
     markers.remote_avatars = &data.remote_avatars;

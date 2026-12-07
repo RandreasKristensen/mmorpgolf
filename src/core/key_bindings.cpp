@@ -2,7 +2,8 @@
 
 #include <algorithm>
 
-game_input game_input_from_keys(const input_state& keys, const float mouse_look_radians, const setup_tuning& setup) {
+game_input game_input_from_keys(const input_state& keys, const float mouse_look_radians, const setup_tuning& setup,
+                                const bool bag_open) {
     game_input input;
     input.forward_held = keys.key_w.is_down;
     input.run_held = keys.left_shift.is_down || keys.right_shift.is_down;
@@ -30,21 +31,23 @@ game_input game_input_from_keys(const input_state& keys, const float mouse_look_
         input.look_yaw = mouse_yaw;
         input.look_pitch = mouse_pitch;
     }
-    // Two fingers on a touchpad move the page: across to the right they
-    // scroll left, and swipe right.
-    if (setup.swipe_wheel_amount > 0.0f) {
-        input.swipe -= keys.wheel_x / setup.swipe_wheel_amount;
-    }
+
     input.aim_at_view = (keys.mouse_right.released && !dragged) || keys.key_t.pressed;
 
-    // The wheel away from me, like W and up, is more: a longer club in the
-    // picker, and at address a longer backswing.
+    // The wheel away from me, like W and up, is more: a longer club in my
+    // bag, and at address a longer backswing.
     input.backswing_steps = keys.wheel_steps;
-    input.picker_steps = keys.wheel_steps + static_cast<int>(keys.key_w.pressed) - static_cast<int>(keys.key_s.pressed) +
+    input.carried_steps = static_cast<int>(keys.key_e.pressed) - (bag_open ? 0 : keys.wheel_steps);
+    // Looking into my bag A and D (or the arrows) move the swap mark along the
+    // club display: Q stays the watch and E the next carried club.
+    input.replacement_steps = static_cast<int>(keys.key_d.pressed) - static_cast<int>(keys.key_a.pressed) +
+        static_cast<int>(keys.right.pressed) - static_cast<int>(keys.left.pressed) - (input.run_held ? keys.wheel_steps : 0);
+    input.bag_steps = keys.wheel_steps + static_cast<int>(keys.key_w.pressed) - static_cast<int>(keys.key_s.pressed) +
         static_cast<int>(keys.up.pressed) - static_cast<int>(keys.down.pressed);
+    if (input.run_held) { input.bag_steps -= keys.wheel_steps; }
     input.take_club = keys.mouse_left.pressed;
     input.move_bag = keys.key_b.pressed;
-    input.reset_setup = keys.backspace.pressed || keys.mouse_middle.pressed;
+    input.reset_setup = keys.key_x.pressed || keys.mouse_middle.pressed;
     input.snap_view = keys.key_r.pressed;
 
     input.interact = keys.key_f.pressed;
@@ -56,10 +59,10 @@ game_input game_input_from_keys(const input_state& keys, const float mouse_look_
     input.cancel = keys.escape.pressed;
     input.use_smokable = keys.key_1.pressed;
     input.use_drinkable = keys.key_2.pressed;
-    input.toggle_flag = keys.key_p.pressed;
     input.rangefinder_held = keys.ctrl.is_down;
-    input.course_map_held = keys.key_m.is_down;
+    input.course_map_held = keys.key_z.is_down;
     input.scorecard_held = keys.tab.is_down;
+    input.watch_held = keys.key_q.is_down;
     input.toggle_pacing = keys.caps_lock.pressed;
     input.crouch_held = keys.key_c.is_down;
     return input;

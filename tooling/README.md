@@ -23,6 +23,45 @@ local multiplayer server.
 | `picture_check/` | Rendered checks through the game's renderer: no rough on bare ground, ponds no brighter than the sky they mirror (its README) |
 | `net/online_check/` | A headless client that checks a running server's answers (its README) |
 
+## art/make_icon.py
+
+Generates `assets/interface/icons/mmorpgolf-icon.bmp` (window and macOS
+source) and `mmorpgolf-icon.ico` (Windows executable and installer). Both use
+the game's own logo drawing: MMORP above GOLF, with a single golf ball for
+the smallest ICO sizes.
+
+```powershell
+cmake --build build/test --target golfpp-icon
+py -3 tooling/art/make_icon.py
+py -3 tooling/art/make_icon.py --check
+```
+
+The last command checks that the shipped files match the renderer without
+changing them. `--exe` selects another build of the icon tool.
+
+## art/export_logo.py
+
+Exports the title using the game's own GL-free drawing code, font and shipped
+name, without launching the game:
+
+```powershell
+cmake --preset test
+py -3 tooling/art/export_logo.py
+```
+
+The script builds `golfpp-logo` at idle priority. It uses Pillow, already an
+approved tooling dependency. Outputs in `build/branding/`:
+
+- `mmorpgolf-logo.png`: transparent logo with a short grass base, at native
+  pixel resolution.
+- `mmorpgolf-logo-4x.png`: the same logo enlarged 4 times with sharp pixels;
+  use this for the website. Keep its aspect ratio.
+- `menu.png` and `loading.png`: the game's menu and loading overlays at 2x,
+  without the tape and TV passes or a sky background.
+
+Use `--out <directory>` for a different destination. Generated PNGs are
+rebuildable exports; the game continues to draw the artwork from code.
+
 ## art/make_art.py
 
 Draws `assets/world/ground/rough_grass.bmp`, `assets/world/props/fence_net.bmp`

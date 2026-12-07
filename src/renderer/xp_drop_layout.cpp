@@ -1,6 +1,6 @@
 #include "renderer/xp_drop_layout.h"
 
-#include "renderer/hud_boxes.h"
+#include "renderer/carried_clubs_overlay.h"
 
 #include <algorithm>
 
@@ -14,9 +14,9 @@ constexpr float fall = 0.16f;
 constexpr float fade_from = 0.25f;
 }
 
-std::vector<xp_drop_slot> layout_xp_drops(const std::vector<render_xp_drop>& drops) {
+std::vector<xp_drop_slot> layout_xp_drops(const std::vector<render_xp_drop>& drops, const overlay_grid& grid, std::size_t club_count) {
     std::vector<xp_drop_slot> slots;
-    const ui_rect club = club_label_box();
+    const ui_rect club = carried_clubs_box(grid, club_count);
     const float right = rect_right(club);
     const float start_top = rect_bottom(club) - start_gap;
     float previous_top = start_top + drop_line;

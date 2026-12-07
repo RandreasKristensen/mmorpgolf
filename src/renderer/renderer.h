@@ -35,6 +35,7 @@
 #include "renderer/floodlight_renderer.h"
 #include "renderer/lamp_shadow_pass.h"
 #include "renderer/hole_sign_renderer.h"
+#include "renderer/watch_display.h"
 #include "renderer/lighting_uniforms.h"
 #include "renderer/water_renderer.h"
 #include "renderer/reflection_pass.h"
@@ -105,13 +106,8 @@ public:
     void flush_profiles(const frame_profile_sink& sink) { gpu_timers_.flush(sink); }
     // The loading title card, drawn before any content is loaded (no scene).
     void render_loading_screen(const text_assets& text);
-    // The scene resolution setting: which of the picture's `scene_lines`; the
-    // targets follow on the next frame.
-    void set_scene_resolution(const int preset) { scene_preset_ = preset; }
-    // The scene's line count as the resolution setting picks it, and the camcorder's look.
-    int scene_lines() const {
-        return picture_style_.scene_lines[static_cast<std::size_t>(std::clamp(scene_preset_, 0, static_cast<int>(picture_style_.scene_lines.size()) - 1))];
-    }
+    // The scene's line count, and the camcorder's look.
+    int scene_lines() const { return picture_style_.scene_lines; }
     const camcorder_style& camcorder_look() const { return picture_style_.camcorder; }
     // The scene target's size and its layout on the window, as of the last frame.
     const picture_size& picture() const { return picture_; }
@@ -174,6 +170,7 @@ private:
     shader_program ball_shader_{storage_};
     tree_renderer tree_renderer_{storage_};
     hole_sign_renderer hole_sign_renderer_{storage_};
+    watch_display watch_display_{storage_};
     fence_renderer fence_renderer_{storage_};
     floodlight_renderer floodlight_renderer_{storage_};
     water_renderer water_renderer_{storage_};
@@ -224,6 +221,5 @@ private:
     terrain_lod_style terrain_lod_style_;
     scene_colors colors_;  // its glow floors this frame's (render_data::glow)
     picture_size picture_;  // the scene target's, for the window's current size
-    int scene_preset_ = 0;  // the index into picture_style_.scene_lines
     overlay_grid ui_grid() const { return overlay_grid{picture_.ui_width, picture_.ui_height}; }
 };

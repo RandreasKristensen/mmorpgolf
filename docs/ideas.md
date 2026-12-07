@@ -13,6 +13,7 @@ afstand p� F Clubs B bag st�rre
 
 ## **Wishlist before Alpha 0.4: Pro Edition (første public release)**
 
+- weather on course info in teebook
 - better login expereince? Can you do it on your own page, but through the spacetimedb? so the email and pages are prettier, but the underlying logic is the same?
 - new name and logo.
 - new release strategy: page hosted on vercel, private repo. Small video for the page, downloads page. Specific email database? Do we get those for like release emails and stuff later, or do we need a signup form? 
@@ -41,6 +42,7 @@ afstand p� F Clubs B bag st�rre
 
 ## **Todo Agent Setup rules**
 
+- perpetual agents. Github CLI. Todos become issues -> branches -> pull requests with automatic merges and review and builds so I just playtest and create new issues and they become solved and merged automatically. (?) So each release might be like a round of these issues, when 0 are left we release.
 - Its important for me with the seggregation of stuff like what draws assets, animations, sound etc to always be explicit, so its like a shell that can be changed later.
 - UI should be minimal - In the perfect world we would have none. Time would be a watch and an animation to look at it, ui should be hidden in real world objects like the wind in the rangefinder or the particles.
 - Error messages should only ever appear if an actual error is present.
@@ -125,6 +127,7 @@ Quests give exp in skills, unlock skills, give money, or gear(like clubs, cart, 
 Money, to be earned somehow - maybe just some repeatable quests called "tournaments" in itis simplest form
 Cosmetics in the golf cart rear view mirror
 flirting with the cart girl
+voice acting!!
 
  6. **To be planned**
 
@@ -150,6 +153,7 @@ You start with only 7 iron, 9 iron, 56 and a putter, all of some fucked up brand
 ## **paid tier**
 
 Game open up more
+tutorial should earn you enough money to be fitted for like a beginner set of clubs thats better than what youve used up untill now. Like your first 14 set of clubs, new bag, bag customization, custom clubs with parts: head, shaft, grip.
 Youll probably want to hit just above 200 with your driver when you enter here, and hit it pretty consistently, scaling up to like probably a good bit north of 300 with gear - but I imagine accuracy will be more sought after in lategame that distance. Having great distance means more distance between clubs
 Like runescape it unlocks some abilities like driving, 18 hole real courses, etc.
 You can play tournaments, which are a type of quest to unlock specific cooler courses where exp is enhanced.

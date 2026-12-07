@@ -86,8 +86,7 @@ startup_options with_benchmark_options(startup_options options, const char* dire
     return options;
 }
 
-startup_options with_review_options(startup_options options, const char* window_value, const char* screenshot_value,
-                                    const char* scene_resolution_value) {
+startup_options with_review_options(startup_options options, const char* window_value, const char* screenshot_value) {
     const std::string window = lowercase(trimmed(window_value));
     const std::size_t separator = window.find('x');
     if (separator != std::string::npos) {
@@ -99,11 +98,6 @@ startup_options with_review_options(startup_options options, const char* window_
         }
     }
     options.screenshot_path = trimmed(screenshot_value);
-    const std::string resolution = trimmed(scene_resolution_value);
-    if (!resolution.empty() && std::all_of(resolution.begin(), resolution.end(), [](const char c) { return c >= '0' && c <= '9'; }) &&
-        resolution.size() <= 2) {
-        options.scene_resolution = std::stoi(resolution);
-    }
     return options;
 }
 

@@ -17,7 +17,7 @@ bool app::arrive_at_place(const std::string& place_id) {
     if (!enter_place_saving(game_, destination, progress_saver_)) { return false; }
     course_load_ms_ = elapsed_milliseconds(start);
     tee_book_ = tee_book_state{};
-    menu_.confirm_active = false;
+    menu_.pause_active = false;
     if (is_online(game_)) { adopt_online_arrival(game_); }
     camera_transition_ = camera_transition_state{};
     weather_shown_ = weather_presentation{};
@@ -57,7 +57,7 @@ void app::update_hub_menu(const float dt, frame_profile* profile) {
         audio_.play(sound == ui_sound::move ? sound_ui_move : sound == ui_sound::back ? sound_ui_back : sound_ui_select);
     }
     advance_game(game_input{}, dt, profile);
-    render_data data = make_frame(0, false, profile);
+    render_data data = make_frame(dt, false, profile);
     if (game_.hub_flow.screen != hub_screen::none) { data.startup_menu = render_tee_book(tee_book_, game_, catalog_, text_); }
     if (!game_.hub_flow.travel_course.empty()) {
         data.startup_menu.screen = startup_menu_screen::form;

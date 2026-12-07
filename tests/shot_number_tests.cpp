@@ -127,7 +127,7 @@ TEST_CASE("only a full stock swing crits: a fade, a punch, a short swing, an ove
 
 TEST_CASE("crits are rare: a few stock swings in a hundred at the top level, fewer still for a beginner") {
     golfer_profile beginner;
-    for (const std::string& skill : {"club.driver", "club.short_irons", "club.wedges", "shape.fade", "shape.draw"}) {
+    for (const std::string& skill : {"club.driver", "club.mid_irons", "club.short_irons", "club.wedges", "shape.fade", "shape.draw"}) {
         beginner.levels[skill] = 1;
     }
     for (const std::string& label : {"DR", "7I", "PW"}) {

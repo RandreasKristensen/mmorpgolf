@@ -52,10 +52,15 @@ void update_ball_hold(game_state& state, const game_input& input, const float dt
         return;
     }
     hold.seconds += dt;
+    if (hold.seconds < state.tuning.player.ball_pickup_hold_seconds) { return; }
     // Each lift is a bend down of its own: holding on lifts the next ball in
     // reach after another hold time, so a cluster is cleared one by one.
-    if (hold.seconds >= state.tuning.player.ball_pickup_hold_seconds && lift_my_ball(state)) {
+    // With no ball to lift, the hold takes the flag out or puts it back, once.
+    if (lift_my_ball(state)) {
         hold.lifted = true;
         hold.seconds = 0.0f;
+    } else if (!hold.lifted && flag_to_hold(state)) {
+        toggle_flag_in_reach(state);
+        hold.lifted = true;
     }
 }

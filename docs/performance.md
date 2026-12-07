@@ -34,21 +34,16 @@ after 61 s idle); nothing builds all courses. Warm requests were never the delay
 shows the times on the next frame whatever the answer's latency (native tests), the counts
 following. Periodic and manual refreshes send the same request, so they cost the same.
 
-## Scene resolution presets (2026-11-22)
+## Scene size
 
-Scene size and window pixels per scene pixel (factor), by window; not timed.
-The pixel counts say what each costs against the 360-line reference.
+The scene is 360 lines (owner, 2026-12-06: the 720-line preset and its setting
+were removed). Scene size and window pixels per scene pixel (factor), by window:
 
-| Window | 360 | 720 |
-|---|---|---|
-| 3440x1440 | 860x360, x4 | 1720x720, x2 (4x pixels) |
-| 1920x1080 | 640x360, x3 | 960x540, x2 (2.25x) |
-| 1280x720 | 640x360, x2 | 1280x720, x1 (4x) |
-
-Candidates 480 and 720 resolved identically on 1080 rows (both x2), so the
-presets are 360 and 720: multiples of the HUD's 360 lines, distinct at every
-window height. A 1080-line preset was dropped by owner decision (2026-11-22; 9x to
-16x the pixels). Captures: `build/test/preset_review/`.
+| Window | 360 |
+|---|---|
+| 3440x1440 | 860x360, x4 |
+| 1920x1080 | 640x360, x3 |
+| 1280x720 | 640x360, x2 |
 
 ## Startup switches
 
@@ -65,7 +60,6 @@ code reads them.
 | `GOLFPP_GAME_TIME=<hour>` or `<YYYY-MM-DD>T<hour>` | Pin the sky at this hour on the course's clock (`0` to `24`, e.g. `19.5`; the course file's `sky.utc_offset_hours`) on the course's date (its `sky.date`), or on the given date (`1989-12-21T23`: a Danish midsummer night never gets darker than about −10.5°, so a winter date shows a true night), so screenshots show the same light every time. A given date also dates the booted offline course, so its trees stand in that day's season (bare in winter). Anything else leaves the clock running. |
 | `GOLFPP_WEATHER=<kind>[,<wind>[,<wetness>]]` | Hold the weather offline from the start (the god menu's hold, `src/core/god_menu.h`): `clear`, `cloudy`, `light_fog`, `fog`, `light_rain`, `rain`, `heavy_rain`, `thunderstorm` or `sun_shower`, then optionally the wind in m/s (at 10 m, blowing towards +Z) and the ground's wetness from `0` to `1`, e.g. `heavy_rain,8,1`. Anything else holds nothing. Online play ignores it. |
 | `GOLFPP_TOUR=<n>` | Start the visual tour (`src/core/visual_tour.h`, the main menu's VISUAL TOUR) at its n-th stop, from 1 (`assets/picture/visual_tour.json`), on `GOLFPP_COURSE` or the first course. With `GOLFPP_SCREENSHOT`, a picture of that stop; with the profiler overlay (the god menu's PROFILER row), its GPU timings; with `GOLFPP_GOD=1`, F2 opens the look panel to step the air's numbers live (`docs/development.md`). |
-| `GOLFPP_SCENE_RESOLUTION=<n>` | With `GOLFPP_SCREENSHOT`: draw at the n-th scene resolution preset (`scene_lines` in `assets/picture/picture.json`, 0 the standard 360) instead of the default setting. |
 | `GOLFPP_GOD=1` | The god menu can be opened with F1 (as `--god` does): hold the time of day, the weather, the wind and the wetness to try them. Arrows change a row, Backspace lets it run live again. In the visual tour, F2 opens the look panel. |
 
 ```pwrshl
@@ -550,13 +544,11 @@ brightness is unchanged (0.167 to 0.164); the approach view's p99 falls from 0.9
 pictures: `build/test/turf_review/{before,after}_*` (Marienlyst hole 1; five final-TV pictures and
 every scene), `--turf=<label>` in `tooling/picture_check/README.md`.
 
-The cap only stopped the clipping; the green was still too bright because its albedo
-(`ground.green` luminance 0.55) was 1.5 times the fairway's (0.36) under any one light, and the
-floodlights beside each green lift it most. `ground.green` is now [0.13, 0.425, 0.20], luminance
-0.95 of the fairway's, still bluer and more saturated. Night putting mean luma 0.60 to 0.38, p99
-0.62 to 0.39; noon putting 0.50 to 0.32; fairway views unchanged. `content_tests.cpp` holds
-the green at or below the fairway's luminance, in the palette and under the floodlights at the pin.
-The least-lit fixture green's cup contrast (3.24 against the 3.2 minimum) bounds how dark it can go.
+The green's colour was not the cause: darkening `ground.green` made greens look wrong at every hour
+and was reverted. The floodlights pooling on the green were simply brighter than the sun:
+night ambient (0.30) plus a 0.9 cap lit a green with 1.2 against noon's 1.0. The cap is now 0.5, so a
+floodlit green at night gets at most 0.8 of noon's light; `content_tests.cpp` holds that bound.
+Lamp light on fairways and tees above the cap's knee (0.25) is softened the same way.
 
 Motion at 360 lines (Marienlyst, no wind; scene change over the 2x-line reference, ratio below 1
 means no extra shimmer): fairway turn 0.50, walk toward 0.71, across 0.63; green turn 0.47, toward

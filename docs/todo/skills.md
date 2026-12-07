@@ -335,7 +335,7 @@ A small book the golfer opens with an animation and holds in first person:
 - **XP drops** as in OSRS: one drop a shot with every paid skill's icon and
   the total XP split across them (three icons, 600 XP).
 
-Built so far (`src/core/book_pages.h`, `src/core/book.h`): K opens and
+Built so far (`src/core/book_pages.h`, `src/core/book.h`): V opens and
 shuts it, Q and E turn it, and with the right button held a click on a
 bookmark (stacked down its right side) opens a chapter and on a page's
 corner turns it, with a page sound. Its chapters: the golfer's details with
@@ -381,6 +381,24 @@ Skills unlock things through NPCs with shops, each holding the unlock table
 for its skills. The first version gates only items that already exist; a
 later plan adds many items behind each skill. Every item and its gate is
 listed in `docs/todo/items.md`.
+
+Carrying clubs away from the bag is gated (owner, 2026-12-04): a golfer
+carries one club, a second at total level 100 and a third at total level
+250 (owner, 2026-12-06), using the same total as the book. These thresholds
+are required tuning. Carrying itself is built (gameplay rules, carried clubs).
+
+**Fitted clubs from parts (owner, 2026-12-07).** Today everyone plays one
+standard set whatever their height (1.40 to 2.10 m), standing to it as a real
+golfer would: hunched and close when tall, upright and far when short, the
+head toe-down or toe-up. Height is drawn only and never changes a shot. Later
+a club becomes a setup of parts bought and swapped at an NPC shop: the head
+(the club item), a shaft (its length, and in time flex and weight) and a grip
+(its size). Then length against height (lie fit), the shaft and grip decide
+how a club is hit together with the skills: a club too long or upright for
+its golfer starts left, as in real golf. Plan with `docs/todo/items.md` (part
+items, prices) and `docs/todo/figure_cart_covers.md` (the parts as models);
+real fitting numbers: about 0.06 inch of length and 0.25 degrees of lie per
+inch of height from 5'9".
 
 ## 12. Reputation and handicap
 
@@ -446,7 +464,7 @@ shot replayed by a client, the award sum against `golfer_skill`.
 | `skills.md` | The skill list, per-hand sets, chip and pitch, the consistency curve, Golf Swing | - |
 | `shot_xp.md` | Strokes gained, strike, the split, multipliers, rested XP | `skills.md` |
 | `mishits.md` | Mishit words and frequency by level | `skills.md` |
-| `skill_book.md` | The book, its rules pages, the level-up | `hud_cleanup.md` (owns `hud_overlay.cpp`) |
+| `skill_book.md` | The book, its rules pages, the level-up | - |
 | `hub_shop.md` | The shop keeper, consumable types, uses, packs and carry slots, the Vices skill | - |
 | `skill_unlocks.md` | NPC unlock tables for existing items | `hub_shop.md` |
 | `items.md` (exists) | Every item, what unlocks it and at which level | - |

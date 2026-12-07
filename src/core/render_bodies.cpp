@@ -38,6 +38,7 @@ void add_lying_bodies(render_data& data, const game_state& game) {
             lying.bag_model = bag_model_of_body(game, body);
             lying.bag_paint = gear_paint{body.colour, body.account};
         }
+        lying.watch = lying_wristwatch_frame(lying, body.hand == handedness::left, unit);
         data.lying_bodies.push_back(std::move(lying));
     }
 }

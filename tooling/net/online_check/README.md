@@ -40,6 +40,16 @@ reasonably reachable first green. Navigation timeouts fail rather than teleport.
 The client loads only complete room snapshots. Guest sign-out/reconnect and
 process exit delete its temporary accounts and bookings.
 
+`golfpp-online-check <server> <database> --hud` is a short, separate run on a
+fresh disposable database. It checks bag-move and club-swap acknowledgement,
+their exact outgoing/incoming clubs and server starts, a held watch's shared
+start, and an item use resumed silently. An observer disconnects before each bag
+action and reconnects as a fresh guest during it, so the real SDK's late room
+snapshot must resume the handling part way. It uses ordinary guest progression (one carry slot),
+without modifying gameplay rows or the clock. Capacity unlocks and laid-club
+save/pickup rules have native coverage; this mode does not claim live evidence
+for higher-level inventories.
+
 Coverage: protocol/content/name handshake, hub-only entry, scoped book/clock with
 slot rows only for booked times,
 book/change/cancel, the cart or carry stored with each booking (changed by booking the same time again, and what each round starts with), the

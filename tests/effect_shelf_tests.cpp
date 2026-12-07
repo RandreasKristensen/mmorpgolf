@@ -181,17 +181,16 @@ TEST_CASE("the frame's shelf carries each square's words resolved from the strin
     game_state state = started_hole();
     state.event_effects = shipped_events();
     CHECK(effect_shelf(current_effects(state), state.items, state.event_effects, shot_unix_ms(state)).empty());
-    {
-        render_data none;
-        add_effect_shelf(none, state, text);
-        CHECK(none.effect_squares.empty());
-    }
+    // Offline on a course, only the standing squares: OFFLINE and my bag.
+    render_data standing;
+    add_effect_shelf(standing, state, text);
+    REQUIRE(standing.effect_squares.size() == 2U);
 
     state.effects = effects_after_event({}, *state.event_effects.find("dazed"), shot_unix_ms(state));
     render_data data;
     add_effect_shelf(data, state, text);
-    REQUIRE(data.effect_squares.size() == 1U);
-    const render_effect_square& dazed = data.effect_squares[0];
+    REQUIRE(data.effect_squares.size() == 3U);
+    const render_effect_square& dazed = data.effect_squares[2];
     CHECK(dazed.name == "DAZED");
     CHECK(dazed.icon == "dazed");
     CHECK(dazed.harmful);

@@ -21,7 +21,7 @@ bool loopback_endpoint(const std::string& server) {
 }
 int main(const int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
-    if (argc < 3 || argc > 4) { std::fprintf(stderr, "usage: golfpp-online-check <loopback server URI> <disposable database> [course id | --tee-book-timing]\n"); return 2; }
+    if (argc < 3 || argc > 4) { std::fprintf(stderr, "usage: golfpp-online-check <loopback server URI> <disposable database> [course id | --tee-book-timing | --hud]\n"); return 2; }
     const std::string server = argv[1], database = argv[2];
     if (!loopback_endpoint(server) || database.rfind("cleanup2-check-", 0) != 0) {
         std::fprintf(stderr, "requires loopback server and fresh database named cleanup2-check-<unique suffix>\n"); return 2;
@@ -34,7 +34,12 @@ int main(const int argc, char** argv) {
     const auto resolved = with_overrides(*config, server, database, true);
     if (!resolved.config) { std::fprintf(stderr, "%s\n", resolved.error.c_str()); return 2; }
     const bool timing = argc == 4 && std::string(argv[3]) == "--tee-book-timing";
-    live_check run(std::move(*content.content)); run.course = argc == 4 && !timing ? argv[3] : "jelling_par_3"; run.server = server;
+    const bool hud = argc == 4 && std::string(argv[3]) == "--hud";
+    live_check run(std::move(*content.content)); run.course = argc == 4 && !timing && !hud ? argv[3] : "jelling_par_3"; run.server = server;
+    if (hud) {
+        const bool passed = run.connect(*resolved.config) && check_hud(run);
+        std::printf("%s\n", passed ? "all live HUD checks passed" : "live HUD check failed"); return passed ? 0 : 1;
+    }
     if (timing) {
         const bool measured = run.connect(*resolved.config) && measure_tee_book(run);
         std::printf("%s\n", measured ? "tee book measurements done" : "tee book measurement failed"); return measured ? 0 : 1;

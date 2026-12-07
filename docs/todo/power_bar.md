@@ -29,6 +29,15 @@ One Opus orchestrator owns this file.
    - The putter's low end and the clock's marks (below).
 3. Write the agreed design into this file and get the owner's yes.
 
+## The putter's stroke, seen in the world (owner, 2026-12-05)
+
+The putter has no dial (see [rendering rules](../rendering_rules.md)): the putter head
+goes back along the ground and the golfer's shoes are the scale, halfway back
+at the trail foot. Past the trail foot a stroke gets harder: the spreads widen
+as overswing widens a full swing's. To design here: how much harder, where
+exactly the trail foot sits on the putter's backswing, and the putter's range
+otherwise as it is today.
+
 ## The putter's low end (owner, 2026-12-02)
 
 The lowest quarter of the putter's backswing rolls only a metre or two, so

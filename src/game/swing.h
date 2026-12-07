@@ -13,6 +13,9 @@
 struct swing_tempo {
     float back_seconds = 0.0f;
     float down_seconds = 0.0f;
+    float follow_seconds = 0.0f;  // impact to the finish
+    float hold_seconds = 0.0f;    // the finish held
+    float finish_share = 0.0f;    // of the backswing, past address the other way
 };
 
 swing_tempo swing_tempo_for(const club_definition& club, const swing_tuning& tuning);
@@ -21,7 +24,8 @@ swing_tempo swing_tempo_for(const club_definition& club, const swing_tuning& tun
 float swing_impact_seconds(const swing_tempo& tempo);
 
 // How far the club is raised `elapsed` seconds into a swing back to
-// `backswing`: none at address, `backswing` at the top, none again at impact.
+// `backswing`: none at address, `backswing` at the top, none again at impact,
+// then through, negative, to the finish (-finish_share of `backswing`), held.
 float swing_club_raise(float elapsed, float backswing, const swing_tempo& tempo);
 
 // How far the meter has risen `elapsed` seconds after the swipe

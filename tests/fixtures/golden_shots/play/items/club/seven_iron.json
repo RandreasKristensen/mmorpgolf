@@ -2,7 +2,7 @@
   "model": "club_iron",
   "name": "item.seven_iron.name",
   "label": "7I",
-  "class": "short_irons",
+  "class": "mid_irons",
   "hit_sound": "club_hit_iron",
   "mishit_sound": "club_mishit_iron",
   "bag_order": 6,

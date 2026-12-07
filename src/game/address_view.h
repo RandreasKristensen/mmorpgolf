@@ -8,6 +8,7 @@
 #include "game/game_tuning.h"
 #include "game/play_area.h"
 #include "game/shot_setup.h"
+#include "physics/impact.h"
 #include "profiling/profiling.h"
 
 #include <glm/vec3.hpp>
@@ -41,11 +42,30 @@ address_look snap_destination(const address_look& look, const camera_tuning& tun
 address_look snap_look_at(const look_snap& snap, const camera_tuning& tuning);
 bool snap_done(const look_snap& snap, const camera_tuning& tuning);
 
-// The middle of my stance, on the ground: to the ball's side by my hand
-// (the lies' stance distance), moved back along the aim as the ball is
-// played forward (setup.ball_position_meters a unit).
-glm::vec3 address_stance_position(const play_area& area, const shot_setup& setup, const game_tuning& tuning,
-                                  frame_profile* profile = nullptr);
+// A golfer's height (game/body_shape.h): the standard golfer's, and a height
+// in centimetres as a share of it.
+float standard_height_meters(const game_tuning& tuning);
+float golfer_scale(int height_cm, const game_tuning& tuning);
+
+// How a golfer `scale` times the standard's height stands to `club` (one set
+// of clubs fits the standard golfer, tuning.player.address_posture): the
+// standard golfer holds it at its lie, hands over the toes; a taller one's
+// hands higher, the shaft more upright, nearer the ball and bent over more;
+// a shorter one's lower, flatter, farther and more upright. Drawn and stood
+// to only: a shot reads the standard stance (stance_ball_distance_meters).
+struct address_posture {
+    float stance_meters = 0.0f;  // from the ball to the stance's middle
+    float shaft_degrees = 0.0f;  // the held shaft's angle from the ground
+    float bend_radians = 0.0f;   // forward from the hips (body_shape.h)
+    float scale = 1.0f;
+};
+address_posture posture_at_address(const club_spec& club, float scale, const game_tuning& tuning);
+
+// The middle of my stance, on the ground: to the ball's side by my hand,
+// as far as my posture to `club` stands from it, moved back along the aim as
+// the ball is played forward (setup.ball_position_meters a unit).
+glm::vec3 address_stance_position(const play_area& area, const shot_setup& setup, const club_spec& club, float scale,
+                                  const game_tuning& tuning, frame_profile* profile = nullptr);
 
 // The way I face at address: across the line, at the ball (world yaw).
 float address_facing_yaw(const shot_setup& setup);
@@ -56,8 +76,8 @@ struct address_stance {
     glm::vec3 position{0.0f};  // address_stance_position
     float facing = 0.0f;       // address_facing_yaw
 };
-address_stance stance_at_address(const play_area& area, const shot_setup& setup, const game_tuning& tuning,
-                                 frame_profile* profile = nullptr);
+address_stance stance_at_address(const play_area& area, const shot_setup& setup, const club_spec& club, float scale,
+                                 const game_tuning& tuning, frame_profile* profile = nullptr);
 // The world yaw `look` turns my head to.
 float address_view_yaw(const shot_setup& setup, const address_look& look);
 
@@ -66,9 +86,11 @@ struct eye_view {
     glm::vec3 direction{0.0f, 0.0f, 1.0f};  // unit
 };
 
-// My eyes over the stance, looking as `look` says.
-eye_view address_eye(const play_area& area, const shot_setup& setup, const address_look& look,
-                     const game_tuning& tuning);
+// My eyes, my bent figure's (body_shape.h figure_eye at my posture's bend),
+// looking as `look` says: over the ball with a short club, inside it with a
+// long one.
+eye_view address_eye(const play_area& area, const shot_setup& setup, const club_spec& club, float scale,
+                     const address_look& look, const game_tuning& tuning);
 
 // My shoes at address, on the ground either side of the stance.
 struct address_feet {
@@ -77,4 +99,5 @@ struct address_feet {
     glm::vec3 trail_foot{0.0f};
 };
 
-address_feet address_feet_for(const play_area& area, const shot_setup& setup, const game_tuning& tuning);
+address_feet address_feet_for(const play_area& area, const shot_setup& setup, const club_spec& club, float scale,
+                              const game_tuning& tuning);

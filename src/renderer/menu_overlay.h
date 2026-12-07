@@ -15,14 +15,20 @@
 
 #include "game/lighting_loader.h"
 #include "game/message_severity.h"
+#include "game/pixel_icon.h"
 #include "game/text_assets.h"
 #include "physics/material_zone.h"
 #include "renderer/overlay_batch.h"
 #include "renderer/text_input.h"
+#include "renderer/ui_rect.h"
 
 enum class startup_menu_screen {
     none,
     main,
+    pause,
+    settings,
+    account,
+    licences,
     help,
     course_picker,
     tee_book,    // the times of one course: a grid of tiles
@@ -49,17 +55,13 @@ struct render_startup_tile {
     // is its left) over the subtitle, line two.
     std::string figures;
     std::optional<render_hole_preview> preview;
+    std::optional<pixel_icon> icon = std::nullopt;
 };
 
 struct render_startup_menu {
     startup_menu_screen screen = startup_menu_screen::none;
     std::string title;
     std::string subtitle;
-    std::string footer;
-    // The main menu's bottom corners: the course data's credits and the
-    // game's version.
-    std::string credits;
-    std::string version;
     // A status line under the subtitle; on the pickers it replaces the subtitle.
     // Set text and severity together (set_message).
     std::string message;
@@ -74,6 +76,9 @@ struct render_startup_menu {
     // of tiles. Shown by arrows beside them.
     bool more_above = false;
     bool more_below = false;
+    std::vector<std::string> tabs;
+    int selected_tab = 0;
+    std::string body;
 };
 
 // Replaces the status line: its text and its severity, never one without the other.
@@ -88,8 +93,11 @@ inline void set_message(render_startup_menu& menu, std::string text, const messa
 // the course book.
 int startup_picker_columns(startup_menu_screen screen);
 int startup_picker_rows(startup_menu_screen screen);
+bool startup_is_picker(startup_menu_screen screen);
 glm::vec2 startup_tile_center(startup_menu_screen screen, int index, int count);
-glm::vec2 startup_tile_half_size(startup_menu_screen screen, int count);
+glm::vec2 startup_tile_half_size(startup_menu_screen screen, int count, int index = 0);
+ui_rect startup_tab_box(int index, int count);
+int startup_tab_at(int count, glm::vec2 point);
 // Index of the tile under `point` (overlay clip space), or -1.
 int startup_tile_at(startup_menu_screen screen, int count, glm::vec2 point);
 

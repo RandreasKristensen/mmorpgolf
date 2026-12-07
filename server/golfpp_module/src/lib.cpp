@@ -13,6 +13,10 @@
 #include "flight_codec.h"
 #include "flight_rules.h"
 #include "interest_rules.h"
+#include "game/address_view.h"
+#include "game/bag_handling.h"
+#include "game/body_shape.h"
+#include "game/left_clubs.h"
 #include "game/ball_hit_rules.h"
 #include "game/net_types.h"
 #include "hit_effect_rules.h"
@@ -80,8 +84,8 @@ FIELD_PrimaryKey(server_config, id)
 // An account. display_name is empty until claimed; name_key is its
 // case-folded form, unique among named accounts. As a golfer (set_golfer):
 // their hand (handedness), natural shape (game/golfer.h natural_shape,
-// natural_shape_unset until picked) and favourite colour (game/gear_paint.h,
-// 0 for none).
+// natural_shape_unset until picked), favourite colour (game/gear_paint.h,
+// 0 for none) and height (cm, game/body_shape.h; 0 the standard golfer).
 struct player_row {
     std::uint64_t account_id;
     std::string display_name;
@@ -93,9 +97,10 @@ struct player_row {
     std::uint8_t natural_shape;
     std::uint8_t favourite_colour;
     std::string title;  // an earned achievement that gives one (game/achievements.h), empty for none
+    std::uint16_t height_cm;
 };
 SPACETIMEDB_STRUCT(player_row, account_id, display_name, name_key, online, created_at, last_login, hand, natural_shape,
-                   favourite_colour, title)
+                   favourite_colour, title, height_cm)
 SPACETIMEDB_TABLE(player_row, player, Public)
 FIELD_PrimaryKeyAutoInc(player, account_id)
 FIELD_Index(player, name_key)
@@ -356,9 +361,16 @@ struct avatar_motion_row {
     std::int32_t area_x;
     std::int32_t area_z;
     std::string area_key;
+    bool watch_held = false;
+    std::int64_t watch_changed_at = 0;
+    float watch_from = 0.0f;
+    float gaze_yaw = 0.0f;
+    float gaze_pitch = 0.0f;
+    std::int64_t swing_started_at = 0;
 };
 SPACETIMEDB_STRUCT(avatar_motion_row, account_id, room_id, mode, x, y, z, yaw, speed, turn_rate, client_time, setup_aim,
-                   setup_face_open, setup_ball_position, setup_backswing, crouched, server_time, area_x, area_z, area_key)
+                   setup_face_open, setup_ball_position, setup_backswing, crouched, server_time, area_x, area_z, area_key,
+                   watch_held, watch_changed_at, watch_from, gaze_yaw, gaze_pitch, swing_started_at)
 SPACETIMEDB_TABLE(avatar_motion_row, avatar_motion, Private)
 FIELD_PrimaryKey(avatar_motion, account_id)
 FIELD_Index(avatar_motion, room_id)
@@ -562,15 +574,21 @@ SPACETIMEDB_STRUCT(shot_event_row, room_id, account_id, hole, stroke, start_x, s
 SPACETIMEDB_TABLE(shot_event_row, shot_event, Public, true)
 FIELD_Index(shot_event, room_id)
 
-// Someone in the room used an item (game/item_catalog.h): everyone sees it.
-struct item_use_event_row {
+// The last use of each item by someone in the room (game/item_catalog.h),
+// from `used_at` (UTC microseconds): everyone sees it play, a late arrival
+// part way through. Removed when they leave the room.
+struct item_in_use_row {
+    std::uint64_t id;
     std::uint64_t room_id;
     std::uint64_t account_id;
     std::string item_id;
+    std::int64_t used_at;
 };
-SPACETIMEDB_STRUCT(item_use_event_row, room_id, account_id, item_id)
-SPACETIMEDB_TABLE(item_use_event_row, item_use_event, Public, true)
-FIELD_Index(item_use_event, room_id)
+SPACETIMEDB_STRUCT(item_in_use_row, id, room_id, account_id, item_id, used_at)
+SPACETIMEDB_TABLE(item_in_use_row, item_in_use, Public)
+FIELD_PrimaryKeyAutoInc(item_in_use, id)
+FIELD_Index(item_in_use, room_id)
+FIELD_Index(item_in_use, account_id)
 
 // An item at one of a cart's mounts (game/loadout.h's cart_mounts).
 struct loadout_mount {
@@ -610,11 +628,49 @@ struct player_bag_row {
     float z;
     float yaw;
     std::string club_in_hand;
+    std::vector<std::string> carried_clubs;
+    // The last handling everyone sees (game/bag_handling.h): its kind (0
+    // none), when it started (UTC microseconds), the bag's place before a
+    // move, and the clubs put back and drawn.
+    std::uint8_t handled_kind;
+    std::int64_t handled_at;
+    std::uint8_t from_place;
+    std::uint8_t from_seat;
+    std::uint64_t from_cart_owner;
+    float from_x;
+    float from_y;
+    float from_z;
+    float from_yaw;
+    std::string club_out;
+    std::string club_in;
 };
-SPACETIMEDB_STRUCT(player_bag_row, account_id, room_id, place, seat, cart_owner, x, y, z, yaw, club_in_hand)
+SPACETIMEDB_STRUCT(player_bag_row, account_id, room_id, place, seat, cart_owner, x, y, z, yaw, club_in_hand, carried_clubs,
+                   handled_kind, handled_at, from_place, from_seat, from_cart_owner, from_x, from_y, from_z, from_yaw, club_out, club_in)
 SPACETIMEDB_TABLE(player_bag_row, player_bag, Public)
 FIELD_PrimaryKey(player_bag, account_id)
 FIELD_Index(player_bag, room_id)
+
+// The game's club laid down (game/club_holdings.h), named here before the
+// left_club table below hides its name.
+using laid_club = left_club;
+
+// A club its owner laid down at address (game/left_clubs.h): it lies in that
+// room's course, missing from their bag, until they pick it up.
+struct left_club_row {
+    std::uint64_t id;
+    std::uint64_t account_id;
+    std::uint64_t room_id;
+    std::string club_id;
+    float x;
+    float y;
+    float z;
+    float yaw;
+};
+SPACETIMEDB_STRUCT(left_club_row, id, account_id, room_id, club_id, x, y, z, yaw)
+SPACETIMEDB_TABLE(left_club_row, left_club, Public)
+FIELD_PrimaryKeyAutoInc(left_club, id)
+FIELD_Index(left_club, room_id)
+FIELD_Index(left_club, account_id)
 
 // The cart a rider sits in as its driver drives it, for the rider alone
 // (they subscribe to their own row): the driver's motion at its wheel,
@@ -1182,10 +1238,16 @@ void leave_room_state(ReducerContext& ctx, const std::uint64_t account_id) {
     }
     ctx.db[golf_cart_owner].delete_by_key(account_id);
     cancel_tows(ctx, account_id);
-    ctx.db[player_bag_account_id].delete_by_key(account_id);
+    if (auto bag = ctx.db[player_bag_account_id].find(account_id)) {
+        bag->room_id = 0;
+        bag->place = static_cast<std::uint8_t>(bag_where::on_back);
+        bag->cart_owner = 0;
+        ctx.db[player_bag_account_id].update(*bag);
+    }
     ctx.db[avatar_motion_account_id].delete_by_key(account_id);
     ctx.db[ball_account_id].delete_by_key(account_id);
     erase_spare_balls(ctx, account_id);
+    delete_rows(ctx.db[item_in_use_account_id].filter(account_id), ctx.db[item_in_use_id]);
     ctx.db[motion_state_account_id].delete_by_key(account_id);
     ctx.db[room_member_account_id].delete_by_key(account_id);
     if (std::optional<room_row> joined = ctx.db[room_room_id].find(member->room_id)) {
@@ -1481,10 +1543,13 @@ void delete_account(ReducerContext& ctx, const std::uint64_t account_id) {
         ctx.db[golfer_progress_golfer_id].delete_by_key(golfer_id);
     }
     delete_rows(ctx.db[item_use_account_id].filter(account_id), ctx.db[item_use_id]);
+    delete_rows(ctx.db[item_in_use_account_id].filter(account_id), ctx.db[item_in_use_id]);
+    delete_rows(ctx.db[left_club_account_id].filter(account_id), ctx.db[left_club_id]);
     delete_rows(ctx.db[running_effect_account_id].filter(account_id), ctx.db[running_effect_id]);
     delete_rows(ctx.db[achievement_account_id].filter(account_id), ctx.db[achievement_id]);
     ctx.db[history_page_account_id].delete_by_key(account_id);
     ctx.db[player_loadout_account_id].delete_by_key(account_id);
+    ctx.db[player_bag_account_id].delete_by_key(account_id);
     ctx.db[player_account_id].delete_by_key(account_id);
 }
 
@@ -1529,6 +1594,55 @@ bag_place bag_of(const player_bag_row& row) {
     bag.position = glm::vec3(row.x, row.y, row.z);
     bag.yaw = row.yaw;
     return bag;
+}
+
+// A handling of `bag` everyone sees from `at`: a bag move from where it is
+// now, or the clubs put back and drawn.
+void start_handling(player_bag_row& bag, const handling_kind kind, const std::int64_t at, const std::string& out,
+                    const std::string& in) {
+    bag.handled_kind = static_cast<std::uint8_t>(kind);
+    bag.handled_at = at;
+    bag.from_place = bag.place;
+    bag.from_seat = bag.seat;
+    bag.from_cart_owner = bag.cart_owner;
+    bag.from_x = bag.x;
+    bag.from_y = bag.y;
+    bag.from_z = bag.z;
+    bag.from_yaw = bag.yaw;
+    bag.club_out = out;
+    bag.club_in = in;
+}
+
+club_inventory carried_inventory(const player_bag_row& bag) {
+    const auto held = std::find(bag.carried_clubs.begin(), bag.carried_clubs.end(), bag.club_in_hand);
+    return {bag.carried_clubs, static_cast<std::size_t>(held - bag.carried_clubs.begin())};
+}
+
+void carry(player_bag_row& bag, const club_inventory& clubs) {
+    bag.carried_clubs = clubs.carried;
+    bag.club_in_hand = held_club_id(clubs);
+}
+
+bool club_left_down(ReducerContext& ctx, const std::uint64_t account, const std::string& club_id) {
+    for (const left_club_row& left : ctx.db[left_club_account_id].filter(account)) {
+        if (left.club_id == club_id) { return true; }
+    }
+    return false;
+}
+
+// At address the spares are laid behind the golfer (game/left_clubs.h).
+void lay_spare_clubs_of(ReducerContext& ctx, const std::uint64_t account, const std::uint64_t room_id, const glm::vec3& feet,
+                        const float yaw, const server_course& course) {
+    std::optional<player_bag_row> bag = ctx.db[player_bag_account_id].find(account);
+    if (!bag || bag->carried_clubs.size() < 2) { return; }
+    const laid_clubs laid =
+        lay_spare_clubs(carried_inventory(*bag), {}, feet, yaw, course.area, cached_content()->tuning.player.club_carry);
+    for (const laid_club& club : laid.laid) {
+        ctx.db[left_club].insert(left_club_row{0, account, room_id, club.club_id, club.position.x, club.position.y,
+                                               club.position.z, club.yaw});
+    }
+    carry(*bag, laid.clubs);
+    ctx.db[player_bag_account_id].update(*bag);
 }
 
 // The cart `account_id`'s bag at `place` names (on_cart): its own, or the
@@ -1867,7 +1981,7 @@ SPACETIMEDB_CLIENT_CONNECTED(client_connected, ReducerContext ctx) {
     if (!login) {
         const player_row created =
             ctx.db[player].insert(player_row{0, "", "", false, ctx.timestamp, ctx.timestamp,
-                                             static_cast<std::uint8_t>(handedness::right), natural_shape_unset, 0, ""});
+                                             static_cast<std::uint8_t>(handedness::right), natural_shape_unset, 0, "", 0});
         login = account_login_row{ctx.sender(), created.account_id, login_method_name(*method), ctx.timestamp};
         ctx.db[account_login].insert(*login);
     }
@@ -2154,6 +2268,7 @@ move_world room_move_world(ReducerContext& ctx, const room_member_row& member, c
     }
     if (const std::optional<player_row> player = ctx.db[player_account_id].find(account)) {
         world.hand = player->hand == static_cast<std::uint8_t>(handedness::left) ? handedness::left : handedness::right;
+        world.scale = player->height_cm != 0 ? golfer_scale(player->height_cm, content.tuning) : 1.0f;
     }
     if (const std::optional<player_bag_row> bag = ctx.db[player_bag_account_id].find(account)) {
         world.club = find_club(content.clubs, bag->club_in_hand);
@@ -2261,7 +2376,7 @@ SPACETIMEDB_REDUCER(update_motion,
                     std::int16_t setup_face_open,
                     std::int8_t setup_ball_position,
                     std::uint16_t setup_backswing,
-                    bool crouched) {
+                    bool crouched, bool watch_held, float gaze_yaw, float gaze_pitch) {
     const member_result me = caller_member(ctx);
     if (!me.member) {
         return refused(me);
@@ -2271,6 +2386,7 @@ SPACETIMEDB_REDUCER(update_motion,
     if (!wanted_mode) {
         return Err(error_invalid_motion);
     }
+    if (!std::isfinite(gaze_yaw) || !std::isfinite(gaze_pitch)) { return Err(error_invalid_motion); }
     const std::uint64_t account = me.member->account_id;
     std::optional<motion_state_row> mover = ctx.db[motion_state_account_id].find(account);
     const server_course* course = member_course(ctx, *me.member);
@@ -2348,8 +2464,27 @@ SPACETIMEDB_REDUCER(update_motion,
                              setup.aim, setup.face_open, setup.ball_position, setup.backswing,
                              shown.crouched && (shown.mode == motion_mode::walk || shown.mode == motion_mode::idle),
                              ctx.timestamp, 0, 0, {}};
+    const auto previous = ctx.db[avatar_motion_account_id].find(account);
+    const std::int64_t now = ctx.timestamp.micros_since_epoch();
+    const watch_state prior = previous
+        ? watch_state{previous->watch_held, previous->watch_changed_at, previous->watch_from} : watch_state{};
+    const auto golfer = ctx.db[player_account_id].find(account);
+    const bool busy_wrist = shown.mode == motion_mode::swing ||
+        (golfer && golfer->hand == static_cast<std::uint8_t>(handedness::left) && dap_busy(ctx, account));
+    const watch_state watch = busy_wrist ? watch_state{} : watch_changed(prior, watch_held, now, cached_content()->tuning.player.watch);
+    avatar.watch_held = watch.held;
+    avatar.watch_changed_at = watch.changed_at;
+    avatar.watch_from = watch.from;
+    avatar.gaze_yaw = wrap_angle(gaze_yaw);
+    avatar.gaze_pitch = std::clamp(gaze_pitch, -cached_content()->tuning.player.max_look_pitch,
+        cached_content()->tuning.player.max_look_pitch);
+    avatar.swing_started_at = shown.mode != motion_mode::swing ? 0 :
+        previous && previous->mode == static_cast<std::uint8_t>(motion_mode::swing) ? previous->swing_started_at : now;
     index_motion(avatar);
     ctx.db[avatar_motion_account_id].update(avatar);
+    if (at_ball(shown.mode) && !(previous && at_ball(static_cast<motion_mode>(previous->mode)))) {
+        lay_spare_clubs_of(ctx, account, me.member->room_id, shown.position, shown.yaw, *course);
+    }
     // What the steps just played met of the balls in flight.
     const std::int64_t now_ms = now_unix_ms(ctx);
     if (!moved.feet.empty()) {
@@ -2652,8 +2787,8 @@ SPACETIMEDB_REDUCER(tee_up, ReducerContext ctx, std::uint64_t expected_room, std
     if (warmup) {
         if (auto bag = ctx.db[player_bag_account_id].find(account)) {
             for (const auto& club : content.clubs) {
-                if (club.club_class == "putter") {
-                    bag->club_in_hand = club.id;
+                if (club.club_class == "putter" && !club_left_down(ctx, account, club.id)) {
+                    carry(*bag, with_club_in_hand(carried_inventory(*bag), club.id));
                     ctx.db[player_bag_account_id].update(*bag); break;
                 }
             }
@@ -2876,6 +3011,7 @@ SPACETIMEDB_REDUCER(place_bag, ReducerContext ctx, std::uint64_t expected_room, 
     if (!error.empty()) {
         return Err(error);
     }
+    start_handling(*bag, handling_kind::bag, ctx.timestamp.micros_since_epoch(), {}, {});
     bag->place = place;
     bag->seat = seat;
     bag->cart_owner = to.cart_owner;
@@ -2887,9 +3023,16 @@ SPACETIMEDB_REDUCER(place_bag, ReducerContext ctx, std::uint64_t expected_room, 
     return Ok();
 }
 
+// How many clubs `account` may carry: their total level's gate (game/club_carry_rules.h).
+int club_capacity(ReducerContext& ctx, const std::uint64_t account) {
+    const server_content& content = *cached_content();
+    const save_data progress = load_progress(ctx, permanent_golfer(ctx, account));
+    return carried_club_capacity(total_skill_level(content.skills, progress.skills), content.tuning.player.club_carry);
+}
+
 // Takes `club_id` from my bag into my hand (check_take_club), putting back
 // the one I held.
-SPACETIMEDB_REDUCER(take_club, ReducerContext ctx, std::uint64_t expected_room, std::string club_id) {
+SPACETIMEDB_REDUCER(take_club, ReducerContext ctx, std::uint64_t expected_room, std::string club_id, std::uint32_t replacement) {
     const member_result me = caller_member(ctx);
     if (!me.member) {
         return refused(me);
@@ -2906,6 +3049,56 @@ SPACETIMEDB_REDUCER(take_club, ReducerContext ctx, std::uint64_t expected_room, 
                         bag_cart_pose(ctx, bag_of(*bag), me.member->account_id, me.member->room_id), *cached_content());
     if (!error.empty()) {
         return Err(error);
+    }
+    if (mover->mode == static_cast<std::uint8_t>(motion_mode::swing) || club_left_down(ctx, me.member->account_id, club_id)) {
+        return Err(error_not_available);
+    }
+    const auto choice = choose_bag_club(carried_inventory(*bag), club_id, replacement, club_capacity(ctx, me.member->account_id));
+    if (!choice) { return Err(error_not_available); }
+    start_handling(*bag, handling_kind::club, ctx.timestamp.micros_since_epoch(), choice->returned, choice->taken);
+    carry(*bag, choice->clubs);
+    ctx.db[player_bag_account_id].update(*bag);
+    return Ok();
+}
+
+// Picks up my clubs laid in reach (pick_up_left_clubs) while my hands have room.
+SPACETIMEDB_REDUCER(pick_up_clubs, ReducerContext ctx, std::uint64_t expected_room) {
+    const auto me = caller_member(ctx);
+    if (!me.member) { return refused(me); }
+    if (me.member->room_id != expected_room) { return Err(error_not_in_room); }
+    const std::uint64_t account = me.member->account_id;
+    auto bag = ctx.db[player_bag_account_id].find(account);
+    const auto mover = ctx.db[motion_state_account_id].find(account);
+    if (!bag || !mover) { return Err(error_not_in_room); }
+    const motion_mode mode = static_cast<motion_mode>(mover->mode);
+    if (at_ball(mode) || in_cart(mode) || dap_busy(ctx, account)) { return Err(error_not_available); }
+    std::vector<laid_club> left;
+    std::vector<std::uint64_t> ids;
+    for (const left_club_row& row : ctx.db[left_club_account_id].filter(account)) {
+        if (row.room_id == me.member->room_id) {
+            left.push_back(laid_club{row.club_id, {}, glm::vec3(row.x, row.y, row.z), row.yaw});
+            ids.push_back(row.id);
+        }
+    }
+    const picked_clubs picked = pick_up_left_clubs(carried_inventory(*bag), left, {}, position_of(*mover),
+        club_capacity(ctx, account), cached_content()->tuning.player.club_carry);
+    if (picked.taken.empty()) { return Err(error_too_far); }
+    for (const std::size_t i : picked.taken) { ctx.db[left_club_id].delete_by_key(ids[i]); }
+    carry(*bag, picked.clubs);
+    ctx.db[player_bag_account_id].update(*bag);
+    return Ok();
+}
+
+SPACETIMEDB_REDUCER(select_carried_club, ReducerContext ctx, std::uint64_t expected_room, std::string club_id) {
+    const auto me = caller_member(ctx);
+    if (!me.member) { return refused(me); }
+    if (me.member->room_id != expected_room) { return Err(error_not_in_room); }
+    auto bag = ctx.db[player_bag_account_id].find(me.member->account_id);
+    const auto mover = ctx.db[motion_state_account_id].find(me.member->account_id);
+    if (!bag || !mover) { return Err(error_not_in_room); }
+    if (at_ball(static_cast<motion_mode>(mover->mode)) || dap_busy(ctx, me.member->account_id) ||
+        std::find(bag->carried_clubs.begin(), bag->carried_clubs.end(), club_id) == bag->carried_clubs.end()) {
+        return Err(error_not_available);
     }
     bag->club_in_hand = club_id;
     ctx.db[player_bag_account_id].update(*bag);
@@ -2930,15 +3123,16 @@ SPACETIMEDB_REDUCER(open_round_history, ReducerContext ctx, std::uint64_t before
     return Ok();
 }
 
-// My hand, natural shot, favourite colour and title (an earned achievement
-// that gives one, empty for none).
+// My hand, natural shot, favourite colour, title (an earned achievement
+// that gives one, empty for none) and height (0, or within body_shape.h's range).
 SPACETIMEDB_REDUCER(set_golfer, ReducerContext ctx, std::uint8_t hand, std::uint8_t natural, std::uint8_t colour,
-                    std::string title) {
+                    std::string title, std::uint16_t height_cm) {
     caller_result me = caller(ctx);
     if (!me.player) {
         return Err(me.error);
     }
-    if (!golfer_choice_valid(hand, natural, colour, cached_content()->favourite_colour_max)) {
+    if (!golfer_choice_valid(hand, natural, colour, cached_content()->favourite_colour_max) ||
+        (height_cm != 0 && clamped_height_cm(height_cm) != height_cm)) {
         return Err(error_invalid_config);
     }
     if (!title.empty()) {
@@ -2954,6 +3148,7 @@ SPACETIMEDB_REDUCER(set_golfer, ReducerContext ctx, std::uint8_t hand, std::uint
     me.player->natural_shape = natural;
     me.player->favourite_colour = colour;
     me.player->title = title;
+    me.player->height_cm = height_cm;
     ctx.db[player_account_id].update(*me.player);
     return Ok();
 }
@@ -3116,7 +3311,18 @@ SPACETIMEDB_REDUCER(use_item, ReducerContext ctx, std::uint64_t expected_room, s
                                                        static_cast<std::uint8_t>(effect.effect.duration), effect.effect.seconds,
                                                        effect.started_at_ms, effect.ends_at_ms});
     }
-    ctx.db[item_use_event].insert(item_use_event_row{me.member->room_id, account, item_id});
+    const std::int64_t used_at = ctx.timestamp.micros_since_epoch();
+    std::optional<item_in_use_row> shown;
+    for (const item_in_use_row& row : ctx.db[item_in_use_account_id].filter(account)) {
+        if (row.item_id == item_id) { shown = row; }
+    }
+    if (shown) {
+        shown->room_id = me.member->room_id;
+        shown->used_at = used_at;
+        ctx.db[item_in_use_id].update(*shown);
+    } else {
+        ctx.db[item_in_use].insert(item_in_use_row{0, me.member->room_id, account, item_id, used_at});
+    }
     return Ok();
 }
 

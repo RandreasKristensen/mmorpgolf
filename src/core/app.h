@@ -18,6 +18,7 @@
 #include "core/tee_book.h"
 #include "core/startup_options.h"
 #include "core/tape_tracking.h"
+#include "core/touchpad_drag.h"
 #include "core/visual_tour.h"
 #include "core/weather_frame.h"
 #include "core/window.h"
@@ -42,7 +43,10 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
+
+#include <glm/mat4x4.hpp>
 
 #if GOLFPP_NET
 #include "core/online_session.h"
@@ -70,7 +74,7 @@ private:
     // saves them. make_frame reads the field of view every frame.
     void apply_settings(bool write);
     void update_menu(float dt, frame_profile* profile);
-    void update_confirm_menu(frame_profile* profile);
+    void update_pause_menu(float dt, frame_profile* profile);
     void advance_game(const game_input& input, float dt, frame_profile* profile);
     void update_round(float dt, frame_profile* profile);
     void update_hub_menu(float dt, frame_profile* profile);
@@ -125,6 +129,11 @@ private:
     audio_engine audio_;
     input_state input_;
     effect_cursor_state effect_cursor_;  // the mouse freed to point at the effect shelf while walking
+    touchpad_drag touchpad_;  // two fingers as the right button (core/touchpad_drag.h)
+    // Looking into my bag: its club heads and the camera as last drawn, for the freed cursor to pick.
+    std::vector<std::pair<std::size_t, glm::vec3>> bag_heads_;
+    glm::mat4 bag_view_proj_{1.0f};
+    float bag_aspect_ = 1.0f;
     book_view book_;  // the golfer's book (K)
     game_content content_;
     text_assets text_;

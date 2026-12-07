@@ -166,10 +166,9 @@ std::size_t drawn_vertices(const world_marker_batch& batch) {
 }
 }
 
-TEST_CASE("one marker upload serves each view: shoes in the main one, my figure in mirrors and shadows, only casters in shadows") {
+TEST_CASE("one marker upload serves each view: my limbs in the main one, my whole figure in mirrors and shadows") {
     const scene_colors& colors = test_scene_colors();
     const std::vector<glm::vec3> pins = {glm::vec3(1.0f, 0.0f, 1.0f)};
-    render_address_feet feet;
     render_remote_avatar other, mine;
     other.position = glm::vec3(4.0f, 0.0f, 0.0f);
     mine.position = glm::vec3(-4.0f, 0.0f, 0.0f);
@@ -188,24 +187,28 @@ TEST_CASE("one marker upload serves each view: shoes in the main one, my figure 
     scene.remote_avatars = &others;
     scene.remote_balls = &balls;
 
-    const auto built = [&](const bool with_feet, const bool with_mine) {
+    const auto built = [&](const bool with_mine) {
         world_marker_scene variant = scene;
-        variant.address_feet = with_feet ? &feet : nullptr;
         variant.my_figure = with_mine ? &mine : nullptr;
         world_marker_batch batch;
         build_world_marker_batch(batch, variant, colors);
         return batch;
     };
-    const world_marker_batch bare = built(false, false);
-    const world_marker_batch all = built(true, true);
-    const std::size_t feet_vertices = drawn_vertices(built(true, false)) - drawn_vertices(bare);
-    const std::size_t mine_vertices = drawn_vertices(built(false, true)) - drawn_vertices(bare);
-    REQUIRE(feet_vertices > 0);
-    REQUIRE(mine_vertices > 0);
-    CHECK(drawn_vertices(all) == drawn_vertices(bare) + feet_vertices + mine_vertices);
-    CHECK(vertices_in(all, marker_view::scene) == drawn_vertices(bare) + feet_vertices);
+    const world_marker_batch bare = built(false);
+    const world_marker_batch all = built(true);
+    world_marker_batch body_only;
+    append_remote_avatar(body_only, mine, scene.avatar_eye_height, scene.ball_visual_radius_meters, colors, figure_view::own_eyes);
+    world_marker_batch whole;
+    append_remote_avatar(whole, mine, scene.avatar_eye_height, scene.ball_visual_radius_meters, colors);
+    const std::size_t body_vertices = drawn_vertices(body_only);
+    const std::size_t mine_vertices = drawn_vertices(whole);
+    // The body is the figure's limbs, without its torso, head, neck and cap.
+    REQUIRE(body_vertices > 0);
+    CHECK(body_vertices < mine_vertices);
+    CHECK(drawn_vertices(all) == drawn_vertices(bare) + body_vertices + mine_vertices);
+    CHECK(vertices_in(all, marker_view::scene) == drawn_vertices(bare) + body_vertices);
     CHECK(vertices_in(all, marker_view::mirror) == drawn_vertices(bare) + mine_vertices);
-    // Shadows: no cups, balls, collectibles or shoes; flagsticks and figures only.
+    // Shadows: no cups, balls or collectibles; flagsticks and whole figures only.
     world_marker_batch casters_only;
     world_marker_scene flags = scene;
     flags.remote_balls = nullptr;
@@ -217,8 +220,8 @@ TEST_CASE("one marker upload serves each view: shoes in the main one, my figure 
     }
     // The poles are shaded exactly (flagstick_shadow.h), never drawn into the map.
     expected -= 2U * primitive_cylinder_segments * 12U;
-    // The figures, mine and the other's, all cast; the balls and the shoes are not in this batch.
-    expected += casters_only.instanced_vertices().size();
+    // The figures, mine and the other's, all cast; the balls and my body as I see it are not in this batch.
+    expected += casters_only.instanced_vertices().size() - body_vertices;
     CHECK(vertices_in(all, marker_view::sun_shadow) == expected);
     CHECK(vertices_in(all, marker_view::sun_shadow) < vertices_in(all, marker_view::mirror));
     // A batch that is not built in parts (the tee boxes) shows every run in every view.

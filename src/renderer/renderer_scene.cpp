@@ -11,7 +11,6 @@ void renderer::render_scene(const glm::mat4& view, const glm::mat4& proj, const 
                             frame_profile* profile, const bool reflected, const glm::mat4* sky_projection, const float reflection_level,
                             const bool zoomed, const hidden_disc& hidden) {
     const glm::mat4 view_proj = proj * view;
-    gpu_timers_.begin(gpu_profile_stage::terrain);
     const float lowest_terrain = data.terrain_mesh != nullptr && data.terrain_mesh->bounds.valid
         ? data.terrain_mesh->bounds.min.y
         : data.area_center.y;
@@ -22,6 +21,18 @@ void renderer::render_scene(const glm::mat4& view, const glm::mat4& proj, const 
     lighting_uniforms_.upload(data.lighting,
                               weathered_haze(haze, weather_haze{weather.haze_gain, weather.haze_distance_share, weather.haze_grey}),
                               data.lights, profile);
+    if (data.startup_menu.screen != startup_menu_screen::none) {
+        cull_stats_ = {};
+        gpu_timers_.begin(gpu_profile_stage::sky);
+        backdrop_pass_.draw(view, proj, data.clock_seconds, data.weather.lightning, false);
+        gpu_timers_.end();
+        gpu_timers_.begin(gpu_profile_stage::weather);
+        weather_renderer_.draw(data.weather, view_proj, profile);
+        world_bolt_renderer_.draw(data.weather.lightning, data.camera_position, view_proj, profile);
+        gpu_timers_.end();
+        return;
+    }
+    gpu_timers_.begin(gpu_profile_stage::terrain);
     terrain_shader_.use();
     terrain_shader_.set_vec2("u_patch_look", glm::vec2(grass_style_.patch_share, grass_style_.patch_meters));
     terrain_shader_.set_vec3("u_fibre_fairway", glm::vec3(grass_style_.fibre_fairway_meters, grass_style_.fibre_fairway_shade, grass_style_.fibre_fairway_slope));
@@ -74,6 +85,7 @@ void renderer::render_scene(const glm::mat4& view, const glm::mat4& proj, const 
                                      static_cast<float>(target.width) * static_cast<float>(target.height),
                                      !lighting_uniforms_.lights().empty()});
     hole_sign_renderer_.draw(data.hole_signs, view_proj, profile);
+    watch_display_.draw(view_proj, reflected, profile);
     fence_renderer_.draw_posts(data.fences, view_proj, profile);
     floodlight_renderer_.draw(data.floodlights, view_proj, profile);
     gpu_timers_.end();

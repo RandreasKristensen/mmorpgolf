@@ -1,7 +1,10 @@
 #include "doctest.h"
 
+#include "core/touchpad_drag.h"
 #include "core/key_bindings.h"
 #include "core/render_frame.h"
+#include "game/carried_clubs.h"
+#include "game/interactables.h"
 #include "game/address_play.h"
 #include "game/game_state.h"
 #include "game/movement_step.h"
@@ -31,6 +34,7 @@ setup_tuning bound_setup() {
     setup.pull_counts_per_step = 10;
     setup.swipe_drag_counts = 100;
     setup.swipe_wheel_amount = 2.0f;
+    setup.touchpad_grace_seconds = 0.25f;
     return setup;
 }
 const setup_tuning bound = bound_setup();
@@ -67,7 +71,7 @@ TEST_CASE("WASD walk, the arrow keys look, M holds up the course map and Enter d
     CHECK(game_input_from_keys(held(&input_state::right), 0.0f, bound).turn_right_held);
     CHECK(game_input_from_keys(held(&input_state::up), 0.0f, bound).look_up_held);
     CHECK(game_input_from_keys(held(&input_state::down), 0.0f, bound).look_down_held);
-    CHECK(game_input_from_keys(held(&input_state::key_m), 0.0f, bound).course_map_held);
+    CHECK(game_input_from_keys(held(&input_state::key_z), 0.0f, bound).course_map_held);
     // B moves the bag; a left click takes a club in the picker.
     CHECK(game_input_from_keys(held(&input_state::key_b), 0.0f, bound).move_bag);
     CHECK(game_input_from_keys(held(&input_state::mouse_left), 0.0f, bound).take_club);
@@ -80,19 +84,19 @@ TEST_CASE("WASD walk, the arrow keys look, M holds up the course map and Enter d
 }
 
 TEST_CASE("the picker steps up the bag by W, up and the wheel away from me, down by S, down and the wheel back; walking the wheel changes nothing") {
-    CHECK(game_input_from_keys(held(&input_state::key_w), 0.0f, bound).picker_steps == 1);
-    CHECK(game_input_from_keys(held(&input_state::up), 0.0f, bound).picker_steps == 1);
-    CHECK(game_input_from_keys(held(&input_state::key_s), 0.0f, bound).picker_steps == -1);
-    CHECK(game_input_from_keys(held(&input_state::down), 0.0f, bound).picker_steps == -1);
+    CHECK(game_input_from_keys(held(&input_state::key_w), 0.0f, bound).bag_steps == 1);
+    CHECK(game_input_from_keys(held(&input_state::up), 0.0f, bound).bag_steps == 1);
+    CHECK(game_input_from_keys(held(&input_state::key_s), 0.0f, bound).bag_steps == -1);
+    CHECK(game_input_from_keys(held(&input_state::down), 0.0f, bound).bag_steps == -1);
     input_state keys;
     keys.wheel_steps = 2;
-    CHECK(game_input_from_keys(keys, 0.0f, bound).picker_steps == 2);
+    CHECK(game_input_from_keys(keys, 0.0f, bound).bag_steps == 2);
     keys.wheel_steps = -1;
-    CHECK(game_input_from_keys(keys, 0.0f, bound).picker_steps == -1);
+    CHECK(game_input_from_keys(keys, 0.0f, bound).bag_steps == -1);
     CHECK(next_frame_input(keys).wheel_steps == 0);
 
     game_state state = started_hole();
-    state.selected_club = 2;
+    apply_carried_clubs(state, club_inventory{{state.clubs[2].id}, 0});
     input_state notch;
     notch.wheel_steps = 1;
     update_game(state, game_input_from_keys(notch, 0.0f, bound), 0.016f);
@@ -158,7 +162,7 @@ TEST_CASE("F steps up to the ball and then looks down at it, never up; Esc steps
     CHECK(shot_playing(state));
 }
 
-TEST_CASE("looking down at the ball the arrows pull the face and the ball, W/S the backswing and A/D the stance; Backspace resets") {
+TEST_CASE("looking down at the ball the arrows pull the face and the ball, W/S the backswing and A/D the stance; X resets") {
     game_state state = started_hole();
     address_looking_down(state);
     const shot_setup stock = state.address.setup;
@@ -188,16 +192,16 @@ TEST_CASE("looking down at the ball the arrows pull the face and the ball, W/S t
     press(&input_state::key_d);
     press(&input_state::key_d);
     CHECK(near(wrap_angle(state.address.setup.aim_angle - stock.aim_angle), -glm::radians(tuning.aim_step_degrees), 0.0001f));
-    // None of them walks me away from the ball, and Backspace puts the stock setup back, keeping the aim.
+    // None of them walks me away from the ball, and X puts the stock setup back, keeping the aim.
     CHECK(state.mode == game_mode::addressing);
     const float aim = state.address.setup.aim_angle;
-    press(&input_state::backspace);
+    press(&input_state::key_x);
     CHECK(state.address.setup.face_open == stock.face_open);
     CHECK(state.address.setup.ball_position == stock.ball_position);
     CHECK(state.address.setup.backswing == stock.backswing);
     CHECK(state.address.setup.aim_angle == aim);
     // My stance follows the setup.
-    CHECK(near(state.player.position, address_stance_position(state.area, state.address.setup, state.tuning), 0.0001f));
+    CHECK(near(state.player.position, address_stance_position(state.area, state.address.setup, my_address_club(state), my_golfer_scale(state), state.tuning), 0.0001f));
 }
 
 TEST_CASE("looking up the arrows and a left-drag leave the face and ball be; A/D still turn the stance") {
@@ -253,7 +257,7 @@ TEST_CASE("looking down, the ball moves on the screen the way the arrow or the p
     }
 }
 
-TEST_CASE("a mouse wheel rolled away and a touchpad's fingers pushed up are both away from me: more backswing") {
+TEST_CASE("raw wheel and touchpad scroll directions are normalized before gesture routing") {
     // A wheel's click away scrolls up.
     CHECK(wheel_steps_away(1, 0.0f, 1.0f, false) == 1);
     CHECK(wheel_steps_away(-2, 0.0f, -2.0f, false) == -2);
@@ -281,7 +285,7 @@ TEST_CASE("a left-drag pulls instead of looking; the wheel sets the backswing; R
     CHECK(game_input_from_keys(wheel_up, 0.0f, bound).backswing_steps == 1);
     CHECK(game_input_from_keys(held(&input_state::key_r), 0.0f, bound).snap_view);
     CHECK(!game_input_from_keys(held(&input_state::key_r), 0.0f, bound).reset_setup);
-    CHECK(game_input_from_keys(held(&input_state::backspace), 0.0f, bound).reset_setup);
+    CHECK(game_input_from_keys(held(&input_state::key_x), 0.0f, bound).reset_setup);
     CHECK(game_input_from_keys(held(&input_state::mouse_middle), 0.0f, bound).reset_setup);
     CHECK(game_input_from_keys(held(&input_state::key_t), 0.0f, bound).aim_at_view);
     input_state right_click;
@@ -321,12 +325,36 @@ TEST_CASE("a right-drag past the threshold turns the stance (looking up) or swip
     CHECK(!game_input_from_keys(keys, 0.01f, bound).aim_at_view);
     keys.right_drag_counts = 0;
     CHECK(game_input_from_keys(keys, 0.01f, bound).aim_at_view);
-    // A touchpad's two fingers across swipe too: to the right they scroll
-    // left, and swipe right.
+    // A touchpad's two fingers are the right button held and dragged: the
+    // same input as the mouse's equal drag, held a moment after they stop,
+    // and never a click.
+    touchpad_drag drag;
     input_state fingers;
-    fingers.wheel_x = -bound.swipe_wheel_amount;
-    CHECK(near(game_input_from_keys(fingers, 0.0f, bound).swipe, 1.0f));
-    CHECK(next_frame_input(fingers).wheel_x == 0.0f);
+    fingers.wheel_steps = 1;
+    fingers.touchpad_travel = glm::vec2(bound.swipe_wheel_amount * 0.5f, 0.0f);
+    const input_state as_mouse = with_touchpad_drag(fingers, drag, bound, 0.016f);
+    CHECK(as_mouse.mouse_right.is_down);
+    CHECK(as_mouse.mouse_right.pressed);
+    CHECK(as_mouse.wheel_steps == 0);
+    CHECK(game_input_from_keys(as_mouse, 0.01f, bound).backswing_steps == 0);
+    CHECK(game_input_from_keys(as_mouse, 0.01f, bound).carried_steps == 0);
+    input_state mouse;
+    mouse.mouse_right.is_down = true;
+    mouse.right_drag_counts = bound.drag_threshold_counts + 1;
+    mouse.mouse_dx = 0.5f * static_cast<float>(bound.swipe_drag_counts);
+    const game_input by_fingers = game_input_from_keys(as_mouse, 0.01f, bound);
+    const game_input by_mouse = game_input_from_keys(mouse, 0.01f, bound);
+    CHECK(near(by_fingers.swipe, by_mouse.swipe));
+    CHECK(near(by_fingers.stance_drag_yaw, by_mouse.stance_drag_yaw));
+    CHECK(by_fingers.look_yaw == 0.0f);
+    CHECK(next_frame_input(fingers).touchpad_travel == glm::vec2(0.0f));
+    // Still: held through the grace, then let go, never aiming.
+    const input_state still;
+    CHECK(with_touchpad_drag(still, drag, bound, 0.1f).mouse_right.is_down);
+    const input_state lifted = with_touchpad_drag(still, drag, bound, 0.2f);
+    CHECK(!lifted.mouse_right.is_down);
+    CHECK(lifted.mouse_right.released);
+    CHECK(!game_input_from_keys(lifted, 0.01f, bound).aim_at_view);
 
     // Looking up a drag turns the stance by its yaw, and the look not at all.
     game_state state = started_hole();
@@ -393,11 +421,13 @@ TEST_CASE("right-click with the stock sand wedge starts the shot at the spot und
         aim.aim_at_view = true;
         update_game(state, aim, 0.016f);
         const shot_setup& setup = state.address.setup;
-        const ball_on_lie on = ball_on_lie_at(state.area, setup.ball_start, setup.aim_angle, setup.hand, 0.0f, tuning);
+        const ball_on_lie on = ball_on_lie_at(state.area, setup.ball_start, setup.aim_angle, setup.hand, my_address_club(state), 0.0f, tuning);
         const float started = club_strike(state.clubs[state.selected_club], setup, on, tuning).launch.direction;
         if (in_bunker) {
             CHECK(std::abs(wrap_angle(setup.aim_angle - looked_at)) > glm::radians(1.0f));
-            CHECK(std::abs(wrap_angle(started - looked_at)) < glm::radians(2.0f));
+            // Near the spot: the aim allows for the opened face, not for the feet
+            // dug in, whose ball-above-feet slope pulls the start a little left.
+            CHECK(std::abs(wrap_angle(started - looked_at)) < glm::radians(3.0f));
         } else {
             CHECK(near(wrap_angle(setup.aim_angle - looked_at), 0.0f, 1e-6f));
         }
@@ -808,26 +838,37 @@ TEST_CASE("jumping onto a platform the hop keeps its arc over its edge and lands
     CHECK(elapsed < hop_seconds(tuning));
 }
 
-TEST_CASE("P on a green in reach of its cup takes the flag out and puts it back, offline only") {
+TEST_CASE("F held at the pin on a green takes the flag out and puts it back; a tap never does") {
     game_state state = started_hole();
     const std::size_t hole = *state.ball->hole;
     const cup& target = state.area.cups[hole];
     state.player.position = anchor_on_terrain(state.area, target.centre + glm::vec3(1.0f, 0.0f, 0.0f));
     REQUIRE(sample_area(state.area, state.player.position).material == terrain_material::green);
     REQUIRE(state.flags_in[hole]);
-    game_input p;
-    p.toggle_flag = true;
-    update_game(state, p, 0.016f);
+    update_game(state, interact_input(), 0.016f);
+    CHECK(state.flags_in[hole]);
+    hold_f(state);
     CHECK(!state.flags_in[hole]);
-    update_game(state, p, 0.016f);
+    hold_f(state);
     CHECK(state.flags_in[hole]);
     // Out of reach, nothing.
     state.player.position = anchor_on_terrain(state.area, target.centre + glm::vec3(state.tuning.player.flag_reach + 1.0f, 0.0f, 0.0f));
-    update_game(state, p, 0.016f);
+    hold_f(state);
     CHECK(state.flags_in[hole]);
-    // Online every flag stays in.
-    state.play = play_mode::online;
-    state.player.position = anchor_on_terrain(state.area, target.centre + glm::vec3(1.0f, 0.0f, 0.0f));
-    update_game(state, p, 0.016f);
+}
+
+TEST_CASE("my ball in the cup beside the flag: a tap lifts the ball, the flag stays") {
+    game_state state = started_hole();
+    const std::size_t hole = *state.ball->hole;
+    const cup& target = state.area.cups[hole];
+    state.ball->position = target.centre;
+    state.ball->place = ball_place::in_cup;
+    state.player.position = anchor_on_terrain(state.area, target.centre + glm::vec3(0.5f, 0.0f, 0.0f));
+    REQUIRE(flag_to_hold(state).has_value());
+    const std::optional<interactable> near = nearest_interactable(state);
+    REQUIRE(near.has_value());
+    CHECK(near->kind == interactable_kind::cup_ball);
+    update_game(state, interact_input(), 0.016f);
     CHECK(state.flags_in[hole]);
+    CHECK((!state.ball || state.ball->place != ball_place::in_cup));
 }

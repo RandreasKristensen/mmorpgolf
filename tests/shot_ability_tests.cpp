@@ -158,7 +158,7 @@ TEST_CASE("playing the natural shape narrows the spread; overswing widens the fa
 
     // Below the top level everything spreads wider; an item's effect scales it.
     golfer_profile beginner;
-    beginner.levels["club.short_irons"] = 1;
+    beginner.levels["club.mid_irons"] = 1;
     const shot_ability raw = ability_for(stock_swing(seven, tuning), seven, ball_lie::fairway, beginner, tuning);
     CHECK(near(raw.spread.face, full.spread.face * tuning.golfer.spread_at_level_one, 1.0e-6f));
     golfer_profile steadied;
@@ -175,67 +175,71 @@ TEST_CASE("a natural shape leans the stock face that way, a putter's never") {
     CHECK(natural_face_bias(seven, natural_shape::neutral, tuning.golfer) == 0.0f);
     CHECK(natural_face_bias(club_labelled("P"), natural_shape::fade, tuning.golfer) == 0.0f);
 
-    // Stepping up to the ball offline, the stock setup leans to the save's shape, yet still reads as stock.
+    // Stepping up to the ball offline, the stock setup leans to the save's shape, well short of a draw.
     game_state state = started_hole();
     state.save.natural = natural_shape::draw;
     enter_addressing(state);
     REQUIRE(state.mode == game_mode::addressing);
     const club_definition& club = state.clubs[state.selected_club];
     CHECK(state.address.setup.face_open < 0.0f);
-    const setup_word word = setup_word_for(
-        classify_setup(state.address.setup, club, lie_at(state.area, state.ball->position), tuning.golfer), tuning.golfer);
-    CHECK(word.height == nullptr);
-    CHECK(word.curve == nullptr);
+    const shape_weights shape =
+        classify_setup(state.address.setup, club, lie_at(state.area, state.ball->position), tuning.golfer);
+    CHECK(shape.draw < 0.5f);
+    CHECK(shape.fade == 0.0f);
 }
 
-TEST_CASE("the setup word names what was built, the same for either hand") {
+TEST_CASE("the setup's shape is what was built, the same for either hand") {
     const game_tuning& tuning = shipped_content().tuning;
     const golfer_tuning& numbers = tuning.golfer;
     const club_definition& seven = club_labelled("7I");
-    const auto word_of = [&](const shot_setup& setup, const club_definition& club, const ball_lie lie) {
-        return setup_word_for(classify_setup(setup, club, lie, numbers), numbers);
+    const auto shape_of = [&](const shot_setup& setup, const club_definition& club, const ball_lie lie) {
+        return classify_setup(setup, club, lie, numbers);
     };
-    const auto same = [](const char* a, const char* b) { return a == b || (a && b && std::string(a) == b); };
+    const auto none = [](const shape_weights& shape) {
+        return shape.fade == 0.0f && shape.draw == 0.0f && shape.punch == 0.0f && shape.high == 0.0f && shape.flop == 0.0f;
+    };
 
-    const setup_word stock = word_of(stock_swing(seven, tuning), seven, ball_lie::fairway);
-    CHECK(stock.height == nullptr);
-    CHECK(stock.curve == nullptr);
+    CHECK(none(shape_of(stock_swing(seven, tuning), seven, ball_lie::fairway)));
 
     for (const handedness hand : {handedness::right, handedness::left}) {
         shot_setup fade = stock_swing(seven, tuning);
         fade.hand = hand;
         fade.face_open = glm::radians(numbers.curve_full_degrees);
-        CHECK(same(word_of(fade, seven, ball_lie::fairway).curve, text_hud_setup_word_fade));
+        CHECK(shape_of(fade, seven, ball_lie::fairway).fade == 1.0f);
+        CHECK(shape_of(fade, seven, ball_lie::fairway).draw == 0.0f);
         shot_setup draw = fade;
         draw.face_open = -fade.face_open;
-        CHECK(same(word_of(draw, seven, ball_lie::fairway).curve, text_hud_setup_word_draw));
+        CHECK(shape_of(draw, seven, ball_lie::fairway).draw == 1.0f);
+        CHECK(shape_of(draw, seven, ball_lie::fairway).fade == 0.0f);
     }
 
     shot_setup punch_fade = stock_swing(seven, tuning);
     punch_fade.ball_position = seven.spec.stock_ball_position - numbers.ball_full;
     punch_fade.face_open = glm::radians(numbers.curve_full_degrees);
-    const setup_word both = word_of(punch_fade, seven, ball_lie::fairway);
-    CHECK(same(both.height, text_hud_setup_word_punch));
-    CHECK(same(both.curve, text_hud_setup_word_fade));
+    const shape_weights both = shape_of(punch_fade, seven, ball_lie::fairway);
+    CHECK(both.punch == 1.0f);
+    CHECK(both.fade == 1.0f);
 
     shot_setup high = stock_swing(seven, tuning);
     high.ball_position = seven.spec.stock_ball_position + numbers.ball_full;
-    CHECK(same(word_of(high, seven, ball_lie::fairway).height, text_hud_setup_word_high));
+    CHECK(shape_of(high, seven, ball_lie::fairway).high == 1.0f);
 
     // A wedge's face opened wide is a flop, not a fade; a 7-iron's never is.
     const club_definition& lob = club_labelled("LW");
     shot_setup flop = stock_swing(lob, tuning);
     flop.face_open = glm::radians(numbers.flop_full_degrees);
-    CHECK(same(word_of(flop, lob, ball_lie::fairway).curve, text_hud_setup_word_flop));
+    CHECK(shape_of(flop, lob, ball_lie::fairway).flop == 1.0f);
+    CHECK(shape_of(flop, lob, ball_lie::fairway).fade == 0.0f);
     shot_setup wide = stock_swing(seven, tuning);
     wide.face_open = glm::radians(numbers.flop_full_degrees);
-    CHECK(same(word_of(wide, seven, ball_lie::fairway).curve, text_hud_setup_word_fade));
+    CHECK(shape_of(wide, seven, ball_lie::fairway).flop == 0.0f);
+    CHECK(shape_of(wide, seven, ball_lie::fairway).fade == 1.0f);
 
     // From sand the wedge's stock open face is stock, not a fade.
     const club_definition& sand_wedge = club_labelled("SW");
     const shot_setup splash = stock_swing(sand_wedge, tuning, 1.0f, ball_lie::bunker);
     CHECK(splash.face_open > 0.0f);
-    CHECK(word_of(splash, sand_wedge, ball_lie::bunker).curve == nullptr);
+    CHECK(shape_of(splash, sand_wedge, ball_lie::bunker).fade < 0.5f);
 
     // A putt is only a putt.
     const club_definition& putter = club_labelled("P");

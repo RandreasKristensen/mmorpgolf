@@ -2,7 +2,7 @@
   "model": "club_iron",
   "name": "item.five_iron.name",
   "label": "5I",
-  "class": "long_irons",
+  "class": "mid_irons",
   "hit_sound": "club_hit_iron",
   "mishit_sound": "club_mishit_iron",
   "bag_order": 4,

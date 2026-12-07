@@ -82,6 +82,7 @@ struct move_world {
     std::optional<glm::vec3> own_ball;
     handedness hand = handedness::right;
     const club_definition* club = nullptr;
+    float scale = 1.0f;  // their height over the standard golfer's (game/address_view.h golfer_scale)
     // The cart whose passenger seat its row gives me: riding along, I sit in it.
     std::optional<cart_pose> ridden;
     std::int64_t now_ms = 0;  // the server's clock, which a batch's times are held to

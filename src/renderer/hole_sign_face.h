@@ -104,7 +104,8 @@ void draw_way_sign_face(overlay_batch& batch, const text_assets& text, const std
 
 // Sets `batch`'s grid to `width` x prop_board_face_height texels and appends
 // `label` in dark ink, painted straight onto the board's own colour.
-void draw_prop_board_face(overlay_batch& batch, const text_assets& text, const std::string& label, int width);
+void draw_prop_board_face(overlay_batch& batch, const text_assets& text, const std::string& label, int width,
+    const std::optional<glm::vec3>& ink = std::nullopt);
 // The face's width in texels for a board of this half size (its aspect).
 int prop_board_face_width(const glm::vec2& board_half_size);
 // Whether `label` fits a board face `width` texels wide whole, at the smallest

@@ -136,9 +136,13 @@ std::vector<prop_board> prop_boards(const play_area& area, const prop_catalog& p
         const static_prop& placed = area.props[i];
         const prop_model& model = found->second;
         const glm::vec3 normal = prop_point(placed, model.point("board_normal")) - placed.position;
+        const bool watch = model.kind == "wristwatch";
         boards.push_back(prop_board{prop_point(placed, model.point("board_center")), safe_normalize(normal, world_up),
                                     glm::vec2(model.point("board_size")) * 0.5f,
-                                    model.color(model.colors.count("board") != 0 ? "board" : "paper"), labels[i]});
+                                    model.color(watch ? "glass" : model.colors.count("board") != 0 ? "board" : "paper"), labels[i],
+                                    watch ? std::optional<glm::vec3>(model.color("digits")) : std::nullopt});
+        // The watch names its glass surface; other boards stand proud of their model.
+        if (watch) { boards.back().center -= boards.back().normal * prop_board_proud; }
     }
     return boards;
 }
@@ -223,11 +227,12 @@ render_hole_signs build_render_hole_signs(const play_area& area,
     }
     for (const prop_board& board : boards) {
         clear_overlay_batch(batch);
-        draw_prop_board_face(batch, text, board.label, prop_board_face_width(board.half_size));
+        draw_prop_board_face(batch, text, board.label, prop_board_face_width(board.half_size), board.ink);
         signs.truncated_text_count += batch.truncated_text_count;
 
         render_hole_sign drawn;
         drawn.face = rasterize_overlay_batch(batch, board.paint);
+        drawn.glow = board.glow;
         drawn.first_vertex = signs.vertices.size();
         // Read by someone facing the board; just proud of the model's own board.
         const glm::vec3 right = safe_normalize(glm::cross(-board.normal, world_up), glm::vec3(1.0f, 0.0f, 0.0f));

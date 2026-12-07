@@ -107,7 +107,7 @@ TEST_CASE("practising, F after a shot drops a fresh ball where I stand, set up a
     CHECK(near(state.address.setup.backswing, last.backswing, 0.0001f));
 }
 
-TEST_CASE("practising, another station takes my ball at once, no give-up question, and a holed ball needs no picking up") {
+TEST_CASE("practising, another station takes my ball at once, and a holed ball needs no picking up") {
     game_state state = practice_game();
     update_game(state, bag_input(), 0.016f);
     finish_handling(state);
@@ -117,7 +117,6 @@ TEST_CASE("practising, another station takes my ball at once, no give-up questio
 
     state.player.position = state.world.hole_starts[1].position;
     update_game(state, interact_input(), 0.016f);
-    CHECK(!state.give_up_prompt);
     REQUIRE(state.ball.has_value());
     CHECK(!state.ball->hole);
     CHECK(state.ball->strokes == 0);

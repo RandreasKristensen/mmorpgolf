@@ -202,4 +202,5 @@ private:
     std::map<std::uint64_t, std::pair<std::string, course_record>> course_records_;
     std::map<std::uint64_t, std::string> achievements_;
     std::map<std::uint64_t, active_effect> effects_;
+    std::map<std::uint64_t, room_left_club> left_clubs_;
 };

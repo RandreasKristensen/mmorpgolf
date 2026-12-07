@@ -4,16 +4,21 @@
 #include "core/render_frame.h"
 #include "core/tape_tracking.h"
 #include "game/cart_seats.h"
+#include "game/carried_clubs.h"
 #include "game/course_session.h"
 #include "game/golf_bag.h"
+#include "game/hub_flow.h"
 #include "game/golf_cart.h"
 #include "game/mode_dispatch.h"
+#include "game/shot_simulation.h"
+#include "game/swing.h"
 #include "game/text_assets.h"
 #include "game/text_ids.h"
 #include "physics/vector_math.h"
 #include "renderer/bag_batch.h"
 #include "renderer/cart_batch.h"
 #include "renderer/held_props.h"
+#include "renderer/swing_pose.h"
 #include "renderer/prop_batch.h"
 #include "renderer/prop_frame.h"
 #include "renderer/primitive_mesh.h"
@@ -85,20 +90,90 @@ TEST_CASE("a hole frame shows the ball, every tee box and the pin") {
     CHECK(data.camera_fov_degrees == test_fov_degrees);
 }
 
-TEST_CASE("the interact prompt shows beside the ball on foot, not away from it, over it or with the setting off") {
+TEST_CASE("my figure follows through impact to a held finish in mirrors and shadows, for full swings and putts") {
+    for (const handedness hand : {handedness::right, handedness::left}) {
+        for (const char* id : {"driver", "putter"}) {
+            game_state state = started_hole();
+            state.hand = hand;
+            apply_carried_clubs(state, club_inventory{{id}, 0});
+            address_looking_down(state);
+            start_swing_on_time(state);
+            swing_through(state);
+            REQUIRE(state.shot);
+            const club_definition& club = *find_club(state.clubs, id);
+            const swing_tempo tempo = swing_tempo_for(club, state.tuning.swing);
+            for (const float since : {0.5f * tempo.follow_seconds, tempo.follow_seconds,
+                                      tempo.follow_seconds + 0.5f * tempo.hold_seconds}) {
+                state.address.follow_elapsed = since;
+                const render_data data = frame_for(state);
+                REQUIRE(data.my_figure);
+                REQUIRE(data.my_figure->swing);
+                const render_club_pose& pose = *data.my_figure->swing;
+                CHECK(pose.raise < 0.0f);
+                CHECK(near(pose.raise, swing_club_raise(swing_impact_seconds(tempo) + since,
+                                                       state.address.setup.backswing, tempo), 0.0001f));
+                const render_data mirror = make_reflected_scene(data, data.camera_position);
+                REQUIRE(!mirror.remote_avatars.empty());
+                REQUIRE(mirror.remote_avatars.back().swing);
+                CHECK(mirror.remote_avatars.back().swing->raise == pose.raise);
+                const glm::vec3 head = glm::vec3(swing_club_frame(pose, state.tuning.scale.ball_visual_radius_meters,
+                    test_props().at(club.model)) * glm::vec4(test_props().at(club.model).point("face"), 1.0f));
+                if (since >= tempo.follow_seconds) {
+                    if (club.club_class == "putter") {
+                        CHECK(glm::dot(head - pose.ball_position, yaw_direction(pose.aim_angle)) > 0.0f);
+                    } else {
+                        CHECK(head.y > data.my_figure->position.y + data.avatar_eye_height);
+                    }
+                }
+            }
+            state.address.follow_elapsed = tempo.follow_seconds + tempo.hold_seconds;
+            REQUIRE(frame_for(state).my_figure);
+            CHECK(!frame_for(state).my_figure->swing);
+        }
+    }
+}
+
+TEST_CASE("a short putt stopping does not cut off my finish, and moving away ends it") {
+    game_state state = started_hole();
+    apply_carried_clubs(state, club_inventory{{"putter"}, 0});
+    address_looking_down(state);
+    start_swing_on_time(state);
+    swing_through(state);
+    REQUIRE(state.shot);
+    REQUIRE(state.address.follow_elapsed);
+    state.shot->result.duration = 0.0f;
+    update_game(state, {}, 0.02f);
+    CHECK(!state.shot);
+    REQUIRE(state.address.follow_elapsed);
+    REQUIRE(frame_for(state).my_figure->swing);
+    CHECK(frame_for(state).my_figure->swing->raise < 0.0f);
+    game_input walking;
+    walking.forward_held = true;
+    update_game(state, walking, 0.05f);
+    CHECK(!state.address.follow_elapsed);
+    CHECK(!frame_for(state).my_figure->swing);
+}
+
+TEST_CASE("the prompt shows beside the ball on foot, not away from it, over it or with the setting off") {
+    const text_assets text = *load_text_assets(asset_root());
     game_state state = started_hole();
     REQUIRE(interact_available(state));
-    CHECK(frame_for(state).show_interact_prompt);
-    CHECK(!make_render_data(state, *load_text_assets(asset_root()), shipped_content().skills, render_meshes{}, test_props(), test_fov_degrees, false)
-               .show_interact_prompt);
+    const std::string address =
+        format_text(text, text_prompt_press, {{"key", "F"}, {"action", lookup_text(text, text_prompt_address)}});
+    REQUIRE(!frame_for(state).prompts.empty());
+    CHECK(frame_for(state).prompts.front() == address);
+    CHECK(make_render_data(state, text, shipped_content().skills, render_meshes{}, test_props(), test_fov_degrees, false)
+              .prompts.empty());
 
     state.mode = game_mode::addressing;
-    CHECK(!frame_for(state).show_interact_prompt);
+    CHECK(frame_for(state).prompts.empty());
 
     state.mode = game_mode::walking;
     state.player.position = state.ball->position + glm::vec3(60.0f, 0.0f, 0.0f);
     CHECK(!interact_available(state));
-    CHECK(!frame_for(state).show_interact_prompt);
+    for (const std::string& line : frame_for(state).prompts) {
+        CHECK(line != address);
+    }
 }
 
 TEST_CASE("the drawn ball sits on the ground, not sunk into it") {
@@ -162,16 +237,17 @@ TEST_CASE("a ball left in its cup is drawn there until it is picked up") {
     CHECK(!data.show_ball);
 }
 
-TEST_CASE("the give-up question names the hole my ball is in play on, only while it is asked") {
+TEST_CASE("at another tee with my ball in play, the prompt says F gives the hole up and tees off there") {
+    const text_assets text = *load_text_assets(asset_root());
     game_state state = started_game(fixture_hub_course());
     REQUIRE(tee_up(state, 0, false));
-    CHECK(frame_for(state).give_up_label.empty());
+    state.ball->place = ball_place::at_rest;
     state.player.position = state.world.hole_starts[2].position;
-    update_game(state, interact_input(), 0.016f);
-    REQUIRE(state.give_up_prompt.has_value());
     const render_data data = frame_for(state);
-    CHECK(data.give_up_label.find('1') != std::string::npos);
-    CHECK(!data.show_interact_prompt);
+    REQUIRE(!data.prompts.empty());
+    CHECK(data.prompts.front() ==
+          format_text(text, text_prompt_press,
+                      {{"key", "F"}, {"action", format_text(text, text_prompt_give_up_tee_off, {{"hole", "3"}})}}));
 }
 
 TEST_CASE("every camera rig uses the field of view setting") {
@@ -372,7 +448,7 @@ TEST_CASE("the cart I drive is drawn whole where it stands, the camera at my sea
     }
 }
 
-TEST_CASE("my figure casts the sun's shadow where I stand, at my ball while I address it, and none from a cart's seat") {
+TEST_CASE("my figure and wristwatch cast shadows on foot, at address and from a cart seat") {
     game_state state = started_hole();
     render_data data = frame_for(state);
     REQUIRE(data.my_figure.has_value());
@@ -404,20 +480,28 @@ TEST_CASE("my figure casts the sun's shadow where I stand, at my ball while I ad
             casting_vertices += runs.run[static_cast<std::size_t>(i)].count * prop_mesh_vertex_count(mesh);
         }
     }
+    // The clubs standing in my bag cast too.
+    std::size_t bag_club_vertices = 0;
+    for (const render_bag_club& club : data.carts[0].bags.begin()->second.clubs) {
+        bag_club_vertices += prop_model_vertex_count(test_props().at(club.model));
+    }
+    CHECK(!data.carts[0].bags.begin()->second.clubs.empty());
     CHECK(casting_vertices == data.carts.size() * cart_vertex_count(test_props().at("golf_cart")) +
-                                  prop_model_vertex_count(test_props().at("golf_bag")) +
+                                  prop_model_vertex_count(test_props().at("golf_bag")) + bag_club_vertices +
+                                  prop_model_vertex_count(test_props().at("wristwatch")) +
                                   prop_model_vertex_count(test_props().at(data.my_figure->carried_club_model)));
 
     step_up_to_ball(state);
     data = frame_for(state);
     REQUIRE(data.my_figure.has_value());
     REQUIRE(data.my_figure->swing.has_value());
-    CHECK(near(data.my_figure->position, address_stance_position(state.area, state.address.setup, state.tuning)));
+    CHECK(near(data.my_figure->position, address_stance_position(state.area, state.address.setup, my_address_club(state), my_golfer_scale(state), state.tuning)));
     CHECK(near(data.my_figure->yaw, address_facing_yaw(state.address.setup), 0.0001f));
 
     state.mode = game_mode::walking;
     state.ride = cart_ride{};
-    CHECK(!frame_for(state).my_figure.has_value());
+    const auto seated = frame_for(state);
+    REQUIRE(seated.my_figure); CHECK(seated.my_figure->seated); REQUIRE(seated.my_figure->watch);
 }
 
 TEST_CASE("the flag casts its own fixed geometry into the sun shadow map, the pole its exact shadow outside it") {
@@ -555,7 +639,7 @@ TEST_CASE("another player is drawn smoking, and at their ball addressing it") {
     state.online.players[2] = room_player{};
     remote_avatar avatar;
     avatar.position = state.player.position + glm::vec3(6.0f, 0.0f, 0.0f);
-    avatar.smoking = item_use_shown{state.default_loadout.smokable, 0.5f};
+    avatar.smoking = item_use_shown{state.default_loadout.smokable, 0.5f, 0};
     state.remote_avatars[2] = avatar;
 
     render_data data = frame_for(state);
@@ -597,7 +681,7 @@ TEST_CASE("another player is drawn smoking, and at their ball addressing it") {
     motion.yaw = aim;
     motion.setup = sent_setup_of(theirs);
     state.online.players[2].motion = motion;
-    state.online.bags[2] = room_bag{bag_place{}, state.clubs.front().id};
+    state.online.bags[2] = room_bag{bag_place{}, state.clubs.front().id, {state.clubs.front().id}, std::nullopt, 0};
     state.online.players[2].motion_at = 5;
     data = frame_for(state);
     REQUIRE(data.remote_avatars[0].swing.has_value());
@@ -606,7 +690,7 @@ TEST_CASE("another player is drawn smoking, and at their ball addressing it") {
     CHECK(near(data.remote_avatars[0].swing->ball_position, drawn_ball));
     CHECK(near(data.remote_avatars[0].swing->aim_angle, aim, 0.0001f));
     // Where I would stand to their setup, side on to it.
-    const glm::vec3 stance = address_stance_position(state.area, theirs, state.tuning);
+    const glm::vec3 stance = address_stance_position(state.area, theirs, state.clubs.front().spec, 1.0f, state.tuning);
     CHECK(near(data.remote_avatars[0].position, stance, 0.001f));
     CHECK(near(data.remote_avatars[0].yaw, address_facing_yaw(theirs), 0.0001f));
     // An arm's length from the ball, facing it.
@@ -614,7 +698,8 @@ TEST_CASE("another player is drawn smoking, and at their ball addressing it") {
     CHECK(near(data.remote_avatars[0].yaw, yaw_towards(stance, ball), 0.3f));
 
     // Once the shot of that swing is hit, they look where they hit it.
-    state.remote_avatars[2].hit_motion_at = 5;
+    state.online.players[2].motion->swing_started_at = 5;
+    state.remote_avatars[2].hit_swing_started_at = 5;
     data = frame_for(state);
     CHECK(!data.remote_avatars[0].swing.has_value());
     CHECK(data.remote_avatars[0].yaw == aim);
@@ -637,7 +722,7 @@ TEST_CASE("another player's club and bag are drawn from their rows, and nothing 
 
     // Their bag row: the club in their hand; the bag waits for their loadout row.
     const club_definition& club = state.clubs.back();
-    state.online.bags[2] = room_bag{bag_place{}, club.id};
+    state.online.bags[2] = room_bag{bag_place{}, club.id, {club.id}, std::nullopt, 0};
     data = frame_for(state);
     CHECK(data.remote_avatars[0].carried_club_model == club.model);
     CHECK(data.remote_avatars[0].bag_model.empty());
@@ -685,7 +770,7 @@ TEST_CASE("another player at their ball is drawn from their row as their own gam
     player.motion_at = 5;
     observer.online.players[2] = player;
     observer.online.balls[2] = room_ball{0, golfer.ball->position, 0};
-    observer.online.bags[2] = room_bag{bag_place{}, driver->id};
+    observer.online.bags[2] = room_bag{bag_place{}, driver->id, {driver->id}, std::nullopt, 0};
     remote_avatar avatar;
     avatar.position = motion.position;
     observer.remote_avatars[2] = avatar;
@@ -712,7 +797,7 @@ TEST_CASE("another player at their ball is drawn from their row as their own gam
     CHECK(club.face_turn < -glm::radians(3.0f));
     CHECK(club.shaft_lean < 0.0f);
     CHECK(near(club.aim_angle, golfer.address.setup.aim_angle, 0.001f));
-    CHECK(!near(shown.position, address_stance_position(golfer.area, stock, golfer.tuning), 0.01f));
+    CHECK(!near(shown.position, address_stance_position(golfer.area, stock, find_club(golfer.clubs, stock.club_id)->spec, my_golfer_scale(golfer), golfer.tuning), 0.01f));
 }
 
 TEST_CASE("a refusal from the server shows as a notice") {
@@ -1041,8 +1126,10 @@ TEST_CASE("the down view shows the actual club face and ball position without se
         state.address.look = down_look(state.tuning.camera);
         const render_data data = frame_for(state);
         REQUIRE(data.my_club.has_value());
-        REQUIRE(data.address_feet.has_value());
-        const render_address_feet& feet = *data.address_feet;
+        // My own figure's feet stand where the stance puts them.
+        REQUIRE(data.my_figure.has_value());
+        REQUIRE(data.my_figure->stance_feet.has_value());
+        const std::array<glm::vec3, 2> feet = *data.my_figure->stance_feet;
         const auto face = [&](const render_data& shown) {
             const render_club_pose& pose = *shown.my_club;
             const prop_model& model = test_props().at(pose.club_model);
@@ -1058,17 +1145,13 @@ TEST_CASE("the down view shows the actual club face and ball position without se
         const glm::mat4 square_face = face(data);
         const glm::vec3 toe = glm::vec3(square_face * glm::vec4(-1.0f, -1.0f, 0.0f, 1.0f));
         const glm::vec3 heel = glm::vec3(square_face * glm::vec4(1.0f, -1.0f, 0.0f, 1.0f));
-        // Only the two shoes remain in the address marker batch.
-        world_marker_batch shoes;
-        append_address_feet(shoes, feet, test_scene_colors());
-        CHECK(shoes.vertices().size() == 2 * prop_mesh_vertex_count(prop_mesh::sphere));
         for (const float turn : {-1.0f, 1.0f}) {
             game_state turned = state;
             turned.address.setup.face_open += glm::radians(5.0f) * turn;
             const render_data turned_data = frame_for(turned);
             const glm::vec3 turned_toe = glm::vec3(face(turned_data) * glm::vec4(-1.0f, -1.0f, 0.0f, 1.0f));
             for (const float aspect : aspects) {
-                for (const glm::vec3& point : {data.ball_position, toe, heel, feet.lead_foot, feet.trail_foot}) {
+                for (const glm::vec3& point : {data.ball_position, toe, heel, feet[0], feet[1]}) {
                     const std::optional<glm::vec2> seen = scene_pixel(data, aspect, point);
                     REQUIRE(seen.has_value());
                     CHECK(in_picture(*seen, aspect));
@@ -1124,7 +1207,10 @@ TEST_CASE("iron and wedge heads show their own loft while carried, handled and s
         const glm::mat4 carried = carried_club_frame(*walking.my_figure, walking.avatar_eye_height, model);
         const glm::vec3 carried_normal = glm::normalize(glm::vec3(panel_in(carried, found->spec.static_loft_degrees)[2]));
         const glm::vec3 local_normal = glm::vec3(glm::inverse(carried) * glm::vec4(carried_normal, 0.0f));
-        CHECK(near(glm::degrees(std::atan2(local_normal.y, local_normal.z)), found->spec.static_loft_degrees, 0.001f));
+        // Measured as when soled: across the head's length, which lies at the model's lie.
+        const glm::vec3 along = glm::normalize(glm::vec3(glm::vec2(model.point("heel") - model.point("face")), 0.0f));
+        const glm::vec3 head_up(-along.y, along.x, 0.0f);
+        CHECK(near(glm::degrees(std::atan2(glm::dot(local_normal, head_up), local_normal.z)), found->spec.static_loft_degrees, 0.01f));
         bag_handling handling;
         handling.kind = handling_kind::club;
         handling.from = state.bag;
@@ -1210,54 +1296,65 @@ TEST_CASE("a left-hander stands, looks and opens the face mirrored, and the phys
     CHECK(left_frame.my_club->face_turn > 0.0f);
 }
 
-TEST_CASE("over the ball the frame shows the key hints until the swing, then the swipe's meter") {
+TEST_CASE("over the ball the frame shows the swing dial, then the swipe's meter, green in the window, red late, blue early") {
     game_state state = started_hole();
     address_looking_down(state);
     render_data data = frame_for(state);
-    REQUIRE(data.key_hints != nullptr);
-    CHECK(std::string(data.key_hints) == text_hud_address_hints);
-    CHECK(data.show_swing_clock);
-    CHECK(data.swing_backswing == state.address.setup.backswing);
-    CHECK(!data.swing_meter);
+    CHECK(data.prompts.empty());
+    REQUIRE(data.swing_dial.has_value());
+    CHECK(data.swing_dial->backswing == state.address.setup.backswing);
+    CHECK(near(data.swing_dial->window, state.tuning.swing.timing_window_seconds / state.tuning.swing.meter_full_seconds, 1.0e-6f));
+    CHECK(!data.swing_dial->meter);
+    CHECK(data.swing_dial->hand == swing_hand::setting);
 
     // The swipe's meter takes the club back slowly, under the dialled top.
     update_game(state, swing_input(), 0.016f);
     update_game(state, game_input{}, 0.5f);
     data = frame_for(state);
-    CHECK(data.key_hints == nullptr);
-    REQUIRE(data.swing_meter.has_value());
-    CHECK(*data.swing_meter > 0.0f);
-    CHECK(*data.swing_meter < data.swing_backswing);
+    CHECK(data.prompts.empty());
+    REQUIRE(data.swing_dial.has_value());
+    REQUIRE(data.swing_dial->meter.has_value());
+    CHECK(*data.swing_dial->meter > 0.0f);
+    CHECK(*data.swing_dial->meter < data.swing_dial->backswing);
     REQUIRE(data.my_club.has_value());
-    CHECK(near(data.my_club->raise, *data.swing_meter, 0.0001f));
-    CHECK(!data.swing_mistimed);
+    CHECK(near(data.my_club->raise, *data.swing_dial->meter, 0.0001f));
+    CHECK(data.swing_dial->hand == swing_hand::setting);
 
-    // Waiting at the top, the club holds there but the meter rises on, red;
-    // the downswing started late stays red.
+    // Waiting at the top, the club holds there but the meter rises on, late;
+    // the downswing started late stays late.
     const float waited = state.tuning.swing.meter_full_seconds + state.tuning.swing.timing_window_seconds;
     for (float elapsed = 0.0f; elapsed < waited; elapsed += 0.05f) {
         update_game(state, game_input{}, 0.05f);
     }
     data = frame_for(state);
-    REQUIRE(data.swing_meter.has_value());
-    CHECK(*data.swing_meter > data.swing_backswing);
-    CHECK(data.swing_mistimed);
+    REQUIRE(data.swing_dial.has_value());
+    REQUIRE(data.swing_dial->meter.has_value());
+    CHECK(*data.swing_dial->meter > data.swing_dial->backswing);
+    CHECK(data.swing_dial->hand == swing_hand::late);
     REQUIRE(data.my_club.has_value());
-    CHECK(near(data.my_club->raise, data.swing_backswing, 0.0001f));
+    CHECK(near(data.my_club->raise, data.swing_dial->backswing, 0.0001f));
     game_input left;
     left.swipe = -1.0f;
     update_game(state, left, 0.016f);
     REQUIRE(state.address.swing_elapsed.has_value());
-    CHECK(frame_for(state).swing_mistimed);
+    CHECK(frame_for(state).swing_dial->hand == swing_hand::late);
 
-    // Swiped left early, it is red through the downswing too.
+    // Swiped left early, it reads early through the downswing.
     game_state early = started_hole();
     address_looking_down(early);
     update_game(early, swing_input(), 0.016f);
     update_game(early, game_input{}, 0.1f);
     update_game(early, left, 0.016f);
     REQUIRE(early.address.swing_elapsed.has_value());
-    CHECK(frame_for(early).swing_mistimed);
+    CHECK(frame_for(early).swing_dial->hand == swing_hand::early);
+}
+
+TEST_CASE("the putter has no swing dial: a putt is measured against my shoes") {
+    game_state state = started_hole();
+    address_looking_down(state);
+    select_putter(state);
+    REQUIRE(state.clubs[state.selected_club].club_class == "putter");
+    CHECK(!frame_for(state).swing_dial);
 }
 
 TEST_CASE("the ball is drawn right over where it is, near a cup too, and the cup as big as it plays") {
@@ -1420,7 +1517,6 @@ TEST_CASE("a water reflection contains my physical figure through the shared wor
     CHECK(reflected.remote_avatars.back().smoking->model==scene.smoking->model);
     CHECK(reflected.remote_avatars.back().drinking->elapsed==scene.drinking->elapsed);
     CHECK(!reflected.my_club.has_value());
-    CHECK(!reflected.address_feet.has_value());
     CHECK(reflected.trees==scene.trees);
     CHECK(reflected.terrain_mesh==scene.terrain_mesh);
     CHECK(scene.my_club.has_value());
@@ -1468,6 +1564,8 @@ TEST_CASE("one prop upload serves the main view, the mirrored view and the sun's
     render_data data = frame_for(state);
     REQUIRE(data.my_figure.has_value());
     REQUIRE(data.my_club.has_value());
+    // The wristwatch's shared limb and view ranges have their own projected check.
+    data.my_figure->watch.reset();
     render_remote_avatar other = *data.my_figure;
     other.player_id = 7;
     other.position += glm::vec3(3.0f, 0.0f, 0.0f);
@@ -1476,30 +1574,48 @@ TEST_CASE("one prop upload serves the main view, the mirrored view and the sun's
     prop_frame frame;
     frame.build(data, test_props(), colors, 0.0f);
 
-    // What the main view built before: carts, bags, handled gear, my club, others' club and gear.
+    // What the main view draws: carts, bags, handled gear, my gear and club, others' club and gear.
     const auto assemble = [&](const render_data& scene, const bool include_gear_only) {
         prop_batch expected;
+        const auto add_actor = [&](const render_remote_avatar& avatar) {
+            if (avatar.swing) {
+                append_swing_club(expected, *avatar.swing, scene.ball_visual_radius_meters,
+                    test_props().at(avatar.swing->club_model), colors.glow);
+                append_swing_hands(expected, swing_arms_at(avatar.position, avatar.yaw, *avatar.swing,
+                    scene.avatar_eye_height, scene.ball_visual_radius_meters), colors.figures.skin,
+                    remote_tint(colors.figures, avatar.player_id), false);
+            }
+            if (const auto holder = remote_prop_holder(avatar, scene.avatar_eye_height, test_props())) {
+                append_held_props(expected, *holder, colors.glow);
+            }
+        };
         if (!include_gear_only) {
             append_carts_and_bags(expected, scene, test_props(), colors);
-            if (scene.my_club) {
-                append_swing_club(expected, *scene.my_club, scene.ball_visual_radius_meters,
-                                  test_props().at(scene.my_club->club_model), colors.glow);
+            // My figure's gear and the club over my ball, as anyone's; its limbs are markers.
+            // The reflected scene has me among the players instead (and no club of mine).
+            if (scene.my_figure && scene.my_club) {
+                append_figure_gear(expected, *scene.my_figure, scene.avatar_eye_height, test_props(), colors);
+                if (scene.my_figure->swing) {
+                    append_swing_club(expected, *scene.my_figure->swing, scene.ball_visual_radius_meters,
+                                      test_props().at(scene.my_figure->swing->club_model), colors.glow);
+                    append_swing_hands(expected, swing_arms_at(scene.my_figure->position, scene.my_figure->yaw,
+                        *scene.my_figure->swing, scene.avatar_eye_height, scene.ball_visual_radius_meters), colors.figures.skin,
+                        remote_tint(colors.figures, scene.my_figure->player_id), false);
+                }
             }
             for (const render_remote_avatar& avatar : scene.remote_avatars) {
-                if (avatar.swing) {
-                    append_swing_club(expected, *avatar.swing, scene.ball_visual_radius_meters,
-                                      test_props().at(avatar.swing->club_model), colors.glow);
-                }
-                if (const auto holder = remote_prop_holder(avatar, scene.avatar_eye_height, test_props())) {
-                    append_held_props(expected, *holder, colors.glow);
-                }
+                add_actor(avatar);
                 append_figure_gear(expected, avatar, scene.avatar_eye_height, test_props(), colors);
             }
         } else {
             append_carts_and_bags(expected, scene, test_props(), colors);
-            if (scene.my_figure) { append_figure_gear(expected, *scene.my_figure, scene.avatar_eye_height, test_props(), colors); }
+            if (scene.my_figure) {
+                append_figure_gear(expected, *scene.my_figure, scene.avatar_eye_height, test_props(), colors);
+                add_actor(mirrored_figure(scene));
+            }
             for (const render_remote_avatar& avatar : scene.remote_avatars) {
                 append_figure_gear(expected, avatar, scene.avatar_eye_height, test_props(), colors);
+                add_actor(avatar);
             }
         }
         return expected;
@@ -1673,16 +1789,22 @@ TEST_CASE("the HUD notice carries the producer's severity; progress is neutral a
     render_data data = frame_for(state);
     CHECK(data.notice_label == "TOO FAR AWAY");
     CHECK(data.notice_severity == message_severity::error);
-    // Progress alone: neutral.
+    // Preparation is silent until the tuned wait has passed.
     state.notice.reset();
+    data = frame_for(state);
+    CHECK(data.notice_label.empty());
+    state.hub_flow.ball_wait_seconds = state.tuning.net.notice_seconds;
     data = frame_for(state);
     CHECK(data.notice_label == "Waiting for the server...");
     CHECK(data.notice_severity == message_severity::status);
-    // A rules consequence keeps its notice, as a status.
-    state.notice = game_notice{text_hud_water_penalty, 0.0f, message_severity::status};
+    // A rules consequence is a word at the event, never a notice.
+    state.hub_flow.ball_request.reset();
+    push_world_word(state, text_hud_water_penalty, glm::vec3(1.0f, 0.0f, 2.0f));
     data = frame_for(state);
-    CHECK(data.notice_label == "IN THE WATER: +1 STROKE");
-    CHECK(data.notice_severity == message_severity::status);
+    CHECK(data.notice_label.empty());
+    REQUIRE(data.world_words.size() == 1U);
+    CHECK(data.world_words.front().label == "+1 WATER");
+    CHECK(data.world_words.front().position == glm::vec3(1.0f, 0.0f, 2.0f));
     // Travel shows on its own screen only: no duplicate in the HUD.
     state.notice.reset(); state.hub_flow.ball_request.reset();
     state.hub_flow.travel_course = "somewhere";

@@ -149,6 +149,9 @@ std::optional<std::uint64_t> cart_ridden_by(const game_state& state, std::uint64
 // The seat door I stand at on foot (cart.door_*): my cart's, and online
 // any other's standing on its wheels.
 std::optional<seat_door> seat_door_at(const game_state& state);
+// Whether the seat `door` leads to is taken: the passenger's with someone
+// sat there, or another's driver's with them at the wheel.
+bool seat_door_taken(const game_state& state, const seat_door& door);
 // Walking on foot: walking into the door I stand at for
 // cart.door_push_seconds steps into its seat (online, telling the server);
 // a seat taken (the passenger's, or the driver's through their door) says

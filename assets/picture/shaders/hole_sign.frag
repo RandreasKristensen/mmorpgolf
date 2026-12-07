@@ -14,10 +14,11 @@ in vec3 v_world;
 out vec4 frag_color;
 
 uniform sampler2D u_face;
+uniform float u_glow;
 
 void main() {
     // Sampled before choosing so the mipmap choice stays well defined.
     vec3 face = texture(u_face, v_uv).rgb;
     vec3 base_color = mix(v_color, face, clamp(v_textured, 0.0, 1.0));
-    frag_color = vec4(hazed(base_color * (surface_light(v_normal, 1.0) + local_light(v_world, v_normal)), v_world), 1.0);
+    frag_color = vec4(hazed(base_color * (max(surface_light(v_normal, 1.0), vec3(u_glow)) + local_light(v_world, v_normal)), v_world), 1.0);
 }

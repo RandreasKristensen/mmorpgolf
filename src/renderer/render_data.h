@@ -13,6 +13,8 @@
 #include "game/vignette_strength.h"
 #include "physics/tree_body.h"
 #include "profiling/profiling.h"
+#include "renderer/bag_club.h"
+#include "renderer/carried_clubs_overlay.h"
 #include "renderer/cart_batch.h"
 #include "renderer/god_menu_overlay.h"
 #include "renderer/lying_body.h"
@@ -122,22 +124,6 @@ struct render_read_dot {
     float alpha = 0.0f;
 };
 
-// A name over another player's head (world position of the tag), coloured
-// by what they are to me.
-enum class bag_pictogram {
-    cart,
-    back,
-    ground
-};
-
-// My bag's club picker open: the clubs' labels in bag order, the one it
-// highlights and the one in my hand.
-struct render_club_picker {
-    std::vector<std::string> labels;
-    std::size_t highlighted = 0;
-    std::size_t in_hand = 0;
-};
-
 // A bag set down: standing at `position` (its bottom, on the ground),
 // its pocket facing along `yaw`.
 struct render_ground_bag {
@@ -145,6 +131,16 @@ struct render_ground_bag {
     glm::vec3 position{0.0f};
     float yaw = 0.0f;
     gear_paint paint;  // its owner's
+    std::vector<render_bag_club> clubs;  // the clubs standing in it
+};
+
+// A club laid on the ground at address (game/left_clubs.h): its head at
+// `position`, its shaft lying along `yaw`.
+struct render_lying_club {
+    std::string model;
+    glm::vec3 position{0.0f};
+    float yaw = 0.0f;
+    float loft_degrees = 0.0f;
 };
 
 // A bag or club being handled (game/bag_handling.h): its model on its way
@@ -160,6 +156,24 @@ struct render_handled_prop {
     float club_loft_degrees = 0.0f;
 };
 
+// How the swing dial's hand reads (renderer/swing_dial.h): rising to the
+// dialled top, inside the on-time window, past it (late), or struck early.
+enum class swing_hand { setting, on_time, late, early };
+
+// The swing dial over the ball (core/hud_frame.h): the setup's backswing, the
+// overswing band past 1 up to backswing_max, the on-time window's half-width
+// round the top (in backswings), the swipe's meter while it rises (on past the
+// top while I wait), and how the hand reads.
+struct render_swing_dial {
+    float backswing = 0.0f;
+    float backswing_max = 1.0f;
+    float window = 0.0f;
+    std::optional<float> meter;
+    swing_hand hand = swing_hand::setting;
+};
+
+// A name over another player's head (world position of the tag), coloured
+// by what they are to me.
 struct render_name_tag {
     glm::vec3 position{0.0f};
     std::string name;
@@ -354,12 +368,6 @@ struct render_weather {
     render_lightning lightning;
 };
 
-// The camcorder's burn-in, two lines in the corner (core/vcr_frame.h).
-struct render_datestamp {
-    std::string time;
-    std::string date;
-};
-
 // What the VCR's on-screen display says in its corner.
 enum class vcr_tag { none, play, pause };
 
@@ -368,10 +376,6 @@ struct render_vcr {
     vcr_tag tag = vcr_tag::none;
     // Paused: the scene stays the last frame recorded; the tape keeps playing over it.
     bool still_frame = false;
-    bool show_datestamp = false;
-    render_datestamp datestamp;
-    // Offline play, whatever the datestamp setting: which progress the round is for.
-    bool show_offline = false;
     // The visual tour's stop, superimposed like a camcorder's title, and its
     // keys along the bottom; empty when none.
     std::string title;
@@ -384,6 +388,14 @@ struct render_eyepiece {
     float magnification = 1.0f;
     float surround_brightness = 1.0f;
     float surround_saturation = 1.0f;
+};
+
+// The putt's length, which is its backswing: the putter head's way back along
+// the ground from the ball, `track` out to the longest backswing, lit for the
+// `dialled` share.
+struct render_putt_meter {
+    std::vector<glm::vec3> track;
+    float dialled = 0.0f;
 };
 
 struct render_data {
@@ -464,13 +476,12 @@ struct render_data {
     std::vector<render_collectible> collectibles;
 
     // Over my ball, on the OSD (renderer/osd_overlay.h): what my setup would
-    // do (game/address_play.h preview_shot), only its start line. The
-    // setup's shape in a word, empty for the stock shot.
+    // do (game/address_play.h preview_shot), only its start line.
     std::vector<glm::vec3> osd_line;
-    std::string setup_word;
-    // Over my ball: the club in my hands and my shoes on the ground.
+    // Over my ball with the putter, on the OSD (render_putt_meter).
+    std::optional<render_putt_meter> putt_meter;
+    // Over my ball: the club in my hands.
     std::optional<render_club_pose> my_club;
-    std::optional<render_address_feet> address_feet;
 
     std::vector<render_flight_line> flight_lines;
     float flight_path_width_share = 0.0f;  // of the target's height
@@ -480,6 +491,13 @@ struct render_data {
     std::vector<render_cart> carts;
     // Bags set down on the ground (renderer/bag_batch.h).
     std::vector<render_ground_bag> ground_bags;
+    std::vector<render_lying_club> lying_clubs;
+    // Looking into my bag: each club's head in it, by its index in the bag
+    // order, and the bag's mouth and the way its strap side faces, which the
+    // view is framed from (core/render_frame.h).
+    std::vector<std::pair<std::size_t, glm::vec3>> bag_heads;
+    glm::vec3 bag_mouth{0.0f};
+    glm::vec3 bag_strap_side{0.0f};
     std::vector<render_handled_prop> handled_props;
     // The god menu's view of what is solid near me (renderer/solid_outline.h).
     std::vector<std::pair<glm::vec3, glm::vec3>> solid_outlines;
@@ -487,10 +505,11 @@ struct render_data {
     std::optional<render_item_use> smoking;
     std::optional<render_item_use> drinking;
 
-    // My figure on foot as others see it, drawn into mirrors and the shadow
+    // My figure as others see it, drawn into mirrors and the shadow
     // map (renderer/shadow_casters.h); the main camera looks out of its eyes.
     std::optional<render_remote_avatar> my_figure;
     std::optional<dap_hand_pose> dap_hand;
+    std::string watch_clock;
     // Other players in my room (online).
     std::vector<render_remote_avatar> remote_avatars;
     std::vector<render_lying_body> lying_bodies;  // knocked-out golfers' bodies
@@ -498,33 +517,15 @@ struct render_data {
     std::vector<render_name_tag> name_tags;
     float avatar_eye_height = 0.0f;
 
-    // HUD. The visual tour shows none of it.
+    // HUD. The visual tour and the startup menus show none of it.
     bool show_hud = true;
-    // Which progress this round plays for: offline, or the online room.
-    std::string mode_label;
-    // Over the ball: the swing clock shows the setup's backswing, its hand
-    // there or, while the swipe's meter rises, at the meter, on past the
-    // top; red once the swipe left is late, and through a downswing started
-    // early or late. Until the swing, the strip of setup keys (a text id).
-    bool show_swing_clock = false;
-    float swing_backswing = 0.0f;
-    float swing_backswing_max = 1.0f;  // past 1, the overswing band
-    std::optional<float> swing_meter;
-    bool swing_mistimed = false;
-    // Where my bag is, as the OSD's pictogram shows it; none before a course.
-    std::optional<bag_pictogram> bag_shown;
-    // The strip of keys at the bottom (a text id): at address, the setup's;
-    // at a cart seat's door, walking in to sit.
-    const char* key_hints = nullptr;
-    // At my bag: its keys, and with its picker open the picker and its keys.
-    bool show_bag_hints = false;
-    std::optional<render_club_picker> club_picker;
-    // Something in reach that F acts on (game_state.h interact_available).
-    bool show_interact_prompt = false;
-    // F at another tee with my ball in play: the question asked; empty when none.
-    std::string give_up_label;
-    std::string selected_club_label;  // short, e.g. "7I"
-    std::string selected_club_name;
+    // Over the ball, with any club but the putter.
+    std::optional<render_swing_dial> swing_dial;
+    // The prompt lines at the bottom (game/prompts.h), stacked, the first
+    // what F does here; none while the setting is off.
+    std::vector<std::string> prompts;
+    std::vector<render_shot_number> world_words;
+    std::vector<render_carried_club> carried_clubs;
     std::optional<render_god_menu> god_menu;  // while open (core/god_menu.h)
     // The rangefinder held up (game/rangefinder.h): its eyepiece, its
     // reading and the wind.
@@ -551,6 +552,9 @@ struct render_data {
     float map_meters_per_unit = 1.0f;
     // My bag, when it is not on my back.
     std::optional<glm::vec3> map_bag_position;
+    // The map's title: the course, and online the room I am in (empty offline).
+    std::string map_course_name;
+    std::string map_room_label;
     bool show_scorecard = false;
     bool show_course_results = false;
     scorecard_data scorecard;

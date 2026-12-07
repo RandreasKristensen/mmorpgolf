@@ -4,6 +4,10 @@
     "downswing_seconds": 0.27,
     "putt_backswing_seconds": 0.6,
     "putt_downswing_seconds": 0.3,
+    "follow_seconds": 0.45,
+    "putt_follow_seconds": 0.35,
+    "finish_hold_seconds": 1.2,
+    "finish_share": 1.0,
     "meter_full_seconds": 2.4,
     "timing_window_seconds": 0.1,
     "timing_full_seconds": 0.6,
@@ -30,7 +34,8 @@
     "drag_threshold_counts": 6,
     "pull_counts_per_step": 12,
     "swipe_drag_counts": 150,
-    "swipe_wheel_amount": 3.0
+    "swipe_wheel_amount": 3.0,
+    "touchpad_grace_seconds": 0.25
   },
   "shot_preview": {
     "step_seconds": 0.05,
@@ -46,9 +51,9 @@
     ],
     "alpha": 0.45,
     "min_point_spacing": 0.25,
-    "max_points": 96,
+    "max_points": 256,
     "width_share": 0.008,
-    "fade_seconds": 1.5
+    "fade_seconds": 3.0
   },
   "xp_drops": {
     "lifetime_seconds": 2.4,

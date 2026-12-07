@@ -6,6 +6,7 @@ const std::vector<model_kind>& model_kinds() {
         {"cigarette", {"ember_dim", "ember_bright", "smoke"}, {"smoke"}, {}, {"ember"}},
         // Beer poured from its opening.
         {"can", {"beer", "foam"}, {"pour"}, {}, {}},
+        {"wristwatch", {"glass", "digits"}, {"board_center", "board_size", "board_normal"}, {}, {}},
         // Its wheels' hubs and its steering wheel's, which the code turns,
         // where each seat's bag straps on, and its dash radio: the display the
         // song scrolls on and the controls clicked in the world.
@@ -17,7 +18,7 @@ const std::vector<model_kind>& model_kinds() {
          {"driver_bag", "passenger_bag"},
          {"radio_display"}},
         // Held at its grip; its face is what it strikes with.
-        {"club", {}, {"grip", "face", "sole"}, {}, {}},
+        {"club", {}, {"grip", "heel", "face"}, {}, {}},
         // Hung at a mount by its hang point.
         {"trinket", {}, {"hang"}, {}, {}},
         // Its mouth the top its clubs come out of.
@@ -69,6 +70,7 @@ const std::vector<required_model>& required_models() {
         {fence_model, "fence"},
         {floodlight_model, "floodlight"},
         {hole_sign_model, "hole_sign"},
+        {wristwatch_model, "wristwatch"},
     };
     return models;
 }

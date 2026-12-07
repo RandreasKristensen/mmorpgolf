@@ -1,73 +1,609 @@
 {
   "styles": {
-    "title": { "fill": 0.80, "color": [0.95, 0.78, 0.28], "align": "center" },
-    "subtitle": { "fill": 0.85, "color": [0.72, 0.72, 0.62], "align": "center" },
-    "footer": { "fill": 0.78, "color": [0.56, 0.57, 0.52], "align": "center" },
-    "corner_note": { "fill": 1.0, "max_scale": 1, "wrap": true, "color": [0.56, 0.57, 0.52], "align": "left", "valign": "bottom" },
-    "body": { "fill": 1.0, "max_scale": 2, "color": [0.84, 0.84, 0.74], "align": "left", "valign": "top" },
-    "error": { "fill": 0.70, "wrap": true, "color": [0.94, 0.38, 0.26], "align": "center" },
-    "input": { "fill": 0.70, "color": [0.95, 0.92, 0.80], "align": "left" },
-    "link_code": { "fill": 0.80, "color": [0.95, 0.92, 0.80], "align": "center" },
-
-    "tile_label": { "fill": 0.75, "max_scale": 3, "wrap": true, "color": [0.90, 0.88, 0.76], "align": "center" },
-    "tile_hint": { "fill": 0.70, "color": [0.66, 0.67, 0.61], "align": "center" },
-    "tile_label_small": { "fill": 0.95, "wrap": true, "color": [0.90, 0.88, 0.76], "align": "left" },
-    "card_name": { "fill": 1.0, "width_fill": 1.0, "max_scale": 1, "color": [0.90, 0.88, 0.76], "align": "left" },
-    "card_figures": { "fill": 1.0, "width_fill": 1.0, "max_scale": 1, "color": [0.68, 0.69, 0.62], "align": "right" },
-    "card_detail": { "fill": 1.0, "width_fill": 1.0, "max_scale": 1, "color": [0.68, 0.69, 0.62], "align": "left" },
-    "heading": { "fill": 0.80, "max_scale": 2, "color": [0.95, 0.78, 0.28], "align": "left" },
-    "tile_hint_small": { "fill": 0.80, "color": [0.68, 0.69, 0.62], "align": "left" },
-
-    "control_key": { "fill": 0.85, "color": [0.70, 0.72, 0.70], "align": "center" },
-
-    "hud_mode": { "fill": 0.80, "color": [0.70, 0.72, 0.64], "align": "center" },
-    "name_tag": { "fill": 0.85, "max_scale": 1, "color": [0.94, 0.94, 0.92], "align": "center" },
-    "name_tag_group": { "fill": 0.85, "max_scale": 1, "color": [0.36, 0.62, 0.98], "align": "center" },
-    "hud_scale": { "fill": 0.75, "color": [0.88, 0.86, 0.72], "align": "center" },
-    "hud_club": { "fill": 0.90, "max_scale": 3, "color": [0.95, 0.78, 0.28], "align": "center" },
-    "hud_club_name": { "fill": 0.80, "max_scale": 1, "color": [0.70, 0.72, 0.66], "align": "center" },
-    "effect_seconds": { "fill": 1.0, "width_fill": 1.0, "max_scale": 1, "color": [0.88, 0.86, 0.72], "align": "center" },
-    "god_title": { "fill": 0.85, "max_scale": 2, "color": [0.95, 0.78, 0.28], "align": "center" },
-    "god_label": { "fill": 0.70, "max_scale": 1, "color": [0.70, 0.72, 0.66], "align": "left" },
-    "god_live": { "fill": 0.70, "max_scale": 1, "color": [0.55, 0.58, 0.54], "align": "right" },
-    "god_held": { "fill": 0.70, "max_scale": 1, "color": [0.95, 0.78, 0.28], "align": "right" },
-    "god_note": { "fill": 0.70, "max_scale": 1, "color": [0.55, 0.58, 0.54], "align": "center" },
-    "xp_drop": { "fill": 1.0, "color": [0.96, 0.86, 0.38], "align": "left" },
-    "shot_number": { "fill": 1.0, "color": [1.0, 1.0, 1.0], "align": "center" },
-    "shot_number_crit": { "fill": 1.0, "color": [1.0, 0.86, 0.10], "align": "center" },
-    "rangefinder": { "fill": 0.90, "max_scale": 2, "color": [0.95, 0.78, 0.28], "align": "right" },
-    "rangefinder_unit": { "fill": 0.60, "max_scale": 1, "color": [0.95, 0.78, 0.28], "align": "left", "valign": "bottom" },
-    "rangefinder_tag": { "fill": 0.80, "max_scale": 1, "color": [0.95, 0.78, 0.28], "align": "center" },
-    "rangefinder_wind": { "fill": 0.80, "max_scale": 1, "color": [0.88, 0.86, 0.72], "align": "left" },
-    "rangefinder_height": { "fill": 0.80, "max_scale": 1, "color": [0.95, 0.78, 0.28], "align": "center" },
-
-    "hole_sign_number": { "fill": 0.60, "color": [0.95, 0.90, 0.70], "align": "center" },
-    "hole_sign_detail": { "fill": 0.70, "color": [0.86, 0.82, 0.64], "align": "center" },
-    "way_sign_number": { "fill": 0.60, "width_fill": 1.0, "min_scale": 2, "max_scale": 2, "color": [0.95, 0.90, 0.70], "align": "center" },
-    "prop_board": { "fill": 0.70, "color": [0.10, 0.08, 0.05], "align": "center" },
-    "course_map_hole_number": { "fill": 0.80, "max_scale": 2, "color": [0.12, 0.08, 0.04], "align": "center" },
-    "course_map_scale": { "fill": 0.80, "max_scale": 1, "color": [0.12, 0.08, 0.04], "align": "center" },
-
-    "book_title": { "fill": 0.85, "color": [0.32, 0.12, 0.06], "align": "center" },
-    "book_heading": { "fill": 0.80, "max_scale": 1, "color": [0.14, 0.11, 0.08], "align": "left" },
-    "book_line": { "fill": 0.80, "max_scale": 1, "color": [0.22, 0.18, 0.13], "align": "left" },
-    "book_value": { "fill": 0.80, "max_scale": 1, "color": [0.14, 0.11, 0.08], "align": "right" },
-    "book_number": { "fill": 0.70, "max_scale": 1, "color": [0.40, 0.34, 0.26], "align": "center" },
-    "book_stamp": { "fill": 0.80, "max_scale": 1, "color": [0.48, 0.18, 0.18], "align": "center" },
-
-    "scorecard_title": { "fill": 0.90, "color": [0.20, 0.12, 0.06], "align": "center" },
-    "scorecard_subtitle": { "fill": 0.80, "color": [0.35, 0.30, 0.20], "align": "center" },
-    "scorecard_header": { "fill": 0.75, "color": [0.35, 0.30, 0.20], "align": "center" },
-    "scorecard_row": { "fill": 0.75, "color": [0.16, 0.12, 0.08], "align": "center" },
-    "scorecard_row_current": { "fill": 0.75, "color": [0.46, 0.16, 0.11], "align": "center" },
-    "scorecard_total": { "fill": 0.75, "color": [0.12, 0.09, 0.06], "align": "center" },
-    "scorecard_hint": { "fill": 0.70, "color": [0.35, 0.30, 0.20], "align": "center" },
-
-    "datestamp": { "fill": 1.0, "max_scale": 2, "color": [1.0, 0.80, 0.42], "align": "left", "valign": "bottom" },
-    "vcr_tag": { "fill": 1.0, "max_scale": 2, "color": [0.88, 0.96, 0.88], "align": "right", "valign": "top" },
-    "tour_title": { "fill": 1.0, "max_scale": 4, "color": [0.96, 0.96, 0.92], "align": "center", "valign": "center" },
-    "burn_in_shadow": { "fill": 1.0, "color": [0.04, 0.035, 0.03], "align": "left" },
-    "debug_fps": { "fill": 0.65, "color": [0.96, 0.78, 0.18], "align": "left", "valign": "top" },
-    "debug_profile": { "fill": 1.0, "max_scale": 1, "color": [0.62, 0.90, 0.72], "align": "left", "valign": "top" }
+    "club_in_hand": {
+      "fill": 0.85,
+      "width_fill": 1.0,
+      "max_scale": 2,
+      "color": [
+        0.96,
+        0.93,
+        0.83
+      ],
+      "align": "right"
+    },
+    "club_carried": {
+      "fill": 0.85,
+      "width_fill": 1.0,
+      "max_scale": 2,
+      "color": [
+        0.66,
+        0.64,
+        0.57
+      ],
+      "align": "right"
+    },
+    "title": {
+      "fill": 0.8,
+      "color": [
+        0.95,
+        0.78,
+        0.28
+      ],
+      "align": "center"
+    },
+    "subtitle": {
+      "fill": 0.85,
+      "color": [
+        0.72,
+        0.72,
+        0.62
+      ],
+      "align": "center"
+    },
+    "body": {
+      "fill": 1.0,
+      "max_scale": 2,
+      "color": [
+        0.84,
+        0.84,
+        0.74
+      ],
+      "align": "left",
+      "valign": "top"
+    },
+    "menu_tab": {
+      "fill": 0.85,
+      "max_scale": 1,
+      "color": [
+        0.72,
+        0.72,
+        0.62
+      ],
+      "align": "center"
+    },
+    "licence_body": {
+      "fill": 1.0,
+      "width_fill": 1.0,
+      "max_scale": 1,
+      "wrap": true,
+      "color": [
+        0.84,
+        0.84,
+        0.74
+      ],
+      "align": "left",
+      "valign": "top"
+    },
+    "error": {
+      "fill": 0.7,
+      "wrap": true,
+      "color": [
+        0.94,
+        0.38,
+        0.26
+      ],
+      "align": "center"
+    },
+    "input": {
+      "fill": 0.7,
+      "color": [
+        0.95,
+        0.92,
+        0.8
+      ],
+      "align": "left"
+    },
+    "link_code": {
+      "fill": 0.8,
+      "color": [
+        0.95,
+        0.92,
+        0.8
+      ],
+      "align": "center"
+    },
+    "tile_label": {
+      "fill": 0.75,
+      "max_scale": 3,
+      "wrap": true,
+      "color": [
+        0.9,
+        0.88,
+        0.76
+      ],
+      "align": "center"
+    },
+    "tile_hint": {
+      "fill": 0.7,
+      "color": [
+        0.66,
+        0.67,
+        0.61
+      ],
+      "align": "center"
+    },
+    "tile_label_small": {
+      "fill": 0.95,
+      "wrap": true,
+      "color": [
+        0.9,
+        0.88,
+        0.76
+      ],
+      "align": "left"
+    },
+    "card_name": {
+      "fill": 1.0,
+      "width_fill": 1.0,
+      "max_scale": 1,
+      "color": [
+        0.9,
+        0.88,
+        0.76
+      ],
+      "align": "left"
+    },
+    "card_figures": {
+      "fill": 1.0,
+      "width_fill": 1.0,
+      "max_scale": 1,
+      "color": [
+        0.68,
+        0.69,
+        0.62
+      ],
+      "align": "right"
+    },
+    "card_detail": {
+      "fill": 1.0,
+      "width_fill": 1.0,
+      "max_scale": 1,
+      "color": [
+        0.68,
+        0.69,
+        0.62
+      ],
+      "align": "left"
+    },
+    "heading": {
+      "fill": 0.8,
+      "max_scale": 2,
+      "color": [
+        0.95,
+        0.78,
+        0.28
+      ],
+      "align": "left"
+    },
+    "tile_hint_small": {
+      "fill": 0.8,
+      "color": [
+        0.68,
+        0.69,
+        0.62
+      ],
+      "align": "left"
+    },
+    "control_key": {
+      "fill": 0.85,
+      "color": [
+        0.7,
+        0.72,
+        0.7
+      ],
+      "align": "center"
+    },
+    "name_tag": {
+      "fill": 0.85,
+      "max_scale": 1,
+      "color": [
+        0.94,
+        0.94,
+        0.92
+      ],
+      "align": "center"
+    },
+    "name_tag_group": {
+      "fill": 0.85,
+      "max_scale": 1,
+      "color": [
+        0.36,
+        0.62,
+        0.98
+      ],
+      "align": "center"
+    },
+    "hud_scale": {
+      "fill": 0.75,
+      "color": [
+        0.88,
+        0.86,
+        0.72
+      ],
+      "align": "center"
+    },
+    "effect_seconds": {
+      "fill": 1.0,
+      "width_fill": 1.0,
+      "max_scale": 1,
+      "color": [
+        0.88,
+        0.86,
+        0.72
+      ],
+      "align": "center"
+    },
+    "god_title": {
+      "fill": 0.85,
+      "max_scale": 2,
+      "color": [
+        0.95,
+        0.78,
+        0.28
+      ],
+      "align": "center"
+    },
+    "god_label": {
+      "fill": 0.7,
+      "max_scale": 1,
+      "color": [
+        0.7,
+        0.72,
+        0.66
+      ],
+      "align": "left"
+    },
+    "god_live": {
+      "fill": 0.7,
+      "max_scale": 1,
+      "color": [
+        0.55,
+        0.58,
+        0.54
+      ],
+      "align": "right"
+    },
+    "god_held": {
+      "fill": 0.7,
+      "max_scale": 1,
+      "color": [
+        0.95,
+        0.78,
+        0.28
+      ],
+      "align": "right"
+    },
+    "god_note": {
+      "fill": 0.7,
+      "max_scale": 1,
+      "color": [
+        0.55,
+        0.58,
+        0.54
+      ],
+      "align": "center"
+    },
+    "xp_drop": {
+      "fill": 1.0,
+      "color": [
+        0.96,
+        0.86,
+        0.38
+      ],
+      "align": "left"
+    },
+    "shot_number": {
+      "fill": 1.0,
+      "color": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "align": "center"
+    },
+    "shot_number_crit": {
+      "fill": 1.0,
+      "color": [
+        1.0,
+        0.86,
+        0.1
+      ],
+      "align": "center"
+    },
+    "rangefinder": {
+      "fill": 0.9,
+      "max_scale": 2,
+      "color": [
+        0.95,
+        0.78,
+        0.28
+      ],
+      "align": "right"
+    },
+    "rangefinder_unit": {
+      "fill": 0.6,
+      "max_scale": 1,
+      "color": [
+        0.95,
+        0.78,
+        0.28
+      ],
+      "align": "left",
+      "valign": "bottom"
+    },
+    "rangefinder_tag": {
+      "fill": 0.8,
+      "max_scale": 1,
+      "color": [
+        0.95,
+        0.78,
+        0.28
+      ],
+      "align": "center"
+    },
+    "rangefinder_wind": {
+      "fill": 0.8,
+      "max_scale": 1,
+      "color": [
+        0.88,
+        0.86,
+        0.72
+      ],
+      "align": "left"
+    },
+    "rangefinder_height": {
+      "fill": 0.8,
+      "max_scale": 1,
+      "color": [
+        0.95,
+        0.78,
+        0.28
+      ],
+      "align": "center"
+    },
+    "hole_sign_number": {
+      "fill": 0.6,
+      "color": [
+        0.95,
+        0.9,
+        0.7
+      ],
+      "align": "center"
+    },
+    "hole_sign_detail": {
+      "fill": 0.7,
+      "color": [
+        0.86,
+        0.82,
+        0.64
+      ],
+      "align": "center"
+    },
+    "way_sign_number": {
+      "fill": 0.6,
+      "width_fill": 1.0,
+      "min_scale": 2,
+      "max_scale": 2,
+      "color": [
+        0.95,
+        0.9,
+        0.7
+      ],
+      "align": "center"
+    },
+    "prop_board": {
+      "fill": 0.7,
+      "color": [
+        0.1,
+        0.08,
+        0.05
+      ],
+      "align": "center"
+    },
+    "course_map_hole_number": {
+      "fill": 0.8,
+      "max_scale": 2,
+      "color": [
+        0.12,
+        0.08,
+        0.04
+      ],
+      "align": "center"
+    },
+    "course_map_scale": {
+      "fill": 0.8,
+      "max_scale": 1,
+      "color": [
+        0.12,
+        0.08,
+        0.04
+      ],
+      "align": "center"
+    },
+    "book_title": {
+      "fill": 0.85,
+      "color": [
+        0.32,
+        0.12,
+        0.06
+      ],
+      "align": "center"
+    },
+    "book_heading": {
+      "fill": 0.8,
+      "max_scale": 1,
+      "color": [
+        0.14,
+        0.11,
+        0.08
+      ],
+      "align": "left"
+    },
+    "book_line": {
+      "fill": 0.8,
+      "max_scale": 1,
+      "color": [
+        0.22,
+        0.18,
+        0.13
+      ],
+      "align": "left"
+    },
+    "book_value": {
+      "fill": 0.8,
+      "max_scale": 1,
+      "color": [
+        0.14,
+        0.11,
+        0.08
+      ],
+      "align": "right"
+    },
+    "book_number": {
+      "fill": 0.7,
+      "max_scale": 1,
+      "color": [
+        0.4,
+        0.34,
+        0.26
+      ],
+      "align": "center"
+    },
+    "book_stamp": {
+      "fill": 0.8,
+      "max_scale": 1,
+      "color": [
+        0.48,
+        0.18,
+        0.18
+      ],
+      "align": "center"
+    },
+    "scorecard_title": {
+      "fill": 0.9,
+      "color": [
+        0.2,
+        0.12,
+        0.06
+      ],
+      "align": "center"
+    },
+    "scorecard_subtitle": {
+      "fill": 0.8,
+      "color": [
+        0.35,
+        0.3,
+        0.2
+      ],
+      "align": "center"
+    },
+    "scorecard_header": {
+      "fill": 0.75,
+      "color": [
+        0.35,
+        0.3,
+        0.2
+      ],
+      "align": "center"
+    },
+    "scorecard_row": {
+      "fill": 0.75,
+      "color": [
+        0.16,
+        0.12,
+        0.08
+      ],
+      "align": "center"
+    },
+    "scorecard_row_current": {
+      "fill": 0.75,
+      "color": [
+        0.46,
+        0.16,
+        0.11
+      ],
+      "align": "center"
+    },
+    "scorecard_total": {
+      "fill": 0.75,
+      "color": [
+        0.12,
+        0.09,
+        0.06
+      ],
+      "align": "center"
+    },
+    "scorecard_hint": {
+      "fill": 0.7,
+      "color": [
+        0.35,
+        0.3,
+        0.2
+      ],
+      "align": "center"
+    },
+    "burn_in": {
+      "fill": 1.0,
+      "max_scale": 2,
+      "color": [
+        1.0,
+        0.8,
+        0.42
+      ],
+      "align": "left",
+      "valign": "bottom"
+    },
+    "vcr_tag": {
+      "fill": 1.0,
+      "max_scale": 2,
+      "color": [
+        0.88,
+        0.96,
+        0.88
+      ],
+      "align": "right",
+      "valign": "top"
+    },
+    "tour_title": {
+      "fill": 1.0,
+      "max_scale": 4,
+      "color": [
+        0.96,
+        0.96,
+        0.92
+      ],
+      "align": "center",
+      "valign": "center"
+    },
+    "burn_in_shadow": {
+      "fill": 1.0,
+      "color": [
+        0.04,
+        0.035,
+        0.03
+      ],
+      "align": "left"
+    },
+    "debug_fps": {
+      "fill": 0.65,
+      "color": [
+        0.96,
+        0.78,
+        0.18
+      ],
+      "align": "left",
+      "valign": "top"
+    },
+    "debug_profile": {
+      "fill": 1.0,
+      "max_scale": 1,
+      "color": [
+        0.62,
+        0.9,
+        0.72
+      ],
+      "align": "left",
+      "valign": "top"
+    }
   }
 }

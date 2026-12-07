@@ -21,7 +21,7 @@ tape and TV pipeline every asset is seen through) and
 - **3D, second**: the props built from parts (`assets/world/props/*.json`,
   `src/renderer/prop_pieces.h`): the clubs (`club_iron`, `club_wood`,
   `club_putter`), the golf cart, the golf bag, the cigarette and beer can,
-  and the wristwatch when it is made (`docs/todo/hud_cleanup.md`). The golf
+  and the wristwatch (`wristwatch`). The golf
   ball and the golfers' figures are drawn in code today; moving them into
   part lists is its own step.
 

@@ -9,10 +9,13 @@ button_state held_only(const button_state& button) {
 }
 }
 
-int wheel_steps_away(const int y, const float precise_x, const float precise_y, const bool flipped) {
+bool touchpad_scroll(const float precise_x, const float precise_y) {
     const auto fraction = [](const float amount) { return std::abs(amount - std::round(amount)) > 0.001f; };
-    const bool touchpad = fraction(precise_x) || fraction(precise_y);
-    return (flipped != touchpad) ? -y : y;
+    return fraction(precise_x) || fraction(precise_y);
+}
+
+int wheel_steps_away(const int y, const float precise_x, const float precise_y, const bool flipped) {
+    return (flipped != touchpad_scroll(precise_x, precise_y)) ? -y : y;
 }
 
 input_state next_frame_input(const input_state& input) {
@@ -43,13 +46,13 @@ input_state next_frame_input(const input_state& input) {
     next.key_r = held_only(input.key_r);
     next.key_b = held_only(input.key_b);
     next.key_c = held_only(input.key_c);
-    next.key_m = held_only(input.key_m);
+    next.key_z = held_only(input.key_z);
     next.key_1 = held_only(input.key_1);
     next.key_2 = held_only(input.key_2);
-    next.key_k = held_only(input.key_k);
+    next.key_v = held_only(input.key_v);
     next.key_q = held_only(input.key_q);
     next.key_e = held_only(input.key_e);
-    next.key_p = held_only(input.key_p);
+    next.key_x = held_only(input.key_x);
     next.key_t = held_only(input.key_t);
     next.key_f2 = held_only(input.key_f2);
     next.key_f9 = held_only(input.key_f9);

@@ -22,9 +22,9 @@ TEST_CASE("handling a club keeps walking and turning without opening another pic
     game_state state = started_hole();
     state.mode = game_mode::walking;
     state.player.position = bag_position(state) - yaw_direction(state.cart.pose.yaw) * 0.5f;
-    open_club_picker(state);
+    open_bag_view(state);
     game_input choose;
-    choose.picker_steps = -1;
+    choose.bag_steps = -1;
     update_game(state, choose, 0.02f);
     const glm::vec3 before = state.player.position;
     game_input moving;
@@ -40,7 +40,7 @@ TEST_CASE("handling a club keeps walking and turning without opening another pic
     update_game(state, moving, 0.02f);
     CHECK(state.player.yaw != yaw);
     CHECK(horizontal_distance(state.player.position, swapping) > 0.001f);
-    CHECK(!state.picker.has_value());
+    CHECK(!state.bag_view.has_value());
 }
 
 TEST_CASE("a handled club is inserted grip first and withdrawn by the head before turning in the picture") {
@@ -61,7 +61,7 @@ TEST_CASE("a handled club is inserted grip first and withdrawn by the head befor
     };
     for (const char* model : {"club_iron", "club_wood", "club_putter"}) {
         const prop_model& club = props.at(model);
-        const glm::mat4 bag_frame = ground_bag_frame(render_ground_bag{"golf_bag", glm::vec3(0.0f, 0.0f, 0.7f), 0.0f, {}}, bag);
+        const glm::mat4 bag_frame = ground_bag_frame(render_ground_bag{"golf_bag", glm::vec3(0.0f, 0.0f, 0.7f), 0.0f, {}, {}}, bag);
         const glm::vec3 mouth = point_in(bag_frame, bag, "mouth");
         const glm::vec3 bottom = point_in(bag_frame, bag, "hang");
         const auto pose = [&](const float progress, const bool drawing) {
@@ -101,9 +101,15 @@ TEST_CASE("remote handling follows walking without restarting and uses the local
     state.online.players[2] = player;
     state.online.loadouts[2] = state.default_loadout;
     const bag_place down{bag_where::on_ground, cart_seat::driver, 0, player.motion->position, 0.0f};
-    state.online.bags[2] = room_bag{down, "driver"};
+    state.online.bags[2] = room_bag{down, "driver", {"driver"}, std::nullopt, 0};
     update_remote_players(state, 0.02f);
-    state.online.bags[2].club_in_hand = "putter";
+    bag_handling swap;
+    swap.kind = handling_kind::club;
+    swap.from = down;
+    swap.to = down;
+    swap.club_out = "driver";
+    swap.club_in = "putter";
+    state.online.bags[2] = room_bag{down, "putter", {"putter"}, swap, state.online.server_now};
     update_remote_players(state, 0.02f);
     REQUIRE(state.remote_avatars.at(2).handling.has_value());
     update_remote_players(state, state.tuning.player.club_swap_seconds * 0.7f);

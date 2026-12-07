@@ -11,7 +11,7 @@ struct club_definition {
     std::string id;
     std::string name;          // a string id (assets/interface/text/en.json)
     std::string label;         // short HUD label, e.g. "7I"
-    std::string club_class;    // driver, woods, hybrids, long_irons, short_irons, wedges or putter: its skill
+    std::string club_class;    // driver, woods, hybrids, mid_irons, short_irons, wedges or putter: its skill
     std::string hit_sound;     // sound ids in assets/sound/sounds.json: struck in the middle,
     std::string mishit_sound;  // and off it
     std::string model;         // its model in assets/world/props/

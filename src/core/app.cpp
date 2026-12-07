@@ -30,6 +30,7 @@
 #include "game/settings.h"
 #include "game/text_ids.h"
 #include "game/world_sounds.h"
+#include "renderer/menu_backdrop.h"
 
 #include <SDL3/SDL.h>
 
@@ -172,7 +173,7 @@ bool app::init(const startup_options& options) {
     const std::string asset_root = resolve_asset_root(base_path());
     const bool sized = options.window_width > 0 && options.window_height > 0;
     if (!window_.init("golf++", sized ? options.window_width : window_width, sized ? options.window_height : window_height,
-                      options.vsync, asset_root + "/interface/icons/golfpp-icon.bmp")) {
+                      options.vsync, asset_root + "/interface/icons/mmorpgolf-icon.bmp")) {
         return false;
     }
     look_start look = start_look(asset_root);
@@ -277,9 +278,6 @@ bool app::init(const startup_options& options) {
     if (!pref_directory.empty()) { grass_cache_dir_ = std::filesystem::path(pref_directory) / "cache" / "grass"; }
     const bool review_run = !screenshot_path_.empty() || !options.benchmark_directory.empty();
     menu_.settings = review_run ? settings_values{} : load_settings(settings_path_, content_.settings);
-    if (review_run && options.scene_resolution) {
-        menu_.settings[setting_scene_resolution] = *options.scene_resolution;
-    }
     const save_load_result save = options.benchmark_directory.empty() ? load_save(progress_saver_.path) : save_load_result{};
     progress_saver_.enabled = !review_run;
     if (save.existing_was_unreadable) {
@@ -347,15 +345,17 @@ void app::shutdown() {
 
 bool app::reset_to_menu_backdrop() {
     const std::uint64_t previous_revision = game_.terrain_render_revision;
+    const std::string place_id = game_.place.id.empty() ? content_.courses.front().id : game_.place.id;
     // What the server sent stays: the menus show who is signed in.
     online_view online = std::move(game_.online);
     game_ = make_game_state(content_, game_.save);
-    game_.online = std::move(online);
-    if (!load_course(content_.courses.front())) {
+    if (!enter_place(game_, place_id)) {
+        game_.online = std::move(online);
         return false;
     }
+    game_.online = std::move(online);
     continue_terrain_render_revision(game_, previous_revision);
-    touring_ = start_tour(game_, tour_, touring_ ? touring_->stop : 0);
+    touring_.reset();
     weather_shown_ = weather_presentation{};
     return true;
 }
@@ -419,8 +419,6 @@ void app::apply_settings(const bool write) {
     audio_.set_levels(audio_levels_from_settings(menu_.settings, content_.settings));
     // load_game_content refuses settings without fullscreen.
     window_.set_fullscreen(setting_value(menu_.settings, *find_setting(content_.settings, setting_fullscreen)) != 0);
-    renderer_.set_scene_resolution(
-        setting_step_index(menu_.settings, *find_setting(content_.settings, setting_scene_resolution)));
     renderer_.set_tape_wear(setting_fraction(menu_.settings, *find_setting(content_.settings, setting_tape_wear)));
     if (write && !write_settings(settings_path_, menu_.settings, content_.settings)) {
         SDL_Log("Failed to write settings %s", settings_path_.string().c_str());
@@ -450,12 +448,6 @@ void app::update_menu(const float dt, frame_profile* profile) {
     }
     if (result.action == startup_action::quit) {
         running_ = false;
-    } else if (result.action == startup_action::start_tour) {
-        if (begin_tour(result.course, 0)) {
-            audio_.start_ambience(sound_ambience_course_day);
-        } else {
-            SDL_Log("Course %s failed to load", result.course.id.c_str());
-        }
     } else if (result.action == startup_action::start_course && !natural_shape_picked(game_)) {
         // A golfer's first round starts once they have picked a natural shot.
         open_natural_shape_picker(menu_, result.course, result.play);
@@ -465,7 +457,10 @@ void app::update_menu(const float dt, frame_profile* profile) {
     // Typing only reaches input_state::text_typed while a text field shows.
     set_text_input_enabled(window_.sdl_window(), wants_text_input(menu_));
 
-    render_data data = touring_ ? tour_frame(dt, false, profile) : make_frame(0.0f, true, profile);
+    game_.weather = course_weather_at(game_, shot_unix_ms(game_));
+    render_data data = make_frame(dt, true, profile);
+    // The startup menus stand alone: no HUD under them.
+    data.show_hud = false;
     data.startup_menu = make_startup_menu_render_data(menu_, catalog_, text_, online);
     present_frame(data, profile);
 }
@@ -491,18 +486,15 @@ void app::carry_out(const std::vector<online_request>& requests) {
 #endif
 }
 
-void app::update_confirm_menu(frame_profile* profile) {
+void app::update_pause_menu(const float dt, frame_profile* profile) {
     set_mouse_captured(window_.sdl_window(), false);
-    if (!menu_.confirm_active) {
+    if (!menu_.pause_active) {
         // Opened this frame; the same key press must not also answer it.
-        open_confirm_menu(menu_, game_.round && ball_in_play(game_) && !first_tee_required(game_) ? std::optional<std::size_t>(game_.ball->hole) : std::nullopt);
-        const auto me = my_room_player(game_);
-        menu_.confirm_leave_group = is_online(game_) && me && me->group_id != 0;
-        menu_.confirm_return_hub = game_.kind == place_kind::course;
+        open_pause_menu(menu_);
     } else {
         show_golfer_settings();
-        const confirm_menu_result result =
-            ::update_confirm_menu(menu_, input_, mouse_menu_pointer(input_, window_.sdl_window()), catalog_);
+        const pause_menu_result result =
+            ::update_pause_menu(menu_, input_, mouse_menu_pointer(input_, window_.sdl_window()), catalog_, online_status());
         play_ui_sounds(audio_, result.sounds);
         if (result.settings_changed) {
             apply_settings(true);
@@ -510,23 +502,19 @@ void app::update_confirm_menu(frame_profile* profile) {
         if (result.settings_action == setting_action_open_music_folder) {
             open_music_folder();
         }
-        if (result.leave_round) {
-            return_to_menu();
-        }
-        if (result.leave_group) { request_leave_group(game_); }
-        if (result.return_hub) { request_bus_travel(game_); }
-        if (result.give_up_hole) {
-            give_up_hole(game_);
-        }
+        carry_out(result.requests);
+        if (result.quit) { running_ = false; }
+        if (result.home && game_.kind == place_kind::course) { request_bus_travel(game_); }
     }
     set_text_input_enabled(window_.sdl_window(), wants_text_input(menu_));
 
     const bool in_menu = menu_.flow != startup_flow::playing;
-    render_data data = make_frame(0.0f, in_menu, profile);
+    game_.weather = course_weather_at(game_, shot_unix_ms(game_));
+    render_data data = make_frame(dt, in_menu, profile);
     if (in_menu) {
         data.startup_menu = make_startup_menu_render_data(menu_, catalog_, text_);
-    } else if (menu_.confirm_active) {
-        data.startup_menu = make_confirm_menu_render_data(menu_, text_, content_.settings);
+    } else if (menu_.pause_active) {
+        data.startup_menu = make_pause_menu_render_data(menu_, text_, catalog_, online_status());
     }
     present_frame(data, profile);
 }
@@ -634,19 +622,20 @@ render_data app::make_frame(const float dt, const bool snap_camera, frame_profil
     data.camera_fov_degrees = camera_transition_.shown.fov_degrees;
     data.camera_underwater = under_water(game_.area, data.camera_position);
     data.camera_water_level = water_level_at(game_.area, data.camera_position).value_or(0.0f);
-    // The menus' tour fades its weather too, but strikes no lightning behind them.
+    // Weather keeps moving while the menus are open.
     const bool strikes = menu_.flow == startup_flow::playing || menu_.flow == startup_flow::touring;
     for (const glm::vec3& point : game_.strike_points) {
         weather_shown_.lightning = strike_at(weather_shown_.lightning, point, data.camera_position,
                                              game_.tuning.scale.meters_per_world_unit, lighting_.lightning);
     }
     game_.strike_points.clear();
-    weather_shown_ = update_frame_weather(weather_shown_, game_, lighting_, data, strikes || touring_.has_value(), strikes, dt);
+    weather_shown_ = update_frame_weather(weather_shown_, game_, lighting_, data, true, strikes, dt);
     for (int i = 0; i < weather_shown_.lightning.close_claps + weather_shown_.lightning.far_claps; ++i) {
         audio_.play(i < weather_shown_.lightning.close_claps ? sound_thunder_close : sound_thunder_far);
     }
     data.lighting = make_render_lighting(game_, lighting_, shown_sky(), unix_now_ms(), weather_shown_.shown);
     data.weather = make_frame_weather(weather_shown_, game_, lighting_, data);
+    if (course_started(game_)) { data.watch_clock = place_clock_text(text_, game_, shown_sky(), game_.local_unix_ms); }
     if (benchmark_) { benchmark_->populate(data); }
     add_frame_lights(data, game_, lighting_, tree_shadows_, blob_ground_);
     if (god_.open && menu_.flow == startup_flow::playing) {
@@ -657,6 +646,10 @@ render_data app::make_frame(const float dt, const bool snap_camera, frame_profil
 }
 
 void app::present_frame(render_data& data, frame_profile* profile) {
+    if (data.startup_menu.screen != startup_menu_screen::none) {
+        frame_menu_backdrop(data);
+        data.weather = make_frame_weather(weather_shown_, game_, lighting_, data);
+    }
     {
         const profile_scope timer(profile, profile_stage::make_render_data);
         data.show_fps = god_.show_profiler;
@@ -672,12 +665,10 @@ void app::present_frame(render_data& data, frame_profile* profile) {
         const std::uint64_t ticks = SDL_GetTicks();
         const float dt = last_present_ticks_ != 0 ? static_cast<float>(ticks - last_present_ticks_) / 1000.0f : 0.0f;
         last_present_ticks_ = ticks;
-        const bool paused = menu_.flow == startup_flow::playing && (menu_.confirm_active || round_results_shown(game_));
+        const bool paused = menu_.flow == startup_flow::playing && (menu_.pause_active || round_results_shown(game_));
         tape_tracking_ = update_tape_tracking(tape_tracking_, tape_tracking_signals_for(game_, paused), dt, tape_style_);
         const bool touring = menu_.flow == startup_flow::touring;
-        const vcr_signals vcr{menu_.flow != startup_flow::playing && !touring, paused,
-                              setting_value(menu_.settings, *find_setting(content_.settings, setting_datestamp)) != 0, touring};
-        data.vcr = make_render_vcr(text_, game_, shown_sky(), unix_now_ms(), vcr);
+        data.vcr = make_render_vcr(vcr_signals{menu_.flow != startup_flow::playing && !touring, paused, touring});
         if (touring) {
             data.vcr.title = tour_title(*touring_, tour_, text_);
             data.vcr.keys = lookup_text(text_, text_menu_tour_picker_playing);

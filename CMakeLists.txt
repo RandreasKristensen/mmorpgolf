@@ -151,6 +151,7 @@ golfpp_library(golfpp-game
     src/game/ball_lift.cpp
     src/game/game_state.cpp
     src/game/interactables.cpp
+    src/game/prompts.cpp
     src/game/dap_rules.cpp
     src/game/social_dap.cpp
     src/game/place_entry.cpp
@@ -164,8 +165,12 @@ golfpp_library(golfpp-game
     src/game/body_contact.cpp
     src/game/golf_cart.cpp
     src/game/bag_handling.cpp
+    src/game/bag_view.cpp
     src/game/bag_sync.cpp
     src/game/golf_bag.cpp
+    src/game/carried_clubs.cpp
+    src/game/club_save.cpp
+    src/game/left_club_play.cpp
     src/game/gear_paint.cpp
     src/game/golfer.cpp
     src/game/group_round.cpp
@@ -227,6 +232,9 @@ golfpp_library(golfpp-game
     src/game/ball_hit_rules.cpp
     src/game/lightning_rules.cpp
     src/game/shot_number.cpp
+    src/game/world_word.cpp
+    src/game/watch_action.cpp
+    src/game/shot_playback.cpp
     src/game/shot_setup.cpp
     src/game/shot_simulation.cpp
     src/game/flight_cursor.cpp
@@ -261,11 +269,13 @@ golfpp_library(golfpp-render-data
     src/renderer/bmp_image.cpp
     src/renderer/camera_local.cpp
     src/renderer/camera_transition.cpp
+    src/renderer/menu_backdrop.cpp
     src/renderer/bag_batch.cpp
     src/renderer/cart_batch.cpp
     src/renderer/control_icons.cpp
     src/renderer/effect_icons.cpp
     src/renderer/effect_shelf_layout.cpp
+    src/renderer/carried_clubs_overlay.cpp
     src/renderer/effect_shelf_overlay.cpp
     src/renderer/vignette_overlay.cpp
     src/renderer/course_map_card.cpp
@@ -309,11 +319,17 @@ golfpp_library(golfpp-render-data
     src/renderer/pixel_icon_draw.cpp
     src/renderer/shot_number_overlay.cpp
     src/renderer/osd_overlay.cpp
+    src/renderer/swing_dial.cpp
     src/renderer/solid_outline.cpp
     src/renderer/hud_panel.cpp
+    src/renderer/menu_logo.cpp
+    src/renderer/menu_panel.cpp
     src/renderer/menu_overlay.cpp
+    src/renderer/menu_layout.cpp
+    src/renderer/controls_map.cpp
     src/renderer/online_overlay.cpp
     src/renderer/overlay_batch.cpp
+    src/renderer/overlay_shading.cpp
     src/renderer/overlay_raster.cpp
     src/renderer/picture_size.cpp
     src/renderer/pixel_font.cpp
@@ -335,6 +351,8 @@ golfpp_library(golfpp-render-data
     src/renderer/caster_index.cpp
     src/renderer/shadow_map_fit.cpp
     src/renderer/swing_club.cpp
+    src/renderer/swing_pose.cpp
+    src/renderer/watch_pose.cpp
     src/renderer/shader_source.cpp
     src/renderer/sky_visibility.cpp
     src/renderer/terrain_palette.cpp
@@ -438,8 +456,10 @@ golfpp_library(golfpp-app-logic
     src/core/cart_radio.cpp
     src/core/effect_cursor.cpp
     src/core/effect_shelf_frame.cpp
+    src/core/hud_frame.cpp
     src/core/input.cpp
     src/core/key_bindings.cpp
+    src/core/touchpad_drag.cpp
     src/core/light_frame.cpp
     src/core/look_tuning.cpp
     src/core/menu_controls.cpp
@@ -452,6 +472,7 @@ golfpp_library(golfpp-app-logic
     src/core/departure_board.cpp
     src/core/render_frame.cpp
     src/core/render_bodies.cpp
+    src/core/watch_frame.cpp
     src/core/render_gear.cpp
     src/core/render_online.cpp
     src/core/render_putting.cpp
@@ -462,6 +483,8 @@ golfpp_library(golfpp-app-logic
     src/core/titles.cpp
     src/core/sky_frame.cpp
     src/core/startup_flow.cpp
+    src/core/startup_catalog.cpp
+    src/core/settings_flow.cpp
     src/core/visual_tour.cpp
     src/core/startup_options.cpp
     src/core/tape_tracking.cpp
@@ -513,6 +536,7 @@ add_executable(golfpp
     src/renderer/fence_renderer.cpp
     src/renderer/floodlight_renderer.cpp
     src/renderer/hole_sign_renderer.cpp
+    src/renderer/watch_display.cpp
     src/renderer/course_map_renderer.cpp
     src/renderer/lighting_uniforms.cpp
     src/renderer/reflection_pass.cpp
@@ -553,6 +577,8 @@ target_link_libraries(golfpp PRIVATE
 )
 if (WIN32)
     target_sources(golfpp PRIVATE src/platform/windows/golfpp.rc)
+    set_source_files_properties(src/platform/windows/golfpp.rc PROPERTIES
+        OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/interface/icons/mmorpgolf-icon.ico")
 endif()
 if (WIN32 AND GOLFPP_NO_CONSOLE)
     set_target_properties(golfpp PROPERTIES WIN32_EXECUTABLE ON)
@@ -560,9 +586,9 @@ endif()
 if (APPLE)
     # golf++.app. Its icon is the window icon, made into an .icns by macOS's
     # own sips and iconutil.
-    set(GOLFPP_ICON_BMP "${CMAKE_CURRENT_SOURCE_DIR}/assets/interface/icons/golfpp-icon.bmp")
-    set(GOLFPP_ICONSET "${CMAKE_BINARY_DIR}/golfpp.iconset")
-    set(GOLFPP_ICNS "${CMAKE_BINARY_DIR}/golfpp.icns")
+    set(GOLFPP_ICON_BMP "${CMAKE_CURRENT_SOURCE_DIR}/assets/interface/icons/mmorpgolf-icon.bmp")
+    set(GOLFPP_ICONSET "${CMAKE_BINARY_DIR}/mmorpgolf.iconset")
+    set(GOLFPP_ICNS "${CMAKE_BINARY_DIR}/mmorpgolf.icns")
     set(GOLFPP_ICON_COMMANDS COMMAND "${CMAKE_COMMAND}" -E make_directory "${GOLFPP_ICONSET}")
     foreach (icon IN ITEMS 16x16:16 16x16@2x:32 32x32:32 32x32@2x:64 128x128:128 128x128@2x:256 256x256:256)
         string(REPLACE ":" ";" icon_parts "${icon}")
@@ -597,6 +623,15 @@ add_executable(golfpp-shot-lab EXCLUDE_FROM_ALL tooling/shot_lab/shot_lab_main.c
 target_link_libraries(golfpp-shot-lab PRIVATE golfpp-game golfpp-warnings)
 target_compile_definitions(golfpp-shot-lab PRIVATE GOLFPP_ASSETS_DIR="${GOLFPP_ASSETS_DIR}")
 
+# Website artwork uses the same GL-free drawing as the game's title.
+add_executable(golfpp-logo EXCLUDE_FROM_ALL tooling/art/logo_export_main.cpp)
+target_link_libraries(golfpp-logo PRIVATE golfpp-render-data golfpp-warnings)
+
+# Window and installer artwork uses the title renderer too.
+add_executable(golfpp-icon EXCLUDE_FROM_ALL tooling/art/icon_main.cpp)
+target_link_libraries(golfpp-icon PRIVATE golfpp-render-data golfpp-warnings)
+target_compile_definitions(golfpp-icon PRIVATE GOLFPP_ASSETS_DIR="${GOLFPP_ASSETS_DIR}")
+
 # Prop inspection uses the executable's actual GL renderer and recording pipeline.
 get_target_property(GOLFPP_GL_SOURCES golfpp SOURCES)
 list(FILTER GOLFPP_GL_SOURCES INCLUDE REGEX "^src/renderer/")
@@ -627,11 +662,12 @@ add_executable(golfpp-picture-check EXCLUDE_FROM_ALL
     tooling/picture_check/turf_review_check.cpp
     tooling/picture_check/crowd_review_check.cpp
     tooling/picture_check/dap_review_check.cpp
+    tooling/picture_check/own_view_review_check.cpp
     tooling/picture_check/pond_review_check.cpp
     tooling/picture_check/blip_sweep_check.cpp
     tooling/picture_check/capture_replay_check.cpp
     tooling/picture_check/eyepiece_check.cpp
-    tooling/picture_check/preset_check.cpp
+    tooling/picture_check/size_check.cpp
     tooling/picture_check/terrain_lod_check.cpp
     tooling/picture_check/profile_check.cpp
     src/core/window.cpp ${GOLFPP_GL_SOURCES})
@@ -646,6 +682,7 @@ if (GOLFPP_NET)
         tooling/net/online_check/check_runtime.cpp
         tooling/net/online_check/booking_checks.cpp
         tooling/net/online_check/practice_checks.cpp
+        tooling/net/online_check/hud_checks.cpp
         tooling/net/online_check/social_checks.cpp
         tooling/net/online_check/round_checks.cpp
         tooling/net/online_check/tee_book_timing.cpp)
@@ -714,6 +751,14 @@ if (GOLFPP_BUILD_TESTS)
         tests/ball_lift_tests.cpp
         tests/my_balls_tests.cpp
         tests/osd_tests.cpp
+        tests/swing_pose_tests.cpp
+        tests/body_shape_tests.cpp
+        tests/menu_backdrop_tests.cpp
+        tests/hud_snapshots_tests.cpp
+    tests/watch_tests.cpp
+    tests/club_inventory_tests.cpp
+    tests/bag_view_tests.cpp
+        tests/hud_frame_tests.cpp
         tests/flight_ribbon_tests.cpp
         tests/shot_snapshot_tests.cpp
         tests/ball_hit_tests.cpp
@@ -763,6 +808,7 @@ if (GOLFPP_BUILD_TESTS)
         tests/tee_box_tests.cpp
         tests/light_frame_tests.cpp
         tests/material_zone_tests.cpp
+        tests/menu_logo_tests.cpp
         tests/movement_tests.cpp
         tests/fake_stdb_bridge.cpp
         tests/mode_dispatch_tests.cpp

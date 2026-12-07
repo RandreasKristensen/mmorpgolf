@@ -30,7 +30,8 @@ public:
     // Draws nothing for null or no signs. Leaves no VAO bound on return.
     void draw(const render_hole_signs* signs,
               const glm::mat4& view_proj,
-              frame_profile* profile);
+              frame_profile* profile,
+              const glm::mat4& model = glm::mat4(1.0f));
 
 private:
     gl_storage storage_;

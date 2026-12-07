@@ -63,7 +63,7 @@
     "explosion_spin_share": 0.35,
     "explosion_entry_blend_degrees": 3.0,
     "explosion_descent_blend_degrees": 0.5,
-    "stance_ball_distance_meters": 0.7,
+    "hands_below_butt_meters": 0.1,
     "stance_width_meters": 0.5,
     "foot_length_meters": 0.29,
     "foot_width_meters": 0.11,

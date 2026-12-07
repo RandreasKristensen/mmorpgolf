@@ -181,7 +181,8 @@ TEST_CASE("settings interrupted mid replacement come back from the complete temp
 TEST_CASE("save xp outside the stored range is refused, and the largest valid xp round-trips") {
     constexpr std::int64_t most = std::numeric_limits<std::int64_t>::max();
     const auto xp_text = [](const std::string& value) {
-        return R"({"version": 9, "skills": {"golf_swing": )" + value + "}}";
+        return "{\"version\":" + std::to_string(current_save_version) +
+            R"(,"clubs":{"carried":null,"left":[]},"skills":{"golf_swing":)" + value + "}}";
     };
     const std::optional<save_data> largest = parse_save_data(xp_text(std::to_string(most)));
     REQUIRE(largest.has_value());

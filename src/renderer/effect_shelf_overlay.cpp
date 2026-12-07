@@ -84,8 +84,8 @@ void draw_more_square(overlay_batch& batch, const text_assets& text, const std::
     // Only a digit fits beside the plus; more than that reads "9+".
     const std::string label = hidden < 10 ? format_text(text, text_hud_effect_more, {{"count", std::to_string(hidden)}})
                                           : lookup_text(text, text_hud_effect_more_many);
-    draw_label(batch, text.font, find_text_style(text, style_effect_seconds), label,
-               inset_rect(box, effect_pixels(batch.grid, static_cast<float>(effect_square_border_pixels))));
+    // Over the whole square, its border included: "+8" is as wide as the square.
+    draw_label(batch, text.font, find_text_style(text, style_effect_seconds), label, box);
 }
 
 std::optional<std::size_t> hovered_square(const effect_shelf_layout& layout, const std::optional<glm::vec2>& cursor) {
@@ -106,8 +106,8 @@ float wrapped_height_pixels(const text_assets& text, const text_style& style, co
 }
 
 void draw_effect_shelf(overlay_batch& batch, const text_assets& text, const std::vector<render_effect_square>& squares,
-                       const std::optional<glm::vec2>& cursor) {
-    const effect_shelf_layout layout = layout_effect_shelf(squares.size(), batch.grid);
+                       const std::optional<glm::vec2>& cursor, const std::size_t club_count) {
+    const effect_shelf_layout layout = layout_effect_shelf(squares.size(), batch.grid, club_count);
     const std::optional<std::size_t> hovered = hovered_square(layout, cursor);
     for (std::size_t i = 0; i < layout.squares.size(); ++i) {
         if (i < layout.shown) {
@@ -171,8 +171,8 @@ effect_tooltip layout_effect_tooltip(const text_assets& text, const render_effec
 }
 
 void draw_effect_tooltip(overlay_batch& batch, const text_assets& text, const std::vector<render_effect_square>& squares,
-                         const std::optional<glm::vec2>& cursor) {
-    const effect_shelf_layout layout = layout_effect_shelf(squares.size(), batch.grid);
+                         const std::optional<glm::vec2>& cursor, const std::size_t club_count) {
+    const effect_shelf_layout layout = layout_effect_shelf(squares.size(), batch.grid, club_count);
     const std::optional<std::size_t> hovered = hovered_square(layout, cursor);
     if (!hovered) {
         return;

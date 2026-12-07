@@ -35,9 +35,9 @@ struct held_grip {
     can_pose can_pouring;
 };
 
-// Held in front of my camera, at the bottom of the view: the cigarette left
-// of the middle, the can right, tipped towards me to pour with its opening in view.
-held_grip camera_held_grip();
+// The one grip for every holder: cigarette left, can right, tipped towards
+// the holder to pour. A view supplies only its frame and scale.
+held_grip item_use_grip();
 
 // A use in progress as the frame carries it: its item's model by id, and
 // how far into it.
@@ -61,7 +61,7 @@ struct held_use {
 // whichever way the frame tilts.
 struct prop_holder {
     glm::mat4 frame{1.0f};
-    held_grip grip = camera_held_grip();
+    held_grip grip = item_use_grip();
     float scale = 1.0f;
     std::optional<held_use> smokable;
     std::optional<held_use> drinkable;

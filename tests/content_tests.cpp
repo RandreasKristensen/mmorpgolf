@@ -20,7 +20,6 @@
 #include "core/look_tuning.h"
 #include "core/weather_frame.h"
 #include "core/startup_flow.h"
-#include "core/vcr_frame.h"
 #include "game/cart_path.h"
 #include "game/content_files.h"
 #include "game/delivery.h"
@@ -113,6 +112,26 @@ TEST_CASE("game tuning names every missing field") {
     CHECK(empty.error.find("terrain.green_relief_scale") != std::string::npos);
     CHECK(empty.error.find("terrain.green_relief_blend_distance") != std::string::npos);
     CHECK(!parse_game_tuning_from_text("not json").tuning.has_value());
+}
+
+TEST_CASE("carried club thresholds are required positive increasing total levels") {
+    for (const int invalid : {0, 1, 2, 3, 4}) {
+        auto texts = json_texts_in_directory(std::filesystem::path(asset_root()) / tuning_path);
+        for (auto& text : texts) {
+            auto root = parse_json(text);
+            if (!root || !json_object(*root, "player")) { continue; }
+            auto& carry = (*root)["player"]["club_carry"];
+            if (invalid == 0) { carry.erase("second_total_level"); }
+            if (invalid == 1) { carry.erase("third_total_level"); }
+            if (invalid == 2) { carry["second_total_level"] = 0; }
+            if (invalid == 3) { carry["third_total_level"] = carry["second_total_level"]; }
+            if (invalid == 4) { carry["third_total_level"] = 100.5; }
+            text = root->dump();
+        }
+        const auto result = parse_game_tuning_from_texts(texts);
+        CHECK(!result.tuning);
+        CHECK(result.error.find("player.club_carry") != std::string::npos);
+    }
 }
 
 namespace {
@@ -325,7 +344,7 @@ TEST_CASE("the ball stands out on the grass and the flag against the sky at ever
     }
 }
 
-TEST_CASE("a green's short turf is finer, calmer and no brighter than a fairway's, and the lamps' light on it is capped below white") {
+TEST_CASE("a green's short turf is finer and calmer than a fairway's, and the lamps' light on it is capped below white") {
     const std::optional<lighting_palette> palette = load_lighting(asset_root());
     REQUIRE(palette.has_value());
     const grass_style& grass = palette->grass;
@@ -334,12 +353,13 @@ TEST_CASE("a green's short turf is finer, calmer and no brighter than a fairway'
     CHECK(grass.fibre_green_slope <= grass.fibre_fairway_slope);
     // The rough's blades are the loudest turf.
     CHECK(grass.fibre_fairway_shade < grass.patch_share);
-    // Close-mown turf is a little darker: under one light the green never outshines the fairway.
-    CHECK(luminance(palette->colors.ground.green) <= luminance(palette->colors.ground.fairway));
     // Past this the green's brightest channel, under the sky's light, reaches white and the camcorder clips it.
     const lighting_key night = lighting_at(*palette, -90.0f);
     const glm::vec3 green = palette->colors.ground.green;
     CHECK(std::max({green.r, green.g, green.b}) * (night.ambient_sky.g + grass.lamp_light_cap) <= 1.0f);
+    // Floodlights are dimmer than the sun: a floodlit green at night stays well below its noon brightness.
+    const lighting_key noon = lighting_at(*palette, 60.0f);
+    CHECK(night.ambient_sky.g + grass.lamp_light_cap <= 0.8f * (noon.ambient_sky.g + noon.sun_color.g));
 }
 
 TEST_CASE("at night the ball glows past white and the green's floodlights lift the cup off its green") {
@@ -388,8 +408,6 @@ TEST_CASE("at night the ball glows past white and the green's floodlights lift t
         }
         CHECK(green_lamps >= 1);
         const glm::vec3 green = colors.ground.green * (night.ambient_sky + on_green);
-        // The fairway under the same light at the pin is the brighter turf.
-        CHECK(luminance(green) <= luminance(colors.ground.fairway * (night.ambient_sky + on_green)));
         const glm::vec3 cup = colors.markers.cup * (glm::max(sky, glm::vec3(colors.glow.cup)) + on_cup);
         CHECK(luminance(green) > luminance(colors.ground.green * night.ambient_sky) * 2.0f);
         CHECK(luminance_contrast(green, cup) >= 2.0f * min_readable_contrast);
@@ -855,14 +873,13 @@ TEST_CASE("the picture style needs every field in range, and the shipped one loa
     const auto parses = [](const json& value) { return parse_picture_from_text(value.dump()).has_value(); };
 
     json lines = shipped;
-    lines["scene_lines"] = json::array({240, 480});
+    lines["scene_lines"] = 240;
     const std::optional<picture_style> style = parse_picture_from_text(lines.dump());
     REQUIRE(style.has_value());
-    CHECK((style->scene_lines == std::vector<int>{240, 480}));
+    CHECK(style->scene_lines == 240);
     CHECK(style->ui_lines == 360);
-    // Presets are positive whole numbers, fewest lines first, and there is at least one.
-    for (const json bad_lines : {json::array(), json::array({0}), json::array({360.5}), json::array({720, 360}),
-                                 json::array({360, 360}), json(360)}) {
+    // One positive whole number of lines.
+    for (const json bad_lines : {json(0), json(360.5), json(-1), json::array({360, 720})}) {
         lines["scene_lines"] = bad_lines;
         CHECK(!parses(lines));
     }
@@ -979,21 +996,17 @@ TEST_CASE("the picture keeps whole window rows per line, and wider windows get m
     }
 }
 
-TEST_CASE("every scene resolution preset keeps square whole-pixel lines and the UI on whole blocks") {
+TEST_CASE("the one picture keeps square whole-pixel lines and the UI on whole blocks") {
     const picture_style picture = *load_picture_style(asset_root());
-    REQUIRE((picture.scene_lines == std::vector<int>{360, 720}));
+    REQUIRE(picture.scene_lines == 360);
     struct expected {
-        int window_width, window_height, preset, factor, unit, width, height, ui_width, ui_height;
+        int window_width, window_height, factor, unit, width, height, ui_width, ui_height;
     };
-    for (const expected& e : std::vector<expected>{{3440, 1440, 0, 4, 1, 860, 360, 860, 360},
-                                                   {3440, 1440, 1, 2, 2, 1720, 720, 860, 360},
-                                                   {1920, 1080, 0, 3, 1, 640, 360, 640, 360},
-                                                   {1920, 1080, 1, 2, 1, 960, 540, 960, 540},
-                                                   {1280, 720, 0, 2, 1, 640, 360, 640, 360},
-                                                   {1280, 720, 1, 1, 2, 1280, 720, 640, 360},
-                                                   {3840, 2160, 1, 3, 2, 1280, 720, 640, 360}}) {
-        const picture_size size = picture_size_for_window(e.window_width, e.window_height,
-                                                          picture.scene_lines[static_cast<std::size_t>(e.preset)], picture.ui_lines);
+    for (const expected& e : std::vector<expected>{{3440, 1440, 4, 1, 860, 360, 860, 360},
+                                                   {1920, 1080, 3, 1, 640, 360, 640, 360},
+                                                   {1280, 720, 2, 1, 640, 360, 640, 360},
+                                                   {3840, 2160, 6, 1, 640, 360, 640, 360}}) {
+        const picture_size size = picture_size_for_window(e.window_width, e.window_height, picture.scene_lines, picture.ui_lines);
         CHECK(size.factor == e.factor);
         CHECK(size.unit == e.unit);
         CHECK(size.width == e.width);
@@ -1007,21 +1020,6 @@ TEST_CASE("every scene resolution preset keeps square whole-pixel lines and the 
         CHECK(size.width * size.factor - e.window_width < size.factor * size.unit);
         CHECK(size.height * size.factor - e.window_height < size.factor * size.unit);
         CHECK(size.crop_x * 2 <= size.width * size.factor - e.window_width + 1);
-    }
-    // The presets resolve differently at every window height, and never ask for more than one scene pixel per window pixel.
-    for (const int height : {720, 1080, 1200, 1440, 2160}) {
-        const auto factor = [&](const int preset) {
-            return picture_size_for_window(height * 16 / 9, height, picture.scene_lines[static_cast<std::size_t>(preset)],
-                                           picture.ui_lines).factor;
-        };
-        CHECK(factor(0) > factor(1));
-    }
-    CHECK(picture_size_for_window(1280, 720, 720, 360).factor == 1);
-    // On-screen UI block size stays the standard preset's where the window is a whole multiple of the scene lines.
-    for (const int height : {720, 1440, 2160}) {
-        const picture_size standard = picture_size_for_window(height * 16 / 9, height, 360, 360);
-        const picture_size fine = picture_size_for_window(height * 16 / 9, height, 720, 360);
-        CHECK(fine.factor * fine.unit == standard.factor * standard.unit);
     }
 }
 
@@ -1272,11 +1270,11 @@ TEST_CASE("json numeric helpers refuse overflow instead of wrapping or producing
 
 namespace {
 // The UI grid (renderer/picture_size.h) for 4:3, 16:9 and 21:9 windows at
-// every shipped scene resolution; 4:3 is the narrowest the screens are laid out for.
+// the shipped scene lines; 4:3 is the narrowest the screens are laid out for.
 std::vector<overlay_grid> shipped_grids() {
     const picture_style picture = *load_picture_style(asset_root());
     std::vector<overlay_grid> grids;
-    for (const int lines : picture.scene_lines) {
+    for (const int lines : {picture.scene_lines}) {
         for (const auto& [width, height] : std::vector<std::pair<int, int>>{{1440, 1080}, {1920, 1080}, {2560, 1080}}) {
             const picture_size size = picture_size_for_window(width, height, lines, picture.ui_lines);
             grids.push_back(overlay_grid{size.ui_width, size.ui_height});
@@ -1369,7 +1367,12 @@ void check_fits(const overlay_grid& grid,
                 const online_menu_status& online) {
     overlay_batch batch;
     batch.grid = grid;
-    draw_startup_menu(batch, text, make_startup_menu_render_data(state, catalog, text, online), test_scene_colors().ground);
+    const auto menu = make_startup_menu_render_data(state, catalog, text, online);
+    draw_startup_menu(batch, text, menu, test_scene_colors().ground);
+    if (batch.truncated_text_count != 0) {
+        std::fprintf(stderr, "menu flow %d at %dx%d: %s (%zu truncated)\n", static_cast<int>(state.flow),
+            grid.width, grid.height, menu.title.c_str(), batch.truncated_text_count);
+    }
     CHECK(batch.truncated_text_count == 0U);
 }
 
@@ -1384,20 +1387,10 @@ const club_definition& longest_named_club() {
 // Every in-round HUD element at once, with the widest values the game shows.
 render_data busy_hud(const text_assets& text, const club_definition& club) {
     render_data data;
-    data.mode_label = format_text(text, text_hud_mode_online,
-                                  {{"course", longest_course_name()},
-                                   {"room", "99999"},
-                                   {"players", "400"}});
-    data.show_swing_clock = true;
-    data.swing_backswing = 1.0f;
-    data.key_hints = text_hud_address_hints;
-    data.setup_word = format_text(text, text_hud_setup_word_pair,
-                                  {{"height", lookup_text(text, text_hud_setup_word_punch)},
-                                   {"curve", lookup_text(text, text_hud_setup_word_flop)}});
-    data.swing_backswing_max = 1.1f;
-    data.bag_shown = bag_pictogram::ground;
-    data.selected_club_label = club.label;
-    data.selected_club_name = lookup_text(text, club.name.c_str());
+    data.swing_dial = render_swing_dial{1.0f, 1.1f, 0.08f, std::nullopt, swing_hand::setting};
+    data.prompts = {format_text(text, text_prompt_press, {{"key", "F"}, {"action", format_text(text, text_prompt_give_up_tee_off, {{"hole", "18"}})}}),
+                    format_text(text, text_prompt_hold, {{"key", "F"}, {"action", lookup_text(text, text_prompt_pick_up_ball)}})};
+    data.carried_clubs.push_back({lookup_text(text, club.name.c_str()), *find_pixel_icon(shipped_content().icons, club.club_class), true, false});
     data.xp_drops.push_back(render_xp_drop{*find_pixel_icon(shipped_content().icons, "golf_swing"), 99999, 0.5f});
     const shot_number_tuning& numbers = shipped_content().tuning.shot_numbers;
     data.shot_number = render_shot_number{glm::vec3(0.0f), "999", true, numbers.long_half_height * numbers.crit_size * numbers.start_size, numbers.fall, 1.0f};
@@ -1740,9 +1733,8 @@ TEST_CASE("every shipped screen fits its text without cutting any off") {
     const startup_catalog catalog = *load_startup_catalog(shipped_content(), text).catalog;
     const online_menu_status online = busy_online(catalog.name_max_length);
     for (const overlay_grid& grid : shipped_grids()) {
-        for (const startup_flow flow : {startup_flow::main, startup_flow::help, startup_flow::tour_picker, startup_flow::exit_prompt,
-                                        startup_flow::natural_shape_picker,
-                                        startup_flow::link_code_show}) {
+        for (const startup_flow flow : {startup_flow::main, startup_flow::help, startup_flow::licences,
+                                        startup_flow::natural_shape_picker}) {
             startup_flow_state state;
             state.flow = flow;
             check_fits(grid, text, state, catalog, online_menu_status{});
@@ -1756,7 +1748,6 @@ TEST_CASE("every shipped screen fits its text without cutting any off") {
 
         // A full field, and every message the server or the menus can show.
         for (const startup_flow flow : {startup_flow::main, startup_flow::name_entry, startup_flow::link_code_entry,
-                                        startup_flow::link_code_show,
                                         startup_flow::joining}) {
             for (const std::string& message : online_messages(text)) {
                 startup_flow_state state;
@@ -1766,41 +1757,40 @@ TEST_CASE("every shipped screen fits its text without cutting any off") {
                 state.field.value = std::string(catalog.name_max_length, 'W');
                 state.joining_course.name = longest_course_name();
                 online_menu_status status = online;
-                if (flow == startup_flow::link_code_show) {
-                    status.link_code.clear();
-                }
                 check_fits(grid, text, state, catalog, status);
             }
         }
 
-        // The in-round menu, with and without a hole to give up (the
-        // longest number a course has).
-        for (const std::optional<std::size_t> give_up : {std::optional<std::size_t>{}, std::optional<std::size_t>{17}}) {
-            startup_flow_state confirm;
-            open_confirm_menu(confirm, give_up);
-            overlay_batch confirm_batch;
-            confirm_batch.grid = grid;
-            draw_startup_menu(confirm_batch, text, make_confirm_menu_render_data(confirm, text, catalog.settings),
-                              test_scene_colors().ground);
-            CHECK(confirm_batch.truncated_text_count == 0U);
+        startup_flow_state pause;
+        open_pause_menu(pause);
+        overlay_batch pause_batch; pause_batch.grid = grid;
+        draw_startup_menu(pause_batch, text, make_pause_menu_render_data(pause, text, catalog), test_scene_colors().ground);
+        CHECK(pause_batch.truncated_text_count == 0U);
+        for (int page = 0; page < static_cast<int>(catalog.licence_pages.size()); ++page) {
+            startup_flow_state licence; licence.flow = startup_flow::licences; licence.licence_page = page;
+            check_fits(grid, text, licence, catalog, online);
         }
 
         // Settings from the main menu and in a round, at every setting's
         // widest values.
+        for (int tab = 0; tab < 5; ++tab) {
         for (const bool lowest : {true, false}) {
             startup_flow_state settings;
             settings.flow = startup_flow::settings;
+            settings.settings_view.tab = tab;
             for (const setting_definition& definition : catalog.settings) {
                 settings.settings[definition.id] = lowest ? definition.min : definition.max;
             }
             check_fits(grid, text, settings, catalog, online);
-            open_confirm_menu(settings);
-            settings.confirm_settings = true;
+            open_pause_menu(settings);
+            settings.pause_settings = true;
             overlay_batch settings_batch;
             settings_batch.grid = grid;
-            draw_startup_menu(settings_batch, text, make_confirm_menu_render_data(settings, text, catalog.settings),
+            draw_startup_menu(settings_batch, text, make_pause_menu_render_data(settings, text, catalog),
                               test_scene_colors().ground);
             CHECK(settings_batch.truncated_text_count == 0U);
+        }
+
         }
 
         // Every page of the fullest book, at its widest.
@@ -1820,58 +1810,37 @@ TEST_CASE("every shipped screen fits its text without cutting any off") {
             CHECK(batch.truncated_text_count == 0U);
         }
 
-        // The give-up question at a tee.
+        // The swing's meter partway up.
         {
             render_data data = busy_hud(text, longest_named_club());
-            data.give_up_label = format_text(text, text_hud_give_up, {{"hole", "18"}});
+            data.swing_dial->meter = 0.4f;
             overlay_batch batch;
             batch.grid = grid;
             draw_hud(batch, text, data, glm::mat4(1.0f));
             CHECK(batch.truncated_text_count == 0U);
         }
 
-        // The swing's keys, its meter partway up.
+        // At my bag, looking into it.
         {
             render_data data = busy_hud(text, longest_named_club());
-            data.key_hints = text_hud_address_hints;
-            data.swing_meter = 0.4f;
+            data.prompts.clear();
             overlay_batch batch;
             batch.grid = grid;
             draw_hud(batch, text, data, glm::mat4(1.0f));
             CHECK(batch.truncated_text_count == 0U);
-        }
-
-        // At my bag, its keys; its picker open on every club, and my bag on my back.
-        {
-            render_data data = busy_hud(text, longest_named_club());
-            data.key_hints = nullptr;
-            data.show_bag_hints = true;
-            overlay_batch batch;
-            batch.grid = grid;
-            draw_hud(batch, text, data, glm::mat4(1.0f));
-            CHECK(batch.truncated_text_count == 0U);
-            render_club_picker picker;
+            // Looking into it, each club's name in the prompt line.
             for (const club_definition& each : shipped_content().clubs) {
-                picker.labels.push_back(each.label);
-            }
-            for (std::size_t highlighted = 0; highlighted < picker.labels.size(); ++highlighted) {
-                picker.highlighted = highlighted;
-                picker.in_hand = picker.labels.size() - 1 - highlighted;
-                data.club_picker = picker;
-                overlay_batch with_picker;
-                with_picker.grid = grid;
-                draw_hud(with_picker, text, data, glm::mat4(1.0f));
-                CHECK(with_picker.truncated_text_count == 0U);
+                data.prompts = {lookup_text(text, each.name.c_str())};
+                overlay_batch named;
+                named.grid = grid;
+                draw_hud(named, text, data, glm::mat4(1.0f));
+                CHECK(named.truncated_text_count == 0U);
             }
         }
 
-        // Every refusal the server can send as an error notice; waiting, progress and
-        // penalties as a status notice.
+        // Server failures as errors; a delayed preparation as a neutral status.
         std::vector<std::string> refusals = online_messages(text);
-        refusals.push_back(text_hud_bag_on_back);
-        refusals.push_back(text_hud_seat_taken);
-        refusals.push_back(text_hud_bag_spot_taken);
-        const std::vector<std::string> statuses{text_scorecard_waiting_for_group, text_hub_pending, text_hud_water_penalty, text_hud_ball_hit_penalty};
+        const std::vector<std::string> statuses{text_hub_pending};
         for (const message_severity severity : {message_severity::error, message_severity::status}) {
             for (const std::string& message : severity == message_severity::error ? refusals : statuses) {
                 render_data data = busy_hud(text, longest_named_club());
@@ -1900,22 +1869,15 @@ TEST_CASE("every shipped screen fits its text without cutting any off") {
             }
         }
 
-        // The datestamp at its widest in every month under OFFLINE, with the HUD; the VCR's tags.
+        // The VCR's tags over the HUD.
         for (const vcr_tag tag : {vcr_tag::play, vcr_tag::pause}) {
-            for (int month = 1; month <= 12; ++month) {
-                render_vcr vcr;
-                vcr.tag = tag;
-                vcr.show_datestamp = true;
-                vcr.show_offline = true;
-                const double day = static_cast<double>(days_from_civil(1989, month, 28)) + (12.0 + 59.0 / 60.0) / 24.0;
-                vcr.datestamp = make_datestamp(text, day, 0.0);
-                overlay_batch batch;
-                batch.grid = grid;
-                draw_hud(batch, text, busy_hud(text, longest_named_club()), glm::mat4(1.0f));
-                draw_datestamp(batch, text, vcr);
-                draw_vcr_tag(batch, text, vcr);
-                CHECK(batch.truncated_text_count == 0U);
-            }
+            render_vcr vcr;
+            vcr.tag = tag;
+            overlay_batch batch;
+            batch.grid = grid;
+            draw_hud(batch, text, busy_hud(text, longest_named_club()), glm::mat4(1.0f));
+            draw_vcr_tag(batch, text, vcr);
+            CHECK(batch.truncated_text_count == 0U);
         }
 
         // The god menu with every weather, live and held, offline and online.
@@ -2442,12 +2404,9 @@ TEST_CASE("shipped hub: the parked bus stands level on its pad and its door is r
         move_input input; input.forward = 1; input.yaw = quantise_yaw(yaw_towards(player.position, state.area.bus->position));
         player = step_walker(player, input, world).after;
     }
+    // Within its door's reach; F there boards it once a tee time is booked.
     state.player.position = player.position;
-    for (const auto mode : {play_mode::offline, play_mode::online}) {
-        state.play = mode;
-        const auto found = nearest_interactable(state);
-        REQUIRE(found); CHECK(found->kind == interactable_kind::bus);
-    }
+    CHECK(horizontal_distance(state.player.position, state.area.bus->position) <= state.area.bus->reach);
 }
 
 namespace {

@@ -1,6 +1,5 @@
 #include "game/shot_ability.h"
 
-#include "game/text_ids.h"
 #include "physics/vector_math.h"
 
 #include <algorithm>
@@ -36,24 +35,6 @@ shape_weights classify_setup(const shot_setup& setup, const club_definition& clu
     shape.high = ramp(moved, 0.0f, tuning.ball_full);
     shape.bunker = lie == ball_lie::bunker ? 1.0f : 0.0f;
     return shape;
-}
-
-setup_word setup_word_for(const shape_weights& shape, const golfer_tuning& tuning) {
-    setup_word word;
-    const float threshold = tuning.word_threshold;
-    if (shape.punch >= threshold) {
-        word.height = text_hud_setup_word_punch;
-    } else if (shape.high >= threshold) {
-        word.height = text_hud_setup_word_high;
-    }
-    if (shape.flop >= threshold) {
-        word.curve = text_hud_setup_word_flop;
-    } else if (shape.fade >= threshold) {
-        word.curve = text_hud_setup_word_fade;
-    } else if (shape.draw >= threshold) {
-        word.curve = text_hud_setup_word_draw;
-    }
-    return word;
 }
 
 shot_ability ability_for(const shot_setup& setup, const club_definition& club, const ball_lie lie,

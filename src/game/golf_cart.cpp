@@ -247,15 +247,9 @@ bool driver_seated(const game_state& state, const std::uint64_t owner) {
 
 // Into the seat `door` leads to, or a notice that it is taken.
 void step_in_at(game_state& state, const seat_door& door) {
-    const room_cart* row = door.owner != 0 ? server_cart(state, door.owner)
-                                           : (is_online(state) ? server_cart(state, state.online.account_id) : nullptr);
-    // Through the passenger's door with someone sat there, or through the
-    // driver's at another's cart with them at the wheel: no way past.
-    const bool passenger_sat = row != nullptr && row->passenger != 0;
-    const bool blocked = door.owner == 0 ? door.door == cart_seat::passenger && passenger_sat
-                                         : passenger_sat || (door.door == cart_seat::driver && driver_seated(state, door.owner));
-    if (blocked) {
-        state.notice = game_notice{text_hud_seat_taken, 0.0f, message_severity::error};
+    if (seat_door_taken(state, door)) {
+        const auto cart = shown_cart(state, door.owner);
+        push_world_word(state, text_hud_taken, cart ? seat_position(*cart, door.seat, state.tuning.cart) : state.player.position);
         return;
     }
     if (is_online(state)) {
@@ -418,6 +412,16 @@ cart_condition cart_condition_of(const game_state& state, const std::uint64_t ow
     }
     const room_cart* cart = server_cart(state, is_mine(state, owner) ? state.online.account_id : owner);
     return cart != nullptr ? cart->condition : cart_condition::upright;
+}
+
+bool seat_door_taken(const game_state& state, const seat_door& door) {
+    const room_cart* row = door.owner != 0 ? server_cart(state, door.owner)
+                                           : (is_online(state) ? server_cart(state, state.online.account_id) : nullptr);
+    // Through the passenger's door with someone sat there, or through the
+    // driver's at another's cart with them at the wheel: no way past.
+    const bool passenger_sat = row != nullptr && row->passenger != 0;
+    return door.owner == 0 ? door.door == cart_seat::passenger && passenger_sat
+                           : passenger_sat || (door.door == cart_seat::driver && driver_seated(state, door.owner));
 }
 
 std::optional<seat_door> seat_door_at(const game_state& state) {

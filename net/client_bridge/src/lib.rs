@@ -233,10 +233,23 @@ pub unsafe extern "C" fn stdb_use_item(client: *mut StdbClient, expected_room: u
     }
 }
 #[no_mangle]
-pub unsafe extern "C" fn stdb_take_club(client: *mut StdbClient, expected_room: u64, text: *const c_char, len: usize) {
+pub unsafe extern "C" fn stdb_take_club(client: *mut StdbClient, expected_room: u64, text: *const c_char, len: usize, replacement: u32) {
     let text = StdbString { data: text, len }.to_string();
     if let Some(c) = self::client(client) {
-        c.call("take_club", |conn, done| conn.reducers.take_club_then(expected_room, text, done));
+        c.call("take_club", |conn, done| conn.reducers.take_club_then(expected_room, text, replacement, done));
+    }
+}
+#[no_mangle]
+pub unsafe extern "C" fn stdb_pick_up_clubs(client: *mut StdbClient, expected_room: u64) {
+    if let Some(c) = self::client(client) {
+        c.call("pick_up_clubs", |conn, done| conn.reducers.pick_up_clubs_then(expected_room, done));
+    }
+}
+#[no_mangle]
+pub unsafe extern "C" fn stdb_select_carried_club(client: *mut StdbClient, expected_room: u64, text: *const c_char, len: usize) {
+    let text = StdbString { data: text, len }.to_string();
+    if let Some(c) = self::client(client) {
+        c.call("select_carried_club", |conn, done| conn.reducers.select_carried_club_then(expected_room, text, done));
     }
 }
 #[no_mangle]
@@ -341,7 +354,7 @@ pub unsafe extern "C" fn stdb_update_motion(client: *mut StdbClient, expected_ro
     c.call("update_motion", |conn, done| {
         conn.reducers.update_motion_then(expected_room, m.mode, m.x, m.y, m.z, m.yaw, m.speed, m.turn_rate, m.client_time, s.first_step,
                                          s.start_x, s.start_y, s.start_z, runs, s.first_time_ms, m.setup.aim, m.setup.face_open,
-                                         m.setup.ball_position, m.setup.backswing, m.crouched, done)
+                                         m.setup.ball_position, m.setup.backswing, m.crouched, m.watch_held, m.gaze_yaw, m.gaze_pitch, done)
     })
 }
 
@@ -406,10 +419,10 @@ pub unsafe extern "C" fn stdb_place_bag(client: *mut StdbClient, expected_room: 
 /// See `client`; `title` must point to `title_len` readable bytes.
 #[no_mangle]
 pub unsafe extern "C" fn stdb_set_golfer(client: *mut StdbClient, hand: u8, natural_shape: u8, favourite_colour: u8,
-                                         title: *const c_char, title_len: usize) {
+                                         title: *const c_char, title_len: usize, height_cm: u16) {
     let title = StdbString { data: title, len: title_len }.to_string();
     if let Some(c) = self::client(client) {
-        c.call("set_golfer", |conn, done| conn.reducers.set_golfer_then(hand, natural_shape, favourite_colour, title, done));
+        c.call("set_golfer", |conn, done| conn.reducers.set_golfer_then(hand, natural_shape, favourite_colour, title, height_cm, done));
     }
 }
 

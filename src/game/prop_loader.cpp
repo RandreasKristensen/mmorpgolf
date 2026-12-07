@@ -219,6 +219,11 @@ std::optional<prop_model> parse_prop(const json& root) {
                                     !(model.number("door_swing_seconds") > 0.0f) || !(model.number("door_open_degrees") > 0.0f))) {
         return std::nullopt;
     }
+    if (model.kind == "wristwatch" && (model.numbers.count("first_person_magnification") == 0 ||
+        model.number("first_person_magnification") <= 0.0f || model.point("board_size").x <= 0.0f ||
+        model.point("board_size").y <= 0.0f || glm::length(model.point("board_normal")) < 0.5f)) {
+        return std::nullopt;
+    }
     return model;
 }
 }

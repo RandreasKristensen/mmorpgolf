@@ -1,8 +1,6 @@
 #pragma once
 
-// Menu flow: main menu, help, settings (core/settings_menu.h), the visual
-// tour picker (core/visual_tour.h), the online screens (core/online_menus.h) and the in-round "leave
-// the round?" menu, which also opens settings. Turns input
+// Main, controls, licences, tabbed settings, online sign-in and pause menus. Turns input
 // into state changes plus actions, online requests and UI sounds for app to
 // carry out, and builds the menu render data. No SDL and no network: app
 // converts the mouse to overlay clip space first, and tells the flow how
@@ -22,6 +20,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -39,38 +38,35 @@ struct menu_pointer {
 // ones the search matches, BACK after them), the first one shown, and
 // what was typed to search.
 struct settings_view {
+    int tab = 0;
     int selection = 0;
     int scroll = 0;
     std::string search;
+    bool search_active = false;
 };
 
 enum class startup_flow {
     main,
     help,
     settings,
+    licences,
     online_login,          // PLAY ONLINE: signing in, until my account is known
     name_entry,            // a new account picks its name...
     link_code_entry,       // ...or links this login to an account it already has
-    link_code_show,        // LINK ANOTHER LOGIN: the code to enter on the other login
     joining,               // join_course sent, waiting for the room
-    exit_prompt,           // Escape on the main menu: quit the game? Opens on NO
     natural_shape_picker,  // before a save's first round: its golfer's natural shot
-    tour_picker,           // VISUAL TOUR: the course to fly round
     touring,               // the visual tour, until Escape
     playing
 };
 
-// Main menu items, top to bottom. LINK ANOTHER LOGIN and SIGN OUT only show
-// while signed in.
+// Main menu words followed by the icon row.
 enum class main_menu_item {
-    play_online,
     play_offline,
-    visual_tour,
-    link_login,
-    sign_out,
-    help,
+    play_online,
+    quit,
     settings,
-    quit
+    help,
+    licences
 };
 
 struct startup_course_option {
@@ -91,6 +87,9 @@ struct startup_catalog {
     std::size_t name_max_length = 0;
     std::vector<setting_definition> settings;  // the settings screen's entries
     std::vector<std::string> setting_labels;   // and their names, as shown
+    std::vector<pixel_icon> menu_icons;
+    std::vector<std::string> licence_pages;
+    std::map<std::string, std::string> account_labels;
 };
 
 // How online play is going, as the menus need it. app fills it each frame
@@ -118,19 +117,12 @@ bool signed_in(const online_menu_status& online);
 struct startup_flow_state {
     startup_flow flow = startup_flow::main;
     int selection = 0;
-    // The course pickers' first row shown (core/menu_controls.h select_course).
-    int picker_top_row = 0;
-    bool confirm_active = false;
-    // 0 = YES, 1 = NO, 2 = SETTINGS, 3 = GIVE UP HOLE (while there is one to
-    // give up). Opens on NO so a stray key press never quits a round.
-    int confirm_selection = 1;
-    // The hole my ball is in play on when the menu opened, which it can give up.
-    std::optional<std::size_t> confirm_give_up_hole;
-    // The in-round menu shows settings instead.
-    bool confirm_settings = false;
-    bool confirm_leave_group = false;
-    // On a course: the pause menu offers the bus back to the hub, after leave group.
-    bool confirm_return_hub = false;
+    bool pause_active = false;
+    int pause_selection = 0;
+    bool pause_settings = false;
+    bool settings_controls = false;
+    bool account_code = false;
+    int licence_page = 0;
     // The settings screen's, from the main menu or the in-round menu.
     ::settings_view settings_view;
     // The player's settings: app loads them, applies them when a menu
@@ -168,8 +160,7 @@ enum class ui_sound {
 enum class startup_action {
     none,
     quit,
-    start_course,
-    start_tour
+    start_course
 };
 
 // What app asks of net_client for the online screens.
@@ -192,7 +183,7 @@ struct online_request {
 
 struct startup_menu_result {
     startup_action action = startup_action::none;
-    // Set for start_course and start_tour. The flow stays in the menu until
+    // Set for start_course. The flow stays in the menu until
     // app has started it (see enter_playing, enter_touring), so a course that
     // fails to load keeps the menu.
     course_definition course;
@@ -205,11 +196,10 @@ struct startup_menu_result {
     std::string settings_action;  // an action tile chosen (setting_action_*), empty for none
 };
 
-struct confirm_menu_result {
-    bool leave_group = false;
-    bool return_hub = false;
-    bool leave_round = false;  // the player confirmed leaving for the main menu
-    bool give_up_hole = false;  // the player gave up confirm_give_up_hole
+struct pause_menu_result {
+    bool home = false;
+    bool quit = false;
+    std::vector<online_request> requests;
     std::vector<ui_sound> sounds;
     bool settings_changed = false;
     std::string settings_action;  // as startup_menu_result's
@@ -246,17 +236,18 @@ void open_online_login(startup_flow_state& state);
 // so app turns typing on.
 bool wants_text_input(const startup_flow_state& state);
 
-// `give_up_hole`: the hole my ball is in play on, which the menu offers to give up.
-void open_confirm_menu(startup_flow_state& state, std::optional<std::size_t> give_up_hole = std::nullopt);
-confirm_menu_result update_confirm_menu(startup_flow_state& state,
+void open_pause_menu(startup_flow_state& state);
+pause_menu_result update_pause_menu(startup_flow_state& state,
                                         const input_state& input,
                                         const menu_pointer& pointer,
-                                        const startup_catalog& catalog);
+                                        const startup_catalog& catalog,
+                                        const online_menu_status& online = {});
 
 render_startup_menu make_startup_menu_render_data(const startup_flow_state& state,
                                                   const startup_catalog& catalog,
                                                   const text_assets& text,
                                                   const online_menu_status& online = {});
-render_startup_menu make_confirm_menu_render_data(const startup_flow_state& state,
+render_startup_menu make_pause_menu_render_data(const startup_flow_state& state,
                                                   const text_assets& text,
-                                                  const std::vector<setting_definition>& settings);
+                                                  const startup_catalog& catalog,
+                                                  const online_menu_status& online = {});

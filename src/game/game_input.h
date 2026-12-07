@@ -1,5 +1,8 @@
 #pragma once
 
+#include <cstddef>
+#include <optional>
+
 // What the player wants this frame, independent of keys. core/key_bindings
 // fills it from the keyboard and mouse; tests fill it directly.
 // "held" fields are true every frame the control is down; the others only on
@@ -25,10 +28,14 @@ struct game_input {
     // (towards +X, like yaw) and up.
     float look_yaw = 0.0f;
     float look_pitch = 0.0f;
-    // The club picker at my bag (game/golf_bag.h): up (positive, a longer
-    // club) or down the list this frame, by W and S, the arrows or a notch
-    // of the wheel each; take the highlighted club by a left click (or F).
-    int picker_steps = 0;
+    // Looking into my bag (game/bag_view.h): up (positive, a longer club) or
+    // down the bag this frame, by W and S, the arrows or a notch of the wheel
+    // each; the club under the freed cursor, as core projects the heads; take
+    // the highlighted club by a left click (or F).
+    int bag_steps = 0;
+    std::optional<std::size_t> bag_pointed;
+    int carried_steps = 0;
+    int replacement_steps = 0;
     bool take_club = false;
     // B: my bag off my cart onto my back, down at my feet, back up from the
     // ground, or onto my cart.
@@ -57,7 +64,7 @@ struct game_input {
     // How far a swipe went across this frame, in whole swipes, right
     // positive: a right-drag, or a touchpad's two fingers (game/swing.h).
     float swipe = 0.0f;
-    bool reset_setup = false;  // back to the club's stock setup (Backspace, middle-click)
+    bool reset_setup = false;  // back to the club's stock setup (X, middle-click)
     bool snap_view = false;    // turn my head between looking down and up (R)
     // At address looking down, Space: the swipe right, and once the club is
     // going back the swipe left.
@@ -68,10 +75,10 @@ struct game_input {
     bool use_smokable = false;
     bool use_drinkable = false;
     // Take the flag out of the cup in reach, or put it back.
-    bool toggle_flag = false;
     bool rangefinder_held = false;
     bool course_map_held = false;
     bool scorecard_held = false;
+    bool watch_held = false;
     // Start pacing a distance off on foot, or stop (game/pacing.h).
     bool toggle_pacing = false;
     // Crouch on foot to read the green (game/green_read.h).

@@ -790,11 +790,11 @@ TEST_CASE("my room's rows become its players, balls, carts, loadouts, groups, sh
                                      1, 2, 0.5f, 1.05f, levels, 1, 99, snapshot, 2, 1.0f, 2.0f, 3.0f, 7.0f, 8.0f, 9.0f, false};
     queue_event(row_event(STDB_TABLE_SHOT_EVENT, STDB_ROW_INSERT, row));
     row = stdb_row{};
-    row.item_use_event = stdb_item_use_event{7, 42, fake_text(cigarette)};
-    queue_event(row_event(STDB_TABLE_ITEM_USE_EVENT, STDB_ROW_INSERT, row));
+    row.item_in_use = stdb_item_in_use{1, 7, 42, fake_text(cigarette), 1500000};
+    queue_event(row_event(STDB_TABLE_ITEM_IN_USE, STDB_ROW_INSERT, row));
     row = stdb_row{};
-    row.item_use_event = stdb_item_use_event{7, 43, fake_text(beer)};
-    queue_event(row_event(STDB_TABLE_ITEM_USE_EVENT, STDB_ROW_INSERT, row));
+    row.item_in_use = stdb_item_in_use{2, 7, 43, fake_text(beer), 1600000};
+    queue_event(row_event(STDB_TABLE_ITEM_IN_USE, STDB_ROW_INSERT, row));
     const stdb_loadout_mount mounts[] = {stdb_loadout_mount{fake_text(mirror), fake_text(fuzzy_dice)}};
     row = stdb_row{};
     row.player_loadout =
@@ -856,8 +856,9 @@ TEST_CASE("my room's rows become its players, balls, carts, loadouts, groups, sh
     CHECK(near(shot.rest, glm::vec3(7.0f, 8.0f, 9.0f)));
     // Others' item uses go to the game to play; mine played as I used it.
     REQUIRE(state.online.item_uses.size() == 1U);
-    CHECK(state.online.item_uses.front().account_id == 43U);
-    CHECK(state.online.item_uses.front().item_id == "beer");
+    CHECK(state.online.item_uses.begin()->second.account_id == 43U);
+    CHECK(state.online.item_uses.begin()->second.item_id == "beer");
+    CHECK(state.online.item_uses.begin()->second.used_at == 1600000);
     REQUIRE(state.online.loadouts.count(43) == 1U);
     const loadout& theirs = state.online.loadouts.at(43);
     CHECK(theirs.cart == "red_cart");

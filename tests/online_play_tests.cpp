@@ -1,6 +1,7 @@
 #include "doctest.h"
 
 #include "game/ball_contact.h"
+#include "game/address_play.h"
 #include "game/contact_play.h"
 #include "game/course_session.h"
 #include "game/group_round.h"
@@ -355,8 +356,6 @@ TEST_CASE("giving up at another tee goes to the server with the tee-up; refused,
     state.online.balls[me].stroke_count = 2;
     state.player.position = state.world.hole_starts[2].position;
     update_game(state, interact_input(), 0.016f);
-    REQUIRE(state.give_up_prompt.has_value());
-    update_game(state, interact_input(), 0.016f);
     REQUIRE(state.ball.has_value());
     CHECK(state.ball->hole == 2U);
     const net_command* teed = find_command(state, net_command_type::tee_up);
@@ -575,18 +574,22 @@ TEST_CASE("another player's item use from the server plays on their avatar, as m
     add_other(state, glm::vec3(3.0f, 0.0f, 0.0f), 0);
     const std::string cigarette = state.default_loadout.smokable;
     const std::string beer = state.default_loadout.drinkable;
-    state.online.item_uses.push_back(room_item_use{other, cigarette});
-    state.online.item_uses.push_back(room_item_use{7, beer});  // nobody shown here
+    state.online.item_uses[1] = room_item_use{other, cigarette, state.online.server_now};
+    state.online.item_uses[2] = room_item_use{7, beer, state.online.server_now};  // nobody shown here
     update_game(state, game_input{}, 0.0f);
-    CHECK(state.online.item_uses.empty());
     const remote_avatar& avatar = state.remote_avatars.at(other);
     REQUIRE(avatar.smoking.has_value());
     CHECK(avatar.smoking->item == cigarette);
     CHECK(!avatar.drinking.has_value());
+    CHECK(std::count_if(state.audio_events.begin(), state.audio_events.end(),
+                        [](const audio_event& e) { return e.type == audio_event_type::item_use; }) == 1);
 
     update_game(state, game_input{}, 0.02f);
     CHECK(state.remote_avatars.at(other).smoking->elapsed > 0.0f);
-    state.online.item_uses.push_back(room_item_use{other, beer});
+    // The same row seen again changes nothing.
+    update_game(state, game_input{}, 0.02f);
+    CHECK(state.remote_avatars.at(other).smoking->elapsed > 0.03f);
+    state.online.item_uses[3] = room_item_use{other, beer, state.online.server_now};
     const float smoke_seconds = state.items.find(cigarette)->use->seconds_per_use;
     wait(state, smoke_seconds * 0.5f);
     CHECK(state.remote_avatars.at(other).smoking.has_value());
@@ -596,10 +599,44 @@ TEST_CASE("another player's item use from the server plays on their avatar, as m
     CHECK(!state.remote_avatars.at(other).drinking.has_value());
 }
 
+TEST_CASE("a late snapshot resumes another's item use and bag handling part way, silently; choosing a carried club is no handling") {
+    game_state state = online_hub();
+    add_other(state, glm::vec3(3.0f, 0.0f, 0.0f), 0);
+    const std::string beer = state.default_loadout.drinkable;
+    const float beer_seconds = state.items.find(beer)->use->seconds_per_use;
+    const float swap_seconds = state.tuning.player.club_swap_seconds;
+    state.online.item_uses[1] = room_item_use{other, beer, state.online.server_now - server_micros(beer_seconds * 0.5)};
+    const std::string drawn = state.clubs[1].id;
+    room_bag bag;
+    bag.club_in_hand = drawn;
+    bag.carried_clubs = {state.clubs[0].id, drawn};
+    bag_handling handling;
+    handling.kind = handling_kind::club;
+    handling.club_in = drawn;
+    bag.handling = handling;
+    bag.handled_at = state.online.server_now - server_micros(swap_seconds * 0.25);
+    state.online.bags[other] = bag;
+    update_game(state, game_input{}, 0.0f);
+
+    const remote_avatar& avatar = state.remote_avatars.at(other);
+    REQUIRE(avatar.drinking.has_value());
+    CHECK(std::abs(avatar.drinking->elapsed - beer_seconds * 0.5f) < 0.01f);
+    CHECK(std::none_of(state.audio_events.begin(), state.audio_events.end(),
+                       [](const audio_event& e) { return e.type == audio_event_type::item_use; }));
+    REQUIRE(avatar.handling.has_value());
+    CHECK(std::abs(handling_progress(*avatar.handling, state.tuning.player) - 0.25f) < 0.01f);
+
+    wait(state, swap_seconds);
+    CHECK(!state.remote_avatars.at(other).handling.has_value());
+    state.online.bags[other].club_in_hand = state.clubs[0].id;
+    update_game(state, game_input{}, 0.02f);
+    CHECK(!state.remote_avatars.at(other).handling.has_value());
+}
+
 TEST_CASE("another player addresses their ball as set up, waits at the top for their shot, then strikes it") {
     game_state state = online_hub();
     add_other(state, glm::vec3(3.0f, 0.0f, 0.0f), 0);
-    state.online.item_uses.push_back(room_item_use{other, state.default_loadout.drinkable});
+    state.online.item_uses[1] = room_item_use{other, state.default_loadout.drinkable, state.online.server_now};
     update_game(state, game_input{}, 0.0f);
     REQUIRE(state.remote_avatars.at(other).drinking.has_value());
     const course_hole& marker = state.holes[0];
@@ -611,7 +648,7 @@ TEST_CASE("another player addresses their ball as set up, waits at the top for t
     input = stocked(input, state, 0.8f);
     input.face_open = glm::radians(3.0f);
     state.online.balls[other] = room_ball{0, input.ball_start, 0};
-    state.online.bags[other] = room_bag{bag_place{}, club.id};
+    state.online.bags[other] = room_bag{bag_place{}, club.id, {club.id}, std::nullopt, 0};
     room_player& player = state.online.players.at(other);
     player.motion->yaw = input.aim_angle;
     player.motion->setup = sent_setup_of(input);
@@ -628,14 +665,15 @@ TEST_CASE("another player addresses their ball as set up, waits at the top for t
     CHECK(near(address->setup.backswing, input.backswing, 0.0001f));
     CHECK(address->club_raise == 0.0f);
 
-    // Swinging: the club goes back on their club's tempo from when the server heard it...
+    // Swinging: the club follows the same swipe meter as its owner.
     player.motion->mode = motion_mode::swing;
     player.motion_at = state.online.server_now;
+    player.motion->swing_started_at = state.online.server_now;  // the server's takeback start
     state.online.server_now += server_micros(0.3);
     address = remote_address_pose(state, other);
     REQUIRE(address.has_value());
     const swing_tempo tempo = swing_tempo_for(club, state.tuning.swing);
-    CHECK(near(address->club_raise, swing_club_raise(0.3f, input.backswing, tempo), 0.001f));
+    CHECK(near(address->club_raise, swing_meter_at(0.3f, input.backswing, state.tuning.swing), 0.001f));
     CHECK(address->club_raise > 0.1f);
     // ...and waits at the top of their backswing for their shot.
     state.online.server_now += server_micros(5.0);
@@ -667,7 +705,9 @@ TEST_CASE("another player addresses their ball as set up, waits at the top for t
     wait(state, 0.5f * tempo.down_seconds + 0.02f);
     CHECK(std::any_of(state.audio_events.begin(), state.audio_events.end(),
                       [](const audio_event& event) { return event.type == audio_event_type::club_hit; }));
-    CHECK(!remote_address_pose(state, other).has_value());
+    address = remote_address_pose(state, other);
+    REQUIRE(address);
+    CHECK(address->club_raise < 0.0f);
     // Hitting it doesn't end their emotes: the server and their own game don't either.
     CHECK(state.remote_avatars.at(other).drinking.has_value());
     wait(state, 0.1f);
@@ -675,8 +715,26 @@ TEST_CASE("another player addresses their ball as set up, waits at the top for t
     REQUIRE(balls.size() == 1U);
     CHECK(!near(balls[0].position, input.ball_start, 0.01f));
 
-    // Their next address shows the club again.
+    // The impact heartbeat changes swing to idle while the owner watches.
+    player.motion->mode = motion_mode::idle;
+    player.motion->swing_started_at = 0;
+    player.motion->position = stance_at_address(state.area, input, club.spec, 1.0f, state.tuning).position;
+    address = remote_address_pose(state, other);
+    REQUIRE(address);
+    CHECK(address->club_raise < 0.0f);
+    wait(state, tempo.follow_seconds);
+    address = remote_address_pose(state, other);
+    REQUIRE(address);
+    CHECK(near(address->club_raise, -input.backswing * tempo.finish_share, 0.001f));
+    player.motion->mode = motion_mode::walk;
+    CHECK(!remote_address_pose(state, other));
+    player.motion->mode = motion_mode::idle;
+    wait(state, tempo.hold_seconds);
+    CHECK(!remote_address_pose(state, other));
+
+    // Their next address shows the club again (the server clears the takeback start).
     player.motion->mode = motion_mode::address;
+    player.motion->swing_started_at = 0;
     player.motion_at = state.online.server_now;
     CHECK(remote_address_pose(state, other).has_value());
 }
@@ -1089,8 +1147,9 @@ TEST_CASE("online a taken passenger seat says so; through another's driver door 
     state.online.carts[other].passenger = 3;
     board_other_cart(state);
     CHECK(on_foot(state));
-    REQUIRE(state.notice.has_value());
-    CHECK(state.notice->text_key == text_hud_seat_taken);
+    CHECK(!state.notice);
+    REQUIRE(state.world_words.size() == 1U);
+    CHECK(state.world_words.front().text_key == text_hud_taken);
 
     state.online.carts[other].passenger = 0;
     state.notice.reset();
@@ -1124,8 +1183,9 @@ TEST_CASE("online a refused seat stands me up and says why") {
 
     refuse(state, reducer_board_cart, error_seat_taken);
     CHECK(on_foot(state));
-    REQUIRE(state.notice.has_value());
-    CHECK(state.notice->text_key == online_error_text_key(error_seat_taken));
+    CHECK(!state.notice);
+    REQUIRE(state.world_words.size() == 1U);
+    CHECK(state.world_words.front().text_key == text_hud_taken);
 }
 
 TEST_CASE("online I am out of another's cart once the server no longer seats me there") {
@@ -1232,15 +1292,13 @@ TEST_CASE("another player riding in my cart sits in its passenger seat as I driv
     CHECK(near(shown.yaw, state.cart.pose.yaw, 0.0001f));
 }
 
-TEST_CASE("online every green's flag is the room's: P asks the server, and the rows decide") {
+TEST_CASE("online every green's flag is the room's: F held at the pin asks the server, and the rows decide") {
     game_state state = online_hub();
     on_hole(state);
     const glm::vec3 cup = state.area.cups[0].centre;
     state.player.position = resting_on_terrain(state, cup + glm::vec3(1.0f, 0.0f, 0.0f));
     REQUIRE(flag_in_reach(state).has_value());
-    game_input p;
-    p.toggle_flag = true;
-    update_game(state, p, 0.016f);
+    hold_f(state);
     const net_command* asked = find_command(state, net_command_type::set_flag);
     REQUIRE(asked != nullptr);
     CHECK(asked->hole_index == 0U);
@@ -1264,7 +1322,7 @@ TEST_CASE("online my bag and club start as my row has them; moves and clubs are 
     game_state state = online_hub();
     const club_definition& iron = *std::find_if(state.clubs.begin(), state.clubs.end(),
                                                 [](const club_definition& club) { return club.label == "7I"; });
-    state.online.bags[me] = room_bag{bag_place{bag_where::on_cart, cart_seat::driver, 0, glm::vec3(0.0f), 0.0f}, iron.id};
+    state.online.bags[me] = room_bag{bag_place{bag_where::on_cart, cart_seat::driver, 0, glm::vec3(0.0f), 0.0f}, iron.id, {iron.id}, std::nullopt, 0};
     update_game(state, game_input{}, 0.016f);
     CHECK(state.clubs[state.selected_club].id == iron.id);
     CHECK(state.bag.where == bag_where::on_cart);
@@ -1287,9 +1345,9 @@ TEST_CASE("online my bag and club start as my row has them; moves and clubs are 
 
     // Taking a club from the bag on the cart is sent.
     update_game(state, interact_input(), 0.016f);
-    REQUIRE(state.picker.has_value());
+    REQUIRE(state.bag_view.has_value());
     game_input longer;
-    longer.picker_steps = 1;
+    longer.bag_steps = 1;
     update_game(state, longer, 0.016f);
     state.net_commands.clear();
     update_game(state, interact_input(), 0.016f);

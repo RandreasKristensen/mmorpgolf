@@ -1,10 +1,12 @@
 #include "doctest.h"
 
 #include "game/picture_loader.h"
+#include "game/text_ids.h"
 #include "renderer/effect_icons.h"
 #include "renderer/effect_shelf_layout.h"
 #include "renderer/effect_shelf_overlay.h"
 #include "renderer/hud_boxes.h"
+#include "renderer/carried_clubs_overlay.h"
 #include "renderer/hud_overlay.h"
 #include "renderer/hud_panel.h"
 #include "renderer/picture_size.h"
@@ -19,11 +21,11 @@
 #include <vector>
 
 namespace {
-// The UI grids of 4:3, 16:9 and 21:9 windows at every scene resolution preset.
+// The UI grids of 4:3, 16:9 and 21:9 windows.
 std::vector<overlay_grid> grids() {
     const picture_style picture = *load_picture_style(asset_root());
     std::vector<overlay_grid> all;
-    for (const int lines : picture.scene_lines) {
+    for (const int lines : {picture.scene_lines}) {
         for (const auto& [width, height] : std::vector<std::pair<int, int>>{{1440, 1080}, {1920, 1080}, {2560, 1080}}) {
             const picture_size size = picture_size_for_window(width, height, lines, picture.ui_lines);
             all.push_back(overlay_grid{size.ui_width, size.ui_height});
@@ -83,10 +85,10 @@ std::vector<render_effect_square> squares_of(const std::size_t count) {
 
 TEST_CASE("the shelf's squares are pixel squares in two rows left of the club label, newest leftmost in the top row") {
     for (const overlay_grid& grid : grids()) {
-        const pixel_rect club = pixel_rect_of(club_label_box(), grid);
-        const pixel_rect mode = pixel_rect_of(mode_label_box(), grid);
+        const pixel_rect club = pixel_rect_of(carried_clubs_box(grid, 1), grid);
+        const pixel_rect centre = pixel_rect_of(rect_from_edges(-1.0f, -1.0f, effect_shelf_left_limit(), 1.0f), grid);
         for (std::size_t count = 1; count <= 40; ++count) {
-            const effect_shelf_layout layout = layout_effect_shelf(count, grid);
+            const effect_shelf_layout layout = layout_effect_shelf(count, grid, 1);
             REQUIRE(!layout.squares.empty());
             REQUIRE(layout.squares.size() == layout.seconds_boxes.size());
             CHECK(layout.rows == 2U);
@@ -103,8 +105,7 @@ TEST_CASE("the shelf's squares are pixel squares in two rows left of the club la
                 }
                 CHECK(square.right < club.left);
                 CHECK(!overlap(square, club));
-                CHECK(!overlap(square, mode));
-                CHECK(square.left > mode.right);
+                CHECK(square.left > centre.right);
                 if (i % layout.per_row != 0) {
                     const pixel_rect before = pixel_rect_of(layout.squares[i - 1], grid);
                     // Each next square in a row is to the right of the one before it: the newest is leftmost.
@@ -145,7 +146,7 @@ TEST_CASE("sources beyond what fits give a +N square in the last slot") {
     for (const overlay_grid& grid : grids()) {
         std::size_t capacity = 0;
         for (std::size_t count = 1; count <= 60; ++count) {
-            const effect_shelf_layout layout = layout_effect_shelf(count, grid);
+            const effect_shelf_layout layout = layout_effect_shelf(count, grid, 1);
             if (layout.hidden == 0) {
                 CHECK(layout.shown == count);
                 CHECK(layout.squares.size() == count);
@@ -156,20 +157,20 @@ TEST_CASE("sources beyond what fits give a +N square in the last slot") {
                 CHECK(layout.hidden == count - layout.shown);
             }
         }
-        const effect_shelf_layout any = layout_effect_shelf(1, grid);
+        const effect_shelf_layout any = layout_effect_shelf(1, grid, 1);
         CHECK(capacity == any.per_row * 2U);
         CHECK(capacity < 60U);
-        const effect_shelf_layout over = layout_effect_shelf(capacity + 1, grid);
+        const effect_shelf_layout over = layout_effect_shelf(capacity + 1, grid, 1);
         CHECK(over.squares.size() == capacity);
         CHECK(over.hidden == 2U);
     }
-    CHECK(layout_effect_shelf(0, overlay_grid{640, 360}).squares.empty());
-    CHECK(layout_effect_shelf(3, overlay_grid{0, 0}).squares.empty());
+    CHECK(layout_effect_shelf(0, overlay_grid{640, 360}, 1).squares.empty());
+    CHECK(layout_effect_shelf(3, overlay_grid{0, 0}, 1).squares.empty());
 }
 
 TEST_CASE("a point in a square finds its source, a point just outside finds none") {
     for (const overlay_grid& grid : grids()) {
-        const effect_shelf_layout layout = layout_effect_shelf(2, grid);
+        const effect_shelf_layout layout = layout_effect_shelf(2, grid, 1);
         REQUIRE(layout.shown == 2U);
         for (std::size_t i = 0; i < layout.shown; ++i) {
             const pixel_rect square = pixel_rect_of(layout.squares[i], grid);
@@ -181,9 +182,9 @@ TEST_CASE("a point in a square finds its source, a point just outside finds none
             CHECK(!effect_square_at(layout, clip_of((square.left + square.right) * 0.5f, square.bottom + 1.0f, grid)));
         }
         // Over the club label is not over the shelf.
-        CHECK(!effect_square_at(layout, club_label_box().center));
+        CHECK(!effect_square_at(layout, carried_clubs_box(grid, 1).center));
         // The +N square holds no source.
-        const effect_shelf_layout full = layout_effect_shelf(40, grid);
+        const effect_shelf_layout full = layout_effect_shelf(40, grid, 1);
         REQUIRE(full.hidden > 0U);
         CHECK(!effect_square_at(full, full.squares.back().center));
         CHECK(effect_square_at(full, full.squares.front().center) == std::optional<std::size_t>(0));
@@ -194,7 +195,7 @@ TEST_CASE("the tooltip is inside the screen and clear of the hovered square wher
     const text_assets& text = shipped_text_assets();
     const render_effect_square square = dazed_square();
     for (const overlay_grid& grid : grids()) {
-        const effect_shelf_layout layout = layout_effect_shelf(3, grid);
+        const effect_shelf_layout layout = layout_effect_shelf(3, grid, 1);
         for (std::size_t i = 0; i < layout.shown; ++i) {
             const pixel_rect hovered = pixel_rect_of(layout.squares[i], grid);
             for (const glm::vec2 cursor : {layout.squares[i].center, clip_of(hovered.left + 1.0f, hovered.top + 1.0f, grid),
@@ -237,7 +238,7 @@ TEST_CASE("an item's tooltip has no description and just a name and its changes"
     render_effect_square item = dazed_square();
     item.description.clear();
     const overlay_grid grid{640, 360};
-    const effect_shelf_layout layout = layout_effect_shelf(1, grid);
+    const effect_shelf_layout layout = layout_effect_shelf(1, grid, 1);
     const effect_tooltip tooltip = layout_effect_tooltip(text, item, layout.squares[0], layout.squares[0].center, grid);
     CHECK(tooltip.description.lines.empty());
     CHECK(tooltip.name.lines.size() == 1U);
@@ -251,23 +252,23 @@ TEST_CASE("the shelf draws without cutting text off, and the hovered square's to
             const std::vector<render_effect_square> squares = squares_of(count);
             overlay_batch plain;
             plain.grid = grid;
-            draw_effect_shelf(plain, text, squares, std::nullopt);
-            draw_effect_tooltip(plain, text, squares, std::nullopt);
+            draw_effect_shelf(plain, text, squares, std::nullopt, 1);
+            draw_effect_tooltip(plain, text, squares, std::nullopt, 1);
             CHECK(plain.truncated_text_count == 0U);
             CHECK(overlay_batch_quad_count(plain) > 0U);
 
-            const effect_shelf_layout layout = layout_effect_shelf(count, grid);
+            const effect_shelf_layout layout = layout_effect_shelf(count, grid, 1);
             overlay_batch hovered;
             hovered.grid = grid;
-            draw_effect_shelf(hovered, text, squares, layout.squares[0].center);
+            draw_effect_shelf(hovered, text, squares, layout.squares[0].center, 1);
             const std::size_t shelf_quads = overlay_batch_quad_count(hovered);
-            draw_effect_tooltip(hovered, text, squares, layout.squares[0].center);
+            draw_effect_tooltip(hovered, text, squares, layout.squares[0].center, 1);
             CHECK(hovered.truncated_text_count == 0U);
             CHECK(overlay_batch_quad_count(hovered) > shelf_quads);
             // A tooltip only with the cursor over a square.
             overlay_batch away;
             away.grid = grid;
-            draw_effect_tooltip(away, text, squares, club_label_box().center);
+            draw_effect_tooltip(away, text, squares, carried_clubs_box(grid, 1).center, 1);
             CHECK(overlay_batch_quad_count(away) == 0U);
 
             // Through the whole HUD too.
@@ -293,13 +294,13 @@ TEST_CASE("a debuff's border is the error red and a buff's the HUD's amber") {
     buff.harmful = false;
     overlay_batch buff_batch;
     buff_batch.grid = grid;
-    draw_effect_shelf(buff_batch, text, {buff}, std::nullopt);
+    draw_effect_shelf(buff_batch, text, {buff}, std::nullopt, 1);
     CHECK(has_colour(buff_batch, hud_amber));
     CHECK(!has_colour(buff_batch, find_text_style(text, "error").color));
 
     overlay_batch debuff_batch;
     debuff_batch.grid = grid;
-    draw_effect_shelf(debuff_batch, text, {dazed_square()}, std::nullopt);
+    draw_effect_shelf(debuff_batch, text, {dazed_square()}, std::nullopt, 1);
     CHECK(has_colour(debuff_batch, find_text_style(text, "error").color));
     CHECK(!has_colour(debuff_batch, hud_amber));
 }
@@ -333,4 +334,25 @@ TEST_CASE("an icon fills its box with cells and an unknown one draws nothing") {
     overlay_batch none;
     draw_effect_icon(none, "no_such_icon", box);
     CHECK(overlay_batch_quad_count(none) == 0U);
+}
+
+TEST_CASE("the carried clubs are burned in like the camcorder's text: every letter over its dark edge, bright and dim alike") {
+    const text_assets& text = shipped_text_assets();
+    const glm::vec3 edge = find_text_style(text, style_burn_in_shadow).color;
+    const glm::vec3 bright = find_text_style(text, style_club_in_hand).color;
+    const glm::vec3 dim = find_text_style(text, style_club_carried).color;
+    // Dim still stands well clear of the dark edge.
+    CHECK(glm::length(dim - edge) > 0.5f * glm::length(bright - edge));
+    for (const overlay_grid& grid : grids()) {
+        overlay_batch batch;
+        batch.grid = grid;
+        draw_carried_clubs(batch, text, {{"7 IRON", pixel_icon{}, true, false}, {"PUTTER", pixel_icon{}, false, false}});
+        const auto count = [&](const glm::vec3& color) {
+            return std::count_if(batch.vertices.begin(), batch.vertices.end(),
+                                 [&](const overlay_vertex& v) { return glm::length(glm::vec3(v.color) - color) < 0.001f; });
+        };
+        CHECK(count(bright) > 0);
+        CHECK(count(dim) > 0);
+        CHECK(count(edge) == count(bright) + count(dim));
+    }
 }

@@ -32,16 +32,6 @@ struct shape_weights {
 shape_weights classify_setup(const shot_setup& setup, const club_definition& club, ball_lie lie,
                              const golfer_tuning& tuning);
 
-// The words naming a setup's shape (text ids, game/text_ids.h): its
-// height (punch or high) and its curve (fade, draw or flop), each only
-// past tuning's word_threshold; neither is the stock shot.
-struct setup_word {
-    const char* height = nullptr;
-    const char* curve = nullptr;
-};
-
-setup_word setup_word_for(const shape_weights& shape, const golfer_tuning& tuning);
-
 struct shot_ability {
     swing_errors spread;  // one deviation of each channel
     // What a mistimed strike adds to every roll: too early the club comes

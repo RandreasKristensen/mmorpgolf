@@ -20,4 +20,4 @@ struct xp_drop_slot {
 inline constexpr std::size_t xp_drops_shown = 4;
 
 // Slots for the newest drops, newest first.
-std::vector<xp_drop_slot> layout_xp_drops(const std::vector<render_xp_drop>& drops);
+std::vector<xp_drop_slot> layout_xp_drops(const std::vector<render_xp_drop>& drops, const overlay_grid& grid, std::size_t club_count);

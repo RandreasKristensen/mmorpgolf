@@ -11,8 +11,8 @@ constexpr float book_open_seconds = 0.4f;
 
 bool update_book(book_view& view, const input_state& input, const std::optional<glm::vec2>& cursor, game_state& game,
                  const book_contents& book, const float dt) {
-    const bool opening = input.key_k.pressed && !view.open;
-    if (input.key_k.pressed) {
+    const bool opening = input.key_v.pressed && !view.open;
+    if (input.key_v.pressed) {
         view.open = !view.open;
     }
     if (game.mode != game_mode::walking) {

@@ -21,4 +21,4 @@ struct play_frame {
     bool world_updates = true;
 };
 
-play_frame play_frame_for(const game_state& game, bool confirm_active, bool escape_pressed);
+play_frame play_frame_for(const game_state& game, bool pause_active, bool escape_pressed);

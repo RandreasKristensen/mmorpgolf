@@ -69,13 +69,6 @@ void open_signed_in(startup_flow_state& state, const startup_catalog& catalog, c
     }
 }
 
-void request_link_code(startup_flow_state& state, const online_menu_status& online, startup_menu_result& result) {
-    if (online.link_code.empty() && !state.waiting) {
-        request(result, online_request_type::create_link_code);
-        state.waiting = true;
-    }
-}
-
 // Moves on when the connection or the server says so. True when it changed
 // the screen: this frame's input belongs to the screen it left.
 bool follow_server(startup_flow_state& state,
@@ -113,13 +106,6 @@ bool follow_server(startup_flow_state& state,
             state.message_key = online_link_text_key(online.link_result);
         }
         return false;
-    case startup_flow::link_code_show:
-        if (!online.link_code.empty()) {
-            state.waiting = false;
-        } else if (state.message_key.empty()) {
-            request_link_code(state, online, result);  // the last one expired
-        }
-        return false;
     case startup_flow::joining:
         if (online.room_course_id == state.joining_course.id) {
             result.action = startup_action::start_course;
@@ -137,7 +123,6 @@ void show_refusals(startup_flow_state& state, const online_menu_status& online) 
     for (const reducer_failure& failure : online.reducer_failures) {
         const bool ours = (state.flow == startup_flow::name_entry && failure.reducer == "claim_name") ||
             (state.flow == startup_flow::link_code_entry && failure.reducer == "redeem_link_code") ||
-            (state.flow == startup_flow::link_code_show && failure.reducer == "create_link_code") ||
             (state.flow == startup_flow::joining && failure.reducer == "join_course");
         if (!ours) {
             continue;
@@ -320,15 +305,13 @@ bool is_online_flow(const startup_flow flow) {
     case startup_flow::online_login:
     case startup_flow::name_entry:
     case startup_flow::link_code_entry:
-    case startup_flow::link_code_show:
     case startup_flow::joining:
         return true;
     case startup_flow::main:
     case startup_flow::help:
     case startup_flow::settings:
-    case startup_flow::exit_prompt:
+    case startup_flow::licences:
     case startup_flow::natural_shape_picker:
-    case startup_flow::tour_picker:
     case startup_flow::touring:
     case startup_flow::playing:
         return false;
@@ -347,11 +330,6 @@ void open_play_online(startup_flow_state& state, const online_menu_status& onlin
     if (online.available && idle(online)) {
         request(result, online_request_type::begin_silent_login);
     }
-}
-
-void open_link_code_show(startup_flow_state& state, const online_menu_status& online, startup_menu_result& result) {
-    open_screen(state, startup_flow::link_code_show);
-    request_link_code(state, online, result);
 }
 
 void update_online_menu(startup_flow_state& state,
@@ -375,7 +353,6 @@ void update_online_menu(startup_flow_state& state,
     case startup_flow::link_code_entry:
         update_link_code_entry(state, input, pointer, catalog, online, result);
         break;
-    case startup_flow::link_code_show:
     case startup_flow::joining:
         update_waiting_screen(state, input, pointer, result);
         break;
@@ -391,7 +368,6 @@ void make_online_menu_render_data(const startup_flow_state& state,
                                   render_startup_menu& menu) {
     menu.screen = startup_menu_screen::form;
     menu.title = lookup_text(text, text_menu_online_title);
-    menu.footer = lookup_text(text, text_menu_online_footer);
     menu.cursor_time = static_cast<float>(std::fmod(state.clock_seconds, 60.0));
     if (!state.message_key.empty()) {
         set_message(menu, message_text(text, state.message_key), message_severity::error);
@@ -411,7 +387,6 @@ void make_online_menu_render_data(const startup_flow_state& state,
     case startup_flow::name_entry:
         menu.title = lookup_text(text, text_menu_name_title);
         menu.subtitle = lookup_text(text, text_menu_name_subtitle);
-        menu.footer = lookup_text(text, text_menu_name_footer);
         menu.field = state.field;
         if (state.waiting) {
             set_message(menu, lookup_text(text, text_menu_name_waiting), message_severity::status);
@@ -425,26 +400,12 @@ void make_online_menu_render_data(const startup_flow_state& state,
     case startup_flow::link_code_entry:
         menu.title = lookup_text(text, text_menu_link_entry_title);
         menu.subtitle = lookup_text(text, text_menu_link_entry_subtitle);
-        menu.footer = lookup_text(text, text_menu_link_entry_footer);
         menu.field = state.field;
         if (state.waiting) {
             set_message(menu, lookup_text(text, text_menu_link_entry_waiting), message_severity::status);
         }
         add_tile(menu, lookup_text(text, text_menu_link_entry_ok), lookup_text(text, text_menu_link_entry_ok_hint), selected(0));
         add_tile(menu, lookup_text(text, text_menu_login_back), lookup_text(text, text_menu_link_entry_back_hint), selected(1));
-        break;
-    case startup_flow::link_code_show:
-        menu.title = lookup_text(text, text_menu_link_code_title);
-        menu.subtitle = lookup_text(text, text_menu_link_code_subtitle);
-        menu.footer = lookup_text(text, text_menu_link_code_footer);
-        if (!online.link_code.empty()) {
-            menu.code = online.link_code;
-            set_message(menu, format_text(text, text_menu_link_code_expires, {{"minutes", std::to_string(online.link_code_minutes_left)}}),
-                        message_severity::status);
-        } else if (state.message_key.empty()) {
-            set_message(menu, lookup_text(text, text_menu_link_code_waiting), message_severity::status);
-        }
-        add_tile(menu, lookup_text(text, text_menu_link_code_done), lookup_text(text, text_menu_link_code_done_hint), selected(0));
         break;
     case startup_flow::joining:
         menu.subtitle = lookup_text(text, text_menu_joining_subtitle);

@@ -7,7 +7,8 @@
       "min": 0,
       "max": 100,
       "step": 10,
-      "default": 100
+      "default": 100,
+      "tab": "sound"
     },
     {
       "id": "music_volume",
@@ -16,7 +17,8 @@
       "min": 0,
       "max": 100,
       "step": 10,
-      "default": 100
+      "default": 100,
+      "tab": "sound"
     },
     {
       "id": "radio_volume",
@@ -25,14 +27,16 @@
       "min": 0,
       "max": 100,
       "step": 10,
-      "default": 70
+      "default": 70,
+      "tab": "sound"
     },
     {
       "id": "music_folder",
       "label": "menu.settings.music_folder",
       "value": "menu.settings.open",
       "action": "open_music_folder",
-      "hint": "menu.settings.music_folder_hint"
+      "hint": "menu.settings.music_folder_hint",
+      "tab": "sound"
     },
     {
       "id": "field_of_view",
@@ -41,7 +45,8 @@
       "min": 50,
       "max": 90,
       "step": 5,
-      "default": 60
+      "default": 60,
+      "tab": "screen"
     },
     {
       "id": "mouse_sensitivity",
@@ -50,25 +55,21 @@
       "min": 25,
       "max": 300,
       "step": 25,
-      "default": 100
+      "default": 100,
+      "tab": "controls"
     },
     {
       "id": "fullscreen",
       "label": "menu.settings.fullscreen",
-      "values": ["menu.settings.off", "menu.settings.on"],
+      "values": [
+        "menu.settings.off",
+        "menu.settings.on"
+      ],
       "min": 0,
       "max": 1,
       "step": 1,
-      "default": 0
-    },
-    {
-      "id": "scene_resolution",
-      "label": "menu.settings.scene_resolution",
-      "values": ["menu.settings.detail_standard", "menu.settings.detail_fine"],
-      "min": 0,
-      "max": 1,
-      "step": 1,
-      "default": 0
+      "default": 0,
+      "tab": "screen"
     },
     {
       "id": "tape_wear",
@@ -77,71 +78,111 @@
       "min": 0,
       "max": 100,
       "step": 10,
-      "default": 50
-    },
-    {
-      "id": "datestamp",
-      "label": "menu.settings.datestamp",
-      "values": ["menu.settings.off", "menu.settings.on"],
-      "min": 0,
-      "max": 1,
-      "step": 1,
-      "default": 1
+      "default": 50,
+      "tab": "screen"
     },
     {
       "id": "interact_prompt",
       "label": "menu.settings.interact_prompt",
-      "values": ["menu.settings.off", "menu.settings.on"],
+      "values": [
+        "menu.settings.off",
+        "menu.settings.on"
+      ],
       "min": 0,
       "max": 1,
       "step": 1,
-      "default": 1
+      "default": 1,
+      "tab": "controls"
     },
     {
       "id": "handedness",
       "label": "menu.settings.handedness",
-      "values": ["menu.settings.right_handed", "menu.settings.left_handed"],
+      "values": [
+        "menu.settings.right_handed",
+        "menu.settings.left_handed"
+      ],
       "min": 0,
       "max": 1,
       "step": 1,
-      "default": 0
+      "default": 0,
+      "tab": "customization"
+    },
+    {
+      "id": "height",
+      "label": "menu.settings.height",
+      "value": "menu.settings.centimetres",
+      "min": 140,
+      "max": 210,
+      "step": 1,
+      "default": 178,
+      "tab": "customization"
     },
     {
       "id": "natural_shape",
       "label": "menu.settings.natural_shape",
-      "values": ["menu.settings.natural_draw", "menu.settings.natural_neutral", "menu.settings.natural_fade"],
+      "values": [
+        "menu.settings.natural_draw",
+        "menu.settings.natural_neutral",
+        "menu.settings.natural_fade"
+      ],
       "min": 0,
       "max": 2,
       "step": 1,
       "default": 1,
-      "golfer": true
+      "golfer": true,
+      "tab": "customization"
     },
     {
       "id": "title",
-      "label": "menu.settings.title",
-      "titles": true
+      "label": "menu.settings.golfer_title",
+      "titles": true,
+      "tab": "customization"
     },
     {
       "id": "favourite_colour",
       "label": "menu.settings.favourite_colour",
-      "values": ["menu.settings.colour_any", "menu.settings.colour_red", "menu.settings.colour_blue",
-                 "menu.settings.colour_green", "menu.settings.colour_yellow", "menu.settings.colour_purple",
-                 "menu.settings.colour_orange", "menu.settings.colour_teal", "menu.settings.colour_black"],
+      "values": [
+        "menu.settings.colour_any",
+        "menu.settings.colour_red",
+        "menu.settings.colour_blue",
+        "menu.settings.colour_green",
+        "menu.settings.colour_yellow",
+        "menu.settings.colour_purple",
+        "menu.settings.colour_orange",
+        "menu.settings.colour_teal",
+        "menu.settings.colour_black"
+      ],
       "min": 0,
       "max": 8,
       "step": 1,
-      "default": 0
+      "default": 0,
+      "tab": "customization"
     },
     {
       "id": "tracer_colour",
       "label": "menu.settings.tracer_colour",
-      "values": ["menu.settings.colour_red", "menu.settings.colour_yellow", "menu.settings.colour_white",
-                 "menu.settings.colour_blue", "menu.settings.colour_green", "menu.settings.colour_orange",
-                 "menu.settings.colour_purple", "menu.settings.colour_teal"],
+      "values": [
+        "menu.settings.colour_red",
+        "menu.settings.colour_yellow",
+        "menu.settings.colour_white",
+        "menu.settings.colour_blue",
+        "menu.settings.colour_green",
+        "menu.settings.colour_orange",
+        "menu.settings.colour_purple",
+        "menu.settings.colour_teal"
+      ],
       "min": 0,
       "max": 7,
       "step": 1,
-      "default": 0
+      "default": 0,
+      "tab": "customization"
+    },
+    {
+      "id": "controls_list",
+      "label": "menu.main.help",
+      "value": "menu.settings.open",
+      "action": "show_controls",
+      "tab": "controls"
     }
   ]
 }

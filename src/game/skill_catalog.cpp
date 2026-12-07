@@ -77,6 +77,14 @@ int skill_level(const skill_catalog& catalog, const skill_progression& progressi
     return curve ? level_at(*curve, skill_xp(progression, skill_id)) : 1;
 }
 
+int total_skill_level(const skill_catalog& catalog, const skill_progression& progression) {
+    int total = 0;
+    for (const skill_definition& skill : catalog.skills) {
+        total += skill_level(catalog, progression, skill.id);
+    }
+    return total;
+}
+
 std::int64_t xp_to_next_level(const skill_catalog& catalog, const skill_progression& progression, const std::string& skill_id) {
     const level_curve* curve = curve_of(catalog, skill_id);
     return curve ? xp_to_next_level(*curve, skill_xp(progression, skill_id)) : 0;

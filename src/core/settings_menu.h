@@ -27,6 +27,10 @@ struct settings_menu_result {
     std::string action;    // an action tile chosen (setting_action_*), empty for none
 };
 
+bool update_settings_tab(settings_view& view, const input_state& input, const menu_pointer& pointer,
+    std::vector<ui_sound>& sounds);
+void add_settings_tabs(render_startup_menu& menu, const text_assets& text, int selected);
+
 // What `labels` (each definition's name, as shown) a search keeps: the
 // definitions' indices, in order.
 std::vector<int> matching_settings(const std::vector<std::string>& labels, const std::string& search);

@@ -2,22 +2,20 @@
   "kind": "club",
   "colors": {
     "grip": [0.08, 0.08, 0.075],
-    "shaft": [0.82, 0.78, 0.62],
-    "head": [0.2, 0.19, 0.17],
-    "face": [0.16, 0.15, 0.13],
-    "sole": [0.09, 0.085, 0.075]
+    "shaft": [0.8, 0.8, 0.78],
+    "head": [0.62, 0.62, 0.6],
+    "face": [0.5, 0.5, 0.48]
   },
   "parts": [
     {"shape": "cylinder", "from": [0, -0.27, 0], "to": [0, 0, 0], "radius": 0.016, "color": "grip"},
-    {"shape": "cylinder", "from": [0, -1.06, 0], "to": [0, -0.27, 0], "radius": 0.011, "color": "shaft"},
-    {"shape": "cylinder", "from": [0, -1.1, 0], "to": [0, -1.06, 0], "radius": 0.014, "color": "head"},
-    {"shape": "box", "at": [-0.1, -1.1, 0], "size": [0.26, 0.09, 0.05], "color": "head", "tag": "club_head"},
-    {"shape": "panel", "at": [-0.1, -1.1, 0.026], "size": [0.24, 0.08], "color": "face", "tag": "club_head"},
-    {"shape": "panel", "at": [-0.1, -1.146, 0], "size": [0.24, 0.045], "turn": [90, 0, 0], "color": "sole", "tag": "club_head"}
+    {"shape": "cylinder", "from": [0, -0.87, 0], "to": [0, -0.27, 0], "radius": 0.011, "color": "shaft"},
+    {"shape": "cylinder", "from": [0, -0.895, 0], "to": [0, -0.87, 0], "radius": 0.013, "color": "head"},
+    {"shape": "box", "at": [-0.0564, -0.9056, 0], "size": [0.096, 0.06, 0.03], "turn": [0, 0, 27.5], "color": "head", "tag": "club_head"},
+    {"shape": "panel", "at": [-0.0564, -0.9056, 0.0153], "size": [0.09, 0.053], "turn": [0, 0, 27.5], "color": "face", "tag": "club_head"}
   ],
   "points": {
     "grip": [0, 0, 0],
-    "face": [-0.1, -1.1, 0.026],
-    "sole": [0.03, -1.146, -0.0225]
+    "heel": [-0.0139, -0.8834, 0],
+    "face": [-0.0564, -0.9056, 0.0153]
   }
 }

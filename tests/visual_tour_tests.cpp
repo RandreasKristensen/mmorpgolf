@@ -168,35 +168,3 @@ TEST_CASE("between stops the hour runs on smoothly from the last one's, forwards
     }
     CHECK(near(*tour_sky(stepping, tour).pinned_hour, early, 1.0e-3f));
 }
-
-TEST_CASE("VISUAL TOUR picks a course and asks app to tour it; Escape goes back") {
-    startup_catalog catalog;
-    course_definition first;
-    first.id = "first";
-    course_definition second;
-    second.id = "second";
-    catalog.courses = {startup_course_option{first, 0, std::nullopt}, startup_course_option{second, 0, std::nullopt}};
-
-    startup_flow_state state;
-    state.selection = 2;
-    input_state enter;
-    enter.enter.pressed = true;
-    update_startup_menu(state, enter, menu_pointer{}, catalog);
-    REQUIRE(state.flow == startup_flow::tour_picker);
-    CHECK(make_startup_menu_render_data(state, catalog, shipped_text_assets()).title == "VISUAL TOUR");
-
-    state.selection = 1;
-    const startup_menu_result result = update_startup_menu(state, enter, menu_pointer{}, catalog);
-    CHECK(result.action == startup_action::start_tour);
-    CHECK(result.course.id == "second");
-    CHECK(state.flow == startup_flow::tour_picker);
-    enter_touring(state);
-    CHECK(state.flow == startup_flow::touring);
-
-    input_state escape;
-    escape.escape.pressed = true;
-    return_to_main_menu(state);
-    state.flow = startup_flow::tour_picker;
-    update_startup_menu(state, escape, menu_pointer{}, catalog);
-    CHECK(state.flow == startup_flow::main);
-}

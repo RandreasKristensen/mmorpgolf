@@ -14,6 +14,7 @@
 #include "game/gear_paint.h"
 #include "game/lighting_loader.h"
 #include "game/prop_loader.h"
+#include "renderer/bag_club.h"
 #include "renderer/prop_batch.h"
 
 #include <cstddef>
@@ -31,6 +32,7 @@
 struct render_strapped_bag {
     std::string model;
     gear_paint paint;
+    std::vector<render_bag_club> clubs;  // the clubs standing in it
 };
 
 // The cart radio's display as lit (core/cart_radio.h): `rows` x `columns`

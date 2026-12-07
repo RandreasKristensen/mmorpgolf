@@ -1,4 +1,5 @@
 #include "game/interactables.h"
+#include "game/left_club_play.h"
 
 #include "game/golf_bag.h"
 #include "game/social_dap.h"
@@ -37,13 +38,16 @@ std::vector<interactable> interactables_in_reach(const game_state& state) {
         if (state.world.hub) {
             add(interactable_kind::tee_book, state.world.hub->book);
         }
-        if (state.area.bus) { add(interactable_kind::bus, *state.area.bus); }
+        if (state.area.bus && (state.kind != place_kind::hub || (active_booking(state) && !reservation_expired(state)))) {
+            add(interactable_kind::bus, *state.area.bus);
+        }
         if (course_warmup(state)) {
             for (std::size_t i = 0; i < state.area.cups.size(); ++i) {
                 add(interactable_kind::warmup, hub_anchor{warmup_position(state.area, i, state.tuning),
                     state.tuning.server.warmup_reach_meters / state.tuning.scale.meters_per_world_unit}, i);
             }
-            if (!state.world.hole_starts.empty()) {
+            if (!state.world.hole_starts.empty() && (!is_online(state) ||
+                (active_booking(state) && !active_booking(state)->completed && !reservation_expired(state)))) {
                 const auto& start = state.world.hole_starts.front();
                 add(interactable_kind::booked_start, hub_anchor{start.position, start.interaction_radius});
             }
@@ -81,6 +85,8 @@ std::vector<interactable> interactables_in_reach(const game_state& state) {
         const bool open = !shot_playing(state) &&
             (state.round && !hole_played(*state.round, i) && !my_balls_hole);
         if (distance <= starts[i].interaction_radius && open && !course_warmup(state) && !first_tee_required(state) &&
+            !(state.ball && state.ball->place == ball_place::in_cup) &&
+            !(is_online(state) && tee_in_use(state.online.balls, state.online.account_id, static_cast<int>(i))) &&
             !(is_online(state) && state.online.reservation && state.online.reservation->completed)) {
             found.push_back(interactable{interactable_kind::tee, i, distance, {}});
         }
@@ -89,7 +95,10 @@ std::vector<interactable> interactables_in_reach(const game_state& state) {
         for (std::size_t i = 0; i < state.hub->tee_mats.size(); ++i) {
             const auto& mat = state.hub->tee_mats[i];
             const float distance = horizontal_distance(me, mat.position);
-            if (distance <= mat.reach) { found.push_back({interactable_kind::tee, i, distance, {}}); }
+            if (distance <= mat.reach && !(is_online(state) &&
+                tee_in_use(state.online.balls, state.online.account_id, static_cast<int>(i), true))) {
+                found.push_back({interactable_kind::tee, i, distance, {}});
+            }
         }
     }
     if (const std::optional<float> bag = bag_in_reach(state)) {
@@ -98,10 +107,17 @@ std::vector<interactable> interactables_in_reach(const game_state& state) {
     if (const std::optional<float> bag = bag_on_fallen_cart_in_reach(state)) {
         found.push_back(interactable{interactable_kind::fallen_bag, 0, *bag, {}});
     }
+    if (const std::optional<float> clubs = left_clubs_in_reach(state)) {
+        found.push_back(interactable{interactable_kind::left_clubs, 0, *clubs, {}});
+    }
     if (const std::optional<reachable_tipped_cart> tipped = nearest_tipped_cart(state)) {
         found.push_back(interactable{interactable_kind::tipped_cart, 0, tipped->distance, *tipped});
     }
     return found;
+}
+
+std::optional<std::size_t> flag_to_hold(const game_state& state) {
+    return on_foot(state) && !shot_playing(state) ? flag_in_reach(state) : std::nullopt;
 }
 
 std::optional<interactable> nearest_interactable(const game_state& state) {

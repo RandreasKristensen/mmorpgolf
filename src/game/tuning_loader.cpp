@@ -325,6 +325,10 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     tuning.swing.downswing_seconds = swing.number("downswing_seconds");
     tuning.swing.putt_backswing_seconds = swing.number("putt_backswing_seconds");
     tuning.swing.putt_downswing_seconds = swing.number("putt_downswing_seconds");
+    tuning.swing.follow_seconds = swing.number("follow_seconds");
+    tuning.swing.putt_follow_seconds = swing.number("putt_follow_seconds");
+    tuning.swing.finish_hold_seconds = swing.number("finish_hold_seconds");
+    tuning.swing.finish_share = swing.number("finish_share");
     tuning.swing.meter_full_seconds = swing.number("meter_full_seconds");
     tuning.swing.timing_window_seconds = swing.number("timing_window_seconds");
     tuning.swing.timing_full_seconds = swing.number("timing_full_seconds");
@@ -352,8 +356,50 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     tuning.setup.pull_counts_per_step = setup.integer("pull_counts_per_step");
     tuning.setup.swipe_drag_counts = setup.integer("swipe_drag_counts");
     tuning.setup.swipe_wheel_amount = setup.number("swipe_wheel_amount");
+    tuning.setup.touchpad_grace_seconds = setup.number("touchpad_grace_seconds");
 
     const section_reader player = section("player");
+    const section_reader carry{player.section ? json_object(*player.section, "club_carry") : nullptr, "player.club_carry", &missing};
+    tuning.player.club_carry.second_total_level = carry.integer("second_total_level");
+    tuning.player.club_carry.third_total_level = carry.integer("third_total_level");
+    tuning.player.club_carry.laid_behind = carry.number("laid_behind");
+    tuning.player.club_carry.laid_apart = carry.number("laid_apart");
+    tuning.player.club_carry.pickup_reach = carry.number("pickup_reach");
+    if (tuning.player.club_carry.second_total_level <= 0 ||
+        tuning.player.club_carry.third_total_level <= tuning.player.club_carry.second_total_level ||
+        tuning.player.club_carry.laid_behind <= 0.0f || tuning.player.club_carry.laid_apart <= 0.0f ||
+        tuning.player.club_carry.pickup_reach <= 0.0f) {
+        missing.push_back("player.club_carry");
+    }
+    const section_reader bag_view{player.section ? json_object(*player.section, "bag_view") : nullptr, "player.bag_view", &missing};
+    for (const auto& [key, field] : {std::pair<const char*, float*>{"ease_seconds", &tuning.player.bag_view.ease_seconds},
+        {"lift_seconds", &tuning.player.bag_view.lift_seconds}, {"lift", &tuning.player.bag_view.lift},
+        {"look_height", &tuning.player.bag_view.look_height}, {"frame_back_meters", &tuning.player.bag_view.frame_back_meters},
+        {"frame_above_meters", &tuning.player.bag_view.frame_above_meters}}) {
+        *field = bag_view.number(key);
+        if (*field <= 0.0f) { missing.push_back(std::string("player.bag_view.") + key); }
+    }
+    const section_reader posture{player.section ? json_object(*player.section, "address_posture") : nullptr,
+                                 "player.address_posture", &missing};
+    for (const auto& [key, field] : {std::pair<const char*, float*>{"hands_meet_share", &tuning.player.address_posture.hands_meet_share},
+        {"hand_height_share", &tuning.player.address_posture.hand_height_share},
+        {"bend_per_meter_degrees", &tuning.player.address_posture.bend_per_meter_degrees},
+        {"min_bend_degrees", &tuning.player.address_posture.min_bend_degrees},
+        {"max_bend_degrees", &tuning.player.address_posture.max_bend_degrees}}) {
+        *field = posture.number(key);
+        if (*field <= 0.0f) { missing.push_back(std::string("player.address_posture.") + key); }
+    }
+    const section_reader watch{player.section ? json_object(*player.section, "watch") : nullptr, "player.watch", &missing};
+    for (const auto& [key, field] : {std::pair<const char*, float*>{"raise_seconds", &tuning.player.watch.raise_seconds},
+        {"lower_seconds", &tuning.player.watch.lower_seconds}, {"ahead_meters", &tuning.player.watch.ahead_meters},
+        {"below_eye_meters", &tuning.player.watch.below_eye_meters}, {"side_meters", &tuning.player.watch.side_meters},
+        {"elbow_out_meters", &tuning.player.watch.elbow_out_meters}, {"view_tilt_radians", &tuning.player.watch.view_tilt_radians},
+        {"fist_curl_degrees", &tuning.player.watch.fist_curl_degrees}}) {
+        *field = watch.number(key);
+        if (*field < 0.0f || (*field == 0.0f && std::string(key) != "view_tilt_radians")) {
+            missing.push_back(std::string("player.watch.") + key);
+        }
+    }
     tuning.player.walk_speed = player.number("walk_speed");
     tuning.player.run_factor = player.number("run_factor");
     tuning.player.turn_rate = player.number("turn_rate");
@@ -405,8 +451,7 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     const section_reader camera = section("camera");
     tuning.camera.walking_eye_height = camera.number("walking_eye_height");
     tuning.camera.walking_look_distance = camera.number("walking_look_distance");
-    tuning.camera.address_eye_height = camera.number("address_eye_height");
-    tuning.camera.address_eye_out = camera.number("address_eye_out");
+
     tuning.camera.address_target_yaw_degrees = camera.number("address_target_yaw_degrees");
     tuning.camera.address_target_pitch_degrees = camera.number("address_target_pitch_degrees");
     tuning.camera.address_down_yaw_degrees = camera.number("address_down_yaw_degrees");
@@ -742,7 +787,6 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     tuning.golfer.ball_full = golfer.number("ball_full");
     tuning.golfer.flop_start_degrees = golfer.number("flop_start_degrees");
     tuning.golfer.flop_full_degrees = golfer.number("flop_full_degrees");
-    tuning.golfer.word_threshold = golfer.number("word_threshold");
 
     const section_reader ball_hits = section("ball_hits");
     tuning.ball_hits.head_band_share = ball_hits.number("head_band_share");
@@ -787,7 +831,7 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     tuning.lies.sand.spin_share = lies.number("explosion_spin_share");
     tuning.lies.sand.entry_blend_degrees = lies.number("explosion_entry_blend_degrees");
     tuning.lies.sand.descent_blend_degrees = lies.number("explosion_descent_blend_degrees");
-    tuning.lies.stance_ball_distance_meters = lies.number("stance_ball_distance_meters");
+    tuning.lies.hands_below_butt_meters = lies.number("hands_below_butt_meters");
     tuning.lies.stance_width_meters = lies.number("stance_width_meters");
     tuning.lies.foot_length_meters = lies.number("foot_length_meters");
     tuning.lies.foot_width_meters = lies.number("foot_width_meters");

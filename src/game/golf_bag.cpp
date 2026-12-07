@@ -1,6 +1,7 @@
 #include "game/golf_bag.h"
 
 #include "game/bag_handling.h"
+#include "game/carried_clubs.h"
 #include "game/hub_flow.h"
 #include "game/golf_cart.h"
 #include "game/mode_dispatch.h"
@@ -123,36 +124,6 @@ void strap_bag_on_cart(game_state& state) {
     state.handling.reset();
 }
 
-void open_club_picker(game_state& state) {
-    state.picker = club_picker{state.selected_club};
-}
-
-bool update_club_picker(game_state& state, const game_input& input) {
-    if (!state.picker) {
-        return false;
-    }
-    if (input.cancel || !bag_in_reach(state) || state.clubs.empty()) {
-        state.picker.reset();
-        return true;
-    }
-    // Longest first: up the list is a longer club.
-    const int last = static_cast<int>(state.clubs.size()) - 1;
-    state.picker->highlighted = static_cast<std::size_t>(
-        std::clamp(static_cast<int>(state.picker->highlighted) - input.picker_steps, 0, last));
-    if (input.interact || input.take_club) {
-        if (state.selected_club != state.picker->highlighted) {
-            const std::string put_back = state.clubs[state.selected_club].id;
-            state.selected_club = state.picker->highlighted;
-            state.kept_setup.reset();
-            record_club_taken(state, state.clubs[state.selected_club].id);
-            push_audio_event(state, audio_event_type::club_change, bag_position(state));
-            start_club_swap(state, put_back);
-        }
-        state.picker.reset();
-    }
-    return true;
-}
-
 void take_bag_on_back(game_state& state) {
     if (state.ride || bag_on_back(state) ||
         horizontal_distance(state.player.position, bag_position(state)) > state.tuning.player.bag_reach) {
@@ -171,7 +142,8 @@ void move_bag(game_state& state) {
     }
     if (const std::optional<cart_spot> spot = cart_spot_in_reach(state)) {
         if (spot->taken) {
-            state.notice = game_notice{text_hud_bag_spot_taken, 0.0f, message_severity::error};
+            const auto cart = shown_cart(state, spot->owner);
+            push_world_word(state, text_hud_taken, cart ? bag_spot(*cart, spot->seat, state.tuning.cart) : bag_position(state));
             return;
         }
         place_bag(state, bag_place{bag_where::on_cart, spot->seat, spot->owner, glm::vec3(0.0f), 0.0f});

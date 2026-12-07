@@ -78,7 +78,6 @@ render_remote_avatar mirrored_figure(const render_data& scene) {
 render_data make_reflected_scene(const render_data& scene,const glm::vec3& eye) {
     render_data reflected=scene;
     reflected.camera_position=eye;
-    reflected.address_feet.reset();
     reflected.dap_hand.reset();
     if(scene.my_figure) {
         reflected.remote_avatars.push_back(mirrored_figure(scene));

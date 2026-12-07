@@ -1,7 +1,8 @@
 #pragma once
 
-// What makes the paper course map read like a course card: a scale bar and a
-// north arrow, each on a paper chip in a corner of the paper. The north arrow turns with
+// What makes the paper course map read like a course card: its title (the
+// course's name and, online, my room), a scale bar and a north arrow, each on
+// a paper chip in a corner of the paper. The north arrow turns with
 // the map, so it points true. GL-free.
 
 #include "game/lighting_loader.h"

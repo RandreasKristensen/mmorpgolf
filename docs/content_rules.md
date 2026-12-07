@@ -23,6 +23,10 @@ refuses every course, in the game and the server alike (`parse_courses`).
 font only (UTF-8, keyed by code point). The only text outside the table is the
 god menu's profiler overlay.
 
+The shot dial's shape and palette are required presentation data in
+`assets/interface/swing_dial.json`, loaded with the text assets. Styles
+change its look only; the swing supplies every timing and power value.
+
 ## Content and licensing
 
 `assets/` holds all content by what it is for: `world/` (courses, a folder
@@ -37,7 +41,9 @@ interaction system. Every place manifest (`course.json`, `hub.json`) carries
 `rules` (see the gameplay rules); the importer writes them for courses.
 
 - No trademarked course names in player-facing text, store material or file
-  names.
+  names. A course's name is the owner's invented one (2026-12-05), written by
+  the importer from its config's `display_name`; ids and folders are renamed
+  in [courses as server data](todo/course_tables.md).
 - Course identity lookup belongs in the gitignored
   `tooling/osm_import/.local/course_identity.json`, never in commits, releases or
   module data. Shipped courses are anonymous: no real name, coordinates finer
@@ -120,7 +126,7 @@ the code-drawn models of `make_hub_props.py` (kinds `hub_fixture`, `hub_sign`,
 `hub_label` in `model_kinds.cpp`; a fixture's `body_min`/`body_max` is one box in the one
 solids list, a label is a board with none): the starter hut with the book on its counter,
 PA pole, bin and bench; the clubhouse shell (lit windows, terrace tables, flagpole); two
-clocks that write the in-game time the camcorder datestamp shows; the departure board
+clocks that write the place's in-game time (`place_clock_text`); the departure board
 (a title and four `hub_departure_row` labels: online the next four booked groups, each its
 hub-clock time and course over the names in it, cut to the first name and how many more
 when the row is full; offline my booking); the PA pole (its `speaker` point is where the
@@ -148,3 +154,7 @@ The elevated tee targets the owner's 15-25 m drop; lower targets play shorter
 because the unchanged ball simulation carries a given launch farther downhill.
 
 Hub path lamps are generated from walking routes at 20 m target spacing, offset off paved ways and firing lines; every route joint is within 15 m of a post. `hub_path_lamp` supplies its warm light, cone and reach as model data to the existing night-light candidates. Its body bounds enter the shared solids list. The tee book is an open spread on the starter counter; its title is mounted above the window, with the original interaction anchor preserved.
+
+Menu icon art is code-drawn in `interface/icons/pixel/menu_*.json`, with
+AI authorship flagged there. `interface/licences.json` names the string-table
+pages shown under LICENCES; release tooling still collects full licences.

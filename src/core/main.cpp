@@ -30,7 +30,6 @@ int main(int argc, char** argv) {
     const environment_value course("GOLFPP_COURSE");
     const environment_value window("GOLFPP_WINDOW");
     const environment_value screenshot("GOLFPP_SCREENSHOT");
-    const environment_value scene_resolution("GOLFPP_SCENE_RESOLUTION");
     const environment_value game_time("GOLFPP_GAME_TIME");
     const environment_value server("GOLFPP_SERVER");
     const environment_value database("GOLFPP_DB");
@@ -44,8 +43,7 @@ int main(int argc, char** argv) {
         with_tour_option(
             with_weather_options(
                 with_game_time(
-                    with_review_options(parse_startup_options(vsync.c_str(), course.c_str()), window.c_str(), screenshot.c_str(),
-                                        scene_resolution.c_str()),
+                    with_review_options(parse_startup_options(vsync.c_str(), course.c_str()), window.c_str(), screenshot.c_str()),
                     game_time.c_str()),
                 weather.c_str(), god.c_str()),
             tour.c_str()),

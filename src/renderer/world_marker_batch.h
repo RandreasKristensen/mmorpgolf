@@ -92,8 +92,8 @@ enum class marker_part : std::size_t {
     collectibles,
     avatars,
     balls,
-    address_feet,
-    my_figure,
+    my_body,      // my figure as I see it (figure_view::own_eyes)
+    my_figure,    // my whole figure, in mirrors and shadows
     count
 };
 enum class marker_view { scene, zoom, mirror, sun_shadow };
@@ -200,14 +200,6 @@ struct flag_pose {
     float flap = 0.0f;
 };
 
-// My shoes at address, toes towards the ball.
-struct render_address_feet {
-    glm::vec3 lead_foot{0.0f};
-    glm::vec3 trail_foot{0.0f};
-    glm::vec3 ball{0.0f};
-};
-
-void append_address_feet(world_marker_batch& batch, const render_address_feet& marks, const scene_colors& colors);
 
 // A collectible lying out on the course: a lost ball. `index` is its place in
 // the course's list, so each keeps its paint (marker_colors) frame to frame.
@@ -244,7 +236,6 @@ struct world_marker_scene {
     float pixel_per_meter = 0.0f;
     float zoom_pixel_per_meter = 0.0f;
 
-    const render_address_feet* address_feet = nullptr;
     // The cups are in a batch of their own (build_cup_batch), kept for the course.
     bool cups_apart = false;
     // My own figure, which only a mirror or the sun's shadow shows (marker_view).

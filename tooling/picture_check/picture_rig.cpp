@@ -30,7 +30,7 @@ bool picture_rig::init(SDL_Window* window, const check_course& course, const gam
     text_ = load_text_assets(asset_root);
     picture_ = load_picture_style(asset_root);
     if (!props_.props || !text_ || !picture_) { return false; }
-    picture_->scene_lines = {target_lines};
+    picture_->scene_lines = target_lines;
     if (!draw_.init(window, asset_root, *picture_, palette_, *props_.props)) { return false; }
     const game_state& game = course.game;
     water_ = build_render_water(game.area, game.terrain_render_revision);
@@ -66,18 +66,21 @@ void picture_rig::shutdown() {
 rig_capture picture_rig::capture(const rig_camera& camera) {
     rig_capture result;
     if (!ready_) { return result; }
-    const game_state& game = course_->game;
+    const game_state& game = camera.game != nullptr ? *camera.game : course_->game;
     const render_meshes meshes{&course_->terrain, &course_->overlay, &signs_, &fences_, &water_, &lamps_, &course_->grass};
     render_data data = make_render_data(game, *text_, content_->skills, meshes, *props_.props, camera.fov_degrees, true, nullptr, camera.carts);
-    data.camera_position = camera.eye;
-    data.camera_target = camera.target;
-    data.camera_fov_degrees = camera.fov_degrees;
+    if (camera.game == nullptr) {
+        data.camera_position = camera.eye;
+        data.camera_target = camera.target;
+        data.camera_fov_degrees = camera.fov_degrees;
+    }
     data.clock_seconds = camera.clock_seconds;
     data.lighting = light_;
     data.remote_avatars.insert(data.remote_avatars.end(), camera.figures.begin(), camera.figures.end());
     data.remote_balls.insert(data.remote_balls.end(), camera.balls.begin(), camera.balls.end());
     data.name_tags.insert(data.name_tags.end(), camera.name_tags.begin(), camera.name_tags.end());
     data.dap_hand = camera.dap_hand;
+    data.watch_clock = camera.watch_clock;
     if (camera.ball) {
         data.show_ball = true;
         data.ball_position = *camera.ball;

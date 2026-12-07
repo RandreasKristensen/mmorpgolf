@@ -4,6 +4,7 @@
 // on the other. Game code pushes net_commands and reads online_view, the way
 // it pushes audio_events: it never talks to the network itself.
 
+#include "game/bag_handling.h"
 #include "game/bag_place.h"
 #include "game/ball_kind.h"
 #include "game/place_definition.h"
@@ -17,6 +18,7 @@
 #include "game/sent_setup.h"
 #include "game/spare_ball.h"
 #include "game/shot_simulation.h"
+#include "game/watch_state.h"
 #include "physics/cart_dynamics.h"
 #include "physics/vector_math.h"
 
@@ -43,7 +45,7 @@ enum class motion_mode {
     cart,     // at the wheel of their own cart
     ride,     // in the passenger seat of another player's cart
     address,  // stood over their ball, setting the shot up
-    swing     // swinging: since this motion's server time
+    swing     // swinging: since swing_started_at
 };
 
 // The mode a coded number (a row, a reducer argument) names, or nullopt.
@@ -76,6 +78,10 @@ struct net_motion {
     double client_time = 0.0;  // monotonic motion id, echoed by the server
     sent_setup setup;          // at_ball: the setup they stand to; else none
     bool crouched = false;     // on foot: crouched reading the green (game/green_read.h)
+    watch_state watch{};
+    float gaze_yaw = 0.0f;
+    float gaze_pitch = 0.0f;
+    std::int64_t swing_started_at = 0;
 };
 
 // Where `motion` carries a player after `seconds` at its speed and turn
@@ -118,6 +124,8 @@ enum class net_command_type {
     god_strike,
     place_bag,
     take_club,
+    select_carried_club,
+    pick_up_clubs,
     set_golfer,
     ride_motion,
     take_wheel,
@@ -148,22 +156,27 @@ inline constexpr const char* reducer_set_flag = "set_flag";
 inline constexpr const char* reducer_god_strike = "god_strike";
 inline constexpr const char* reducer_place_bag = "place_bag";
 inline constexpr const char* reducer_take_club = "take_club";
+inline constexpr const char* reducer_select_carried_club = "select_carried_club";
+inline constexpr const char* reducer_pick_up_clubs = "pick_up_clubs";
 inline constexpr const char* reducer_set_golfer = "set_golfer";
 inline constexpr const char* reducer_update_ride = "update_ride";
 // Answered by the tee book alone: the client numbers each request (net_client).
 inline constexpr const char* reducer_open_tee_book = "open_tee_book";
 
 // A golfer as their player row has them (set_golfer): their hand, natural
-// shape (natural_shape_unset until picked) and favourite colour (the
-// favourite_colour setting's value: 0 picks one by account, game/gear_paint.h).
+// shape (natural_shape_unset until picked), favourite colour (the
+// favourite_colour setting's value: 0 picks one by account, game/gear_paint.h)
+// and height (cm, game/body_shape.h; 0 the standard golfer).
 struct golfer_row {
     handedness hand = handedness::right;
     std::uint8_t natural = natural_shape_unset;
     std::uint8_t colour = 0;
     std::string title;  // an earned achievement giving a title, empty for none
+    std::uint16_t height_cm = 0;
 };
 inline bool operator==(const golfer_row& a, const golfer_row& b) {
-    return a.hand == b.hand && a.natural == b.natural && a.colour == b.colour && a.title == b.title;
+    return a.hand == b.hand && a.natural == b.natural && a.colour == b.colour && a.title == b.title &&
+        a.height_cm == b.height_cm;
 }
 inline bool operator!=(const golfer_row& a, const golfer_row& b) {
     return !(a == b);
@@ -190,6 +203,7 @@ struct net_command {
     bool knock_out = false;      // god_strike: knock me out, not daze me
     bag_place bag;               // place_bag: where to
     std::string club_id;         // take_club
+    std::size_t club_slot = 0;
     golfer_row golfer;           // set_golfer
     bool give_up = false;        // tee_up: giving up the hole my ball is in play on
     std::string collectible_id;  // claim_collectible
@@ -221,7 +235,7 @@ enum class net_status {
 // only on a server with the same, else asks for an update
 // (net_failure_outdated_game). Bump it with every change to the module's
 // tables, views or reducers; the server_protocol view itself never changes.
-inline constexpr std::uint32_t protocol_version = 41;
+inline constexpr std::uint32_t protocol_version = 44;
 inline constexpr const char* online_hub_course = "practice_ground";
 
 // The failure ids the bridge and the client give (src/net/stdb_bridge.h,
@@ -313,10 +327,11 @@ inline float server_seconds_between(const std::int64_t earlier, const std::int64
 struct room_player {
     std::string name;
     // As a golfer (their player row): their hand, natural shape (unset
-    // until picked) and favourite colour.
+    // until picked), favourite colour and height (cm; 0 the standard golfer).
     handedness hand = handedness::right;
     std::uint8_t natural_shape = natural_shape_unset;
     std::uint8_t favourite_colour = 0;
+    std::uint16_t height_cm = 0;
     std::string title;  // an earned achievement giving a title, empty for none
     std::uint64_t group_id = 0;  // 0: none
     std::vector<int> round_strokes;    // per hole this round, 0: not played
@@ -379,6 +394,21 @@ struct room_contact {
 struct room_bag {
     bag_place place;
     std::string club_in_hand;
+    std::vector<std::string> carried_clubs;
+    // The last handling everyone sees and when it started (server time);
+    // `to` is `place`, and elapsed 0.
+    std::optional<bag_handling> handling;
+    std::int64_t handled_at = 0;
+};
+
+// A club laid down by its owner (a left_club row): mine in any room, others'
+// in mine.
+struct room_left_club {
+    std::uint64_t account_id = 0;
+    std::uint64_t room_id = 0;
+    std::string club_id;
+    glm::vec3 position{0.0f};
+    float yaw = 0.0f;
 };
 
 // A player's golf cart in my room (a golf_cart row), mine included: where
@@ -418,10 +448,12 @@ struct room_strike {
     glm::vec3 position{0.0f};
 };
 
-// Another player's use of an item the server accepted (an item_use_event row).
+// Someone's last use of an item in my room (an item_in_use row), from
+// `used_at` (server time).
 struct room_item_use {
     std::uint64_t account_id = 0;
     std::string item_id;
+    std::int64_t used_at = 0;
 };
 
 // The latest server data the game reads in online mode. Only ever filled from
@@ -489,13 +521,14 @@ struct online_view {
     std::map<std::uint64_t, fallen_body> bodies;
     std::map<std::uint64_t, loadout> loadouts;  // by account, as their player_loadout rows have it
     std::map<std::uint64_t, room_bag> bags;     // by account
+    std::map<std::uint64_t, room_item_use> item_uses;  // by row id
+    std::map<std::uint64_t, room_left_club> left_clubs;  // by row id
     std::optional<room_ride> ride;              // riding in another's cart: its driver's ride_motion to me
     std::vector<int> flags_out;                 // the holes whose flag is out in my room
-    // Shots, others' item uses and refused gameplay reducers that arrived
+    // Shots, contacts, strikes and refused gameplay reducers that arrived
     // and the game has not taken yet, oldest first.
     std::vector<room_shot> shots;
     std::vector<room_contact> contacts;
-    std::vector<room_item_use> item_uses;
     std::vector<room_strike> strikes;
     std::vector<reducer_failure> refusals;
     // The server's clock now, as near as this client can tell (from its own

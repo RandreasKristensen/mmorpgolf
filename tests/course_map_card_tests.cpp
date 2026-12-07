@@ -153,18 +153,26 @@ TEST_CASE("the scale bar is the longest round length that is at most a quarter o
     CHECK(course_map_scale_meters(layout, grid, 1.0f) == 200);
 }
 
-TEST_CASE("the card's scale bar and north arrow fit inside the paper and clear of each other at every window") {
+TEST_CASE("the card's title, scale bar and north arrow fit inside the paper and clear of each other at every window") {
     const text_assets& text = shipped_text_assets();
+    std::string longest;
+    for (const course_definition& course : shipped_content().courses) {
+        if (course.name.size() > longest.size()) {
+            longest = course.name;
+        }
+    }
     for (const overlay_grid& grid : windows) {
         render_data data;
         data.course_map_outline = box_outline(glm::vec3(0.0f), glm::vec3(900.0f, 0.0f, 500.0f));
+        data.map_course_name = longest;
+        data.map_room_label = format_text(text, text_course_map_room, {{"room", "99999"}});
         const course_map_layout layout = make_course_map_layout(data, grid);
         overlay_batch batch;
         batch.grid = grid;
         draw_course_map_card(batch, text, layout, data, inks());
         CHECK(batch.truncated_text_count == 0U);
         const std::vector<ui_rect> chips = course_map_card_boxes(layout, grid, data);
-        REQUIRE(chips.size() == 2U);
+        REQUIRE(chips.size() == 3U);
         for (std::size_t i = 0; i < chips.size(); ++i) {
             CHECK(rect_left(chips[i]) >= layout.center.x - layout.half_size.x);
             CHECK(rect_right(chips[i]) <= layout.center.x + layout.half_size.x);

@@ -109,7 +109,7 @@ fingers as one band per joint, the thumb's three; box faces from
 `prop_pieces.h`), and the arm is bent at a ball elbow, the same limb for a
 figure and in first person. Figures have no hands otherwise
 (`docs/todo/figure_cart_covers.md`). Its placement tests project both hands for
-first person, the partner and an observer; `golfpp-picture-check --dap=<label>`
+first person, the partner and an observer; `mmorpgolf-picture-check --dap=<label>`
 writes review frames of all three.
 
 **Every bag holds its clubs' heads** (`renderer/bag_batch.h`
@@ -156,7 +156,7 @@ texel, the sun turning `map_sun_degrees`) or sway moved a leaf more than
 (`tree_pose_drift.h`, `caster_motion.h`). The wind changes the cached image,
 never the static buffers. Every shader that includes `shadow_map_light.glsl` is
 told its texture unit by `shadow_map_pass::bind` (the one place);
-`golfpp-picture-check` reads it back from every linked program.
+`mmorpgolf-picture-check` reads it back from every linked program.
 A flagstick's pole is thinner than a texel, so it is never drawn into the map: its
 sun shadow is an exact term inside `shadow_map_light` (`flagstick_shadow.h` mirrors
 it for tests): a point is shaded where the ray to the sun passes within the shadow's
@@ -293,7 +293,7 @@ everything, and a terrain chunk, tree cell or grass block whose bounds project
 wholly inside the circle is not submitted (`frustum_hides_aabb`; shadow maps
 and mirrors never carry the disc). The mask stops `eyepiece_mask_margin_pixels`
 short of the edge, past the sun shafts' two-pixel depth reads, so every pixel
-the eyepiece keeps is bit-identical (`golfpp-picture-check --eyepiece`). With a
+the eyepiece keeps is bit-identical (`mmorpgolf-picture-check --eyepiece`). With a
 pond in either view, or the eye under water, nothing is masked: water reads
 what lies beside its pixel (`water.frag`). The trees' depth-first decision
 still counts the hidden ones, so the draw mode never changes.
@@ -351,7 +351,7 @@ The material overlay and cart paths stay full detail and are lifted over a coars
 (`u_lift_per_depth`, `terrain.vert`), so a coarse ground that rises over the full one never buries a green or
 bunker; the grass field, tee boxes and props are placed on the full ground and sit at most that far
 (sub-pixel) off the coarse one. The levels are built only when a course loads, and cost index memory
-(the ledger counts it): keep it inside the 256 MiB logical cap. `golfpp-picture-check --water` compares
+(the ledger counts it): keep it inside the 256 MiB logical cap. `mmorpgolf-picture-check --water` compares
 pond mirrors through the whole renderer with the full ground, and draws them at 8 pixels, which must fail.
 
 **The ground's vertex is 32 bytes** (`render_terrain_vertex`, `terrain_vertex.h`): position as floats, the normal as
@@ -454,7 +454,7 @@ and weather through the camcorder, tape and TV passes; keep them live while a
 menu is open, including pause and settings. No course geometry or held props
 show behind a menu. `renderer/menu_backdrop.h` frames the view without changing
 the gameplay camera.
-The visual tour starts only from `GOLFPP_TOUR`. Esc while walking opens
+The visual tour starts only from `MMORPGOLF_TOUR`. Esc while walking opens
 RESUME (selected), HOME, QUIT and the settings icon, with no title or
 confirmation. Esc resumes. HOME returns to the hub online or practice ground
 offline; QUIT exits the game.
@@ -548,7 +548,7 @@ Its leaf clumps' cards are drawn in every season and every pass (picture, depth 
 shadow maps, mirrors) and cut by one function (`tree_leaf.glsl`): leaves, withered leaves and a spray of fine
 twigs, so a bare crown's shadow is its twigs'. Twigs finer than `twig_min_pixels` are drawn that wide and
 thinned in proportion by a hash fixed on the card (hashed alpha testing), never blended, so a bare crown
-neither shimmers nor darkens with distance (`golfpp-picture-check --trees` walks past them against twice the
+neither shimmers nor darkens with distance (`mmorpgolf-picture-check --trees` walks past them against twice the
 lines); the bake draws each view `bake_supersample` times finer and averages it, so an image's coverage is the
 twigs' real share of a texel. Branching follows space colonization
 ([Runions et al. 2007](https://www.algorithmicbotany.org/papers/colonization.egwnp2007.pdf)) with the pipe
@@ -605,5 +605,5 @@ passes the view's `draw_target` (`renderer/draw_target.h`: framebuffer, size,
 scissor) down instead; `state_readbacks` in the frame accounting counts the
 rest and is zero in a warm stationary view. Lighting, sky, camcorder, shadows,
 sun shafts and night lights together cost at most 1.0 ms of GPU at
-1080p on the owner's machine (release, `GOLFPP_VSYNC=0`,
+1080p on the owner's machine (release, `MMORPGOLF_VSYNC=0`,
 `marienlyst_golfklub`).

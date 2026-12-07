@@ -17,12 +17,12 @@
 
 namespace {
 std::optional<text_assets> shipped_text() {
-    return load_text_assets(GOLFPP_ASSETS_DIR);
+    return load_text_assets(MMORPGOLF_ASSETS_DIR);
 }
 
 // Every `constexpr const char* <name> = "<value>";` line in text_ids.h.
 std::vector<std::pair<std::string, std::string>> declared_ids() {
-    std::ifstream file(std::string(GOLFPP_SOURCE_DIR) + "/game/text_ids.h");
+    std::ifstream file(std::string(MMORPGOLF_SOURCE_DIR) + "/game/text_ids.h");
     std::stringstream contents;
     contents << file.rdbuf();
     const std::string header = contents.str();
@@ -66,7 +66,7 @@ TEST_CASE("shipped text assets load") {
 }
 
 TEST_CASE("the swing dial style is required data and malformed fields refuse it") {
-    const std::string root = GOLFPP_ASSETS_DIR;
+    const std::string root = MMORPGOLF_ASSETS_DIR;
     const auto font = read_text_file(root + "/" + text_font_path);
     const auto strings = read_text_file(root + "/" + text_strings_path);
     const auto styles = read_text_file(root + "/" + text_styles_path);
@@ -124,7 +124,7 @@ std::vector<std::string> declared_values(const std::string& path, const std::str
 TEST_CASE("every online failure and link result the game can receive has a string") {
     const std::optional<text_assets> text = shipped_text();
     REQUIRE(text.has_value());
-    const std::string source = GOLFPP_SOURCE_DIR;
+    const std::string source = MMORPGOLF_SOURCE_DIR;
     std::vector<std::string> errors = declared_values(source + "/game/server_errors.h", "error_");
     const std::vector<std::string> bridge = declared_values(source + "/game/net_types.h", "net_failure_");
     CHECK(errors.size() > 20U);
@@ -147,7 +147,7 @@ TEST_CASE("every skill has a name in the string table") {
         CHECK(false);
         return;
     }
-    const game_content_load_result content = load_game_content(GOLFPP_ASSETS_DIR);
+    const game_content_load_result content = load_game_content(MMORPGOLF_ASSETS_DIR);
     REQUIRE(content.content.has_value());
     for (const skill_definition& skill : content.content->skills.skills) {
         CHECK(text->strings.entries.count(skill_text_key(skill.id)) == 1U);
@@ -225,7 +225,7 @@ TEST_CASE("the comma has a tail below its dot, so it reads as a comma and not a 
 TEST_CASE("every shipped course's name has a glyph for each of its characters") {
     const std::optional<text_assets> text = shipped_text();
     REQUIRE(text);
-    const auto content = load_game_content(GOLFPP_ASSETS_DIR);
+    const auto content = load_game_content(MMORPGOLF_ASSETS_DIR);
     REQUIRE(content.content);
     for (const auto& course : content.content->courses) {
         for (const char32_t c : decode_utf8(course.name)) { CHECK(font_has_glyph(text->font, c)); }

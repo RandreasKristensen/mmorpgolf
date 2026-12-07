@@ -15,10 +15,10 @@
 
 int main(const int argc, char** argv) {
     if (argc != 2) {
-        std::fprintf(stderr, "usage: golfpp-icon <output directory>\n");
+        std::fprintf(stderr, "usage: mmorpgolf-icon <output directory>\n");
         return 1;
     }
-    const auto loaded = load_text_assets(GOLFPP_ASSETS_DIR);
+    const auto loaded = load_text_assets(MMORPGOLF_ASSETS_DIR);
     if (!loaded) { return 1; }
     const std::string name = lookup_text(*loaded, text_menu_logo_name);
     const std::size_t split = name.find("GOLF");

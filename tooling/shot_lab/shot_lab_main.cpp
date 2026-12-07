@@ -5,7 +5,7 @@
 // (tooling/shot_lab/README.md). --fit finds each club's speed_at_99 that
 // carries its row of a bag table at full swing on the flat lab hole.
 //
-//   golfpp-shot-lab [--club <id>]... [--backswing <0..1.1>]... [--course <id> --hole <n>] [--csv] [--fit <bag table>]
+//   mmorpgolf-shot-lab [--club <id>]... [--backswing <0..1.1>]... [--course <id> --hole <n>] [--csv] [--fit <bag table>]
 
 #include "game/content_files.h"
 #include "game/course_session.h"
@@ -164,11 +164,11 @@ int fit(const lab_options& options, const std::vector<club_definition>& clubs, c
 int main(int argc, char** argv) {
     const std::optional<lab_options> options = parse(argc, argv);
     if (!options) {
-        std::fprintf(stderr, "usage: golfpp-shot-lab [--club <id>]... [--backswing <0..1.1>]... [--course <id> --hole <n>] [--csv] "
+        std::fprintf(stderr, "usage: mmorpgolf-shot-lab [--club <id>]... [--backswing <0..1.1>]... [--course <id> --hole <n>] [--csv] "
                              "[--fit <bag table>]\n");
         return 2;
     }
-    game_content_load_result loaded = load_game_content(GOLFPP_ASSETS_DIR);
+    game_content_load_result loaded = load_game_content(MMORPGOLF_ASSETS_DIR);
     if (!loaded.content) {
         std::fprintf(stderr, "cannot load content: %s\n", loaded.error.c_str());
         return 2;

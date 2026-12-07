@@ -38,11 +38,11 @@
 #include <glm/vec3.hpp>
 
 inline std::string asset_root() {
-    return GOLFPP_ASSETS_DIR;
+    return MMORPGOLF_ASSETS_DIR;
 }
 
 inline std::string fixture_root() {
-    return GOLFPP_TEST_FIXTURES_DIR;
+    return MMORPGOLF_TEST_FIXTURES_DIR;
 }
 
 // The fixture hub course's folder under fixture_root().

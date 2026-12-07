@@ -1,6 +1,6 @@
 # Commercial launch todo
 
-What has to be true before golf++ is sold: on our own site and on Steam, launched
+What has to be true before mmorpgolf is sold: on our own site and on Steam, launched
 together, with a free offline trial and a closed test server running ahead of it to
 build an audience. Steam parts researched 2026-09-30; re-check Steamworks docs before
 acting, policies change.
@@ -151,7 +151,7 @@ drawn by AI-written code needs no AI disclosure on Steam.
   there too when it is added.
 
 ### Name check
-- [ ] Search Steam and trademark databases for "golf++". Check the "++" works in
+- [ ] Search Steam and trademark databases for "mmorpgolf". Check the "++" works in
   Steam search, hashtags, video titles and as a web address.
 
 ---
@@ -170,7 +170,7 @@ drawn by AI-written code needs no AI disclosure on Steam.
 - [ ] Bump `protocol_version` with the new tables and reducers.
 
 ### Free trial build
-- [ ] `build_release.ps1` stages a trial too: built with `-DGOLFPP_NET=OFF`
+- [ ] `build_release.ps1` stages a trial too: built with `-DMMORPGOLF_NET=OFF`
   (offline only) and only the trial's courses in `assets/`.
 - [ ] Its offline save is the full game's (same format and folder), so a trial
   player who buys keeps their progress. The trial's save version never runs
@@ -211,14 +211,14 @@ drawn by AI-written code needs no AI disclosure on Steam.
   planned in `website.md`.
 
 ### Closed test server
-- [ ] A second Maincloud database for testers (`golfpp-test`), with
+- [ ] A second Maincloud database for testers (`mmorpgolf-test`), with
   `require_membership` on: access is membership time the owner grants (section 3),
   so testing exercises the real thing. Testers install the normal build pointed at
-  it (`--server https://maincloud.spacetimedb.com --db golfpp-test`). Anonymous
+  it (`--server https://maincloud.spacetimedb.com --db mmorpgolf-test`). Anonymous
   logins stay off there, and its energy comes out of the same monthly budget.
-- [ ] Every release is then published to `golfpp-test` before `golfpp`, so a
+- [ ] Every release is then published to `mmorpgolf-test` before `mmorpgolf`, so a
   module change that needs a manual migration shows there first: local
-  (`gb -m`), `golfpp-test`, `golfpp`, then the installer.
+  (`gb -m`), `mmorpgolf-test`, `mmorpgolf`, then the installer.
 - [ ] Measure TeV, bandwidth and reducer time against uncapped world populations
   (2, 8, 40, 80, 200 players, both spread and crowded), then set
   prices and watch the dashboard. The server is a permanent obligation once the
@@ -317,7 +317,7 @@ Start only when the owner confirms the app id exists. Then:
 - **Account linking:** check whether SpacetimeAuth gives a Steam login and a browser login
   for the same person the same `sub`. It almost certainly doesn't. Either way, our own
   linking (the link code flow) already handles it; report what you find.
-- Server (`check_login` in `server/golfpp_module/src/account_rules.h`): a `steam`
+- Server (`check_login` in `server/mmorpgolf_module/src/account_rules.h`): a `steam`
   login method for tokens from our issuer whose payload has `login_method: "steam"`;
   a `steam_app_id` in `server_config` (set by `admin_set_config`) that such a login
   must own (`steam_owned_games` lists it with `ownsapp`); an `allow_non_steam` switch
@@ -339,7 +339,7 @@ Start only when the owner confirms the app id exists. Then:
 
 #### 2. Build
 
-- A CMake option `GOLFPP_STEAM` (default `ON` when `GOLFPP_STEAMWORKS_DIR` points at
+- A CMake option `MMORPGOLF_STEAM` (default `ON` when `MMORPGOLF_STEAMWORKS_DIR` points at
   an SDK, else `OFF`) compiles `src/platform/steam/` and links `steam_api64`. The test
   preset leaves it off. The SDK stays out of the repo. Steam releases ship `steam_api64.dll` next to the exe.
 
@@ -382,7 +382,7 @@ Start only when the owner confirms the app id exists. Then:
 
 - **Steamworks SDK** (C++, `steam_api64.dll`): only for the Steam session ticket (and later
   friends and rich presence). Keep it out of the repo; CMake finds it through
-  `GOLFPP_STEAMWORKS_DIR`. Builds without it work, with no Steam login. Steam releases ship
+  `MMORPGOLF_STEAMWORKS_DIR`. Builds without it work, with no Steam login. Steam releases ship
   `steam_api64.dll` next to the exe.
 - The bridge needs `reqwest` with `rustls` for the ticket exchange, already pulled in by `oauth2`.
 
@@ -402,7 +402,7 @@ are only included by `src/platform/steam/`, `app` and `src/net/`.
 
 ### Steam build pipeline
 - [ ] Upload builds with SteamPipe: the folder `tooling/release/build_release.ps1`
-  stages (`build/dist/golfpp-<version>`) runs on a clean machine.
+  stages (`build/dist/mmorpgolf-<version>`) runs on a clean machine.
 
 ### Build review
 - [ ] Valve reviews the build before release. It must start, run and match the

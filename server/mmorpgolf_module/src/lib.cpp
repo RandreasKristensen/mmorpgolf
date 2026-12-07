@@ -1,4 +1,4 @@
-// The golf++ SpacetimeDB module: its tables, views and reducers.
+// The mmorpgolf SpacetimeDB module: its tables, views and reducers.
 // SpacetimeDB's macros register everything from one translation unit, so the
 // whole schema and every reducer live here. Decisions are made by the plain
 // rule files next to it (account_rules.h, server_content.h), which the

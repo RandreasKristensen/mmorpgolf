@@ -990,7 +990,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "golfpp_client_bridge"
+name = "mmorpgolf_client_bridge"
 version = "0.1.0"
 dependencies = [
  "keyring",

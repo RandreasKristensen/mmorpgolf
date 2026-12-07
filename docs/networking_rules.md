@@ -36,7 +36,7 @@ an anonymous login is a guest (`is_guest_login`): deleted on disconnect, and
 it cannot link logins. A signed-in account that never claimed a name is deleted
 the same way when its session ends (`account_ends_with_session`), so an identity
 that never finished registering starts fresh; a named account is never deleted.
-A server from `--server` or `GOLFPP_SERVER` (`with_overrides`, `src/net/online_config.h`) never
+A server from `--server` or `MMORPGOLF_SERVER` (`with_overrides`, `src/net/online_config.h`) never
 receives a sign-in: it is always anonymous, `https://`/`wss://` only (plain
 `http://`/`ws://` for loopback), no userinfo; a refused one logs and leaves
 online play off. `online.json`'s own server is trusted.

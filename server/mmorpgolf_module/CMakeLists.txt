@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
-project(golfpp_module LANGUAGES C CXX)
+project(mmorpgolf_module LANGUAGES C CXX)
 
-# The golf++ server: a SpacetimeDB module built to WASM with Emscripten
+# The mmorpgolf server: a SpacetimeDB module built to WASM with Emscripten
 # (`spacetime build`). It compiles the game's own physics, shot simulation,
 # loaders and progress rules from ../../src, and every content file it reads
 # is compiled in (embed_content.cmake).
@@ -62,18 +62,18 @@ endif()
 # Shared game code and content
 # ------------------------------------------------------------------------------
 
-get_filename_component(GOLFPP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+get_filename_component(MMORPGOLF_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 
 # GLM is header-only. Its directory is searched after the system headers
 # (-idirafter), so a MinGW include directory cannot shadow Emscripten's libc.
-find_path(GOLFPP_GLM_INCLUDE_DIR glm/glm.hpp
+find_path(MMORPGOLF_GLM_INCLUDE_DIR glm/glm.hpp
   HINTS "$ENV{GLM_INCLUDE_DIR}" "C:/msys64/mingw64/include" "/usr/include" "/usr/local/include" "/opt/homebrew/include"
   NO_CMAKE_FIND_ROOT_PATH)
-if (NOT GOLFPP_GLM_INCLUDE_DIR)
-  message(FATAL_ERROR "GLM not found: set GOLFPP_GLM_INCLUDE_DIR to the directory that holds glm/glm.hpp")
+if (NOT MMORPGOLF_GLM_INCLUDE_DIR)
+  message(FATAL_ERROR "GLM not found: set MMORPGOLF_GLM_INCLUDE_DIR to the directory that holds glm/glm.hpp")
 endif()
 
-set(GOLFPP_SHARED_SOURCES
+set(MMORPGOLF_SHARED_SOURCES
   src/physics/ball_physics.cpp
   src/physics/collision.cpp
   src/physics/det_math.cpp
@@ -151,31 +151,31 @@ set(GOLFPP_SHARED_SOURCES
   src/game/tuning_loader.cpp
   src/game/utf8.cpp
 )
-list(TRANSFORM GOLFPP_SHARED_SOURCES PREPEND "${GOLFPP_ROOT}/")
+list(TRANSFORM MMORPGOLF_SHARED_SOURCES PREPEND "${MMORPGOLF_ROOT}/")
 
 # Every asset file matching these patterns is compiled in: the play
 # content, the font, the settings ranges, and every course's manifest, world and holes.
-set(GOLFPP_CONTENT_PATTERNS
+set(MMORPGOLF_CONTENT_PATTERNS
   play/tuning/*.json play/progression/*.json play/items/*.json play/effects/*.json interface/fonts/*.json world/courses/*.json world/props/*.json world/hub/*.json interface/settings.json)
-set(GOLFPP_ASSET_ROOT "${GOLFPP_ROOT}/assets")
-set(GOLFPP_CONTENT_FILES "")
-foreach(pattern IN LISTS GOLFPP_CONTENT_PATTERNS)
-  file(GLOB_RECURSE files CONFIGURE_DEPENDS "${GOLFPP_ASSET_ROOT}/${pattern}")
-  list(APPEND GOLFPP_CONTENT_FILES ${files})
+set(MMORPGOLF_ASSET_ROOT "${MMORPGOLF_ROOT}/assets")
+set(MMORPGOLF_CONTENT_FILES "")
+foreach(pattern IN LISTS MMORPGOLF_CONTENT_PATTERNS)
+  file(GLOB_RECURSE files CONFIGURE_DEPENDS "${MMORPGOLF_ASSET_ROOT}/${pattern}")
+  list(APPEND MMORPGOLF_CONTENT_FILES ${files})
 endforeach()
-list(SORT GOLFPP_CONTENT_FILES)
+list(SORT MMORPGOLF_CONTENT_FILES)
 # A glob losing its last file must rebuild the embedded copy too.
-set(GOLFPP_CONTENT_MANIFEST "${CMAKE_BINARY_DIR}/content_manifest.txt")
-file(GENERATE OUTPUT "${GOLFPP_CONTENT_MANIFEST}" CONTENT "${GOLFPP_CONTENT_FILES}")
-set(GOLFPP_EMBEDDED_SOURCE "${CMAKE_BINARY_DIR}/embedded_content.cpp")
+set(MMORPGOLF_CONTENT_MANIFEST "${CMAKE_BINARY_DIR}/content_manifest.txt")
+file(GENERATE OUTPUT "${MMORPGOLF_CONTENT_MANIFEST}" CONTENT "${MMORPGOLF_CONTENT_FILES}")
+set(MMORPGOLF_EMBEDDED_SOURCE "${CMAKE_BINARY_DIR}/embedded_content.cpp")
 add_custom_command(
-  OUTPUT "${GOLFPP_EMBEDDED_SOURCE}"
+  OUTPUT "${MMORPGOLF_EMBEDDED_SOURCE}"
   COMMAND "${CMAKE_COMMAND}"
-    "-DASSET_ROOT=${GOLFPP_ASSET_ROOT}"
-    "-DPATTERNS=${GOLFPP_CONTENT_PATTERNS}"
-    "-DOUTPUT=${GOLFPP_EMBEDDED_SOURCE}"
+    "-DASSET_ROOT=${MMORPGOLF_ASSET_ROOT}"
+    "-DPATTERNS=${MMORPGOLF_CONTENT_PATTERNS}"
+    "-DOUTPUT=${MMORPGOLF_EMBEDDED_SOURCE}"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/embed_content.cmake"
-  DEPENDS ${GOLFPP_CONTENT_FILES} "${GOLFPP_CONTENT_MANIFEST}" "${CMAKE_CURRENT_SOURCE_DIR}/embed_content.cmake"
+  DEPENDS ${MMORPGOLF_CONTENT_FILES} "${MMORPGOLF_CONTENT_MANIFEST}" "${CMAKE_CURRENT_SOURCE_DIR}/embed_content.cmake"
   COMMENT "Embedding game content"
   VERBATIM)
 
@@ -194,13 +194,13 @@ add_executable(lib
   src/flight_rules.cpp
   src/flight_codec.cpp
   src/server_content.cpp
-  ${GOLFPP_SHARED_SOURCES}
-  "${GOLFPP_EMBEDDED_SOURCE}"
+  ${MMORPGOLF_SHARED_SOURCES}
+  "${MMORPGOLF_EMBEDDED_SOURCE}"
 )
-target_include_directories(lib PRIVATE "${GOLFPP_ROOT}/src" src)
-target_include_directories(lib SYSTEM PRIVATE "${GOLFPP_ROOT}/vendor")
+target_include_directories(lib PRIVATE "${MMORPGOLF_ROOT}/src" src)
+target_include_directories(lib SYSTEM PRIVATE "${MMORPGOLF_ROOT}/vendor")
 # No FMA fusing, as in the game's build: shots must land where the game puts them.
-target_compile_options(lib PRIVATE -ffp-contract=off "SHELL:-idirafter \"${GOLFPP_GLM_INCLUDE_DIR}\"")
+target_compile_options(lib PRIVATE -ffp-contract=off "SHELL:-idirafter \"${MMORPGOLF_GLM_INCLUDE_DIR}\"")
 target_link_libraries(lib PRIVATE spacetimedb_cpp_library)
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Emscripten")

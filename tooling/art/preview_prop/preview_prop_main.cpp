@@ -60,9 +60,9 @@ bool photograph_wrist(renderer& draw, window& display, game_state game, const te
 
 int main(const int argc, char** argv) {
     if (argc != 3 && argc != 4) {
-        std::fprintf(stderr, "usage: golfpp-preview-prop PROP.json OUTPUT_DIRECTORY [BOARD_LABEL]\n"); return 2;
+        std::fprintf(stderr, "usage: mmorpgolf-preview-prop PROP.json OUTPUT_DIRECTORY [BOARD_LABEL]\n"); return 2;
     }
-    const std::string root = GOLFPP_ASSETS_DIR;
+    const std::string root = MMORPGOLF_ASSETS_DIR;
     const auto source = read_text_file(argv[1]);
     const auto model = source ? parse_prop_from_text(*source) : std::nullopt;
     auto props = load_props(root);
@@ -80,10 +80,10 @@ int main(const int argc, char** argv) {
     game.world.latitude_deg = 56; game.world.longitude_deg = 10;
     sky_controls sky; sky.pinned_hour = 14;
     window display;
-    if (!display.init("golf++ prop preview", 1280, 960, false, root + "/interface/icons/mmorpgolf-icon.bmp", true)) { return 1; }
+    if (!display.init("mmorpgolf prop preview", 1280, 960, false, root + "/interface/icons/mmorpgolf-icon.bmp", true)) { return 1; }
     renderer draw;
     if (!draw.init(display.sdl_window(), root, *picture, *light, *props.props)) { display.shutdown(); return 1; }
-    if (model->kind == "wristwatch" && std::getenv("GOLFPP_PREVIEW_WRIST")) {
+    if (model->kind == "wristwatch" && std::getenv("MMORPGOLF_PREVIEW_WRIST")) {
         const bool ok = photograph_wrist(draw, display, game, *text, *props.props, *light, content.content->skills, argv[2]);
         draw.shutdown(); display.shutdown(); return ok ? 0 : 1;
     }
@@ -117,16 +117,16 @@ int main(const int argc, char** argv) {
         eyes = {{.14f,.10f,0}, {0,.08f,.14f}, {-.10f,.12f,.10f}, {-.35f,.08f,.35f}, {0,.08f,-.14f}, {0,.08f,.12f}};
         targets.assign(eyes.size(), centre);
     }
-    // GOLFPP_PREVIEW_CLOSE=POINT adds close (0.9 m in front of the point) and
+    // MMORPGOLF_PREVIEW_CLOSE=POINT adds close (0.9 m in front of the point) and
     // seat (from the driver's eye, x = 0.3, 1.2 m up) views of that model point.
-    const char* close_env = std::getenv("GOLFPP_PREVIEW_CLOSE");
+    const char* close_env = std::getenv("MMORPGOLF_PREVIEW_CLOSE");
     if (close_env != nullptr && model->points.count(close_env)) {
         const glm::vec3 spot = model->point(close_env);
         eyes.push_back(spot + glm::vec3(0, 0.15f, -0.9f)); names.push_back("close"); targets.push_back(spot);
         eyes.push_back({0.3f, 1.2f, spot.z - 0.8f}); names.push_back("seat"); targets.push_back(spot);
     }
-    // GOLFPP_PREVIEW_DOORS=0..1 photographs a bus with its doors that far through their swing.
-    const char* swing_env = std::getenv("GOLFPP_PREVIEW_DOORS");
+    // MMORPGOLF_PREVIEW_DOORS=0..1 photographs a bus with its doors that far through their swing.
+    const char* swing_env = std::getenv("MMORPGOLF_PREVIEW_DOORS");
     const float swing = swing_env != nullptr && model->kind == "hub_bus" ? std::clamp(static_cast<float>(std::atof(swing_env)), 0.0f, 1.0f) : 0.0f;
     bool ok = true;
     for (std::size_t view = 0; view < eyes.size(); ++view) {

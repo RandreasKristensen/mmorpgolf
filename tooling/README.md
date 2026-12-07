@@ -1,6 +1,6 @@
-# golf++ — tooling
+# mmorpgolf — tooling
 
-Design and import courses for golf++, plus the Windows build helper and the
+Design and import courses for mmorpgolf, plus the Windows build helper and the
 local multiplayer server.
 
 | Path | What |
@@ -12,7 +12,7 @@ local multiplayer server.
 | `audio/make_thunder.py` | Draws the thunder heard after lightning, close and far, from seeded noise |
 | `audio/make_book_page.py` | Draws the book's page turning, a short paper flick, from seeded noise |
 | `audio/make_placeholders.py` | A short silence for each placeholder sound in the manifest that has none yet |
-| `clean.ps1` | Frees disk space: removes build output, cargo's target folder, Python caches, `%TEMP%\golfpp-*` and MSYS2's package cache; `-DryRun` lists, `-ImportCache` also clears the importer's download cache |
+| `clean.ps1` | Frees disk space: removes build output, cargo's target folder, Python caches, `%TEMP%\mmorpgolf-*` and MSYS2's package cache; `-DryRun` lists, `-ImportCache` also clears the importer's download cache |
 | `gb.cmd` / `gb.ps1` | Windows release build helper, and local multiplayer testing (see below) |
 | `release/build_release.ps1` | What Windows players download: the installer and the zip; the server package (see below) |
 | `release/build_release.sh` | What macOS and Linux players download: the .dmg and the .tar.gz (see below) |
@@ -31,7 +31,7 @@ the game's own logo drawing: MMORP above GOLF, with a single golf ball for
 the smallest ICO sizes.
 
 ```powershell
-cmake --build build/test --target golfpp-icon
+cmake --build build/test --target mmorpgolf-icon
 py -3 tooling/art/make_icon.py
 py -3 tooling/art/make_icon.py --check
 ```
@@ -49,7 +49,7 @@ cmake --preset test
 py -3 tooling/art/export_logo.py
 ```
 
-The script builds `golfpp-logo` at idle priority. It uses Pillow, already an
+The script builds `mmorpgolf-logo` at idle priority. It uses Pillow, already an
 approved tooling dependency. Outputs in `build/branding/`:
 
 - `mmorpgolf-logo.png`: transparent logo with a short grass base, at native
@@ -131,23 +131,23 @@ Run from the repo root:
 
 ```pwrshl
 .\tooling\gb      # configure + build release
-.\tooling\gb -r   # local server up (net/dev.ps1), build, launch golf++ on it (offline if the server fails)
-.\tooling\gb -rr  # the same, stopping the running golf++ from this build first
+.\tooling\gb -r   # local server up (net/dev.ps1), build, launch mmorpgolf on it (offline if the server fails)
+.\tooling\gb -rr  # the same, stopping the running mmorpgolf from this build first
 .\tooling\gb -m   # local server up (net/dev.ps1), build, launch two anonymous clients on it
-.\tooling\gb -mm  # the same, stopping the running golf++ from this build first
-.\tooling\gb -x   # stop golf++ from this build and the local server
+.\tooling\gb -mm  # the same, stopping the running mmorpgolf from this build first
+.\tooling\gb -x   # stop mmorpgolf from this build and the local server
 ```
 
 ### Local multiplayer
 
 `gb -m` is all it takes: `net/dev.ps1` starts `spacetime start` hidden in the
 background when nothing listens on port 3000, builds the server module
-(a few seconds when nothing changed), publishes it as `golfpp` when the
+(a few seconds when nothing changed), publishes it as `mmorpgolf` when the
 database is missing or the module changed since the last publish (then
 regenerates the client bindings, before the game builds), and turns on
 anonymous logins. Then two clients start, each its own guest account (deleted
 when it closes, so its name is free again next time), on
-`http://localhost:3000`, database `golfpp`. Once both close, `gb` stops the
+`http://localhost:3000`, database `mmorpgolf`. Once both close, `gb` stops the
 server if it started it (`gb -r` runs its one game in its own window and
 does the same); `gb -x` stops them and the server.
 
@@ -173,8 +173,8 @@ one for a new database).
 .\tooling\release\build_release.ps1
 ```
 
-builds `build\dist\golfpp-setup-<version>.exe`, `build\dist\golfpp-<version>.zip`
-and `build\dist\golfpp-server-<version>.zip`, the version being
+builds `build\dist\mmorpgolf-setup-<version>.exe`, `build\dist\mmorpgolf-<version>.zip`
+and `build\dist\mmorpgolf-server-<version>.zip`, the version being
 `project(VERSION)` in `CMakeLists.txt`. It runs the tests,
 builds SDL3, SDL3_mixer and GLM into `build\deps` (`build_deps.sh` in MSYS2's
 MINGW64 shell, from the same pinned sources as macOS and Linux, in a short
@@ -182,29 +182,29 @@ work folder under `%TEMP%` because SDL3's build fails under long paths;
 skipped while `build\deps` was built by the same script), builds the game
 without a console window in `build\installer` against them (a fresh configure
 with `build\deps` first in the prefix path, ahead of MSYS2's SDL3), stages it
-with `cmake --install` (`golf++.exe`, `assets\` and the MinGW runtime DLLs it
+with `cmake --install` (`mmorpgolf.exe`, `assets\` and the MinGW runtime DLLs it
 loads, found next to the compiler: libgcc, libstdc++ and winpthreads), writes
 `THIRD_PARTY.txt` next to it (`third_party.py`: the data credits and library
 list in `third_party_header.txt`, then every licence, `build\deps`'s for SDL3,
 SDL3_mixer and GLM, MSYS2's for the GCC runtime DLLs, and each linked Rust
-crate's from `cargo metadata`) and compiles `golfpp.iss` with Inno Setup 6.
+crate's from `cargo metadata`) and compiles `mmorpgolf.iss` with Inno Setup 6.
 SDL3 and SDL3_mixer are static (no SDL DLLs ship); SDL3 is built without
 iconv, so no libiconv (LGPL) ships, and SDL3_mixer decodes MP3, OGG and WAV
 itself. Tests and development builds still use MSYS2's `mingw-w64-x86_64-sdl3`
 and `-sdl3-mixer`. Then it builds
 the server module (`spacetime build`, in a shell of its own so the Emscripten
 environment stays out of the game's build) and zips the server package:
-`golfpp.wasm`, `server/hosting.md` as its `README.md`, `LICENSE.txt` and
+`mmorpgolf.wasm`, `server/hosting.md` as its `README.md`, `LICENSE.txt` and
 `THIRD_PARTY.txt`, for owners who run their own server. It needs what the
 game's build needs, Python 3, Inno Setup 6
 ([jrsoftware.org](https://jrsoftware.org/isdl.php)), the spacetime CLI and the
 Emscripten SDK (`-Emsdk`, else `EMSDK`, else `~\emsdk`).
 
 The installer installs for the current user only
-(`%LOCALAPPDATA%\Programs\golf++`, no administrator rights), with a Start menu
+(`%LOCALAPPDATA%\Programs\mmorpgolf`, no administrator rights), with a Start menu
 shortcut, an optional desktop shortcut and an uninstaller. A newer version
 installs over an older one; uninstalling leaves the offline save, the
-settings (`%APPDATA%\golfplusplus`) and the stored login alone. Neither the
+settings (`%APPDATA%\mmorpgolf`) and the stored login alone. Neither the
 installer nor the game is signed, so Windows SmartScreen says "Windows protected your PC": "More info",
 then "Run anyway". There is no updater: players run the next installer.
 
@@ -228,18 +228,18 @@ first. `build_release.sh` runs the tests, builds the release in
 `build/installer`, stages it with `cmake --install` and writes
 `THIRD_PARTY.txt` like the Windows build, then packs:
 
-- macOS: `build/dist/golfpp-<version>-macos.dmg`, `golf++.app` (Apple Silicon
+- macOS: `build/dist/mmorpgolf-<version>-macos.dmg`, `mmorpgolf.app` (Apple Silicon
   and Intel, macOS 11 or newer, `assets/` in its `Contents/Resources`) next
   to an Applications link to drag it onto. The app is signed ad hoc, not
   notarized, so the first launch says Apple cannot check it: the player
   opens System Settings, Privacy & Security, "Open Anyway". The save and
-  settings are in `~/Library/Application Support/golfplusplus/golf++`, the
+  settings are in `~/Library/Application Support/mmorpgolf/mmorpgolf`, the
   login in the Keychain.
-- Linux: `build/dist/golfpp-<version>-linux-x86_64.tar.gz`, a folder with
-  `golf++`, `assets/` and `THIRD_PARTY.txt`: unpack anywhere and run
-  `./golf++`. It needs glibc 2.35 or newer (Ubuntu 22.04, Fedora 36, Debian
+- Linux: `build/dist/mmorpgolf-<version>-linux-x86_64.tar.gz`, a folder with
+  `mmorpgolf`, `assets/` and `THIRD_PARTY.txt`: unpack anywhere and run
+  `./mmorpgolf`. It needs glibc 2.35 or newer (Ubuntu 22.04, Fedora 36, Debian
   12), OpenGL 3.3, OpenSSL 3 and D-Bus, which every desktop has. The save
-  and settings are in `~/.local/share/golfplusplus/golf++`, the login in
+  and settings are in `~/.local/share/mmorpgolf/mmorpgolf`, the login in
   the Secret Service (GNOME Keyring, KWallet); without one, sign-in asks
   for the browser every time.
 
@@ -263,7 +263,7 @@ directly in any browser — no server required.
 open hole_editor/hole-editor.html
 ```
 
-In Chromium/Edge, use **open project** and choose the golf++ repo root. The
+In Chromium/Edge, use **open project** and choose the mmorpgolf repo root. The
 editor will read `assets/world/courses/*/course.json`, show the holes referenced by the
 selected course manifest, and save the current hole back to its file in the
 course's `holes/` folder. Browsers without the File System Access API can still use the

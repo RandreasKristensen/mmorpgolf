@@ -1,6 +1,6 @@
 #pragma once
 
-// The visual tour (VISUAL TOUR on the main menu, GOLFPP_TOUR): no play, only
+// The visual tour (VISUAL TOUR on the main menu, MMORPGOLF_TOUR): no play, only
 // the picture. A camera flies round the course along every hole's line of
 // play, tee to green and on to the next tee, over the ground and the trees,
 // while the tour steps through its stops (game/visual_tour_loader.h): each

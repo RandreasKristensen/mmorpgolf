@@ -10,7 +10,7 @@ and [development procedures](../development.md) first.
 
 What it is not: a speed-up. The GPU does the same shader work either way;
 draw submission costs the CPU less, which only shows if the frame is CPU-bound
-(measure first with `golfpp-picture-check` profile and
+(measure first with `mmorpgolf-picture-check` profile and
 `tooling/picture_check/full_app_benchmark.py`). Ported carelessly it is
 slower: pipelines must all be built at load, never during play.
 
@@ -39,7 +39,7 @@ slower: pipelines must all be built at load, never during play.
   `lighting.glsl` and other shared includes), loaded at run time.
 - The pipeline `scene -> camcorder -> tape -> overlay -> TV` and its
   low-res scene targets are rendering rules, not GL details: they stay.
-- The rendered checks (`tooling/picture_check/`, `golfpp-preview-prop`) read
+- The rendered checks (`tooling/picture_check/`, `mmorpgolf-preview-prop`) read
   pixels back through GL.
 - SDL_GPU has no line width. The flight line is already triangles
   (`renderer/flight_ribbon.h`, built on the CPU) and must stay as thick as
@@ -65,5 +65,5 @@ slower: pipelines must all be built at load, never during play.
 ## Done when
 
 Windows, macOS and Linux release builds draw through SDL_GPU; the visual tour
-(`GOLFPP_TOUR`) and every rendered check match before and after; frame times
+(`MMORPGOLF_TOUR`) and every rendered check match before and after; frame times
 are no worse at every preset.

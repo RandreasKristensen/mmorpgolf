@@ -1,7 +1,7 @@
 #pragma once
 
 // A captured view, to catch a picture fault where it was seen and draw it again
-// (the god mode's capture key, golfpp-picture-check --capture): where the camera
+// (the god mode's capture key, mmorpgolf-picture-check --capture): where the camera
 // stood and looked, the course, its clock and the weather drawn, and the scene's
 // faulty pixels: those not finite or past the camcorder's smear threshold, which
 // the smear spreads down their column and the bloom round them. GL-free.

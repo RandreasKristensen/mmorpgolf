@@ -1,5 +1,5 @@
 {
-  "source": "golf++ design (docs/plan.md 5.2.2): the bag at skill 99 with stock setups, about 5% longer than the TrackMan tour averages so the driver totals about 300 m; calm air, sea level, 15 C, a firm fairway. Not a measurement: what the club specs are fitted to.",
+  "source": "mmorpgolf design (docs/plan.md 5.2.2): the bag at skill 99 with stock setups, about 5% longer than the TrackMan tour averages so the driver totals about 300 m; calm air, sea level, 15 C, a firm fairway. Not a measurement: what the club specs are fitted to.",
   "tolerance_share": 0.04,
   "clubs": [
     { "label": "DR", "static_loft": 10.5, "carry": 270, "total": 300 },

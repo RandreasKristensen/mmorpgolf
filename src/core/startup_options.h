@@ -16,35 +16,35 @@
 // assumption can leak into simulation or rendering behaviour.
 //
 // Environment variables (see docs/performance.md):
-//   GOLFPP_VSYNC=0    present without waiting for vblank, so the frame time of
+//   MMORPGOLF_VSYNC=0    present without waiting for vblank, so the frame time of
 //                     the renderer is visible instead of a flat 16.7 ms.
 //                     Anything other than a recognised "off" value keeps vsync
 //                     on, which is the shipping default.
-//   GOLFPP_COURSE=id  boot straight into the course with this id (for example
+//   MMORPGOLF_COURSE=id  boot straight into the course with this id (for example
 //                     `marienlyst_golfklub`) instead of the main menu. An id
 //                     that does not exist is ignored and the menu is shown.
-//   GOLFPP_WINDOW=WxH the window's starting size in pixels (3440x1440), to
+//   MMORPGOLF_WINDOW=WxH the window's starting size in pixels (3440x1440), to
 //                     check the picture at other aspects and sizes.
-//   GOLFPP_SCREENSHOT=path.bmp
+//   MMORPGOLF_SCREENSHOT=path.bmp
 //                     after loading, run a few frames, save the window's
 //                     picture (after the TV pass) as a BMP and quit.
-//   GOLFPP_GAME_TIME=hour or YYYY-MM-DDThour
+//   MMORPGOLF_GAME_TIME=hour or YYYY-MM-DDThour
 //                     pin the sky at this hour on the course's clock (0 to
 //                     24, e.g. 19.5) on the course's date or the given one
 //                     (1989-12-21T23), for screenshots; a given date also
 //                     dates the booted offline course (its trees' season).
-//   GOLFPP_WEATHER=kind[,wind[,wetness]]
+//   MMORPGOLF_WEATHER=kind[,wind[,wetness]]
 //                     hold the weather offline (core/god_menu.h): a
 //                     weather_kind name (clear, cloudy, light_fog, fog,
 //                     light_rain, rain, heavy_rain, thunderstorm,
 //                     sun_shower), the wind in
 //                     m/s blowing north
 //                     and the ground's wetness (0 to 1), for screenshots.
-//   GOLFPP_GOD=1      the god menu (F1) can be opened, as with --god.
-//   GOLFPP_TOUR=n     start the visual tour (core/visual_tour.h) at its
-//                     n-th stop, from 1, on GOLFPP_COURSE or the first
+//   MMORPGOLF_GOD=1      the god menu (F1) can be opened, as with --god.
+//   MMORPGOLF_TOUR=n     start the visual tour (core/visual_tour.h) at its
+//                     n-th stop, from 1, on MMORPGOLF_COURSE or the first
 //                     course, for screenshots of each.
-//   GOLFPP_SERVER=uri, GOLFPP_DB=name
+//   MMORPGOLF_SERVER=uri, MMORPGOLF_DB=name
 //                     connect online play to another server or database
 //                     than assets/play/online.json says (a local or self-hosted
 //                     server). The command line wins.
@@ -69,12 +69,12 @@ struct startup_options {
     // With game_hour: days since 1970-01-01 of the game date; none: the
     // sky timeline's anchor date.
     std::optional<std::int64_t> game_date;
-    // GOLFPP_WEATHER: the weather held from the start.
+    // MMORPGOLF_WEATHER: the weather held from the start.
     std::optional<weather_kind> weather;
     std::optional<float> wind_speed;  // m/s
     std::optional<float> wetness;     // 0..1
     bool god_menu = false;
-    // GOLFPP_TOUR: the visual tour's stop to start at, from 0; none: no tour.
+    // MMORPGOLF_TOUR: the visual tour's stop to start at, from 0; none: no tour.
     std::optional<std::size_t> tour_stop;
 };
 

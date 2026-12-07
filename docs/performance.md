@@ -4,7 +4,7 @@ Profile the **release** build; debug is not representative.
 
 ## Tee book requests through the real SDK (2026-11-23)
 
-Fresh disposable local database per run, `golfpp-online-check --tee-book-timing`
+Fresh disposable local database per run, `mmorpgolf-online-check --tee-book-timing`
 (`tooling/net/online_check/tee_book_timing.cpp`): one headless client at the book, module
 reducer time from the server's `/v1/metrics` (`reducer_wasm_time_usec`), client time from
 dispatch to the answering row. Unoptimised wasm (no wasm-opt), module built on this
@@ -53,28 +53,28 @@ code reads them.
 
 | Variable | Effect |
 |---|---|
-| `GOLFPP_COURSE=<course id>` | Skip the menu and boot straight into that course (the `id` in `assets/world/courses/*/course.json`). Unknown ids fall back to the menu. `practice_ground` (the hub's id) boots the offline hub at its bus-door arrival; with `GOLFPP_SCREENSHOT` and `GOLFPP_GAME_TIME` it photographs the plaza by day or night. |
-| `GOLFPP_VSYNC=0` | Present without vsync so FPS shows real headroom. Also accepts `off`, `no`, `false`, `disable(d)`; anything else keeps vsync on. |
-| `GOLFPP_WINDOW=<W>x<H>` | Open the window at this size in pixels (e.g. `3440x1440`) instead of 1280x720. Anything else keeps the default. The fullscreen setting still wins. |
-| `GOLFPP_SCREENSHOT=<path.bmp>` | 120 frames after loading (into `GOLFPP_COURSE`, or the menu), save the window's picture after the TV pass as a 24-bit BMP and quit. Runs with default settings, silent (no sound device is opened), and never writes the save. For reviewing the picture. |
-| `GOLFPP_GAME_TIME=<hour>` or `<YYYY-MM-DD>T<hour>` | Pin the sky at this hour on the course's clock (`0` to `24`, e.g. `19.5`; the course file's `sky.utc_offset_hours`) on the course's date (its `sky.date`), or on the given date (`1989-12-21T23`: a Danish midsummer night never gets darker than about −10.5°, so a winter date shows a true night), so screenshots show the same light every time. A given date also dates the booted offline course, so its trees stand in that day's season (bare in winter). Anything else leaves the clock running. |
-| `GOLFPP_WEATHER=<kind>[,<wind>[,<wetness>]]` | Hold the weather offline from the start (the god menu's hold, `src/core/god_menu.h`): `clear`, `cloudy`, `light_fog`, `fog`, `light_rain`, `rain`, `heavy_rain`, `thunderstorm` or `sun_shower`, then optionally the wind in m/s (at 10 m, blowing towards +Z) and the ground's wetness from `0` to `1`, e.g. `heavy_rain,8,1`. Anything else holds nothing. Online play ignores it. |
-| `GOLFPP_TOUR=<n>` | Start the visual tour (`src/core/visual_tour.h`, the main menu's VISUAL TOUR) at its n-th stop, from 1 (`assets/picture/visual_tour.json`), on `GOLFPP_COURSE` or the first course. With `GOLFPP_SCREENSHOT`, a picture of that stop; with the profiler overlay (the god menu's PROFILER row), its GPU timings; with `GOLFPP_GOD=1`, F2 opens the look panel to step the air's numbers live (`docs/development.md`). |
-| `GOLFPP_GOD=1` | The god menu can be opened with F1 (as `--god` does): hold the time of day, the weather, the wind and the wetness to try them. Arrows change a row, Backspace lets it run live again. In the visual tour, F2 opens the look panel. |
+| `MMORPGOLF_COURSE=<course id>` | Skip the menu and boot straight into that course (the `id` in `assets/world/courses/*/course.json`). Unknown ids fall back to the menu. `practice_ground` (the hub's id) boots the offline hub at its bus-door arrival; with `MMORPGOLF_SCREENSHOT` and `MMORPGOLF_GAME_TIME` it photographs the plaza by day or night. |
+| `MMORPGOLF_VSYNC=0` | Present without vsync so FPS shows real headroom. Also accepts `off`, `no`, `false`, `disable(d)`; anything else keeps vsync on. |
+| `MMORPGOLF_WINDOW=<W>x<H>` | Open the window at this size in pixels (e.g. `3440x1440`) instead of 1280x720. Anything else keeps the default. The fullscreen setting still wins. |
+| `MMORPGOLF_SCREENSHOT=<path.bmp>` | 120 frames after loading (into `MMORPGOLF_COURSE`, or the menu), save the window's picture after the TV pass as a 24-bit BMP and quit. Runs with default settings, silent (no sound device is opened), and never writes the save. For reviewing the picture. |
+| `MMORPGOLF_GAME_TIME=<hour>` or `<YYYY-MM-DD>T<hour>` | Pin the sky at this hour on the course's clock (`0` to `24`, e.g. `19.5`; the course file's `sky.utc_offset_hours`) on the course's date (its `sky.date`), or on the given date (`1989-12-21T23`: a Danish midsummer night never gets darker than about −10.5°, so a winter date shows a true night), so screenshots show the same light every time. A given date also dates the booted offline course, so its trees stand in that day's season (bare in winter). Anything else leaves the clock running. |
+| `MMORPGOLF_WEATHER=<kind>[,<wind>[,<wetness>]]` | Hold the weather offline from the start (the god menu's hold, `src/core/god_menu.h`): `clear`, `cloudy`, `light_fog`, `fog`, `light_rain`, `rain`, `heavy_rain`, `thunderstorm` or `sun_shower`, then optionally the wind in m/s (at 10 m, blowing towards +Z) and the ground's wetness from `0` to `1`, e.g. `heavy_rain,8,1`. Anything else holds nothing. Online play ignores it. |
+| `MMORPGOLF_TOUR=<n>` | Start the visual tour (`src/core/visual_tour.h`, the main menu's VISUAL TOUR) at its n-th stop, from 1 (`assets/picture/visual_tour.json`), on `MMORPGOLF_COURSE` or the first course. With `MMORPGOLF_SCREENSHOT`, a picture of that stop; with the profiler overlay (the god menu's PROFILER row), its GPU timings; with `MMORPGOLF_GOD=1`, F2 opens the look panel to step the air's numbers live (`docs/development.md`). |
+| `MMORPGOLF_GOD=1` | The god menu can be opened with F1 (as `--god` does): hold the time of day, the weather, the wind and the wetness to try them. Arrows change a row, Backspace lets it run live again. In the visual tour, F2 opens the look panel. |
 
 ```pwrshl
-$env:GOLFPP_VSYNC = "0"; $env:GOLFPP_COURSE = "marienlyst_golfklub"
-.\build\release\golf++.exe
-Remove-Item Env:GOLFPP_VSYNC, Env:GOLFPP_COURSE
+$env:MMORPGOLF_VSYNC = "0"; $env:MMORPGOLF_COURSE = "marienlyst_golfklub"
+.\build\release\mmorpgolf.exe
+Remove-Item Env:MMORPGOLF_VSYNC, Env:MMORPGOLF_COURSE
 
-$env:GOLFPP_COURSE = "marienlyst_golfklub"; $env:GOLFPP_WINDOW = "3440x1440"; $env:GOLFPP_SCREENSHOT = "wide.bmp"
-.\build\release\golf++.exe
-Remove-Item Env:GOLFPP_COURSE, Env:GOLFPP_WINDOW, Env:GOLFPP_SCREENSHOT
+$env:MMORPGOLF_COURSE = "marienlyst_golfklub"; $env:MMORPGOLF_WINDOW = "3440x1440"; $env:MMORPGOLF_SCREENSHOT = "wide.bmp"
+.\build\release\mmorpgolf.exe
+Remove-Item Env:MMORPGOLF_COURSE, Env:MMORPGOLF_WINDOW, Env:MMORPGOLF_SCREENSHOT
 ```
 
 ## Overlay
 
-Turn the god menu's (F1, with `GOLFPP_GOD=1`) PROFILER row on to show FPS +
+Turn the god menu's (F1, with `MMORPGOLF_GOD=1`) PROFILER row on to show FPS +
 the profiling overlay. While it shows, hold `T` to run the sky
 forward (two game hours a second); the offset lasts until the game quits and
 only this player sees it. Values are averaged over 0.25 s; timings are
@@ -146,7 +146,7 @@ The runner freezes the executable and its assets, then starts a fresh offline ap
 Defaults are 1920 x 1080, shipped picture settings, swap interval zero, three repeats and 10,000 measured
 milliseconds per view. Place and view order alternate between repeats. Use `--reverse` to reverse the
 first repeat. For a short diagnostic, add `--place marienlyst_golfklub --ms 500 --repeats 1`. `--date 01-15`
-dates the courses (`GOLFPP_GAME_TIME`), so their trees stand in that day's season; the hub always stands at
+dates the courses (`MMORPGOLF_GAME_TIME`), so their trees stand in that day's season; the hub always stands at
 midsummer.
 Linux uses `python3` and the release executable without an extension.
 
@@ -202,8 +202,8 @@ Marienlyst's full and no-water play p95 by repeat.
 The runner returns 0 for all evaluated gates passing, 2 for measured budget failures and 1 for
 incomplete evidence or execution errors. A shortened run is labelled diagnostic. To regenerate reports
 from saved frames, run `py -3 tooling/picture_check/benchmark_report.py <output-directory>`.
-Direct driver switches are `GOLFPP_BENCHMARK=<directory>`, `GOLFPP_COURSE=<place>`,
-`GOLFPP_BENCHMARK_MS` and `GOLFPP_BENCHMARK_REVERSE=1`. The direct executable writes one process's
+Direct driver switches are `MMORPGOLF_BENCHMARK=<directory>`, `MMORPGOLF_COURSE=<place>`,
+`MMORPGOLF_BENCHMARK_MS` and `MMORPGOLF_BENCHMARK_REVERSE=1`. The direct executable writes one process's
 raw records. The Python runner supplies the matrix, reproducibility artifacts and budget verdicts.
 
 ## 2026-11-19 full-app baseline
@@ -423,7 +423,7 @@ rows from one table. Raw: `build/release/benchmarks/refl-b-*` (before/after) and
 `blade_min_pixels` 0 against 1.5 on Marienlyst, full app, 1920 x 1080, steady
 p50 frame ms: play 2.93 / 2.58, sweep 2.87 / 2.53, walk_windy_dusk 3.62 / 3.22,
 play_40 19.1 / 17.5 (one repeat, noisy: no cost from the fix). Motion
-measurements (`golfpp-picture-check --motion`) are in the rendering plan's
+measurements (`mmorpgolf-picture-check --motion`) are in the rendering plan's
 section 4.
 
 ## Grass tiles (2026-11-20)
@@ -521,7 +521,7 @@ their normals). Coverage is one float per terrain vertex (`turf`, 1 fairway, 2 g
 three; no new field. Greens are finer and calmer than fairways (`fibre_green_*` against
 `fibre_fairway_*` in `lighting.json`).
 
-Night shine, reproduced with `golfpp-picture-check marienlyst_golfklub --turf=before --diagnose`
+Night shine, reproduced with `mmorpgolf-picture-check marienlyst_golfklub --turf=before --diagnose`
 (hole 1, 360 lines, lower half of the scene; mean luma / p99 / share of pixels at or above 0.9; a
 noon green is 0.50):
 
@@ -632,7 +632,7 @@ below and before these changes (`build/release/benchmarks/s10-base-ry`); "after"
 **Sampler fix (visible change).** `tree.frag`, `tree_image.frag` and `grass_blade.frag` include
 `shadow_map_light.glsl`, but only the terrain, tee box and prop programs had `u_shadow_map` set,
 so trees and rough read texture unit 0 instead of the sun's map. `shadow_map_pass::bind` now sets
-the sampler for every receiver; `golfpp-picture-check` reads it back from every linked program
+the sampler for every receiver; `mmorpgolf-picture-check` reads it back from every linked program
 (a mutation that drops the call fails it: 6 programs unset). Trees and grass now take the sun's
 shadows: on the densest cluster at Ry from four sides, the share of pixels that changed by more than
 8 grey levels is 0.6-2.9% at noon, 4-24% in low winter sun and 0.6-16% in the evening (trunks shaded
@@ -820,7 +820,7 @@ until the driver retires it).
 Plan section 2, first fix. The viewport, framebuffer, front face and scissor reads in `grass_renderer::draw`,
 `renderer::render_scene` (trees), `reflection_pass::draw` and `water_renderer::copy_beneath` are replaced by the
 view's `draw_target` (`renderer/draw_target.h`); `state_readbacks` counts what remains (the once-per-bake saves in
-`tree_impostor_renderer::begin_bake`) and the benchmark and `golfpp-picture-check` profile check gate it at zero in
+`tree_impostor_renderer::begin_bake`) and the benchmark and `mmorpgolf-picture-check` profile check gate it at zero in
 warm stationary views (the grass tile store no longer reads its unpack state: it sets the pixel store and puts it back to
 GL's defaults). Same session,
 quick runs (2 s a view, 2 repeats, release, steady phase, mean of repeats), CPU p50 / p95 ms before > after:
@@ -978,11 +978,11 @@ GPU: the standing 40 and the solo views now have the same GPU time (Ry 4.82 `pla
 about 0.1 ms), so the rows above that rose were CPU bound before: their GPU idled between 11 ms frames at a higher
 clock, and now it is the frame, at the throttled clock. The passes that changed read the same or lower in the
 per-pass timers (`PRP` 0.11 > 0.09, `SMR` 0.04 > 0.05, `SMAP` 0.16 > 0.18 at Ry `play_40_moving`, so the shadow map
-is redrawn as often as before); the terrain's and trees' times moved with the clock alone. `golfpp-picture-check`
+is redrawn as often as before); the terrain's and trees' times moved with the clock alone. `mmorpgolf-picture-check`
 passes on all 18 courses; no gate other than the CPU and upload ones changed (of the 50 view-repeats of the first
 before and after runs, failing the solo upload gate 26 > 4 and the CPU gate 19 > 8).
 
-Pictures: `golfpp-picture-check --crowd=<label>` (`crowd_review_check.h`) draws forty golfers with carts, bags, clubs
+Pictures: `mmorpgolf-picture-check --crowd=<label>` (`crowd_review_check.h`) draws forty golfers with carts, bags, clubs
 and balls, five close ones and, at a pond, fifteen on its bank, at noon, low sun and night, and compares the scene
 before picture processing with another run exactly. Captured on the vertex path, then compared after (`ry_golf_klub`,
 `odense_golfklub`): 0-17 of 230,400 pixels differ in the standing views at Ry, 62-233 at Odense, 73-557 in the pond
@@ -1020,7 +1020,7 @@ mean; the first before ran at 1559, so it flatters before) are a fair pair, and 
 The other views of the same runs (rangefinder down, masking never runs) read 0.1-0.4 ms higher in the after runs
 at a lower clock (play GPU p50 3.72 > 3.85, pond 6.93 > 7.21, play_40 3.83 > 4.06): clock drift, not the change.
 
-Pictures: `golfpp-picture-check --eyepiece` (also in the default run) draws the eyepiece's picture through the game's
+Pictures: `mmorpgolf-picture-check --eyepiece` (also in the default run) draws the eyepiece's picture through the game's
 renderer with the mask on and off at the start of every course in four directions and, with water, from four banks of
 its largest pond, at noon and night, with trees and wind: every pixel is bit-identical on all courses (Ry and Odense
 also before the check was extended). Setting the margin to -6 pixels makes the same run report about 12,200 pixels
@@ -1060,7 +1060,7 @@ printed map's colour, uploaded and never read by a shader) moved out of the uplo
 Horsens golf klub 253.4 > 227.3, Ry 217.9 > 199.2, Himmerland new course 244.5 > 220.9, Hedensted golf klub
 225.0 > 209.0, the rest 13-24 MiB lower (the instanced crowd and caches also moved the ledger).
 
-Pictures: `golfpp-picture-check --water` (every course with a pond) draws the largest pond from four banks at 25
+Pictures: `mmorpgolf-picture-check --water` (every course with a pond) draws the largest pond from four banks at 25
 and 70 m through the whole renderer with the levels and with the full ground: at most 0.05-0.89% of the pixels
 differ by more than 0.02 (the far shore's reflection, one-pixel silhouette flips), against 5-32% at 8 pixels of
 error, which the check requires to fail. Unit tests (`render_lod_tests.cpp`) check on a hill that every level
@@ -1148,8 +1148,8 @@ Pictures: the turf review (Marienlyst hole 1, 36 views at noon, low sun, overcas
 and TV) drawn by an unpacked build of the same tree (same accessors, 64-byte vertex, old layout and shader) and
 by the packed one, in the picture rig's frozen clock: largest channel difference 4 of 255 (3 in scene pictures),
 mean 0.07-0.30, no pixel over 3 in the scenes (0.016% of one TV picture). Below visible, and no banding in the
-low-sun and night greens. `golfpp-picture-check` on all 18 courses passes, ground checks included. App screenshots
-(`GOLFPP_SCREENSHOT`) cannot serve as the before/after: two runs of the same build differ by a mean 2-19 of 255
+low-sun and night greens. `mmorpgolf-picture-check` on all 18 courses passes, ground checks included. App screenshots
+(`MMORPGOLF_SCREENSHOT`) cannot serve as the before/after: two runs of the same build differ by a mean 2-19 of 255
 (clouds and the clock run in real time).
 
 Timing (Ry quick runs, 2 s a view, two repeats, ordered before, after, after, before; GPU p50 ms, mean of the four
@@ -1264,7 +1264,7 @@ real rate (a few in the air per tree at peak fall) they are not measurable. The 
 ## Tuning the look while measuring
 
 `lighting.json` and `picture.json` reload when saved, and the look panel (F2
-in the visual tour, with `GOLFPP_GOD=1`) steps the shafts', beams' and
+in the visual tour, with `MMORPGOLF_GOD=1`) steps the shafts', beams' and
 mist's numbers live, so a stop's look and its GPU timings can be judged
 together. Watching the files costs two write-time checks every half second;
 a reload rebuilds only what its changed sections feed (a change of
@@ -1274,7 +1274,7 @@ the floodlights' maps, `LMAP`), so expect a hitch on that frame only.
 ## Measured on the largest course
 
 `himmerland_new_course` (2026-10-26, the owner's machine): building the
-course takes about 1.1 s (`golfpp-shot-lab --course himmerland_new_course
+course takes about 1.1 s (`mmorpgolf-shot-lab --course himmerland_new_course
 --hole 1 --club driver`); a shot simulates in about 7 ms (the shot lab's 42
 shots of the whole bag at three backswings in 0.3 s more); walking costs
 about 0.03 ms of `update_game` a frame (the test preset, 3000 frames walking
@@ -1285,7 +1285,7 @@ and turning across the course).
 Measured 2026-11-18: 18 courses, 51 views, release, Ryzen 7 5800HS,
 16 GB RAM, RTX 3050 Ti Laptop GPU (driver 610.47), AC power, 1920 x 1080
 window and shipped 640 x 360 scene. The competing game was closed before
-this run; a second golf++ instance started after it finished. GPU telemetry
+this run; a second mmorpgolf instance started after it finished. GPU telemetry
 recorded 79-90 C and thermal limiting in 241 of 436 one-second samples.
 These are sustained, thermally variable laptop observations, not a certified
 unthrottled hardware comparison.
@@ -1339,7 +1339,7 @@ The [summary CSV](benchmarks/2026-11-18_renderer.csv) retains mean, median,
 p95, p99, maximum, preparation/submission time and draw/upload counters.
 Raw frames, GPU stages and telemetry from the completed run are in
 `build/release/benchmarks/rtx3050ti/`. The later component-isolation batch
-was interrupted when a separate golf++ instance began; its partial results
+was interrupted when a separate mmorpgolf instance began; its partial results
 are exploratory and are not used as controlled subtraction estimates.
 A temporary per-executable power-saving preference still selected NVIDIA
 and was restored; actual integrated-GPU performance remains unmeasured.
@@ -1348,10 +1348,10 @@ Reproduce the probe (close competing GPU apps and avoid simultaneous builds):
 
 ```powershell
 cmake --preset release
-cmake --build build/release --target golfpp-picture-check --parallel 4
-./build/release/golfpp-picture-check --profile
-./build/release/golfpp-picture-check horsens_golfklub --profile --isolate
-./build/release/golfpp-picture-check horsens_golfklub --profile --night
+cmake --build build/release --target mmorpgolf-picture-check --parallel 4
+./build/release/mmorpgolf-picture-check --profile
+./build/release/mmorpgolf-picture-check horsens_golfklub --profile --isolate
+./build/release/mmorpgolf-picture-check horsens_golfklub --profile --night
 ```
 
 `--isolate` removes water, trees or grass only in diagnostic render data;
@@ -1364,7 +1364,7 @@ The scene and memory changes proposed next are tracked in
 
 Measured 2026-11-18 in release on the owner's NVIDIA GeForce RTX 3050 Ti
 Laptop GPU (driver 610.47), 1920 x 1080 window, shipped 640 x 360 scene,
-no vsync. `golfpp-picture-check COURSE --profile` uses the ordinary renderer,
+no vsync. `mmorpgolf-picture-check COURSE --profile` uses the ordinary renderer,
 including signs, props and the local figure. This earlier run used noon light,
 60 warmup frames and 120 measured frames per view. It wrote `profile.csv` and `profile_info.txt`
 in `build/release/picture_check/COURSE`.
@@ -1407,11 +1407,11 @@ costs nothing, so check usage on Maincloud.
 
 ### Reading it
 
-- **The Maincloud dashboard** (spacetimedb.com, the `golfpp` database): energy
+- **The Maincloud dashboard** (spacetimedb.com, the `mmorpgolf` database): energy
   used over time. To measure a session, note the figure, play, and read it
   again. The bar to meet: an hour of two-player play uses well under 1% of the
   free tier's monthly energy.
-- **`spacetime logs golfpp --server maincloud -f`**: what the module reports
+- **`spacetime logs mmorpgolf --server maincloud -f`**: what the module reports
   (refused logins, errors, panics). A reducer that fails over and over still
   costs energy each call, so a flood of the same refusal here is worth fixing.
   `--server local` reads a local server the same way.
@@ -1474,4 +1474,4 @@ play on the test database before release; if it costs too much, walking
 standing still is already skipped, and walking could step at half the rate.
 
 
-Screenshot runs accept `--screenshot-view x,z,yaw,pitch` (radians), placing the eye on the sampled ground at that location. It applies only with `GOLFPP_SCREENSHOT`. Hub path lamps share the nearest 16 scene lights and four 128-square lamp shadow maps (cached while the casters' pose holds); adding posts does not increase those GPU budgets.
+Screenshot runs accept `--screenshot-view x,z,yaw,pitch` (radians), placing the eye on the sampled ground at that location. It applies only with `MMORPGOLF_SCREENSHOT`. Hub path lamps share the nearest 16 scene lights and four 128-square lamp shadow maps (cached while the casters' pose holds); adding posts does not increase those GPU budgets.

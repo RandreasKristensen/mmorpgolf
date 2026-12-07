@@ -48,7 +48,7 @@
 
 #include <glm/mat4x4.hpp>
 
-#if GOLFPP_NET
+#if MMORPGOLF_NET
 #include "core/online_session.h"
 #endif
 
@@ -166,7 +166,7 @@ private:
     std::string asset_root_;
     look_tuning_state look_tuning_;
     prop_catalog props_;  // assets/world/props
-    sky_controls sky_;  // GOLFPP_GAME_TIME, the developer's scrub and the god menu's hour
+    sky_controls sky_;  // MMORPGOLF_GAME_TIME, the developer's scrub and the god menu's hour
     god_menu_state god_;
     tape_tracking_state tape_tracking_;
     weather_presentation weather_shown_;  // the weather as drawn, faded in and out
@@ -178,7 +178,7 @@ private:
     std::string radio_line_;  // what its face says, and for how long it has
     float radio_line_seconds_ = 0.0f;
 
-#if GOLFPP_NET
+#if MMORPGOLF_NET
     // Online play; updated every frame, menus included, so signing in runs
     // while they show.
     std::optional<online_session> online_;
@@ -187,7 +187,7 @@ private:
     // Shown from the god menu (god_menu_state::show_profiler).
     profiler profiler_;
     bool running_ = false;
-    // GOLFPP_SCREENSHOT: where to save the picture, empty when off.
+    // MMORPGOLF_SCREENSHOT: where to save the picture, empty when off.
     std::filesystem::path screenshot_path_;
     int frames_presented_ = 0;
 };

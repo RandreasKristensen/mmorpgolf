@@ -469,7 +469,7 @@ mod tests {
         fn client(&self, store: &MemoryStore, anonymous: bool) -> StdbClient {
             let auth = AuthConfig {
                 issuer: "https://issuer.invalid".into(),
-                client_id: "golfpp-test".into(),
+                client_id: "mmorpgolf-test".into(),
                 scopes: String::new(),
                 authorization_endpoint: "https://issuer.invalid/authorize".into(),
                 token_endpoint: format!("http://{}/token", self.token.local_addr().unwrap()),
@@ -477,7 +477,7 @@ mod tests {
                 page_failed: String::new(),
             };
             let server = format!("http://{}", self.server.local_addr().unwrap());
-            StdbClient::new(server, "golfpp".into(), auth, anonymous, Box::new(store.clone()))
+            StdbClient::new(server, "mmorpgolf".into(), auth, anonymous, Box::new(store.clone()))
         }
 
         /// The next token request, read whole; its sign-in waits for the answer.

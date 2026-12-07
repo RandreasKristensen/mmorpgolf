@@ -28,7 +28,7 @@ TEST_CASE("empty environment values keep the defaults") {
     CHECK(blank.boot_course_id.empty());
 }
 
-TEST_CASE("GOLFPP_VSYNC off values disable vsync") {
+TEST_CASE("MMORPGOLF_VSYNC off values disable vsync") {
     CHECK(!(parse_startup_options("0", nullptr).vsync));
     CHECK(!(parse_startup_options("off", nullptr).vsync));
     CHECK(!(parse_startup_options("no", nullptr).vsync));
@@ -37,21 +37,21 @@ TEST_CASE("GOLFPP_VSYNC off values disable vsync") {
     CHECK(!(parse_startup_options("disabled", nullptr).vsync));
 }
 
-TEST_CASE("GOLFPP_VSYNC off values are case and whitespace insensitive") {
+TEST_CASE("MMORPGOLF_VSYNC off values are case and whitespace insensitive") {
     CHECK(!(parse_startup_options("OFF", nullptr).vsync));
     CHECK(!(parse_startup_options("False", nullptr).vsync));
     CHECK(!(parse_startup_options("  0  ", nullptr).vsync));
     CHECK(!(parse_startup_options("\t0\n", nullptr).vsync));
 }
 
-TEST_CASE("GOLFPP_VSYNC on values keep vsync enabled") {
+TEST_CASE("MMORPGOLF_VSYNC on values keep vsync enabled") {
     CHECK(parse_startup_options("1", nullptr).vsync);
     CHECK(parse_startup_options("on", nullptr).vsync);
     CHECK(parse_startup_options("true", nullptr).vsync);
     CHECK(parse_startup_options("YES", nullptr).vsync);
 }
 
-TEST_CASE("unrecognised GOLFPP_VSYNC values fall back to vsync on") {
+TEST_CASE("unrecognised MMORPGOLF_VSYNC values fall back to vsync on") {
     // A typo must never silently uncap the frame rate for a normal run.
     CHECK(parse_startup_options("2", nullptr).vsync);
     CHECK(parse_startup_options("banana", nullptr).vsync);
@@ -59,7 +59,7 @@ TEST_CASE("unrecognised GOLFPP_VSYNC values fall back to vsync on") {
     CHECK(parse_startup_options("-0", nullptr).vsync);
 }
 
-TEST_CASE("GOLFPP_COURSE selects a course id and is trimmed") {
+TEST_CASE("MMORPGOLF_COURSE selects a course id and is trimmed") {
     CHECK(parse_startup_options(nullptr, "marienlyst_golfklub").boot_course_id == "marienlyst_golfklub");
     CHECK(parse_startup_options(nullptr, "  marienlyst_golfklub \n").boot_course_id == "marienlyst_golfklub");
     CHECK(parse_startup_options(nullptr, "course_01").boot_course_id == "course_01");
@@ -105,7 +105,7 @@ TEST_CASE("online options come from the environment, and the command line wins")
     CHECK(with_online_options(startup_options{}, "http://env", nullptr, {"--server"}).online_server == "http://env");
 }
 
-TEST_CASE("GOLFPP_GAME_TIME pins the time of day to an hour from 0 to 24") {
+TEST_CASE("MMORPGOLF_GAME_TIME pins the time of day to an hour from 0 to 24") {
     CHECK(!with_game_time(startup_options{}, nullptr).game_hour.has_value());
     CHECK(!with_game_time(startup_options{}, "  ").game_hour.has_value());
     REQUIRE(with_game_time(startup_options{}, " 19.5 ").game_hour.has_value());
@@ -118,7 +118,7 @@ TEST_CASE("GOLFPP_GAME_TIME pins the time of day to an hour from 0 to 24") {
     CHECK(!with_game_time(startup_options{}, "19.5").game_date.has_value());
 }
 
-TEST_CASE("GOLFPP_GAME_TIME can pin the hour on a game date of its own") {
+TEST_CASE("MMORPGOLF_GAME_TIME can pin the hour on a game date of its own") {
     const startup_options winter = with_game_time(startup_options{}, " 1989-12-21T23.5 ");
     REQUIRE(winter.game_hour.has_value());
     CHECK(*winter.game_hour == 23.5f);
@@ -131,7 +131,7 @@ TEST_CASE("GOLFPP_GAME_TIME can pin the hour on a game date of its own") {
     }
 }
 
-TEST_CASE("GOLFPP_WINDOW sets the window size and GOLFPP_SCREENSHOT the picture's path") {
+TEST_CASE("MMORPGOLF_WINDOW sets the window size and MMORPGOLF_SCREENSHOT the picture's path") {
     const startup_options none = with_review_options(startup_options{}, nullptr, nullptr);
     CHECK(none.window_width == 0);
     CHECK(none.window_height == 0);
@@ -152,7 +152,7 @@ TEST_CASE("GOLFPP_WINDOW sets the window size and GOLFPP_SCREENSHOT the picture'
     }
 }
 
-TEST_CASE("GOLFPP_WEATHER holds a weather kind, optionally with wind and wetness, and GOLFPP_GOD or --god opens the god menu") {
+TEST_CASE("MMORPGOLF_WEATHER holds a weather kind, optionally with wind and wetness, and MMORPGOLF_GOD or --god opens the god menu") {
     CHECK(!with_weather_options(startup_options{}, nullptr, nullptr).weather.has_value());
     CHECK(!with_weather_options(startup_options{}, nullptr, nullptr).god_menu);
     const startup_options rain = with_weather_options(startup_options{}, " heavy_rain,8,1 ", "1");

@@ -46,7 +46,7 @@ COMMON_LISTING = """\
   compiled into the server; its text is the SpacetimeDB licence with the
   Rust crates below."""
 WINDOWS_NOTE = """\
-The DLLs next to golf++.exe (the GCC runtime and winpthreads) are the unchanged
+The DLLs next to mmorpgolf.exe (the GCC runtime and winpthreads) are the unchanged
 libraries; replacing one with another build of the same library works as long
 as it is compatible."""
 

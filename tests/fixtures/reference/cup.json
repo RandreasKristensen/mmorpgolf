@@ -40,5 +40,5 @@
       "beyond_test_band_mps": 6.0
     }
   },
-  "leniency": { "cup_radius_scale": 2.25, "source": "golf++ design: the one named departure from the real cup (cup_leniency)" }
+  "leniency": { "cup_radius_scale": 2.25, "source": "mmorpgolf design: the one named departure from the real cup (cup_leniency)" }
 }

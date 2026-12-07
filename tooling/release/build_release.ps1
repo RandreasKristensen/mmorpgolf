@@ -1,8 +1,8 @@
 <#
-Builds what players download: build\dist\golfpp-setup-<version>.exe (the
-installer, tooling\release\golfpp.iss), build\dist\golfpp-<version>.zip
+Builds what players download: build\dist\mmorpgolf-setup-<version>.exe (the
+installer, tooling\release\mmorpgolf.iss), build\dist\mmorpgolf-<version>.zip
 (the same files, for anyone who would rather not install) and
-build\dist\golfpp-server-<version>.zip (the server module, for owners who
+build\dist\mmorpgolf-server-<version>.zip (the server module, for owners who
 run their own server; server\hosting.md is its README).
 
   tooling\release\build_release.ps1 [-Emsdk C:\path\to\emsdk]
@@ -101,13 +101,13 @@ function Build-Deps([string]$deps) {
         return
     }
     $saved = @{}
-    foreach ($name in "MSYSTEM", "MSYS2_PATH_TYPE", "CHERE_INVOKING", "GOLFPP_DEPS_WORK") {
+    foreach ($name in "MSYSTEM", "MSYS2_PATH_TYPE", "CHERE_INVOKING", "MMORPGOLF_DEPS_WORK") {
         $saved[$name] = [Environment]::GetEnvironmentVariable($name)
     }
     $env:MSYSTEM = "MINGW64"
     $env:MSYS2_PATH_TYPE = "inherit"
     $env:CHERE_INVOKING = "1"
-    $env:GOLFPP_DEPS_WORK = Join-Path $env:TEMP "golfpp-deps"
+    $env:MMORPGOLF_DEPS_WORK = Join-Path $env:TEMP "mmorpgolf-deps"
     try {
         $unix_script = ($script -replace '\\', '/')
         $unix_deps = ($deps -replace '\\', '/')
@@ -134,8 +134,8 @@ if (-not (Test-Path -LiteralPath (Join-Path $Emsdk "emsdk_env.ps1"))) {
     throw "Emscripten SDK not found at ${Emsdk}: pass -Emsdk or set EMSDK."
 }
 $cmake_lists = Get-Content (Join-Path $repo_root "CMakeLists.txt") -Raw
-if ($cmake_lists -notmatch 'project\(golfpp VERSION (\d+\.\d+\.\d+)') {
-    throw "No project(golfpp VERSION x.y.z) in CMakeLists.txt"
+if ($cmake_lists -notmatch 'project\(mmorpgolf VERSION (\d+\.\d+\.\d+)') {
+    throw "No project(mmorpgolf VERSION x.y.z) in CMakeLists.txt"
 }
 $version = $Matches[1]
 
@@ -145,18 +145,18 @@ try {
     if (git status --porcelain) {
         Write-Warning "The working tree has changes: this build is not exactly commit $commit."
     }
-    Say "golf++ $version from commit $commit"
+    Say "mmorpgolf $version from commit $commit"
 
     Invoke-Checked "configuring the tests" { cmake --preset test }
     Invoke-Checked "building the tests" { cmake --build build/test }
-    Invoke-Checked "running the tests" { & (Join-Path $repo_root "build\test\golf++-tests.exe") }
+    Invoke-Checked "running the tests" { & (Join-Path $repo_root "build\test\mmorpgolf-tests.exe") }
 
     Build-Deps $deps_dir
 
     # A fresh configure, so a cache from a development SDL3 (MSYS2's) is not
     # reused; the release prefix comes before MSYS2's in the search.
     Invoke-Checked "configuring the release build" {
-        cmake --preset release -B $build_dir --fresh -DGOLFPP_NO_CONSOLE=ON "-DCMAKE_PREFIX_PATH=$($deps_dir -replace '\\', '/')"
+        cmake --preset release -B $build_dir --fresh -DMMORPGOLF_NO_CONSOLE=ON "-DCMAKE_PREFIX_PATH=$($deps_dir -replace '\\', '/')"
     }
     Invoke-Checked "building the release" { cmake --build $build_dir }
 
@@ -165,7 +165,7 @@ try {
         Remove-Item -Recurse -Force $dist_dir
     }
 
-    $stage_dir = Join-Path $dist_dir "golfpp-$version"
+    $stage_dir = Join-Path $dist_dir "mmorpgolf-$version"
     if (Test-Path $stage_dir) {
         Remove-Item -Recurse -Force $stage_dir
     }
@@ -180,7 +180,7 @@ try {
         py -3 (Join-Path $release_dir "third_party.py") --platform windows --licenses (Join-Path $deps_dir "share\licenses") $licenses --out (Join-Path $stage_dir "THIRD_PARTY.txt")
     }
 
-    $zip_path = Join-Path $dist_dir "golfpp-$version.zip"
+    $zip_path = Join-Path $dist_dir "mmorpgolf-$version.zip"
     if (Test-Path $zip_path) {
         Remove-Item -Force $zip_path
     }
@@ -191,7 +191,7 @@ try {
     # icon and version ("EndUpdateResource failed"); a moment later it works.
     for ($attempt = 1; $attempt -le 3; ++$attempt) {
         Say "building the installer"
-        & $iscc /Q "/DAppVersion=$version" "/DStageDir=$stage_dir" "/DOutputDir=$dist_dir" (Join-Path $release_dir "golfpp.iss")
+        & $iscc /Q "/DAppVersion=$version" "/DStageDir=$stage_dir" "/DOutputDir=$dist_dir" (Join-Path $release_dir "mmorpgolf.iss")
         if ($LASTEXITCODE -eq 0) {
             break
         }
@@ -200,18 +200,18 @@ try {
         }
         Start-Sleep -Seconds 3
     }
-    $module_dir = Join-Path $repo_root "server\golfpp_module"
+    $module_dir = Join-Path $repo_root "server\mmorpgolf_module"
     Build-Module $module_dir
-    $server_stage_dir = Join-Path $dist_dir "golfpp-server-$version"
+    $server_stage_dir = Join-Path $dist_dir "mmorpgolf-server-$version"
     if (Test-Path $server_stage_dir) {
         Remove-Item -Recurse -Force $server_stage_dir
     }
     New-Item -ItemType Directory -Path $server_stage_dir | Out-Null
-    Copy-Item (Join-Path $module_dir "build\lib.wasm") (Join-Path $server_stage_dir "golfpp.wasm")
+    Copy-Item (Join-Path $module_dir "build\lib.wasm") (Join-Path $server_stage_dir "mmorpgolf.wasm")
     Copy-Item (Join-Path $repo_root "server\hosting.md") (Join-Path $server_stage_dir "README.md")
     Copy-Item (Join-Path $repo_root "LICENSE") (Join-Path $server_stage_dir "LICENSE.txt")
     Copy-Item (Join-Path $stage_dir "THIRD_PARTY.txt") (Join-Path $server_stage_dir "THIRD_PARTY.txt")
-    $server_zip_path = Join-Path $dist_dir "golfpp-server-$version.zip"
+    $server_zip_path = Join-Path $dist_dir "mmorpgolf-server-$version.zip"
     if (Test-Path $server_zip_path) {
         Remove-Item -Force $server_zip_path
     }
@@ -223,7 +223,7 @@ try {
         powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo_root "tooling\net\dev.ps1") -Emsdk $Emsdk
     }
 
-    Say "done: $(Join-Path $dist_dir "golfpp-setup-$version.exe"), $zip_path and $server_zip_path"
+    Say "done: $(Join-Path $dist_dir "mmorpgolf-setup-$version.exe"), $zip_path and $server_zip_path"
 }
 finally {
     Pop-Location

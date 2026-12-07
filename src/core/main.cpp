@@ -26,19 +26,19 @@ int main(int argc, char** argv) {
     // itself is pure and unit tested; see core/startup_options.h and
     // docs/performance.md.
     const std::vector<std::string> arguments(argv + (argc > 0 ? 1 : 0), argv + argc);
-    const environment_value vsync("GOLFPP_VSYNC");
-    const environment_value course("GOLFPP_COURSE");
-    const environment_value window("GOLFPP_WINDOW");
-    const environment_value screenshot("GOLFPP_SCREENSHOT");
-    const environment_value game_time("GOLFPP_GAME_TIME");
-    const environment_value server("GOLFPP_SERVER");
-    const environment_value database("GOLFPP_DB");
-    const environment_value weather("GOLFPP_WEATHER");
-    const environment_value god("GOLFPP_GOD");
-    const environment_value tour("GOLFPP_TOUR");
-    const environment_value benchmark("GOLFPP_BENCHMARK");
-    const environment_value duration("GOLFPP_BENCHMARK_MS");
-    const environment_value reverse("GOLFPP_BENCHMARK_REVERSE");
+    const environment_value vsync("MMORPGOLF_VSYNC");
+    const environment_value course("MMORPGOLF_COURSE");
+    const environment_value window("MMORPGOLF_WINDOW");
+    const environment_value screenshot("MMORPGOLF_SCREENSHOT");
+    const environment_value game_time("MMORPGOLF_GAME_TIME");
+    const environment_value server("MMORPGOLF_SERVER");
+    const environment_value database("MMORPGOLF_DB");
+    const environment_value weather("MMORPGOLF_WEATHER");
+    const environment_value god("MMORPGOLF_GOD");
+    const environment_value tour("MMORPGOLF_TOUR");
+    const environment_value benchmark("MMORPGOLF_BENCHMARK");
+    const environment_value duration("MMORPGOLF_BENCHMARK_MS");
+    const environment_value reverse("MMORPGOLF_BENCHMARK_REVERSE");
     const startup_options startup = with_online_options(
         with_tour_option(
             with_weather_options(

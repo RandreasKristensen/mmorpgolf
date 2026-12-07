@@ -37,7 +37,7 @@ TEST_CASE("to_upper_letter covers ASCII and Latin-1 letters only") {
 }
 
 TEST_CASE("text layout counts Danish letters as one glyph each") {
-    const std::optional<text_assets> text = load_text_assets(GOLFPP_ASSETS_DIR);
+    const std::optional<text_assets> text = load_text_assets(MMORPGOLF_ASSETS_DIR);
     CHECK(text.has_value());
     if (!text) {
         return;

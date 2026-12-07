@@ -252,7 +252,7 @@ TEST_CASE("a reloaded look keeps the last good one through a bad file and says w
 }
 
 TEST_CASE("the look's files are polled, and a good save after a bad one recovers") {
-    const look_folder folder("golfpp_test_look_reload");
+    const look_folder folder("mmorpgolf_test_look_reload");
     look_start start = start_look(folder.root.string());
     REQUIRE(start.loaded.has_value());
     look_watch& watch = start.watch;
@@ -286,7 +286,7 @@ TEST_CASE("the look's files are polled, and a good save after a bad one recovers
 }
 
 TEST_CASE("a panel step is written to lighting.json and shown once, without the poll applying it again") {
-    const look_folder folder("golfpp_test_look_panel");
+    const look_folder folder("mmorpgolf_test_look_panel");
     look_tuning_state state;
     look_start start = start_look(folder.root.string());
     REQUIRE(start.loaded.has_value());

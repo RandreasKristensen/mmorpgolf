@@ -31,8 +31,8 @@ Read the header purpose comments before editing the associated systems. Follow
 | Work | Existing entry points |
 |---|---|
 | Course parsing and assembly | src/game/course_loader.*, course_world_loader.*, hole_loader.*, course_session.*, play_area.* |
-| Server content and cache | server/golfpp_module/src/server_content.*, module_cache.*, lib.cpp |
-| Embedding | server/golfpp_module/CMakeLists.txt, embed_content.cmake |
+| Server content and cache | server/mmorpgolf_module/src/server_content.*, module_cache.*, lib.cpp |
+| Embedding | server/mmorpgolf_module/CMakeLists.txt, embed_content.cmake |
 | Compatibility and transfer | src/game/content_hash.*, src/net/net_client.*, stdb_bridge.h, net/client_bridge/src/ |
 | Travel and course selection | src/core/online_session.*, tee_book.*, src/game/net_types.h, server tee/play reducers |
 | Distribution | tooling/release/, tooling/net/dev.ps1, server/README.md, server/hosting.md |

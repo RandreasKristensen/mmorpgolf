@@ -1,4 +1,4 @@
-//! golf++'s connection to its SpacetimeDB server (server/golfpp_module),
+//! mmorpgolf's connection to its SpacetimeDB server (server/mmorpgolf_module),
 //! behind the small C API declared in `src/net/stdb_bridge.h`. The game
 //! drives everything from its main thread with `stdb_frame_tick` and reads
 //! what happened with `stdb_poll`; only signing in and opening the WebSocket

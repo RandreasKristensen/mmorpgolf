@@ -18,7 +18,7 @@ namespace {
 const overlay_grid wide_grid{640, 360};
 
 pixel_font_data test_font() {
-    const std::optional<text_assets> text = load_text_assets(GOLFPP_ASSETS_DIR);
+    const std::optional<text_assets> text = load_text_assets(MMORPGOLF_ASSETS_DIR);
     CHECK(text.has_value());
     return text ? text->font : pixel_font_data{};
 }

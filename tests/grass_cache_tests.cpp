@@ -20,7 +20,7 @@ class scratch_directory {
 public:
     scratch_directory() {
         const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
-        path_ = fs::temp_directory_path() / ("golfpp_grass_cache_" + std::to_string(stamp));
+        path_ = fs::temp_directory_path() / ("mmorpgolf_grass_cache_" + std::to_string(stamp));
     }
     ~scratch_directory() {
         std::error_code error;

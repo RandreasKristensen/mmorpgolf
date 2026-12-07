@@ -1,13 +1,13 @@
 # picture_check
 
 Rendered checks through the game's shaders on every shipped course. The window
-is hidden; an OpenGL GPU is required. These are separate from `golf++-tests`.
+is hidden; an OpenGL GPU is required. These are separate from `mmorpgolf-tests`.
 
 ```powershell
-cmake --build build/test --target golfpp-picture-check --parallel 2
-./build/test/golfpp-picture-check
-./build/test/golfpp-picture-check marienlyst_golfklub --grass
-./build/test/golfpp-picture-check horsens_golfklub --water
+cmake --build build/test --target mmorpgolf-picture-check --parallel 2
+./build/test/mmorpgolf-picture-check
+./build/test/mmorpgolf-picture-check marienlyst_golfklub --grass
+./build/test/mmorpgolf-picture-check horsens_golfklub --water
 ```
 
 - Grass: exact bare-ground exclusion at bunkers, greens, fairways, tee tops and
@@ -124,7 +124,7 @@ cmake --build build/test --target golfpp-picture-check --parallel 2
   smear's threshold (`docs/todo/white_blip.md`). On each hole, eyes along the line of play and round the green look
   towards the flag through many small turns, overcast, clear and at night, with trees, ponds and the placed world, about
   a minute per hole per weather. Each faulty view is written as a capture to `build/<preset>/blip_sweep/<course>_<n>.json`.
-- Captures (`--capture=<file>`, `--captures`): a view saved in play with F9 in god mode (`GOLFPP_GOD=1`; written to
+- Captures (`--capture=<file>`, `--captures`): a view saved in play with F9 in god mode (`MMORPGOLF_GOD=1`; written to
   the game's pref directory, `captures/capture_<time>.json` beside the scene as `.f32`) is drawn again through the
   game's whole renderer with its course, camera, clock, weather and picture size, trees, ponds, props, fences and
   floodlights included. Its pixels that are not finite or past the camcorder's smear threshold are listed (the iris
@@ -139,8 +139,8 @@ shipped scene line count, no vsync), build the same target in release:
 
 ```powershell
 cmake --preset release
-cmake --build build/release --target golfpp-picture-check --parallel 2
-./build/release/golfpp-picture-check marienlyst_golfklub --profile
+cmake --build build/release --target mmorpgolf-picture-check --parallel 2
+./build/release/mmorpgolf-picture-check marienlyst_golfklub --profile
 ```
 
 It warms up for 60 frames, measures 240 at the play camera, beside a pond

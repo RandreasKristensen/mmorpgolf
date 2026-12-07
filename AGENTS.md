@@ -1,4 +1,4 @@
-# AGENTS.md - golf++
+# AGENTS.md - MMORPGOLF
 
 Shared project instructions for Claude and Codex. The code is the documentation;
 this file holds durable intent, constraints and directions to task-specific rules.
@@ -9,7 +9,7 @@ this file holds durable intent, constraints and directions to task-specific rule
   merge branches; never `git add`, commit, push or stash. The owner handles source
   control. Read-only git commands are fine.
 - For every directory-specific command, use an explicit absolute working directory.
-  Repo root: `C:\Users\arand\Desktop\AU\sjov\golfplusplus`.
+  Repo root: `C:\Users\arand\Desktop\AU\sjov\mmorpgolf`.
 - One agent edits at a time in this shared tree. Other agents may review a specified
   diff or investigate a bounded question without editing. Do not start another
   writer while one is active; this also applies to generated files and builds.
@@ -111,7 +111,7 @@ Every header's first comment says what it is for; read it before changing it.
   has two jobs; `renderer.cpp`, `game_state.cpp` and `app.cpp` are at their limit.
 - Check with `tooling\check.ps1` (configure, build, test at idle priority, one at a
   time; the owner playtests alongside). Elsewhere run separately and stop on failure:
-  `cmake --preset test`, `cmake --build build/test`, `./build/test/golf++-tests`.
+  `cmake --preset test`, `cmake --build build/test`, `./build/test/mmorpgolf-tests`.
   An argument such as `"cart"` selects tests by name. Build once per batch of
   edits, not after each. Keep builds warning-free.
 - Run checks appropriate to the change; details and specialized commands are in

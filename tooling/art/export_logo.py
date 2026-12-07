@@ -23,8 +23,8 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     if sys.platform == "win32":
         ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x40)
-    subprocess.run(["cmake", "--build", str(ROOT / "build/test"), "--target", "golfpp-logo"], cwd=ROOT, check=True)
-    executable = ROOT / "build/test" / ("golfpp-logo.exe" if sys.platform == "win32" else "golfpp-logo")
+    subprocess.run(["cmake", "--build", str(ROOT / "build/test"), "--target", "mmorpgolf-logo"], cwd=ROOT, check=True)
+    executable = ROOT / "build/test" / ("mmorpgolf-logo.exe" if sys.platform == "win32" else "mmorpgolf-logo")
     scratch = ROOT / "build/scratch"
     scratch.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="logo-", dir=scratch) as temporary:

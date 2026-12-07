@@ -88,7 +88,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.destination.outputs.tag }}
         run: |
-          version=$(sed -n 's/^project(golfpp VERSION \([0-9]*\.[0-9]*\.[0-9]*\).*/\1/p' CMakeLists.txt)
+          version=$(sed -n 's/^project(mmorpgolf VERSION \([0-9]*\.[0-9]*\.[0-9]*\).*/\1/p' CMakeLists.txt)
           test "$TAG" = "alpha-v$version"
           gh release view "$TAG" > /dev/null
 
@@ -130,15 +130,15 @@ jobs:
       - name: Show what the game loads from the system
         run: |
           if [ "${{ matrix.platform }}" = macos ]; then
-            otool -L build/dist/golfpp-*/golf++.app/Contents/MacOS/golf++
-            lipo -info build/dist/golfpp-*/golf++.app/Contents/MacOS/golf++
+            otool -L build/dist/mmorpgolf-*/mmorpgolf.app/Contents/MacOS/mmorpgolf
+            lipo -info build/dist/mmorpgolf-*/mmorpgolf.app/Contents/MacOS/mmorpgolf
           else
-            ldd build/dist/golfpp-*/golf++
+            ldd build/dist/mmorpgolf-*/mmorpgolf
           fi
 
       - uses: actions/upload-artifact@v7
         with:
-          name: golfpp-${{ matrix.platform }}
+          name: mmorpgolf-${{ matrix.platform }}
           path: |
             build/dist/*.dmg
             build/dist/*.tar.gz

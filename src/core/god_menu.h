@@ -1,13 +1,13 @@
 #pragma once
 
-// The god menu: a developer's panel over play (F1, with GOLFPP_GOD=1 or
+// The god menu: a developer's panel over play (F1, with MMORPGOLF_GOD=1 or
 // --god) that holds the time of day, the weather (a kind's preset, then its
 // cloud, rain, fog and thunder each on their own), the wind and the ground's
 // wetness, to try them. Each row is the live value until it is changed, and
 // Backspace lets it run live again. The time of day is the sky's pin
 // (core/sky_frame.h), so it is visual only; the rest is the offline weather
 // override (game_state::weather_override), which online play ignores: the
-// server decides the weather there. GOLFPP_WEATHER starts with the weather
+// server decides the weather there. MMORPGOLF_WEATHER starts with the weather
 // held. Its solids row draws every solid's outline near the camera, for
 // checking an import; its profiler row shows the FPS and profiling overlay,
 // the profiler recording only while it is shown. Its strike row (Enter) has
@@ -44,7 +44,7 @@ enum class god_menu_row : std::size_t {
 inline constexpr std::size_t god_menu_row_count = 12;
 
 struct god_menu_state {
-    bool enabled = false;  // GOLFPP_GOD or --god
+    bool enabled = false;  // MMORPGOLF_GOD or --god
     bool open = false;
     god_menu_row row = god_menu_row::time_of_day;
     // Held values; none: live.

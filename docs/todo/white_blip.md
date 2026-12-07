@@ -43,12 +43,12 @@ rendering rules and delete this file.
 
 ## 1. The owner catches it (built: waiting on a capture)
 
-With `GOLFPP_GOD=1`, F9 saves the view just drawn to the game's pref
+With `MMORPGOLF_GOD=1`, F9 saves the view just drawn to the game's pref
 directory, `captures/capture_<time>.json` (course, camera, renderer clock,
 course hour and date, weather and wind drawn, rangefinder, picture size, and
 the scene's non-finite and over-threshold pixels) beside the scene as floats
 (`.f32`). The log line says how many faulty pixels it found. Replay it with
-`golfpp-picture-check --capture=<file>`: the same view through the whole
+`mmorpgolf-picture-check --capture=<file>`: the same view through the whole
 renderer, its faulty pixels listed, and when there are any, drawn again
 without trees, ponds and the placed world to say which drew them. Copy each
 capture where it was seen into `tooling/picture_check/captures/`; `--captures`
@@ -74,7 +74,7 @@ catch it. Instead, every frame in god mode:
 
 ## 3. A sweep finds it without anyone playing (built: running)
 
-`golfpp-picture-check <courses> --blip-sweep [--hole=N]`
+`mmorpgolf-picture-check <courses> --blip-sweep [--hole=N]`
 (`blip_sweep_check.h`): on each hole, eyes along the line of play and round
 the green look towards the flag through many small turns, overcast, clear and
 at night, about a minute per hole per weather. Each faulty view is written to

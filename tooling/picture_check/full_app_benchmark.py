@@ -31,10 +31,10 @@ def workloads():
 def competing(during=False):
     names = workloads()
     builds = {"cmake", "ninja", "make", "cc1plus", "clang", "rustc", "cargo",
-              "golfpp-picture-check", "golfpp-tests", "golf++-tests", "golfpp-shot-lab", "vcr-golf",
+              "mmorpgolf-picture-check", "mmorpgolf-tests", "mmorpgolf-tests", "mmorpgolf-shot-lab", "vcr-golf",
               "cl", "link", "msbuild"}
     if not during:
-        builds.add("golf++")
+        builds.add("mmorpgolf")
     return sorted(name for name in names if name.removesuffix(".exe") in builds
                   or name.lower().endswith("-win64-shipping.exe"))
 
@@ -74,12 +74,12 @@ def freeze(exe, out, args):
 
 def run_place(exe, dest, place, args, reverse):
     dest.mkdir(parents=True)
-    env = {k:v for k,v in os.environ.items() if not k.startswith("GOLFPP_")}
-    env.update(GOLFPP_BENCHMARK=str(dest), GOLFPP_COURSE=place, GOLFPP_WINDOW="1920x1080",
-               GOLFPP_BENCHMARK_MS=str(args.ms), GOLFPP_BENCHMARK_REVERSE=str(int(reverse)))
+    env = {k:v for k,v in os.environ.items() if not k.startswith("MMORPGOLF_")}
+    env.update(MMORPGOLF_BENCHMARK=str(dest), MMORPGOLF_COURSE=place, MMORPGOLF_WINDOW="1920x1080",
+               MMORPGOLF_BENCHMARK_MS=str(args.ms), MMORPGOLF_BENCHMARK_REVERSE=str(int(reverse)))
     if args.date:
         # The course stands on this day (its trees' season); each view still pins its own sky.
-        env.update(GOLFPP_GAME_TIME=f"1989-{args.date}T12")
+        env.update(MMORPGOLF_GAME_TIME=f"1989-{args.date}T12")
     before = competing()
     if before:
         sys.exit(f"Competing process before {dest.name}: {before}")
@@ -112,10 +112,10 @@ def watch_process(proc, dest, place):
         except subprocess.TimeoutExpired:
             collision = competing(during=True)
             if WINDOWS:
-                clients = [line for line in capture("tasklist", "/fi", "imagename eq golf++.exe",
-                                                    "/fo", "csv", "/nh").splitlines() if line.startswith('"golf++.exe"')]
+                clients = [line for line in capture("tasklist", "/fi", "imagename eq mmorpgolf.exe",
+                                                    "/fo", "csv", "/nh").splitlines() if line.startswith('"mmorpgolf.exe"')]
                 if len(clients) > 1:
-                    collision.append("second golf++")
+                    collision.append("second mmorpgolf")
             if collision:
                 proc.terminate()
                 sys.exit(f"Competing process during {place}: {collision}")
@@ -123,7 +123,7 @@ def watch_process(proc, dest, place):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--exe", type=Path, default=ROOT / "build/release" / ("golf++.exe" if WINDOWS else "golf++"))
+    parser.add_argument("--exe", type=Path, default=ROOT / "build/release" / ("mmorpgolf.exe" if WINDOWS else "mmorpgolf"))
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--ms", type=int, default=10000)
     parser.add_argument("--repeats", type=int, default=3)

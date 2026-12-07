@@ -171,8 +171,8 @@ TEST_CASE("the music folder's tile opens it and shows where it is, and is never 
     CHECK(values.empty());
 
     const render_startup_menu menu =
-        make_settings_menu_render_data(view, values, content.settings, shipped_text_assets(), "C:/Users/me/golf++/music");
-    CHECK(menu.message.find("C:/Users/me/golf++/music") != std::string::npos);
+        make_settings_menu_render_data(view, values, content.settings, shipped_text_assets(), "C:/Users/me/mmorpgolf/music");
+    CHECK(menu.message.find("C:/Users/me/mmorpgolf/music") != std::string::npos);
     CHECK(settings_to_text({{"music_folder", 1}}, content.settings).find("music_folder") == std::string::npos);
 }
 

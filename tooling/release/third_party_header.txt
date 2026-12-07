@@ -1,4 +1,4 @@
-golf++: data and software made by others
+mmorpgolf: data and software made by others
 ========================================
 
 COURSE DATA
@@ -25,4 +25,4 @@ aerial photos and the Danish Elevation Model's surface.
 
 SOFTWARE
 
-golf++ uses these libraries. Their licences follow, in full.
+mmorpgolf uses these libraries. Their licences follow, in full.

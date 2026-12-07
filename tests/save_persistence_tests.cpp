@@ -21,7 +21,7 @@ struct save_fixture {
     std::filesystem::path root;
     std::filesystem::path path;
     explicit save_fixture(const std::string& name)
-        : root(std::filesystem::temp_directory_path() / ("golfpp_test_" + name)), path(save_file_path(root)) {
+        : root(std::filesystem::temp_directory_path() / ("mmorpgolf_test_" + name)), path(save_file_path(root)) {
         std::error_code error;
         std::filesystem::remove_all(root, error);
         std::filesystem::create_directories(path.parent_path(), error);
@@ -159,7 +159,7 @@ TEST_CASE("a save that cannot move the old file aside fails and leaves the previ
 }
 
 TEST_CASE("settings interrupted mid replacement come back from the complete temp file") {
-    const std::filesystem::path root = std::filesystem::temp_directory_path() / "golfpp_test_settings_recovery";
+    const std::filesystem::path root = std::filesystem::temp_directory_path() / "mmorpgolf_test_settings_recovery";
     std::error_code error;
     std::filesystem::remove_all(root, error);
     const std::filesystem::path path = settings_file_path(root);

@@ -22,7 +22,7 @@
 
 int main(const int argc, char** argv) {
     if (argc != 3) {
-        std::cerr << "Usage: golfpp-logo <assets> <output-directory>\n";
+        std::cerr << "Usage: mmorpgolf-logo <assets> <output-directory>\n";
         return 1;
     }
     const std::filesystem::path assets(argv[1]);

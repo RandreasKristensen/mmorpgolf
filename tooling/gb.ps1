@@ -1,17 +1,17 @@
 # Release build helper.
 #   .\tooling\gb        configure and build build/release
 #   .\tooling\gb -r     bring up the local server (tooling\net\dev.ps1), build,
-#                       then launch golf++ on it, so PLAY OFFLINE and PLAY
+#                       then launch mmorpgolf on it, so PLAY OFFLINE and PLAY
 #                       ONLINE both work; if the server does not come up it
 #                       still launches, and offline play works; it runs in
 #                       this window and, once it closes, stops the server
 #                       if this run started it
-#   .\tooling\gb -rr    the same, stopping running golf++ from this build first
+#   .\tooling\gb -rr    the same, stopping running mmorpgolf from this build first
 #   .\tooling\gb -m     bring up the local server (tooling\net\dev.ps1), build,
 #                       then launch two clients on it signed in anonymously,
 #                       stopping the server it started once both close
-#   .\tooling\gb -mm    the same, stopping running golf++ from this build first
-#   .\tooling\gb -x     stop golf++ from this build and the local server
+#   .\tooling\gb -mm    the same, stopping running mmorpgolf from this build first
+#   .\tooling\gb -x     stop mmorpgolf from this build and the local server
 [CmdletBinding()]
 param(
     [Alias("r")]
@@ -34,17 +34,17 @@ $ErrorActionPreference = "Stop"
 
 $repo_root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $build_dir = Join-Path $repo_root "build\release"
-$exe_path = Join-Path $build_dir "golf++.exe"
+$exe_path = Join-Path $build_dir "mmorpgolf.exe"
 $dev_script = Join-Path $repo_root "tooling\net\dev.ps1"
-$server_args = @("--server", "http://localhost:3000", "--db", "golfpp")
+$server_args = @("--server", "http://localhost:3000", "--db", "mmorpgolf")
 $client_args = $server_args + @("--anonymous")
 $client_count = 2
 
 function Stop-GolfProcess {
     param([string]$TargetPath)
 
-    Write-Host "[gb] stopping running golf++ instances from this build"
-    $procs = Get-Process -Name "golf++" -ErrorAction SilentlyContinue
+    Write-Host "[gb] stopping running mmorpgolf instances from this build"
+    $procs = Get-Process -Name "mmorpgolf" -ErrorAction SilentlyContinue
     foreach ($proc in $procs) {
         try {
             if ($proc.Path -eq $TargetPath) {
@@ -145,7 +145,7 @@ try {
 
     # The game runs in this window, its log here; this waits until it closes.
     if ($Run -or $Rerun) {
-        Write-Host "[gb] launching golf++"
+        Write-Host "[gb] launching mmorpgolf"
         if ($server_up) {
             Start-Process -FilePath $exe_path -WorkingDirectory $build_dir -ArgumentList $server_args -NoNewWindow -Wait
         }

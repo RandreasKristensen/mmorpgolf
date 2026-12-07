@@ -71,7 +71,7 @@ TEST_CASE("text input returns a new state and leaves the input untouched") {
 }
 
 TEST_CASE("text input draws a box, the value and a blinking cursor") {
-    const std::optional<text_assets> text = load_text_assets(GOLFPP_ASSETS_DIR);
+    const std::optional<text_assets> text = load_text_assets(MMORPGOLF_ASSETS_DIR);
     CHECK(text.has_value());
     if (!text) {
         return;

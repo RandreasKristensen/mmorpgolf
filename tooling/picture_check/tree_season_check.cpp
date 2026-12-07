@@ -236,7 +236,7 @@ bool write_season_pictures(const lighting_palette& palette, const tree_tuning& t
         !target.init(width, height, {framebuffer_color::signed_hdr, framebuffer_depth::drawn, false, false}) || !lighting.init()) {
         return false;
     }
-    const std::filesystem::path out = std::filesystem::path(GOLFPP_BUILD_DIR) / "picture_check" / "trees";
+    const std::filesystem::path out = std::filesystem::path(MMORPGOLF_BUILD_DIR) / "picture_check" / "trees";
     std::error_code error;
     std::filesystem::create_directories(out, error);
     bool written = !error;

@@ -1,6 +1,6 @@
 #pragma once
 
-// Helpers for tests of the server module's plain C++ (server/golfpp_module/src).
+// Helpers for tests of the server module's plain C++ (server/mmorpgolf_module/src).
 
 #include "game/content_files.h"
 #include "game/course_loader.h"

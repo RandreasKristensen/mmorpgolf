@@ -125,7 +125,7 @@ TEST_CASE("the natural shot picker opens on straight, starts its course with the
 
 
 TEST_CASE("the catalog totals each course's par and previews hole 1") {
-    const startup_catalog catalog = *load_startup_catalog(*load_game_content(GOLFPP_ASSETS_DIR).content, shipped_text_assets()).catalog;
+    const startup_catalog catalog = *load_startup_catalog(*load_game_content(MMORPGOLF_ASSETS_DIR).content, shipped_text_assets()).catalog;
     REQUIRE(!catalog.courses.empty());
     CHECK(catalog.name_max_length > 0U);
     CHECK(catalog.name_chars.find('A') != std::string::npos);
@@ -152,7 +152,7 @@ TEST_CASE("a course's length is its holes' play lengths, tee to green along each
 }
 
 TEST_CASE("every shipped course has a length: at least its holes' straight lines, and a golf course's size") {
-    const game_content content = *load_game_content(GOLFPP_ASSETS_DIR).content;
+    const game_content content = *load_game_content(MMORPGOLF_ASSETS_DIR).content;
     const startup_catalog catalog = *load_startup_catalog(content, shipped_text_assets()).catalog;
     REQUIRE(catalog.courses.size() == content.courses.size());
     for (const startup_course_option& option : catalog.courses) {

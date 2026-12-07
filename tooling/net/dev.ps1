@@ -6,7 +6,7 @@ The local development server, on demand.
 
 Up: starts `spacetime start` hidden in the background when nothing listens
 on port 3000; builds the server module (quick when nothing changed);
-publishes it as `golfpp` when the database is missing or the build changed
+publishes it as `mmorpgolf` when the database is missing or the build changed
 since the last publish here (migrating it, else replacing the disposable
 local database), then regenerates the client bindings; and turns
 on anonymous logins and god commands (admin_set_config, as the publisher) keeping the issuer
@@ -26,7 +26,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 $repo_root = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path))
-$module_dir = Join-Path $repo_root "server\golfpp_module"
+$module_dir = Join-Path $repo_root "server\mmorpgolf_module"
 $wasm_path = Join-Path $module_dir "build\lib.wasm"
 $bindings_dir = Join-Path $repo_root "net\client_bridge\src\module_bindings"
 # The hash of the module last published to the local server.
@@ -41,7 +41,7 @@ $spacetime = $spacetime_command.Source
 
 $server_host = "127.0.0.1"
 $server_port = 3000
-$database = "golfpp"
+$database = "mmorpgolf"
 
 function Say([string]$message) {
     Write-Host "[dev] $message"
@@ -179,7 +179,7 @@ function Publish-Module {
         return
     }
     Say ($(if ($exists) { "publishing the changed module" } else { "publishing $database" }))
-    # The local golfpp database is disposable: try migration, then republish cleanly.
+    # The local mmorpgolf database is disposable: try migration, then republish cleanly.
     $result = Invoke-Spacetime @("publish", $database, "--server", "local", "--bin-path", $wasm_path, "--yes=migrate")
     if (-not $result.ok) {
         $result.messages | ForEach-Object { Write-Host $_ }

@@ -654,7 +654,7 @@ a separate tooling track; importer correctness never depends on its availability
 
 ## 12. Check the world the game actually builds
 
-- [ ] Add a GL-free native golfpp-course-check target that uses shared course
+- [ ] Add a GL-free native mmorpgolf-course-check target that uses shared course
   assembly, relieved_land, rounded_outline, build_ground, sample_area and the
   one solids list. Its implementation must not reproduce the ground builder
   independently in Python. Export machine-readable observations for reports.

@@ -10,11 +10,11 @@ without running the game. It is the same simulation the game and the server
 run: there is no second physics.
 
 ```powershell
-cmake --build build/test --target golfpp-shot-lab
-build\test\golfpp-shot-lab.exe                         # every club, at 1, 0.75 and 0.5
-build\test\golfpp-shot-lab.exe --club driver --power 1  # one club, one swing
-build\test\golfpp-shot-lab.exe --course marienlyst_golfklub --hole 3 --csv
-build\test\golfpp-shot-lab.exe --fit tests\fixtures\reference\bag_targets.json
+cmake --build build/test --target mmorpgolf-shot-lab
+build\test\mmorpgolf-shot-lab.exe                         # every club, at 1, 0.75 and 0.5
+build\test\mmorpgolf-shot-lab.exe --club driver --power 1  # one club, one swing
+build\test\mmorpgolf-shot-lab.exe --course marienlyst_golfklub --hole 3 --csv
+build\test\mmorpgolf-shot-lab.exe --fit tests\fixtures\reference\bag_targets.json
 ```
 
 `--fit` bisects each club's `speed_at_99` until a full swing carries its row

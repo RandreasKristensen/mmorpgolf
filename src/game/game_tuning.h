@@ -539,7 +539,7 @@ struct xp_award_keeps {
     float shortest() const { return std::min({shot, movement, item, collectible, dap}); }
 };
 
-// What the online server allows (server/golfpp_module). Slack covers a
+// What the online server allows (server/mmorpgolf_module). Slack covers a
 // client's honest rounding and lag, not cheating.
 struct server_tuning {
     float motion_cell_meters = 0.0f;  // visible motion: this spatial cell and its eight neighbours

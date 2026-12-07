@@ -23,7 +23,7 @@ class music_folder {
 public:
     music_folder() {
         static int counter = 0;
-        root_ = std::filesystem::temp_directory_path() / ("golfpp_test_radio_" + std::to_string(++counter));
+        root_ = std::filesystem::temp_directory_path() / ("mmorpgolf_test_radio_" + std::to_string(++counter));
         std::error_code error;
         std::filesystem::remove_all(root_, error);
         std::filesystem::create_directories(root_, error);

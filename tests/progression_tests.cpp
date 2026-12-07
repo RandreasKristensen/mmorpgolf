@@ -273,7 +273,7 @@ TEST_CASE("only the current save shape reads") {
 }
 
 TEST_CASE("the save file is written and read back") {
-    const std::filesystem::path root = std::filesystem::temp_directory_path() / "golfpp_test_save";
+    const std::filesystem::path root = std::filesystem::temp_directory_path() / "mmorpgolf_test_save";
     std::filesystem::remove_all(root);
     const std::filesystem::path path = save_file_path(root);
 
@@ -297,7 +297,7 @@ TEST_CASE("the save file is written and read back") {
 }
 
 TEST_CASE("an unreadable save is backed up, never silently lost") {
-    const std::filesystem::path root = std::filesystem::temp_directory_path() / "golfpp_test_bad_save";
+    const std::filesystem::path root = std::filesystem::temp_directory_path() / "mmorpgolf_test_bad_save";
     std::filesystem::remove_all(root);
     const std::filesystem::path path = save_file_path(root);
     std::filesystem::create_directories(path.parent_path());

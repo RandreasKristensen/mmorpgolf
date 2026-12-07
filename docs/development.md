@@ -10,8 +10,8 @@ operation is part of the owner's requested task.
 ```bash
 tooling\check.ps1                       # configure, build and test, gently (below)
 tooling\check.ps1 cart                  # only tests whose name contains "cart"
-cmake --preset test && cmake --build build/test && ./build/test/golf++-tests
-cmake --preset release && cmake --build build/release   # ./build/release/golf++
+cmake --preset test && cmake --build build/test && ./build/test/mmorpgolf-tests
+cmake --preset release && cmake --build build/release   # ./build/release/mmorpgolf
 tooling\release\build_release.ps1                       # the installer and zip, in build/dist
 python -m unittest test_osm_golf_convert                # in tooling/osm_import/
 py -3 verify_osm_import.py --all                        # in tooling/osm_import/
@@ -23,7 +23,7 @@ Scratch builds and scratch outputs go under `build/scratch/` (gitignored with
 `tooling/clean.ps1` removes every rebuildable folder and reports the space freed.
 
 Builds share the owner's computer while they playtest. Compiles and cargo use
-a quarter of the logical cores and links run one at a time (`-DGOLFPP_COMPILE_JOBS=N`
+a quarter of the logical cores and links run one at a time (`-DMMORPGOLF_COMPILE_JOBS=N`
 changes it). `tooling\check.ps1`
 and `tooling\gb` build at idle priority, which the compilers and tests inherit;
 other builds an agent starts (picture check, previews) do the same in one
@@ -39,8 +39,8 @@ release builds first) makes warnings errors. Tests use `vendor/doctest.h`
 `assets/`; shipped content is tested in `tests/content_tests.cpp`. Golden shots
 (`tests/fixtures/golden_shots/`) run on frozen copies of the tuning, items (the
 clubs among them) and rewards: a new tuning field goes in that copy too. Environment variables
-(`GOLFPP_COURSE`, `GOLFPP_SCREENSHOT`, `GOLFPP_GAME_TIME`, `GOLFPP_WEATHER`,
-`GOLFPP_GOD`, …) are in `docs/performance.md`.
+(`MMORPGOLF_COURSE`, `MMORPGOLF_SCREENSHOT`, `MMORPGOLF_GAME_TIME`, `MMORPGOLF_WEATHER`,
+`MMORPGOLF_GOD`, …) are in `docs/performance.md`.
 
 **God menu strike.** F1's STRIKE ME row (Left/Right: dazed or knocked out, Enter: strike) calls lightning down on me, offline or online; online only on a server with `allow_god`, which `tooling/net/dev.ps1` sets on the local one.
 
@@ -49,7 +49,7 @@ and `picture.json` when they are saved (their write times polled every half
 second, `src/game/look_reload.h`): edit them next to the visual tour. A file
 that fails to load keeps the last good look, and the notice says which file
 and why until a good one is saved. With the god menu enabled
-(`GOLFPP_GOD=1`), F2 in the visual tour opens the look panel
+(`MMORPGOLF_GOD=1`), F2 in the visual tour opens the look panel
 (`src/core/look_tuning.h`): Up and Down pick a number, Left and Right step it
 (Shift: a tenth of a step), within the loader's range. Each step is written
 straight into `lighting.json`, changing only that number's text, and shown at
@@ -64,8 +64,8 @@ way it faces and where it sits on screen. A wrong sign must fail a test.
 
 What only a GPU can show is checked by drawing it with the game's own
 renderer: after changing the grass, the ground's materials, the trees, the water or the
-backdrop, run `cmake --build build/test --target golfpp-picture-check` and
-`./build/test/golfpp-picture-check` (all courses, about 25 minutes; name course ids
+backdrop, run `cmake --build build/test --target mmorpgolf-picture-check` and
+`./build/test/mmorpgolf-picture-check` (all courses, about 25 minutes; name course ids
 to narrow it, `--grass`, `--tiles`, `--eyepiece`, `--horizon`, `--shadow-receivers`, `--sizes` (the picture at 720, 1080 and 1440 rows), `--trees` (the trees alone: casters, bare crowns walked past, falling leaves against `falling_leaf.h`, the image gate, and summer and winter pictures of each species in `build/test/picture_check/trees`) or `--water` (which also compares the ground's coarser mirror levels with the full ground) for one check; `--crowd=<label>` or `--pond-review=<label>` with `--against=<label>` compare how a crowd or ponds seen from their banks are drawn before and after a change; `--capture=<file>` and `--captures` replay views captured in play; `--blip-sweep` hunts faulty scene pixels hole by hole). It must end `all passed`;
 its pictures are in `build/test/picture_check/<course>` (`tooling/picture_check/README.md`).
 
@@ -100,12 +100,12 @@ regressions: `py -3 -m unittest test_osm_terrain_quality` in `tooling/osm_import
 The server module (from PowerShell, after `. <emsdk>\emsdk_env.ps1`):
 
 ```powershell
-spacetime build --module-path server/golfpp_module
+spacetime build --module-path server/mmorpgolf_module
 spacetime start                                           # a local server, in another terminal
-spacetime publish golfpp --server local --bin-path server/golfpp_module/build/lib.wasm
+spacetime publish mmorpgolf --server local --bin-path server/mmorpgolf_module/build/lib.wasm
 tooling\net\check_determinism.ps1 -Emsdk <emsdk>         # golden shots, drives, walks and flights with contacts, native vs WASM
 tooling\net\check_determinism.ps1 -SelfTest               # that comparison fails on perturbed rows (native only)
-spacetime generate --lang rust --bin-path server/golfpp_module/build/lib.wasm --out-dir net/client_bridge/src/module_bindings
+spacetime generate --lang rust --bin-path server/mmorpgolf_module/build/lib.wasm --out-dir net/client_bridge/src/module_bindings
 ```
 
 `.\tooling\gb -r` (`-rr` stops a running copy first) brings up the local server
@@ -118,14 +118,14 @@ clients and the server. A release build
 (`tooling\release\build_release.ps1`) also publishes its module locally through
 `dev.ps1`. Hosting is `server/hosting.md`, shipped
 to owners who run their own server. The module's plain C++ rule `.cpp` files in
-`server/golfpp_module/src` (excluding `lib.cpp` and `module_cache`) are in the
+`server/mmorpgolf_module/src` (excluding `lib.cpp` and `module_cache`) are in the
 native test build. `tee_schema.h`, `tee_support.h` and `tee_reducers.h` are
 SpacetimeDB adapters included only in `lib.cpp`; native `tee_rules_tests` test
 the shared UTC guards and lane placement, and `net_client_tests` exercise
 booking snapshots, commands and reconnect through the paired C bridge. The module compiles content in: republish it after content
 changes. Online needs Rust (`net/client_bridge`; on Windows the target
 `x86_64-pc-windows-gnu`, on macOS `aarch64-apple-darwin` and
-`x86_64-apple-darwin`); the test preset builds with `-DGOLFPP_NET=OFF` and
+`x86_64-apple-darwin`); the test preset builds with `-DMMORPGOLF_NET=OFF` and
 links `src/net/` against `tests/fake_stdb_bridge.h`. `--server <uri> --db
 <name> --anonymous` point the game at a server.
 
@@ -134,12 +134,12 @@ movement and cart rules with latency, reordering, loss and disconnects, includin
 three-minute soak with 5% loss and 200 ms jitter. The real SDK/database lifecycle
 check is `tooling/net/online_check/README.md`: six anonymous clients enter the
 hub, book and travel by accepted walking inputs, dap and play at a natural UTC
-quarter hour. Use a new disposable local database, never the existing `golfpp`
+quarter hour. Use a new disposable local database, never the existing `mmorpgolf`
 database. Its fail-fast diagnostics and nonzero exit status are release evidence;
 the fake bridge and native rules alone do not execute database transactions.
 
 The version is `project(VERSION)` in `CMakeLists.txt`. Players' builds set
-`GOLFPP_NO_CONSOLE` (errors only in SDL's log): debug from the presets.
+`MMORPGOLF_NO_CONSOLE` (errors only in SDL's log): debug from the presets.
 
 **Flag any new dependency first.** Approved: the SpacetimeDB CLI, C++ bindings
 and `spacetimedb-sdk` (pinned to the CLI's version), the Emscripten SDK (and its zlib port, which inflates the module's embedded content), the
@@ -163,9 +163,9 @@ reconnect snapshot boundaries also run through `online_session_tests` and the fa
 bridge (`tests/hub_built_tests.cpp`: the built plaza and range, the departure board's text, the boarding cues and the bus's open door). Regenerate the code-drawn hub models with
 `py -3 tooling/practice_ground/make_hub_props.py` (`--check` verifies the shipped
 JSON; `MODEL --stage NAME` writes one build stage), then photograph them:
-`cmake --build build/test --target golfpp-preview-prop` and
+`cmake --build build/test --target mmorpgolf-preview-prop` and
 `py -3 tooling/art/preview_prop/preview_prop.py hub_bus --out build/prop_preview/bus`
-(`views.png` holds the four inspection views; `rear.png`, `board.png` extra; the bus's doors: set `GOLFPP_PREVIEW_DOORS=0..1` for how far through their swing). Open
+(`views.png` holds the four inspection views; `rear.png`, `board.png` extra; the bus's doors: set `MMORPGOLF_PREVIEW_DOORS=0..1` for how far through their swing). Open
 every view after each change. These models' bounds are compiled into server
 content, so rebuild the module after changing them, and copy them to the frozen
 golden props in `tests/fixtures/golden_shots/world/props/`.
@@ -177,7 +177,7 @@ sounding once, and the right hands projected for first person, partner and
 observer at 4:3, 16:9 and 21:9 (palm to palm, thumbs up, fingers at the partner,
 the grip, the bent elbow; a wrong sign fails). `sync_tests` checks that an
 unanswered offer never holds its target under jitter and loss. Review frames:
-`golfpp-picture-check --dap=<label> <course>` (`tooling/picture_check/README.md`).
+`mmorpgolf-picture-check --dap=<label> <course>` (`tooling/picture_check/README.md`).
 `net_client_tests` also checks the actual C transport and scoped subscription.
 The SDK dap adapters run in `online_check` with two participants and an observer;
 both recipients must receive exactly one reward per accepted row. Native tests
@@ -186,7 +186,7 @@ reconnect and full-round completion need their own live evidence when changed;
 anonymous lifecycle checks cannot prove named persistence.
 
 **Disposable local server (owner decision).** `tooling/net/dev.ps1` republishes
-`golfpp` whenever the built module changes. It first tries migration; if refused,
+`mmorpgolf` whenever the built module changes. It first tries migration; if refused,
 it republishes with `--delete-data --yes`, then restores anonymous login support
 and regenerates bindings. Local accounts, bookings and scores may be deleted.
 

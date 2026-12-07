@@ -1,9 +1,9 @@
 [package]
-name = "golfpp_client_bridge"
+name = "mmorpgolf_client_bridge"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "golf++'s connection to its SpacetimeDB server, behind a small C API (src/net/stdb_bridge.h)."
+description = "mmorpgolf's connection to its SpacetimeDB server, behind a small C API (src/net/stdb_bridge.h)."
 
 [lib]
 crate-type = ["staticlib"]

@@ -43,24 +43,24 @@ name_check check_name(const std::string& name) {
 login_config official_config() {
     login_config config;
     config.auth_issuer = "https://auth.example";
-    config.auth_audience = "golfpp";
+    config.auth_audience = "mmorpgolf";
     return config;
 }
 
 login_claims claims_from(const std::string& issuer) {
-    return login_claims{true, issuer, {"golfpp"}};
+    return login_claims{true, issuer, {"mmorpgolf"}};
 }
 
 const std::string secret(min_server_secret_length, 's');
 }
 
 TEST_CASE("a token's issuer and audience are read from its payload") {
-    const login_claims one = parse_login_claims(R"({"iss": "https://auth.example", "aud": "golfpp", "sub": "x"})");
+    const login_claims one = parse_login_claims(R"({"iss": "https://auth.example", "aud": "mmorpgolf", "sub": "x"})");
     CHECK(one.present);
     CHECK(one.issuer == "https://auth.example");
-    CHECK(one.audience == std::vector<std::string>{"golfpp"});
-    const login_claims several = parse_login_claims(R"({"iss":"localhost","aud":["spacetimedb","golfpp"]})");
-    const std::vector<std::string> both{"spacetimedb", "golfpp"};
+    CHECK(one.audience == std::vector<std::string>{"mmorpgolf"});
+    const login_claims several = parse_login_claims(R"({"iss":"localhost","aud":["spacetimedb","mmorpgolf"]})");
+    const std::vector<std::string> both{"spacetimedb", "mmorpgolf"};
     CHECK(several.audience == both);
     CHECK(!parse_login_claims("not json").present);
 }

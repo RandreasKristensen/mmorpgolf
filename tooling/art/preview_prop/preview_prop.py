@@ -1,7 +1,7 @@
 """Photograph a JSON prop with the native game renderer; Pillow only converts
 the captured BMPs to PNG and arranges the four photographs for inspection.
 
-cmake --build build/test --target golfpp-preview-prop
+cmake --build build/test --target mmorpgolf-preview-prop
 python tooling/art/preview_prop/preview_prop.py hub_bus --out build/prop_preview/bus [--label TEXT]
 The three 12 m views and 25 m view all retain the full camcorder/tape/TV path.
 --close POINT (a model point name) adds close.png (0.9 m in front of it) and seat.png
@@ -21,7 +21,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("prop", help="Prop name or JSON path")
     parser.add_argument("--out", required=True, type=Path)
-    parser.add_argument("--exe", type=Path, default=ROOT / "build/test/golfpp-preview-prop.exe")
+    parser.add_argument("--exe", type=Path, default=ROOT / "build/test/mmorpgolf-preview-prop.exe")
     parser.add_argument("--label", help="board text (default: the book's title, the longest course name)")
     parser.add_argument("--wrist", action="store_true", help="watch poses: right, left, observer, lowered, seated and night")
     parser.add_argument("--close", help="model point to photograph up close")
@@ -32,8 +32,8 @@ def main():
     output = args.out.resolve()
     output.mkdir(parents=True, exist_ok=True)
     names = NAMES + (("close", "seat") if args.close else ())
-    env = dict(os.environ, **({"GOLFPP_PREVIEW_CLOSE": args.close} if args.close else {}))
-    if args.wrist: env["GOLFPP_PREVIEW_WRIST"] = "1"
+    env = dict(os.environ, **({"MMORPGOLF_PREVIEW_CLOSE": args.close} if args.close else {}))
+    if args.wrist: env["MMORPGOLF_PREVIEW_WRIST"] = "1"
     subprocess.run([str(args.exe), str(prop.resolve()), str(output)] + ([args.label] if args.label else []),
                    cwd=ROOT, env=env, check=True)
     sheet = Image.new("RGB", (1600, 1240), (30, 30, 30))

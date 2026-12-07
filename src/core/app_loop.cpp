@@ -150,7 +150,7 @@ void app::run(const frame_profile_sink& sink) {
         } else {
             update_round(dt, profile);
         }
-#if GOLFPP_NET
+#if MMORPGOLF_NET
         if (online_) {
             online_->update(game_);
             watch_online_round();

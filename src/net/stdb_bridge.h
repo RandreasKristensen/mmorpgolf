@@ -1,6 +1,6 @@
 #pragma once
 
-// The C API of golf++'s connection to its SpacetimeDB server, implemented in
+// The C API of mmorpgolf's connection to its SpacetimeDB server, implemented in
 // Rust (net/client_bridge, whose src/ffi.rs declares the same types: keep
 // both in the same order and layout). Plain data only. Strings are UTF-8
 // with a length, not NUL-terminated; strings the bridge hands out stay valid

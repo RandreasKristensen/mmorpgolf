@@ -2,7 +2,7 @@
 
 // Reads the uncompressed 24- and 32-bit BMP files in assets/ (course
 // backdrops, ground textures) into RGBA pixels, and writes 24-bit BMPs
-// (GOLFPP_SCREENSHOT). GL-free, so tests check every shipped image decodes;
+// (MMORPGOLF_SCREENSHOT). GL-free, so tests check every shipped image decodes;
 // the renderer uploads the result as a texture.
 
 #include <cstdint>

@@ -88,7 +88,7 @@ TEST_CASE("settings survive a write and a read, clamped and without unknown ids"
     CHECK(odd->count("gone") == 0U);
     CHECK(!parse_settings_from_text("not json", definitions));
 
-    const std::filesystem::path root = std::filesystem::temp_directory_path() / "golfpp_test_settings";
+    const std::filesystem::path root = std::filesystem::temp_directory_path() / "mmorpgolf_test_settings";
     std::error_code error;
     std::filesystem::remove_all(root, error);
     const std::filesystem::path path = settings_file_path(root);

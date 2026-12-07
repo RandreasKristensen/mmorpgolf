@@ -42,7 +42,7 @@ std::vector<std::string> fake_stdb_bridge::call_names() const {
 online_config fake_online_config() {
     online_config config;
     config.server_uri = "http://localhost:3000";
-    config.database = "golfpp";
+    config.database = "mmorpgolf";
     config.anonymous = true;
     return config;
 }

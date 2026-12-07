@@ -1,12 +1,12 @@
 <#
 Configures, builds and runs the tests, stopping on the first failure, gently
-enough to playtest golf++ alongside.
+enough to playtest mmorpgolf alongside.
 
   tooling\check.ps1 [filter]        # a filter runs only tests whose name contains it
 
 Everything runs at idle priority (the compilers and tests inherit it), so it
 only takes CPU time nothing else wants, with the job cap from CMakeLists.txt
-(GOLFPP_COMPILE_JOBS). One check runs at a time: a second waits for the first,
+(MMORPGOLF_COMPILE_JOBS). One check runs at a time: a second waits for the first,
 so two agents never compile into build\test together.
 #>
 [CmdletBinding()]
@@ -44,7 +44,7 @@ try {
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     & cmake --build build/test
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    $tests = Join-Path $repo_root "build\test\golf++-tests.exe"
+    $tests = Join-Path $repo_root "build\test\mmorpgolf-tests.exe"
     if ($Filter) { & $tests $Filter } else { & $tests }
     exit $LASTEXITCODE
 }

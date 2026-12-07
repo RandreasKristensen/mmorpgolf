@@ -14,10 +14,10 @@
 #include <SDL3/SDL.h>
 
 // Saved to <pref>/captures/capture_<time>: .json (the view, to draw again with
-// golfpp-picture-check --capture, and its faulty pixels) and .f32 (the scene
+// mmorpgolf-picture-check --capture, and its faulty pixels) and .f32 (the scene
 // before picture processing, RGB floats, bottom row first).
 void app::capture_scene(const render_data& data) {
-    char* pref = SDL_GetPrefPath("golfplusplus", "golf++");
+    char* pref = SDL_GetPrefPath("mmorpgolf", "mmorpgolf");
     const std::filesystem::path directory = std::filesystem::path(pref != nullptr ? pref : "") / "captures";
     SDL_free(pref);
     std::error_code made;

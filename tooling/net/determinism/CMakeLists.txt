@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(golfpp_golden_shots LANGUAGES CXX)
+project(mmorpgolf_golden_shots LANGUAGES CXX)
 
 # golden_shots_main.cpp with the game's shot and cart code, built the way the
 # server module builds it (no FMA fusing, -O2). check_determinism.ps1
@@ -12,18 +12,18 @@ if (NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
-get_filename_component(GOLFPP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../.." ABSOLUTE)
+get_filename_component(MMORPGOLF_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../.." ABSOLUTE)
 
-find_path(GOLFPP_GLM_INCLUDE_DIR glm/glm.hpp
+find_path(MMORPGOLF_GLM_INCLUDE_DIR glm/glm.hpp
   HINTS "$ENV{GLM_INCLUDE_DIR}" "C:/msys64/mingw64/include" "/usr/include" "/usr/local/include" "/opt/homebrew/include"
   NO_CMAKE_FIND_ROOT_PATH)
-if (NOT GOLFPP_GLM_INCLUDE_DIR)
-  message(FATAL_ERROR "GLM not found: set GOLFPP_GLM_INCLUDE_DIR to the directory that holds glm/glm.hpp")
+if (NOT MMORPGOLF_GLM_INCLUDE_DIR)
+  message(FATAL_ERROR "GLM not found: set MMORPGOLF_GLM_INCLUDE_DIR to the directory that holds glm/glm.hpp")
 endif()
 
 set(sources
   tooling/net/determinism/golden_shots_main.cpp
-  server/golfpp_module/src/server_content.cpp
+  server/mmorpgolf_module/src/server_content.cpp
   src/physics/ball_physics.cpp
   src/physics/body_collision.cpp
   src/physics/cart_dynamics.cpp
@@ -92,12 +92,12 @@ set(sources
   src/game/tuning_loader.cpp
   src/game/utf8.cpp
 )
-list(TRANSFORM sources PREPEND "${GOLFPP_ROOT}/")
+list(TRANSFORM sources PREPEND "${MMORPGOLF_ROOT}/")
 
 add_executable(golden_shots ${sources})
-target_include_directories(golden_shots PRIVATE "${GOLFPP_ROOT}/src" "${GOLFPP_ROOT}/server/golfpp_module/src")
-target_include_directories(golden_shots SYSTEM PRIVATE "${GOLFPP_ROOT}/vendor")
-target_compile_options(golden_shots PRIVATE -O2 -ffp-contract=off "SHELL:-idirafter \"${GOLFPP_GLM_INCLUDE_DIR}\"")
+target_include_directories(golden_shots PRIVATE "${MMORPGOLF_ROOT}/src" "${MMORPGOLF_ROOT}/server/mmorpgolf_module/src")
+target_include_directories(golden_shots SYSTEM PRIVATE "${MMORPGOLF_ROOT}/vendor")
+target_compile_options(golden_shots PRIVATE -O2 -ffp-contract=off "SHELL:-idirafter \"${MMORPGOLF_GLM_INCLUDE_DIR}\"")
 
 if (CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
   target_compile_options(golden_shots PRIVATE -fno-exceptions)

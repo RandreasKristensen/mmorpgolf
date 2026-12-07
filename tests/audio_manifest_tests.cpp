@@ -190,7 +190,7 @@ TEST_CASE("every sound the game plays is in the manifest with an existing file")
     REQUIRE(result.manifest.has_value());
 
     std::vector<std::string> played;
-    std::ifstream header(std::string(GOLFPP_SOURCE_DIR) + "/audio/sound_ids.h");
+    std::ifstream header(std::string(MMORPGOLF_SOURCE_DIR) + "/audio/sound_ids.h");
     std::stringstream contents;
     contents << header.rdbuf();
     const std::string text = contents.str();

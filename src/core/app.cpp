@@ -47,7 +47,7 @@
 namespace {
 constexpr int window_width = 1280;
 constexpr int window_height = 720;
-// GOLFPP_SCREENSHOT is taken on this frame after loading, once the camera and
+// MMORPGOLF_SCREENSHOT is taken on this frame after loading, once the camera and
 // streaming have settled.
 constexpr int screenshot_frame = 120;
 // render_data::clock_seconds wraps at this, so a float keeps sub-millisecond steps.
@@ -60,7 +60,7 @@ std::string base_path() {
 }
 
 std::string pref_path() {
-    char* path = SDL_GetPrefPath("golfplusplus", "golf++");
+    char* path = SDL_GetPrefPath("mmorpgolf", "mmorpgolf");
     const std::string result = path != nullptr ? path : "";
     SDL_free(path);
     return result;
@@ -172,7 +172,7 @@ const course_definition* find_course(const game_content& content, const std::str
 bool app::init(const startup_options& options) {
     const std::string asset_root = resolve_asset_root(base_path());
     const bool sized = options.window_width > 0 && options.window_height > 0;
-    if (!window_.init("golf++", sized ? options.window_width : window_width, sized ? options.window_height : window_height,
+    if (!window_.init("MMORPGOLF", sized ? options.window_width : window_width, sized ? options.window_height : window_height,
                       options.vsync, asset_root + "/interface/icons/mmorpgolf-icon.bmp")) {
         return false;
     }
@@ -242,7 +242,7 @@ bool app::init(const startup_options& options) {
     }
     catalog_ = std::move(*catalog.catalog);
 
-#if GOLFPP_NET
+#if MMORPGOLF_NET
     const std::optional<std::string> online_text = read_text_file(std::filesystem::path(asset_root) / online_config_path);
     const std::optional<online_config> online = online_text ? parse_online_config_from_text(*online_text) : std::nullopt;
     // Offline always works: without online play's config or a matching
@@ -293,17 +293,17 @@ bool app::init(const startup_options& options) {
     }
     game_ = make_game_state(content_, save.save);
 
-    // GOLFPP_COURSE skips the menu (profiling); an unknown id shows the menu.
+    // MMORPGOLF_COURSE skips the menu (profiling); an unknown id shows the menu.
     // The hub's own id boots the offline practice ground.
     const bool boot_hub = options.boot_course_id == online_hub_course;
     const course_definition* boot_course =
         options.boot_course_id.empty() || boot_hub ? nullptr : find_course(content_, options.boot_course_id);
     if (!options.boot_course_id.empty() && !boot_hub && boot_course == nullptr) {
-        SDL_Log("GOLFPP_COURSE=%s: no such course, starting at the menu", options.boot_course_id.c_str());
+        SDL_Log("MMORPGOLF_COURSE=%s: no such course, starting at the menu", options.boot_course_id.c_str());
     }
     if (options.tour_stop) {
         if (!begin_tour(boot_course != nullptr ? *boot_course : content_.courses.front(), *options.tour_stop)) {
-            SDL_Log("GOLFPP_TOUR: the course failed to load");
+            SDL_Log("MMORPGOLF_TOUR: the course failed to load");
             return false;
         }
     } else if (boot_hub && arrive_at_place(online_hub_course)) {
@@ -364,7 +364,7 @@ bool app::reset_to_menu_backdrop() {
 // Online, it leaves the room but stays signed in.
 void app::return_to_menu() {
     save_progress();
-#if GOLFPP_NET
+#if MMORPGOLF_NET
     if (online_ && is_online(game_)) {
         online_->leave_round();
     }
@@ -467,7 +467,7 @@ void app::update_menu(const float dt, frame_profile* profile) {
 
 online_menu_status app::online_status() const {
     online_menu_status status;
-#if GOLFPP_NET
+#if MMORPGOLF_NET
     if (online_) {
         status = online_->menu_status(game_, std::chrono::system_clock::now());
     }
@@ -477,7 +477,7 @@ online_menu_status app::online_status() const {
 }
 
 void app::carry_out(const std::vector<online_request>& requests) {
-#if GOLFPP_NET
+#if MMORPGOLF_NET
     if (online_) {
         online_->carry_out(requests, game_);
     }
@@ -683,7 +683,7 @@ void app::present_frame(render_data& data, frame_profile* profile) {
     if (god_.enabled && input_.key_f9.pressed) { capture_scene(data); }
     if (!screenshot_path_.empty() && ++frames_presented_ == screenshot_frame) {
         if (!save_screenshot(window_.sdl_window(), screenshot_path_, profile)) {
-            SDL_Log("GOLFPP_SCREENSHOT: cannot write %s", screenshot_path_.string().c_str());
+            SDL_Log("MMORPGOLF_SCREENSHOT: cannot write %s", screenshot_path_.string().c_str());
         }
         running_ = false;
     }

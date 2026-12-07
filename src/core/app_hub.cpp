@@ -68,7 +68,7 @@ void app::update_hub_menu(const float dt, frame_profile* profile) {
 }
 
 void app::watch_online_round() {
-#if GOLFPP_NET
+#if MMORPGOLF_NET
     if (menu_.flow != startup_flow::playing || !is_online(game_)) {
         return;
     }

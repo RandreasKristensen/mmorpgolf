@@ -30,9 +30,9 @@
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
         "CMAKE_CXX_FLAGS_RELWITHDEBINFO": "-O2 -g",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-        "GOLFPP_BUILD_TESTS": "ON",
-        "GOLFPP_NET": "OFF",
-        "GOLFPP_WARNINGS_AS_ERRORS": "ON"
+        "MMORPGOLF_BUILD_TESTS": "ON",
+        "MMORPGOLF_NET": "OFF",
+        "MMORPGOLF_WARNINGS_AS_ERRORS": "ON"
       }
     }
   ],

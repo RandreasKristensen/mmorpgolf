@@ -123,19 +123,19 @@ std::pair<std::string, std::string> course_errors(const std::string& name, const
 TEST_CASE("the game and the server refuse a malformed or duplicate course manifest alike, naming it") {
     const std::string fixture_manifest = std::string(fixture_hub_folder) + "/" + course_file_name;
     const std::string broken = std::string(courses_path) + "/broken/" + course_file_name;
-    const auto [server_broken, game_broken] = course_errors("golfpp_test_broken_course", {{broken, R"({"holes": ["a"]})"}});
+    const auto [server_broken, game_broken] = course_errors("mmorpgolf_test_broken_course", {{broken, R"({"holes": ["a"]})"}});
     CHECK(server_broken == game_broken);
     CHECK(server_broken.rfind(broken + ": ", 0) == 0);
 
     const std::string twin = std::string(courses_path) + "/twin/" + course_file_name;
     const std::string copy = *read_text_file(std::filesystem::path(fixture_root()) / fixture_manifest);
-    const auto [server_twin, game_twin] = course_errors("golfpp_test_twin_course", {{twin, copy}});
+    const auto [server_twin, game_twin] = course_errors("mmorpgolf_test_twin_course", {{twin, copy}});
     CHECK(server_twin == game_twin);
     CHECK(server_twin.rfind(twin + ": id \"" + fixture_hub_course().id + "\"", 0) == 0);
     CHECK(server_twin.find(fixture_manifest) != std::string::npos);
 
     // Only the game can see a course folder without a manifest.
-    const std::string root = course_root_with("golfpp_test_bare_course", {{std::string(courses_path) + "/bare/world.json", "{}"}});
+    const std::string root = course_root_with("mmorpgolf_test_bare_course", {{std::string(courses_path) + "/bare/world.json", "{}"}});
     const parsed<std::vector<course_definition>> bare = load_courses(root);
     std::error_code error;
     std::filesystem::remove_all(root, error);

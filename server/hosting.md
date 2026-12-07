@@ -1,17 +1,17 @@
-# Running your own golf++ server
+# Running your own mmorpgolf server
 
-Online golf++ plays on a SpacetimeDB database. The official server is
-`golfpp` on Maincloud; with this package you can run your own: on your PC for
+Online mmorpgolf plays on a SpacetimeDB database. The official server is
+`mmorpgolf` on Maincloud; with this package you can run your own: on your PC for
 friends on the same network, or on any machine that runs SpacetimeDB.
 Offline play never needs a server.
 
-`golfpp.wasm` is the server: the game's own rules and courses, built for
+`mmorpgolf.wasm` is the server: the game's own rules and courses, built for
 SpacetimeDB. It decides shots, scores, XP and collectibles, and keeps every
 account's online progress on your server. Online and offline progress never
 mix. Each version of the game plays only on the server from the same release:
-when you update the game, publish the `golfpp.wasm` that came with it.
+when you update the game, publish the `mmorpgolf.wasm` that came with it.
 
-Your server is for owners of golf++: everyone who plays on it needs their own
+Your server is for owners of mmorpgolf: everyone who plays on it needs their own
 copy of the game (`LICENSE.txt`).
 
 ## What you need
@@ -46,18 +46,18 @@ Leave it running in its own window; closing it stops the server. Its data
 (accounts, progress, settings) lives in SpacetimeDB's data directory and
 survives restarts. It listens on port 3000.
 
-## 2. Publish golf++ to it
+## 2. Publish mmorpgolf to it
 
 ```
-spacetime publish golfpp --server local --bin-path golfpp.wasm
+spacetime publish mmorpgolf --server local --bin-path mmorpgolf.wasm
 ```
 
-`golfpp` is the database name; another works if the game is told it (step 4),
+`mmorpgolf` is the database name; another works if the game is told it (step 4),
 in lowercase letters, digits and dashes (no underscores).
 The CLI identity that publishes first is the database's **owner**: only it can
 change the settings.
 
-To update, publish the next release's `golfpp.wasm` the same way: that updates
+To update, publish the next release's `mmorpgolf.wasm` the same way: that updates
 the database in place and keeps everyone's progress. A change that would have
 to delete data is refused; `--delete-data` on the publish starts the database
 over, empty.
@@ -89,10 +89,10 @@ then (Windows PowerShell 5.1 needs the inner quotes escaped; in PowerShell 7 and
 Bash they are written plainly):
 
 ```powershell
-spacetime call golfpp admin_set_config '\"\"' '\"\"' true '\"<secret>\"' false --server local
+spacetime call mmorpgolf admin_set_config '\"\"' '\"\"' true '\"<secret>\"' false --server local
 ```
 ```bash
-spacetime call golfpp admin_set_config '""' '""' true '"<secret>"' false --server local
+spacetime call mmorpgolf admin_set_config '""' '""' true '"<secret>"' false --server local
 ```
 
 **Sign-in with a browser**: pass the provider's issuer and the game's client id
@@ -102,19 +102,19 @@ play.
 Check the settings (the owner may read them):
 
 ```
-spacetime sql golfpp "SELECT auth_issuer, auth_audience, allow_anonymous FROM server_config" --server local
+spacetime sql mmorpgolf "SELECT auth_issuer, auth_audience, allow_anonymous FROM server_config" --server local
 ```
 
 ## 4. Point the game at your server
 
 Any of these:
 
-- **Command line**: `golf++ --server https://<host> --db golfpp`. A Windows
+- **Command line**: `mmorpgolf --server https://<host> --db mmorpgolf`. A Windows
   shortcut can carry them (Properties, Target); on macOS,
-  `open -a golf++ --args --server …`.
-- **Environment**: `GOLFPP_SERVER` and `GOLFPP_DB`.
+  `open -a mmorpgolf --args --server …`.
+- **Environment**: `MMORPGOLF_SERVER` and `MMORPGOLF_DB`.
 - **The game's settings file**: `assets/play/online.json` next to the game
-  (on macOS, in `golf++.app/Contents/Resources`):
+  (on macOS, in `mmorpgolf.app/Contents/Resources`):
   `server_uri`, `database`, and the sign-in provider (step 6). Every launch then
   uses your server.
 
@@ -141,7 +141,7 @@ Then in the game: **PLAY ONLINE**, pick a name, pick a course.
 ## 5. Watch it
 
 ```
-spacetime logs golfpp --server local -f
+spacetime logs mmorpgolf --server local -f
 ```
 
 shows what the server reports: refused logins (with the issuer and audience

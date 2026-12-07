@@ -62,7 +62,7 @@ bool window::init(const char* title, const int width, const int height, const bo
     if (!SDL_GL_SetSwapInterval(requested_swap_interval)) {
         SDL_Log("SDL_GL_SetSwapInterval(%d) failed: %s", requested_swap_interval, SDL_GetError());
     }
-    SDL_Log("vsync %s (swap interval %d)", vsync ? "on" : "off (GOLFPP_VSYNC)", swap_interval());
+    SDL_Log("vsync %s (swap interval %d)", vsync ? "on" : "off (MMORPGOLF_VSYNC)", swap_interval());
 
     if (!load_gl_functions()) {
         SDL_Log("OpenGL loader init failed.");

@@ -1,8 +1,8 @@
 #include "renderer/gl_loader.h"
 
-#define GOLFPP_DEFINE_GL_FUNCTION(type, name) type golfpp_##name = nullptr;
-GOLFPP_GL_FUNCTIONS(GOLFPP_DEFINE_GL_FUNCTION)
-#undef GOLFPP_DEFINE_GL_FUNCTION
+#define MMORPGOLF_DEFINE_GL_FUNCTION(type, name) type mmorpgolf_##name = nullptr;
+MMORPGOLF_GL_FUNCTIONS(MMORPGOLF_DEFINE_GL_FUNCTION)
+#undef MMORPGOLF_DEFINE_GL_FUNCTION
 
 namespace {
 template <typename function>
@@ -18,8 +18,8 @@ bool load_function(function& target, const char* name) {
 
 bool load_gl_functions() {
     bool ok = true;
-#define GOLFPP_LOAD_GL_FUNCTION(type, name) ok = load_function(golfpp_##name, #name) && ok;
-    GOLFPP_GL_FUNCTIONS(GOLFPP_LOAD_GL_FUNCTION)
-#undef GOLFPP_LOAD_GL_FUNCTION
+#define MMORPGOLF_LOAD_GL_FUNCTION(type, name) ok = load_function(mmorpgolf_##name, #name) && ok;
+    MMORPGOLF_GL_FUNCTIONS(MMORPGOLF_LOAD_GL_FUNCTION)
+#undef MMORPGOLF_LOAD_GL_FUNCTION
     return ok;
 }

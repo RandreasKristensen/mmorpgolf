@@ -44,7 +44,7 @@ tape and TV pipeline every asset is seen through) and
 - Lists a prop's parts (cylinders, boxes, panels; their colours and tags)
   and its named points, edits them, and shows the model turning.
 - The picture comes from the game's own renderer through
-  `tooling/art/preview_prop/` (`golfpp-preview-prop`), so it matches the
+  `tooling/art/preview_prop/` (`mmorpgolf-preview-prop`), so it matches the
   game: the tool writes the JSON and asks for new photographs. A live 3D
   view in the browser would need a library: flag it first.
 - Checks the loader's rules as it goes (`parse_prop_from_text`): kinds,

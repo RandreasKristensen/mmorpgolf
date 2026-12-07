@@ -5,8 +5,8 @@ Frees disk space by removing what can be rebuilt, and reports what it freed.
 
 Removes build\ (every build, the release libraries and the installers),
 net\client_bridge\target (cargo's build output, rebuilt by the next CMake
-build), server\golfpp_module\build, __pycache__ folders under tooling\,
-%TEMP%\golfpp-* work folders, and MSYS2's pacman package cache.
+build), server\mmorpgolf_module\build, __pycache__ folders under tooling\,
+%TEMP%\mmorpgolf-* work folders, and MSYS2's pacman package cache.
 tooling\osm_import\.osm_cache (downloaded elevation, aerial photos and OSM
 responses; downloading again is slow) is only reported, and removed with
 -ImportCache. -DryRun lists everything and deletes nothing.
@@ -25,7 +25,7 @@ $ErrorActionPreference = "Stop"
 $repo_root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 if (-not ((Test-Path -LiteralPath (Join-Path $repo_root "CMakeLists.txt")) -and
           (Test-Path -LiteralPath (Join-Path $repo_root "AGENTS.md")))) {
-    throw "$repo_root does not look like the golf++ repository (no CMakeLists.txt and AGENTS.md)."
+    throw "$repo_root does not look like the mmorpgolf repository (no CMakeLists.txt and AGENTS.md)."
 }
 
 $script:freed = 0
@@ -75,7 +75,7 @@ if ($DryRun) {
 
 Clear-Folder (Join-Path $repo_root "build")
 Clear-Folder (Join-Path $repo_root "net\client_bridge\target")
-Clear-Folder (Join-Path $repo_root "server\golfpp_module\build")
+Clear-Folder (Join-Path $repo_root "server\mmorpgolf_module\build")
 
 $tooling_dir = Join-Path $repo_root "tooling"
 $pycaches = Get-ChildItem -LiteralPath $tooling_dir -Recurse -Force -Directory -Filter "__pycache__" -ErrorAction SilentlyContinue |
@@ -84,7 +84,7 @@ foreach ($pycache in $pycaches) {
     Clear-Folder $pycache.FullName
 }
 
-foreach ($work in Get-ChildItem -LiteralPath $env:TEMP -Force -Directory -Filter "golfpp-*" -ErrorAction SilentlyContinue) {
+foreach ($work in Get-ChildItem -LiteralPath $env:TEMP -Force -Directory -Filter "mmorpgolf-*" -ErrorAction SilentlyContinue) {
     Clear-Folder $work.FullName
 }
 

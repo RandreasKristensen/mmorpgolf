@@ -11,5 +11,5 @@ std::string resolve_asset_root(const std::string& executable_directory) {
             return adjacent.string();
         }
     }
-    return GOLFPP_ASSETS_DIR;
+    return MMORPGOLF_ASSETS_DIR;
 }

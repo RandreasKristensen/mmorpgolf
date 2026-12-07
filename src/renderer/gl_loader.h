@@ -4,14 +4,14 @@
 // context exists. OpenGL itself is global state, so this function table is the
 // one allowed global in the codebase; nothing else may add globals.
 //
-// To use another GL function: add it to GOLFPP_GL_FUNCTIONS and add the
+// To use another GL function: add it to MMORPGOLF_GL_FUNCTIONS and add the
 // matching #define below.
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_opengl.h>
 #include <SDL3/SDL_opengl_glext.h>
 
-#define GOLFPP_GL_FUNCTIONS(X)                                      \
+#define MMORPGOLF_GL_FUNCTIONS(X)                                      \
     X(PFNGLACTIVETEXTUREPROC, glActiveTexture)                      \
     X(PFNGLATTACHSHADERPROC, glAttachShader)                        \
     X(PFNGLBEGINCONDITIONALRENDERPROC, glBeginConditionalRender)    \
@@ -80,80 +80,80 @@
     X(PFNGLVERTEXATTRIBDIVISORPROC, glVertexAttribDivisor)          \
     X(PFNGLVERTEXATTRIBPOINTERPROC, glVertexAttribPointer)
 
-#define GOLFPP_DECLARE_GL_FUNCTION(type, name) extern type golfpp_##name;
-GOLFPP_GL_FUNCTIONS(GOLFPP_DECLARE_GL_FUNCTION)
-#undef GOLFPP_DECLARE_GL_FUNCTION
+#define MMORPGOLF_DECLARE_GL_FUNCTION(type, name) extern type mmorpgolf_##name;
+MMORPGOLF_GL_FUNCTIONS(MMORPGOLF_DECLARE_GL_FUNCTION)
+#undef MMORPGOLF_DECLARE_GL_FUNCTION
 
 // Logs every missing entry point; false if any is missing.
 bool load_gl_functions();
 
-#define glActiveTexture golfpp_glActiveTexture
-#define glAttachShader golfpp_glAttachShader
-#define glBeginConditionalRender golfpp_glBeginConditionalRender
-#define glBeginQuery golfpp_glBeginQuery
-#define glBindBuffer golfpp_glBindBuffer
-#define glBindBufferBase golfpp_glBindBufferBase
-#define glBindFramebuffer golfpp_glBindFramebuffer
-#define glBindRenderbuffer golfpp_glBindRenderbuffer
-#define glBindVertexArray golfpp_glBindVertexArray
-#define glBlendEquation golfpp_glBlendEquation
-#define glBlendFuncSeparate golfpp_glBlendFuncSeparate
-#define glBlitFramebuffer golfpp_glBlitFramebuffer
-#define glBufferData golfpp_glBufferData
-#define glBufferSubData golfpp_glBufferSubData
-#define glCheckFramebufferStatus golfpp_glCheckFramebufferStatus
-#define glClearBufferfv golfpp_glClearBufferfv
-#define glCompileShader golfpp_glCompileShader
-#define glCreateProgram golfpp_glCreateProgram
-#define glCreateShader golfpp_glCreateShader
-#define glDeleteBuffers golfpp_glDeleteBuffers
-#define glDeleteFramebuffers golfpp_glDeleteFramebuffers
-#define glDeleteProgram golfpp_glDeleteProgram
-#define glDeleteQueries golfpp_glDeleteQueries
-#define glDeleteRenderbuffers golfpp_glDeleteRenderbuffers
-#define glDeleteShader golfpp_glDeleteShader
-#define glDeleteVertexArrays golfpp_glDeleteVertexArrays
-#define glDrawArraysInstanced golfpp_glDrawArraysInstanced
-#define glDrawBuffers golfpp_glDrawBuffers
-#define glDrawElementsInstanced golfpp_glDrawElementsInstanced
-#define glEnableVertexAttribArray golfpp_glEnableVertexAttribArray
-#define glGetQueryiv golfpp_glGetQueryiv
-#define glQueryCounter golfpp_glQueryCounter
-#define glEndConditionalRender golfpp_glEndConditionalRender
-#define glEndQuery golfpp_glEndQuery
-#define glFramebufferRenderbuffer golfpp_glFramebufferRenderbuffer
-#define glFramebufferTexture2D golfpp_glFramebufferTexture2D
-#define glFramebufferTextureLayer golfpp_glFramebufferTextureLayer
-#define glGenBuffers golfpp_glGenBuffers
-#define glGenerateMipmap golfpp_glGenerateMipmap
-#define glGenFramebuffers golfpp_glGenFramebuffers
-#define glGenQueries golfpp_glGenQueries
-#define glGenRenderbuffers golfpp_glGenRenderbuffers
-#define glGenVertexArrays golfpp_glGenVertexArrays
-#define glGetProgramInfoLog golfpp_glGetProgramInfoLog
-#define glGetProgramiv golfpp_glGetProgramiv
-#define glGetQueryObjectui64v golfpp_glGetQueryObjectui64v
-#define glGetQueryObjectuiv golfpp_glGetQueryObjectuiv
-#define glGetShaderInfoLog golfpp_glGetShaderInfoLog
-#define glGetShaderiv golfpp_glGetShaderiv
-#define glGetUniformBlockIndex golfpp_glGetUniformBlockIndex
-#define glGetUniformiv golfpp_glGetUniformiv
-#define glGetUniformLocation golfpp_glGetUniformLocation
-#define glIsProgram golfpp_glIsProgram
-#define glLinkProgram golfpp_glLinkProgram
-#define glRenderbufferStorage golfpp_glRenderbufferStorage
-#define glShaderSource golfpp_glShaderSource
-#define glStencilOpSeparate golfpp_glStencilOpSeparate
-#define glTexImage3D golfpp_glTexImage3D
-#define glTexSubImage3D golfpp_glTexSubImage3D
-#define glUniform1f golfpp_glUniform1f
-#define glUniform1i golfpp_glUniform1i
-#define glUniform2fv golfpp_glUniform2fv
-#define glUniform3fv golfpp_glUniform3fv
-#define glUniform4fv golfpp_glUniform4fv
-#define glUniformBlockBinding golfpp_glUniformBlockBinding
-#define glUniformMatrix4fv golfpp_glUniformMatrix4fv
-#define glUseProgram golfpp_glUseProgram
-#define glVertexAttrib3f golfpp_glVertexAttrib3f
-#define glVertexAttribDivisor golfpp_glVertexAttribDivisor
-#define glVertexAttribPointer golfpp_glVertexAttribPointer
+#define glActiveTexture mmorpgolf_glActiveTexture
+#define glAttachShader mmorpgolf_glAttachShader
+#define glBeginConditionalRender mmorpgolf_glBeginConditionalRender
+#define glBeginQuery mmorpgolf_glBeginQuery
+#define glBindBuffer mmorpgolf_glBindBuffer
+#define glBindBufferBase mmorpgolf_glBindBufferBase
+#define glBindFramebuffer mmorpgolf_glBindFramebuffer
+#define glBindRenderbuffer mmorpgolf_glBindRenderbuffer
+#define glBindVertexArray mmorpgolf_glBindVertexArray
+#define glBlendEquation mmorpgolf_glBlendEquation
+#define glBlendFuncSeparate mmorpgolf_glBlendFuncSeparate
+#define glBlitFramebuffer mmorpgolf_glBlitFramebuffer
+#define glBufferData mmorpgolf_glBufferData
+#define glBufferSubData mmorpgolf_glBufferSubData
+#define glCheckFramebufferStatus mmorpgolf_glCheckFramebufferStatus
+#define glClearBufferfv mmorpgolf_glClearBufferfv
+#define glCompileShader mmorpgolf_glCompileShader
+#define glCreateProgram mmorpgolf_glCreateProgram
+#define glCreateShader mmorpgolf_glCreateShader
+#define glDeleteBuffers mmorpgolf_glDeleteBuffers
+#define glDeleteFramebuffers mmorpgolf_glDeleteFramebuffers
+#define glDeleteProgram mmorpgolf_glDeleteProgram
+#define glDeleteQueries mmorpgolf_glDeleteQueries
+#define glDeleteRenderbuffers mmorpgolf_glDeleteRenderbuffers
+#define glDeleteShader mmorpgolf_glDeleteShader
+#define glDeleteVertexArrays mmorpgolf_glDeleteVertexArrays
+#define glDrawArraysInstanced mmorpgolf_glDrawArraysInstanced
+#define glDrawBuffers mmorpgolf_glDrawBuffers
+#define glDrawElementsInstanced mmorpgolf_glDrawElementsInstanced
+#define glEnableVertexAttribArray mmorpgolf_glEnableVertexAttribArray
+#define glGetQueryiv mmorpgolf_glGetQueryiv
+#define glQueryCounter mmorpgolf_glQueryCounter
+#define glEndConditionalRender mmorpgolf_glEndConditionalRender
+#define glEndQuery mmorpgolf_glEndQuery
+#define glFramebufferRenderbuffer mmorpgolf_glFramebufferRenderbuffer
+#define glFramebufferTexture2D mmorpgolf_glFramebufferTexture2D
+#define glFramebufferTextureLayer mmorpgolf_glFramebufferTextureLayer
+#define glGenBuffers mmorpgolf_glGenBuffers
+#define glGenerateMipmap mmorpgolf_glGenerateMipmap
+#define glGenFramebuffers mmorpgolf_glGenFramebuffers
+#define glGenQueries mmorpgolf_glGenQueries
+#define glGenRenderbuffers mmorpgolf_glGenRenderbuffers
+#define glGenVertexArrays mmorpgolf_glGenVertexArrays
+#define glGetProgramInfoLog mmorpgolf_glGetProgramInfoLog
+#define glGetProgramiv mmorpgolf_glGetProgramiv
+#define glGetQueryObjectui64v mmorpgolf_glGetQueryObjectui64v
+#define glGetQueryObjectuiv mmorpgolf_glGetQueryObjectuiv
+#define glGetShaderInfoLog mmorpgolf_glGetShaderInfoLog
+#define glGetShaderiv mmorpgolf_glGetShaderiv
+#define glGetUniformBlockIndex mmorpgolf_glGetUniformBlockIndex
+#define glGetUniformiv mmorpgolf_glGetUniformiv
+#define glGetUniformLocation mmorpgolf_glGetUniformLocation
+#define glIsProgram mmorpgolf_glIsProgram
+#define glLinkProgram mmorpgolf_glLinkProgram
+#define glRenderbufferStorage mmorpgolf_glRenderbufferStorage
+#define glShaderSource mmorpgolf_glShaderSource
+#define glStencilOpSeparate mmorpgolf_glStencilOpSeparate
+#define glTexImage3D mmorpgolf_glTexImage3D
+#define glTexSubImage3D mmorpgolf_glTexSubImage3D
+#define glUniform1f mmorpgolf_glUniform1f
+#define glUniform1i mmorpgolf_glUniform1i
+#define glUniform2fv mmorpgolf_glUniform2fv
+#define glUniform3fv mmorpgolf_glUniform3fv
+#define glUniform4fv mmorpgolf_glUniform4fv
+#define glUniformBlockBinding mmorpgolf_glUniformBlockBinding
+#define glUniformMatrix4fv mmorpgolf_glUniformMatrix4fv
+#define glUseProgram mmorpgolf_glUseProgram
+#define glVertexAttrib3f mmorpgolf_glVertexAttrib3f
+#define glVertexAttribDivisor mmorpgolf_glVertexAttribDivisor
+#define glVertexAttribPointer mmorpgolf_glVertexAttribPointer

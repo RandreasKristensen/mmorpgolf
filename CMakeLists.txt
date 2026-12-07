@@ -1,40 +1,40 @@
 cmake_minimum_required(VERSION 3.25)
-project(golfpp VERSION 0.3.0 LANGUAGES CXX)
+project(mmorpgolf VERSION 0.3.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-option(GOLFPP_BUILD_TESTS "Build tests" OFF)
+option(MMORPGOLF_BUILD_TESTS "Build tests" OFF)
 # Online play: the Rust bridge to the SpacetimeDB server (net/client_bridge),
 # built with cargo. Off, the game is offline only and needs no Rust.
-option(GOLFPP_NET "Build online play (needs Rust and cargo)" ON)
+option(MMORPGOLF_NET "Build online play (needs Rust and cargo)" ON)
 # Players' builds (tooling/release) open no console window; startup errors
 # are then only in SDL's log, so development builds keep the console.
-option(GOLFPP_NO_CONSOLE "Build golf++ without a console window (Windows)" OFF)
+option(MMORPGOLF_NO_CONSOLE "Build mmorpgolf without a console window (Windows)" OFF)
 
 # Builds leave room to playtest alongside: compiles and cargo take a quarter
 # of the logical cores and one link runs at a time (links are the
 # memory-hungry step).
-cmake_host_system_information(RESULT GOLFPP_LOGICAL_CORES QUERY NUMBER_OF_LOGICAL_CORES)
-math(EXPR GOLFPP_QUARTER_CORES "(${GOLFPP_LOGICAL_CORES} + 3) / 4")
-set(GOLFPP_COMPILE_JOBS "" CACHE STRING "Parallel compile jobs (empty: a quarter of the logical cores)")
-if (GOLFPP_COMPILE_JOBS)
-    set(GOLFPP_BUILD_JOBS ${GOLFPP_COMPILE_JOBS})
+cmake_host_system_information(RESULT MMORPGOLF_LOGICAL_CORES QUERY NUMBER_OF_LOGICAL_CORES)
+math(EXPR MMORPGOLF_QUARTER_CORES "(${MMORPGOLF_LOGICAL_CORES} + 3) / 4")
+set(MMORPGOLF_COMPILE_JOBS "" CACHE STRING "Parallel compile jobs (empty: a quarter of the logical cores)")
+if (MMORPGOLF_COMPILE_JOBS)
+    set(MMORPGOLF_BUILD_JOBS ${MMORPGOLF_COMPILE_JOBS})
 else()
-    set(GOLFPP_BUILD_JOBS ${GOLFPP_QUARTER_CORES})
+    set(MMORPGOLF_BUILD_JOBS ${MMORPGOLF_QUARTER_CORES})
 endif()
-set_property(GLOBAL PROPERTY JOB_POOLS golfpp_compile=${GOLFPP_BUILD_JOBS} golfpp_link=1)
-set(CMAKE_JOB_POOL_COMPILE golfpp_compile)
-set(CMAKE_JOB_POOL_LINK golfpp_link)
+set_property(GLOBAL PROPERTY JOB_POOLS mmorpgolf_compile=${MMORPGOLF_BUILD_JOBS} mmorpgolf_link=1)
+set(CMAKE_JOB_POOL_COMPILE mmorpgolf_compile)
+set(CMAKE_JOB_POOL_LINK mmorpgolf_link)
 
 # --- Third-party -------------------------------------------------------------
 
 # MSYS2's SDL3_mixer config looks up its codec libraries (opus, wavpack, ...)
 # by plain name, which CMake only finds under the compiler's prefix.
-get_filename_component(GOLFPP_TOOLCHAIN_BIN "${CMAKE_CXX_COMPILER}" DIRECTORY)
+get_filename_component(MMORPGOLF_TOOLCHAIN_BIN "${CMAKE_CXX_COMPILER}" DIRECTORY)
 if (MINGW)
-    list(APPEND CMAKE_PREFIX_PATH "${GOLFPP_TOOLCHAIN_BIN}/..")
+    list(APPEND CMAKE_PREFIX_PATH "${MMORPGOLF_TOOLCHAIN_BIN}/..")
 endif()
 
 find_package(SDL3 REQUIRED)
@@ -43,24 +43,24 @@ find_package(OpenGL REQUIRED)
 # Releases link SDL3 and SDL3_mixer statically (tooling/release/build_deps.sh),
 # so players need neither installed; development builds use the system ones.
 if (TARGET SDL3::SDL3)
-    set(GOLFPP_SDL3 SDL3::SDL3)
+    set(MMORPGOLF_SDL3 SDL3::SDL3)
 elseif (TARGET SDL3::SDL3-static)
-    set(GOLFPP_SDL3 SDL3::SDL3-static)
+    set(MMORPGOLF_SDL3 SDL3::SDL3-static)
 else()
-    set(GOLFPP_SDL3 SDL3::SDL3-shared)
+    set(MMORPGOLF_SDL3 SDL3::SDL3-shared)
 endif()
 
 find_package(SDL3_mixer QUIET)
 if (TARGET SDL3_mixer::SDL3_mixer)
-    set(GOLFPP_SDL3_MIXER SDL3_mixer::SDL3_mixer)
+    set(MMORPGOLF_SDL3_MIXER SDL3_mixer::SDL3_mixer)
 elseif (TARGET SDL3_mixer::SDL3_mixer-static)
-    set(GOLFPP_SDL3_MIXER SDL3_mixer::SDL3_mixer-static)
+    set(MMORPGOLF_SDL3_MIXER SDL3_mixer::SDL3_mixer-static)
 elseif (TARGET SDL3_mixer::SDL3_mixer-shared)
-    set(GOLFPP_SDL3_MIXER SDL3_mixer::SDL3_mixer-shared)
+    set(MMORPGOLF_SDL3_MIXER SDL3_mixer::SDL3_mixer-shared)
 else()
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(SDL3_MIXER REQUIRED IMPORTED_TARGET sdl3-mixer)
-    set(GOLFPP_SDL3_MIXER PkgConfig::SDL3_MIXER)
+    set(MMORPGOLF_SDL3_MIXER PkgConfig::SDL3_MIXER)
 endif()
 
 find_package(glm CONFIG REQUIRED)
@@ -68,41 +68,41 @@ find_package(Threads REQUIRED)
 
 # Vendored header-only libraries (nlohmann/json, doctest) are SYSTEM so their
 # warnings stay out of ours.
-add_library(golfpp-third-party INTERFACE)
-target_include_directories(golfpp-third-party SYSTEM INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/vendor)
-target_link_libraries(golfpp-third-party INTERFACE glm::glm)
+add_library(mmorpgolf-third-party INTERFACE)
+target_include_directories(mmorpgolf-third-party SYSTEM INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/vendor)
+target_link_libraries(mmorpgolf-third-party INTERFACE glm::glm)
 
 # The test preset makes warnings errors, so the build stays warning-free on
 # every compiler a release is built with; other builds only warn, so a newer
 # compiler's new warning never stops one.
-option(GOLFPP_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
-add_library(golfpp-warnings INTERFACE)
+option(MMORPGOLF_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
+add_library(mmorpgolf-warnings INTERFACE)
 if (MSVC)
-    target_compile_options(golfpp-warnings INTERFACE /W4 $<$<BOOL:${GOLFPP_WARNINGS_AS_ERRORS}>:/WX>)
+    target_compile_options(mmorpgolf-warnings INTERFACE /W4 $<$<BOOL:${MMORPGOLF_WARNINGS_AS_ERRORS}>:/WX>)
 else()
-    target_compile_options(golfpp-warnings INTERFACE -Wall -Wextra -Wpedantic -Wshadow
-        $<$<BOOL:${GOLFPP_WARNINGS_AS_ERRORS}>:-Werror>)
+    target_compile_options(mmorpgolf-warnings INTERFACE -Wall -Wextra -Wpedantic -Wshadow
+        $<$<BOOL:${MMORPGOLF_WARNINGS_AS_ERRORS}>:-Werror>)
 endif()
 
-file(TO_CMAKE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/assets" GOLFPP_ASSETS_DIR)
+file(TO_CMAKE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/assets" MMORPGOLF_ASSETS_DIR)
 
 # Every library below is free of SDL and OpenGL so tests can link it without a
-# window. Only the golfpp executable touches SDL/GL.
+# window. Only the mmorpgolf executable touches SDL/GL.
 # Shots must land in the same place here and in the server module
-# (server/golfpp_module), so floating point is never fused into FMAs.
-add_library(golfpp-determinism INTERFACE)
+# (server/mmorpgolf_module), so floating point is never fused into FMAs.
+add_library(mmorpgolf-determinism INTERFACE)
 if (NOT MSVC)
-    target_compile_options(golfpp-determinism INTERFACE -ffp-contract=off)
+    target_compile_options(mmorpgolf-determinism INTERFACE -ffp-contract=off)
 endif()
 
-function(golfpp_library name)
+function(mmorpgolf_library name)
     add_library(${name} STATIC ${ARGN})
     target_include_directories(${name} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
-    target_link_libraries(${name} PUBLIC golfpp-third-party PRIVATE golfpp-warnings golfpp-determinism)
+    target_link_libraries(${name} PUBLIC mmorpgolf-third-party PRIVATE mmorpgolf-warnings mmorpgolf-determinism)
 endfunction()
 
 # Pure functional zone: see AGENTS.md.
-golfpp_library(golfpp-physics
+mmorpgolf_library(mmorpgolf-physics
     src/physics/ball_physics.cpp
     src/physics/collision.cpp
     src/physics/det_math.cpp
@@ -125,12 +125,12 @@ golfpp_library(golfpp-physics
     src/physics/wind.cpp
 )
 
-golfpp_library(golfpp-profiling
+mmorpgolf_library(mmorpgolf-profiling
     src/profiling/process_memory.cpp
     src/profiling/profiling.cpp
 )
 
-golfpp_library(golfpp-game
+mmorpgolf_library(mmorpgolf-game
     src/game/address_play.cpp
     src/game/address_view.cpp
     src/game/asset_resolver.cpp
@@ -260,12 +260,12 @@ golfpp_library(golfpp-game
     src/game/walking.cpp
     src/game/world_sounds.cpp
 )
-target_link_libraries(golfpp-game PUBLIC golfpp-physics golfpp-profiling)
-target_compile_definitions(golfpp-game PRIVATE GOLFPP_ASSETS_DIR="${GOLFPP_ASSETS_DIR}")
+target_link_libraries(mmorpgolf-game PUBLIC mmorpgolf-physics mmorpgolf-profiling)
+target_compile_definitions(mmorpgolf-game PRIVATE MMORPGOLF_ASSETS_DIR="${MMORPGOLF_ASSETS_DIR}")
 
 # GL-free render data: overlay/menu drawing, world marker and cart batches,
 # culling, camera blending. The GL side lives in the executable.
-golfpp_library(golfpp-render-data
+mmorpgolf_library(mmorpgolf-render-data
     src/renderer/bmp_image.cpp
     src/renderer/camera_local.cpp
     src/renderer/camera_transition.cpp
@@ -365,37 +365,37 @@ golfpp_library(golfpp-render-data
     src/renderer/world_bolt.cpp
     src/renderer/world_marker_batch.cpp
 )
-target_link_libraries(golfpp-render-data PUBLIC golfpp-game)
+target_link_libraries(mmorpgolf-render-data PUBLIC mmorpgolf-game)
 
 # The game's side of online play (src/net): plain C++ over the bridge's C
 # API. The game links the real bridge; tests link a fake one.
-golfpp_library(golfpp-net
+mmorpgolf_library(mmorpgolf-net
     src/net/net_client.cpp
     src/net/online_config.cpp
     src/net/room_rows.cpp
 )
-target_link_libraries(golfpp-net PUBLIC golfpp-game)
+target_link_libraries(mmorpgolf-net PUBLIC mmorpgolf-game)
 
-if (GOLFPP_NET)
-    find_program(GOLFPP_CARGO cargo REQUIRED)
-    set(GOLFPP_BRIDGE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/net/client_bridge")
-    set(GOLFPP_BRIDGE_TARGET_DIR "${CMAKE_BINARY_DIR}/client_bridge")
-    set(GOLFPP_BRIDGE_CARGO_BUILD "${GOLFPP_CARGO}" build --release --manifest-path "${GOLFPP_BRIDGE_DIR}/Cargo.toml"
-        --target-dir "${GOLFPP_BRIDGE_TARGET_DIR}" --jobs ${GOLFPP_BUILD_JOBS})
+if (MMORPGOLF_NET)
+    find_program(MMORPGOLF_CARGO cargo REQUIRED)
+    set(MMORPGOLF_BRIDGE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/net/client_bridge")
+    set(MMORPGOLF_BRIDGE_TARGET_DIR "${CMAKE_BINARY_DIR}/client_bridge")
+    set(MMORPGOLF_BRIDGE_CARGO_BUILD "${MMORPGOLF_CARGO}" build --release --manifest-path "${MMORPGOLF_BRIDGE_DIR}/Cargo.toml"
+        --target-dir "${MMORPGOLF_BRIDGE_TARGET_DIR}" --jobs ${MMORPGOLF_BUILD_JOBS})
     # MinGW builds link the GNU Rust target; a macOS build links one library
     # for each of CMAKE_OSX_ARCHITECTURES, joined by lipo; other toolchains
     # use cargo's default.
     if (MINGW)
-        set(GOLFPP_BRIDGE_RUST_TARGET x86_64-pc-windows-gnu)
-        set(GOLFPP_BRIDGE_LIBRARY "${GOLFPP_BRIDGE_TARGET_DIR}/${GOLFPP_BRIDGE_RUST_TARGET}/release/libgolfpp_client_bridge.a")
-        set(GOLFPP_BRIDGE_COMMANDS COMMAND ${GOLFPP_BRIDGE_CARGO_BUILD} --target ${GOLFPP_BRIDGE_RUST_TARGET})
+        set(MMORPGOLF_BRIDGE_RUST_TARGET x86_64-pc-windows-gnu)
+        set(MMORPGOLF_BRIDGE_LIBRARY "${MMORPGOLF_BRIDGE_TARGET_DIR}/${MMORPGOLF_BRIDGE_RUST_TARGET}/release/libmmorpgolf_client_bridge.a")
+        set(MMORPGOLF_BRIDGE_COMMANDS COMMAND ${MMORPGOLF_BRIDGE_CARGO_BUILD} --target ${MMORPGOLF_BRIDGE_RUST_TARGET})
     elseif (APPLE AND CMAKE_OSX_ARCHITECTURES)
-        set(GOLFPP_BRIDGE_LIBRARY "${GOLFPP_BRIDGE_TARGET_DIR}/universal/libgolfpp_client_bridge.a")
-        set(GOLFPP_BRIDGE_COMMANDS)
-        set(GOLFPP_BRIDGE_ARCH_LIBRARIES)
-        set(GOLFPP_BRIDGE_ENV)
+        set(MMORPGOLF_BRIDGE_LIBRARY "${MMORPGOLF_BRIDGE_TARGET_DIR}/universal/libmmorpgolf_client_bridge.a")
+        set(MMORPGOLF_BRIDGE_COMMANDS)
+        set(MMORPGOLF_BRIDGE_ARCH_LIBRARIES)
+        set(MMORPGOLF_BRIDGE_ENV)
         if (CMAKE_OSX_DEPLOYMENT_TARGET)
-            set(GOLFPP_BRIDGE_ENV "MACOSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}")
+            set(MMORPGOLF_BRIDGE_ENV "MACOSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}")
         endif()
         foreach (arch IN LISTS CMAKE_OSX_ARCHITECTURES)
             if (arch STREQUAL "arm64")
@@ -403,50 +403,50 @@ if (GOLFPP_NET)
             else()
                 set(rust_target ${arch}-apple-darwin)
             endif()
-            list(APPEND GOLFPP_BRIDGE_COMMANDS COMMAND "${CMAKE_COMMAND}" -E env ${GOLFPP_BRIDGE_ENV}
-                ${GOLFPP_BRIDGE_CARGO_BUILD} --target ${rust_target})
-            list(APPEND GOLFPP_BRIDGE_ARCH_LIBRARIES "${GOLFPP_BRIDGE_TARGET_DIR}/${rust_target}/release/libgolfpp_client_bridge.a")
+            list(APPEND MMORPGOLF_BRIDGE_COMMANDS COMMAND "${CMAKE_COMMAND}" -E env ${MMORPGOLF_BRIDGE_ENV}
+                ${MMORPGOLF_BRIDGE_CARGO_BUILD} --target ${rust_target})
+            list(APPEND MMORPGOLF_BRIDGE_ARCH_LIBRARIES "${MMORPGOLF_BRIDGE_TARGET_DIR}/${rust_target}/release/libmmorpgolf_client_bridge.a")
         endforeach()
-        list(APPEND GOLFPP_BRIDGE_COMMANDS
-            COMMAND "${CMAKE_COMMAND}" -E make_directory "${GOLFPP_BRIDGE_TARGET_DIR}/universal"
-            COMMAND lipo -create -output "${GOLFPP_BRIDGE_LIBRARY}" ${GOLFPP_BRIDGE_ARCH_LIBRARIES})
+        list(APPEND MMORPGOLF_BRIDGE_COMMANDS
+            COMMAND "${CMAKE_COMMAND}" -E make_directory "${MMORPGOLF_BRIDGE_TARGET_DIR}/universal"
+            COMMAND lipo -create -output "${MMORPGOLF_BRIDGE_LIBRARY}" ${MMORPGOLF_BRIDGE_ARCH_LIBRARIES})
     else()
-        set(GOLFPP_BRIDGE_LIBRARY "${GOLFPP_BRIDGE_TARGET_DIR}/release/${CMAKE_STATIC_LIBRARY_PREFIX}golfpp_client_bridge${CMAKE_STATIC_LIBRARY_SUFFIX}")
-        set(GOLFPP_BRIDGE_COMMANDS COMMAND ${GOLFPP_BRIDGE_CARGO_BUILD})
+        set(MMORPGOLF_BRIDGE_LIBRARY "${MMORPGOLF_BRIDGE_TARGET_DIR}/release/${CMAKE_STATIC_LIBRARY_PREFIX}mmorpgolf_client_bridge${CMAKE_STATIC_LIBRARY_SUFFIX}")
+        set(MMORPGOLF_BRIDGE_COMMANDS COMMAND ${MMORPGOLF_BRIDGE_CARGO_BUILD})
     endif()
-    file(GLOB_RECURSE GOLFPP_BRIDGE_SOURCES CONFIGURE_DEPENDS "${GOLFPP_BRIDGE_DIR}/src/*.rs")
+    file(GLOB_RECURSE MMORPGOLF_BRIDGE_SOURCES CONFIGURE_DEPENDS "${MMORPGOLF_BRIDGE_DIR}/src/*.rs")
     add_custom_command(
-        OUTPUT "${GOLFPP_BRIDGE_LIBRARY}"
-        ${GOLFPP_BRIDGE_COMMANDS}
+        OUTPUT "${MMORPGOLF_BRIDGE_LIBRARY}"
+        ${MMORPGOLF_BRIDGE_COMMANDS}
         # cargo leaves an unchanged library's time alone; touch it so this
         # step does not run again on every build.
-        COMMAND "${CMAKE_COMMAND}" -E touch "${GOLFPP_BRIDGE_LIBRARY}"
-        DEPENDS ${GOLFPP_BRIDGE_SOURCES} "${GOLFPP_BRIDGE_DIR}/Cargo.toml" "${GOLFPP_BRIDGE_DIR}/Cargo.lock"
+        COMMAND "${CMAKE_COMMAND}" -E touch "${MMORPGOLF_BRIDGE_LIBRARY}"
+        DEPENDS ${MMORPGOLF_BRIDGE_SOURCES} "${MMORPGOLF_BRIDGE_DIR}/Cargo.toml" "${MMORPGOLF_BRIDGE_DIR}/Cargo.lock"
         COMMENT "Building the online client bridge (cargo)"
         USES_TERMINAL
         VERBATIM)
-    add_custom_target(golfpp-client-bridge-build DEPENDS "${GOLFPP_BRIDGE_LIBRARY}")
-    add_library(golfpp-client-bridge STATIC IMPORTED)
-    set_target_properties(golfpp-client-bridge PROPERTIES IMPORTED_LOCATION "${GOLFPP_BRIDGE_LIBRARY}")
-    add_dependencies(golfpp-client-bridge golfpp-client-bridge-build)
+    add_custom_target(mmorpgolf-client-bridge-build DEPENDS "${MMORPGOLF_BRIDGE_LIBRARY}")
+    add_library(mmorpgolf-client-bridge STATIC IMPORTED)
+    set_target_properties(mmorpgolf-client-bridge PROPERTIES IMPORTED_LOCATION "${MMORPGOLF_BRIDGE_LIBRARY}")
+    add_dependencies(mmorpgolf-client-bridge mmorpgolf-client-bridge-build)
     if (WIN32)
         # What the Rust standard library, tokio, rustls and keyring need.
-        set_property(TARGET golfpp-client-bridge PROPERTY INTERFACE_LINK_LIBRARIES
+        set_property(TARGET mmorpgolf-client-bridge PROPERTY INTERFACE_LINK_LIBRARIES
             ws2_32 userenv bcrypt ntdll secur32 crypt32 ncrypt advapi32 ole32 oleaut32 propsys runtimeobject credui)
     elseif (APPLE)
-        set_property(TARGET golfpp-client-bridge PROPERTY INTERFACE_LINK_LIBRARIES
+        set_property(TARGET mmorpgolf-client-bridge PROPERTY INTERFACE_LINK_LIBRARIES
             "-framework CoreFoundation" "-framework Security" iconv)
     else()
         # TLS (OpenSSL) and the Secret Service (D-Bus).
         find_package(PkgConfig REQUIRED)
-        pkg_check_modules(GOLFPP_BRIDGE_SYSTEM REQUIRED IMPORTED_TARGET openssl dbus-1)
-        set_property(TARGET golfpp-client-bridge PROPERTY INTERFACE_LINK_LIBRARIES
-            PkgConfig::GOLFPP_BRIDGE_SYSTEM pthread dl m)
+        pkg_check_modules(MMORPGOLF_BRIDGE_SYSTEM REQUIRED IMPORTED_TARGET openssl dbus-1)
+        set_property(TARGET mmorpgolf-client-bridge PROPERTY INTERFACE_LINK_LIBRARIES
+            PkgConfig::MMORPGOLF_BRIDGE_SYSTEM pthread dl m)
     endif()
 endif()
 
 # SDL-free app logic: startup options, menu flow, audio manifest.
-golfpp_library(golfpp-app-logic
+mmorpgolf_library(mmorpgolf-app-logic
     src/audio/audio_manifest.cpp
     src/audio/radio_feed.cpp
     src/audio/sound_placement.cpp
@@ -492,21 +492,21 @@ golfpp_library(golfpp-app-logic
     src/core/lightning_frame.cpp
     src/core/weather_frame.cpp
 )
-target_link_libraries(golfpp-app-logic PUBLIC golfpp-render-data Threads::Threads)
+target_link_libraries(mmorpgolf-app-logic PUBLIC mmorpgolf-render-data Threads::Threads)
 # The version the main menu shows: major.minor, and the patch when there is one.
-set(GOLFPP_VERSION_SHOWN "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}")
+set(MMORPGOLF_VERSION_SHOWN "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}")
 if (PROJECT_VERSION_PATCH)
-    string(APPEND GOLFPP_VERSION_SHOWN ".${PROJECT_VERSION_PATCH}")
+    string(APPEND MMORPGOLF_VERSION_SHOWN ".${PROJECT_VERSION_PATCH}")
 endif()
-target_compile_definitions(golfpp-app-logic PRIVATE GOLFPP_VERSION="${GOLFPP_VERSION_SHOWN}")
+target_compile_definitions(mmorpgolf-app-logic PRIVATE MMORPGOLF_VERSION="${MMORPGOLF_VERSION_SHOWN}")
 
 # app's side of online play: between the menus and the network client.
-golfpp_library(golfpp-online-session
+mmorpgolf_library(mmorpgolf-online-session
     src/core/online_session.cpp
 )
-target_link_libraries(golfpp-online-session PUBLIC golfpp-app-logic golfpp-net)
+target_link_libraries(mmorpgolf-online-session PUBLIC mmorpgolf-app-logic mmorpgolf-net)
 
-add_executable(golfpp
+add_executable(mmorpgolf
     src/audio/audio_engine.cpp
     src/audio/radio_stream.cpp
     src/core/app.cpp
@@ -566,83 +566,83 @@ add_executable(golfpp
     src/renderer/world_bolt_renderer.cpp
     src/renderer/world_marker_renderer.cpp
 )
-set_target_properties(golfpp PROPERTIES OUTPUT_NAME "golf++")
-target_compile_definitions(golfpp PRIVATE SDL_MAIN_HANDLED)
-target_link_libraries(golfpp PRIVATE
-    golfpp-app-logic
-    golfpp-warnings
-    ${GOLFPP_SDL3}
-    ${GOLFPP_SDL3_MIXER}
+set_target_properties(mmorpgolf PROPERTIES OUTPUT_NAME "mmorpgolf")
+target_compile_definitions(mmorpgolf PRIVATE SDL_MAIN_HANDLED)
+target_link_libraries(mmorpgolf PRIVATE
+    mmorpgolf-app-logic
+    mmorpgolf-warnings
+    ${MMORPGOLF_SDL3}
+    ${MMORPGOLF_SDL3_MIXER}
     OpenGL::GL
 )
 if (WIN32)
-    target_sources(golfpp PRIVATE src/platform/windows/golfpp.rc)
-    set_source_files_properties(src/platform/windows/golfpp.rc PROPERTIES
+    target_sources(mmorpgolf PRIVATE src/platform/windows/mmorpgolf.rc)
+    set_source_files_properties(src/platform/windows/mmorpgolf.rc PROPERTIES
         OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/interface/icons/mmorpgolf-icon.ico")
 endif()
-if (WIN32 AND GOLFPP_NO_CONSOLE)
-    set_target_properties(golfpp PROPERTIES WIN32_EXECUTABLE ON)
+if (WIN32 AND MMORPGOLF_NO_CONSOLE)
+    set_target_properties(mmorpgolf PROPERTIES WIN32_EXECUTABLE ON)
 endif()
 if (APPLE)
-    # golf++.app. Its icon is the window icon, made into an .icns by macOS's
+    # mmorpgolf.app. Its icon is the window icon, made into an .icns by macOS's
     # own sips and iconutil.
-    set(GOLFPP_ICON_BMP "${CMAKE_CURRENT_SOURCE_DIR}/assets/interface/icons/mmorpgolf-icon.bmp")
-    set(GOLFPP_ICONSET "${CMAKE_BINARY_DIR}/mmorpgolf.iconset")
-    set(GOLFPP_ICNS "${CMAKE_BINARY_DIR}/mmorpgolf.icns")
-    set(GOLFPP_ICON_COMMANDS COMMAND "${CMAKE_COMMAND}" -E make_directory "${GOLFPP_ICONSET}")
+    set(MMORPGOLF_ICON_BMP "${CMAKE_CURRENT_SOURCE_DIR}/assets/interface/icons/mmorpgolf-icon.bmp")
+    set(MMORPGOLF_ICONSET "${CMAKE_BINARY_DIR}/mmorpgolf.iconset")
+    set(MMORPGOLF_ICNS "${CMAKE_BINARY_DIR}/mmorpgolf.icns")
+    set(MMORPGOLF_ICON_COMMANDS COMMAND "${CMAKE_COMMAND}" -E make_directory "${MMORPGOLF_ICONSET}")
     foreach (icon IN ITEMS 16x16:16 16x16@2x:32 32x32:32 32x32@2x:64 128x128:128 128x128@2x:256 256x256:256)
         string(REPLACE ":" ";" icon_parts "${icon}")
         list(GET icon_parts 0 icon_name)
         list(GET icon_parts 1 icon_pixels)
-        list(APPEND GOLFPP_ICON_COMMANDS COMMAND sips -s format png -z ${icon_pixels} ${icon_pixels}
-            "${GOLFPP_ICON_BMP}" --out "${GOLFPP_ICONSET}/icon_${icon_name}.png")
+        list(APPEND MMORPGOLF_ICON_COMMANDS COMMAND sips -s format png -z ${icon_pixels} ${icon_pixels}
+            "${MMORPGOLF_ICON_BMP}" --out "${MMORPGOLF_ICONSET}/icon_${icon_name}.png")
     endforeach()
     add_custom_command(
-        OUTPUT "${GOLFPP_ICNS}"
-        ${GOLFPP_ICON_COMMANDS}
-        COMMAND iconutil -c icns -o "${GOLFPP_ICNS}" "${GOLFPP_ICONSET}"
-        DEPENDS "${GOLFPP_ICON_BMP}"
+        OUTPUT "${MMORPGOLF_ICNS}"
+        ${MMORPGOLF_ICON_COMMANDS}
+        COMMAND iconutil -c icns -o "${MMORPGOLF_ICNS}" "${MMORPGOLF_ICONSET}"
+        DEPENDS "${MMORPGOLF_ICON_BMP}"
         VERBATIM)
-    target_sources(golfpp PRIVATE "${GOLFPP_ICNS}")
-    set_source_files_properties("${GOLFPP_ICNS}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
-    set_target_properties(golfpp PROPERTIES
+    target_sources(mmorpgolf PRIVATE "${MMORPGOLF_ICNS}")
+    set_source_files_properties("${MMORPGOLF_ICNS}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    set_target_properties(mmorpgolf PROPERTIES
         MACOSX_BUNDLE ON
         MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/macos/Info.plist.in"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}")
 endif()
-if (GOLFPP_NET)
-    # The bridge after golfpp-net, which calls it: static libraries link in order.
-    target_link_libraries(golfpp PRIVATE golfpp-online-session golfpp-net golfpp-client-bridge)
-    target_compile_definitions(golfpp PRIVATE GOLFPP_NET=1)
+if (MMORPGOLF_NET)
+    # The bridge after mmorpgolf-net, which calls it: static libraries link in order.
+    target_link_libraries(mmorpgolf PRIVATE mmorpgolf-online-session mmorpgolf-net mmorpgolf-client-bridge)
+    target_compile_definitions(mmorpgolf PRIVATE MMORPGOLF_NET=1)
 endif()
 
 # Hits the bag through the game's own simulation and prints what each shot
 # did (tooling/shot_lab).
-add_executable(golfpp-shot-lab EXCLUDE_FROM_ALL tooling/shot_lab/shot_lab_main.cpp)
-target_link_libraries(golfpp-shot-lab PRIVATE golfpp-game golfpp-warnings)
-target_compile_definitions(golfpp-shot-lab PRIVATE GOLFPP_ASSETS_DIR="${GOLFPP_ASSETS_DIR}")
+add_executable(mmorpgolf-shot-lab EXCLUDE_FROM_ALL tooling/shot_lab/shot_lab_main.cpp)
+target_link_libraries(mmorpgolf-shot-lab PRIVATE mmorpgolf-game mmorpgolf-warnings)
+target_compile_definitions(mmorpgolf-shot-lab PRIVATE MMORPGOLF_ASSETS_DIR="${MMORPGOLF_ASSETS_DIR}")
 
 # Website artwork uses the same GL-free drawing as the game's title.
-add_executable(golfpp-logo EXCLUDE_FROM_ALL tooling/art/logo_export_main.cpp)
-target_link_libraries(golfpp-logo PRIVATE golfpp-render-data golfpp-warnings)
+add_executable(mmorpgolf-logo EXCLUDE_FROM_ALL tooling/art/logo_export_main.cpp)
+target_link_libraries(mmorpgolf-logo PRIVATE mmorpgolf-render-data mmorpgolf-warnings)
 
 # Window and installer artwork uses the title renderer too.
-add_executable(golfpp-icon EXCLUDE_FROM_ALL tooling/art/icon_main.cpp)
-target_link_libraries(golfpp-icon PRIVATE golfpp-render-data golfpp-warnings)
-target_compile_definitions(golfpp-icon PRIVATE GOLFPP_ASSETS_DIR="${GOLFPP_ASSETS_DIR}")
+add_executable(mmorpgolf-icon EXCLUDE_FROM_ALL tooling/art/icon_main.cpp)
+target_link_libraries(mmorpgolf-icon PRIVATE mmorpgolf-render-data mmorpgolf-warnings)
+target_compile_definitions(mmorpgolf-icon PRIVATE MMORPGOLF_ASSETS_DIR="${MMORPGOLF_ASSETS_DIR}")
 
 # Prop inspection uses the executable's actual GL renderer and recording pipeline.
-get_target_property(GOLFPP_GL_SOURCES golfpp SOURCES)
-list(FILTER GOLFPP_GL_SOURCES INCLUDE REGEX "^src/renderer/")
-add_executable(golfpp-preview-prop EXCLUDE_FROM_ALL
+get_target_property(MMORPGOLF_GL_SOURCES mmorpgolf SOURCES)
+list(FILTER MMORPGOLF_GL_SOURCES INCLUDE REGEX "^src/renderer/")
+add_executable(mmorpgolf-preview-prop EXCLUDE_FROM_ALL
     tooling/art/preview_prop/preview_prop_main.cpp
-    src/core/window.cpp src/core/screenshot.cpp ${GOLFPP_GL_SOURCES})
-target_compile_definitions(golfpp-preview-prop PRIVATE SDL_MAIN_HANDLED GOLFPP_ASSETS_DIR="${GOLFPP_ASSETS_DIR}")
-target_link_libraries(golfpp-preview-prop PRIVATE golfpp-app-logic golfpp-warnings ${GOLFPP_SDL3} OpenGL::GL)
+    src/core/window.cpp src/core/screenshot.cpp ${MMORPGOLF_GL_SOURCES})
+target_compile_definitions(mmorpgolf-preview-prop PRIVATE SDL_MAIN_HANDLED MMORPGOLF_ASSETS_DIR="${MMORPGOLF_ASSETS_DIR}")
+target_link_libraries(mmorpgolf-preview-prop PRIVATE mmorpgolf-app-logic mmorpgolf-warnings ${MMORPGOLF_SDL3} OpenGL::GL)
 
 # Rendered checks of the picture through the same GL renderer (tooling/picture_check).
-add_executable(golfpp-picture-check EXCLUDE_FROM_ALL
+add_executable(mmorpgolf-picture-check EXCLUDE_FROM_ALL
     tooling/picture_check/picture_check_main.cpp
     tooling/picture_check/check_support.cpp
     tooling/picture_check/grass_check.cpp
@@ -670,14 +670,14 @@ add_executable(golfpp-picture-check EXCLUDE_FROM_ALL
     tooling/picture_check/size_check.cpp
     tooling/picture_check/terrain_lod_check.cpp
     tooling/picture_check/profile_check.cpp
-    src/core/window.cpp ${GOLFPP_GL_SOURCES})
-target_compile_definitions(golfpp-picture-check PRIVATE SDL_MAIN_HANDLED GOLFPP_ASSETS_DIR="${GOLFPP_ASSETS_DIR}"
-    GOLFPP_BUILD_DIR="${CMAKE_BINARY_DIR}")
-target_link_libraries(golfpp-picture-check PRIVATE golfpp-app-logic golfpp-warnings ${GOLFPP_SDL3} OpenGL::GL)
+    src/core/window.cpp ${MMORPGOLF_GL_SOURCES})
+target_compile_definitions(mmorpgolf-picture-check PRIVATE SDL_MAIN_HANDLED MMORPGOLF_ASSETS_DIR="${MMORPGOLF_ASSETS_DIR}"
+    MMORPGOLF_BUILD_DIR="${CMAKE_BINARY_DIR}")
+target_link_libraries(mmorpgolf-picture-check PRIVATE mmorpgolf-app-logic mmorpgolf-warnings ${MMORPGOLF_SDL3} OpenGL::GL)
 
-if (GOLFPP_NET)
+if (MMORPGOLF_NET)
     # A headless client that checks a running server (tooling/net/online_check).
-    add_executable(golfpp-online-check EXCLUDE_FROM_ALL
+    add_executable(mmorpgolf-online-check EXCLUDE_FROM_ALL
         tooling/net/online_check/online_check_main.cpp
         tooling/net/online_check/check_runtime.cpp
         tooling/net/online_check/booking_checks.cpp
@@ -686,16 +686,16 @@ if (GOLFPP_NET)
         tooling/net/online_check/social_checks.cpp
         tooling/net/online_check/round_checks.cpp
         tooling/net/online_check/tee_book_timing.cpp)
-    target_link_libraries(golfpp-online-check PRIVATE golfpp-net golfpp-client-bridge golfpp-warnings)
-    target_compile_definitions(golfpp-online-check PRIVATE GOLFPP_ASSETS_DIR="${GOLFPP_ASSETS_DIR}")
+    target_link_libraries(mmorpgolf-online-check PRIVATE mmorpgolf-net mmorpgolf-client-bridge mmorpgolf-warnings)
+    target_compile_definitions(mmorpgolf-online-check PRIVATE MMORPGOLF_ASSETS_DIR="${MMORPGOLF_ASSETS_DIR}")
 endif()
 
 # `cmake --install <build> --prefix <dir>`: everything a player's computer
 # needs to run the game from <dir>, which tooling/release packs.
 if (APPLE)
-    # golf++.app, with assets/ in its Resources, where SDL_GetBasePath points.
-    install(TARGETS golfpp BUNDLE DESTINATION .)
-    install(DIRECTORY assets DESTINATION golf++.app/Contents/Resources)
+    # mmorpgolf.app, with assets/ in its Resources, where SDL_GetBasePath points.
+    install(TARGETS mmorpgolf BUNDLE DESTINATION .)
+    install(DIRECTORY assets DESTINATION mmorpgolf.app/Contents/Resources)
 elseif (WIN32)
     # The DLLs are whichever the exe loads from outside Windows, found at
     # install time next to the compiler: MinGW's runtime (a release links SDL
@@ -703,39 +703,39 @@ elseif (WIN32)
     if (POLICY CMP0207)
         cmake_policy(SET CMP0207 NEW)  # match the DLLs' paths with forward slashes
     endif()
-    install(TARGETS golfpp RUNTIME_DEPENDENCY_SET golfpp-runtime RUNTIME DESTINATION .)
-    install(RUNTIME_DEPENDENCY_SET golfpp-runtime
-        DIRECTORIES "${GOLFPP_TOOLCHAIN_BIN}"
+    install(TARGETS mmorpgolf RUNTIME_DEPENDENCY_SET mmorpgolf-runtime RUNTIME DESTINATION .)
+    install(RUNTIME_DEPENDENCY_SET mmorpgolf-runtime
+        DIRECTORIES "${MMORPGOLF_TOOLCHAIN_BIN}"
         PRE_EXCLUDE_REGEXES "^api-ms-" "^ext-ms-"
         POST_EXCLUDE_REGEXES "/[Ww][Ii][Nn][Dd][Oo][Ww][Ss]/"
         DESTINATION .)
     install(DIRECTORY assets DESTINATION .)
 else()
-    install(TARGETS golfpp RUNTIME DESTINATION .)
+    install(TARGETS mmorpgolf RUNTIME DESTINATION .)
     install(DIRECTORY assets DESTINATION .)
 endif()
 
-if (GOLFPP_BUILD_TESTS)
-    # The server module's plain C++ (server/golfpp_module/src), without the
+if (MMORPGOLF_BUILD_TESTS)
+    # The server module's plain C++ (server/mmorpgolf_module/src), without the
     # SpacetimeDB parts, so tests check it natively against the game.
-    add_library(golfpp-server-rules STATIC
-        server/golfpp_module/src/account_rules.cpp
-        server/golfpp_module/src/tee_rules.cpp
-        server/golfpp_module/src/play_rules.cpp
-        server/golfpp_module/src/cart_rules.cpp
-        server/golfpp_module/src/movement_rules.cpp
-        server/golfpp_module/src/hit_effect_rules.cpp
-        server/golfpp_module/src/knockout_rules.cpp
-        server/golfpp_module/src/lightning_check_rules.cpp
-        server/golfpp_module/src/flight_rules.cpp
-        server/golfpp_module/src/flight_codec.cpp
-        server/golfpp_module/src/progress_rollup.cpp
-        server/golfpp_module/src/server_content.cpp
+    add_library(mmorpgolf-server-rules STATIC
+        server/mmorpgolf_module/src/account_rules.cpp
+        server/mmorpgolf_module/src/tee_rules.cpp
+        server/mmorpgolf_module/src/play_rules.cpp
+        server/mmorpgolf_module/src/cart_rules.cpp
+        server/mmorpgolf_module/src/movement_rules.cpp
+        server/mmorpgolf_module/src/hit_effect_rules.cpp
+        server/mmorpgolf_module/src/knockout_rules.cpp
+        server/mmorpgolf_module/src/lightning_check_rules.cpp
+        server/mmorpgolf_module/src/flight_rules.cpp
+        server/mmorpgolf_module/src/flight_codec.cpp
+        server/mmorpgolf_module/src/progress_rollup.cpp
+        server/mmorpgolf_module/src/server_content.cpp
     )
-    target_include_directories(golfpp-server-rules PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/server/golfpp_module/src)
-    target_link_libraries(golfpp-server-rules PUBLIC golfpp-game PRIVATE golfpp-warnings golfpp-determinism)
+    target_include_directories(mmorpgolf-server-rules PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/server/mmorpgolf_module/src)
+    target_link_libraries(mmorpgolf-server-rules PUBLIC mmorpgolf-game PRIVATE mmorpgolf-warnings mmorpgolf-determinism)
 
-    add_executable(golfpp-tests
+    add_executable(mmorpgolf-tests
         tests/account_rules_tests.cpp
         tests/audio_manifest_tests.cpp
         tests/radio_tests.cpp
@@ -871,14 +871,14 @@ if (GOLFPP_BUILD_TESTS)
         tests/world_bolt_tests.cpp
         tests/world_marker_tests.cpp
     )
-    set_target_properties(golfpp-tests PROPERTIES OUTPUT_NAME "golf++-tests")
-    target_link_libraries(golfpp-tests PRIVATE golfpp-online-session golfpp-server-rules golfpp-determinism)
-    target_include_directories(golfpp-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
-    file(TO_CMAKE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures" GOLFPP_TEST_FIXTURES_DIR)
-    file(TO_CMAKE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/src" GOLFPP_SOURCE_DIR)
-    target_compile_definitions(golfpp-tests PRIVATE
-        GOLFPP_ASSETS_DIR="${GOLFPP_ASSETS_DIR}"
-        GOLFPP_TEST_FIXTURES_DIR="${GOLFPP_TEST_FIXTURES_DIR}"
-        GOLFPP_SOURCE_DIR="${GOLFPP_SOURCE_DIR}"
+    set_target_properties(mmorpgolf-tests PROPERTIES OUTPUT_NAME "mmorpgolf-tests")
+    target_link_libraries(mmorpgolf-tests PRIVATE mmorpgolf-online-session mmorpgolf-server-rules mmorpgolf-determinism)
+    target_include_directories(mmorpgolf-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+    file(TO_CMAKE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures" MMORPGOLF_TEST_FIXTURES_DIR)
+    file(TO_CMAKE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/src" MMORPGOLF_SOURCE_DIR)
+    target_compile_definitions(mmorpgolf-tests PRIVATE
+        MMORPGOLF_ASSETS_DIR="${MMORPGOLF_ASSETS_DIR}"
+        MMORPGOLF_TEST_FIXTURES_DIR="${MMORPGOLF_TEST_FIXTURES_DIR}"
+        MMORPGOLF_SOURCE_DIR="${MMORPGOLF_SOURCE_DIR}"
     )
 endif()

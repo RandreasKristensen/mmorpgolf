@@ -34,7 +34,7 @@ const BROWSER_TIMEOUT: Duration = Duration::from_secs(300);
 /// How long the listener waits for a connected browser to send its request.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(2);
 /// The credential store service that keeps the refresh token.
-const KEYRING_SERVICE: &str = "golfpp";
+const KEYRING_SERVICE: &str = "mmorpgolf";
 
 // Why a sign-in failed: the id part of a LoginFailed reason ("id: detail"),
 // which the game turns into text (stdb_bridge.h lists them).

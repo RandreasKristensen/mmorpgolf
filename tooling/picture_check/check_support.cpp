@@ -36,7 +36,7 @@ check_course load_check_course(const game_content& content, const course_definit
     loaded.overlay = with_cart_paths(make_terrain_render_mesh({&area.material_overlay}, revision, palette.colors.ground, light, &area),
                                      area, palette.colors.ground.cart_path, light);
     const auto grass_start=std::chrono::steady_clock::now();
-    loaded.grass = bake_grass_field(loaded.terrain, loaded.overlay, area.tee_boxes, std::filesystem::temp_directory_path() / "golfpp_picture_check_grass");
+    loaded.grass = bake_grass_field(loaded.terrain, loaded.overlay, area.tee_boxes, std::filesystem::temp_directory_path() / "mmorpgolf_picture_check_grass");
     const double grass_seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-grass_start).count();
     std::size_t kept=0;
     for(const grass_tile_info& tile:loaded.grass.tiles) {kept+=tile.max_clearance>0.0f ? 1:0;}

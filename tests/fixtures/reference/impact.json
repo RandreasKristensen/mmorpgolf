@@ -29,5 +29,5 @@
     },
     "checked": false
   },
-  "overswing": { "speed_gain": 0.03, "source": "golf++ design: past full, a little speed for much wider dice", "checked": false }
+  "overswing": { "speed_gain": 0.03, "source": "mmorpgolf design: past full, a little speed for much wider dice", "checked": false }
 }

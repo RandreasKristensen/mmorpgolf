@@ -38,7 +38,7 @@ constexpr int check_window_height = 240;
 
 int main(const int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
-    const std::string root = GOLFPP_ASSETS_DIR;
+    const std::string root = MMORPGOLF_ASSETS_DIR;
     // --grass or --water runs only that check; the rest name courses.
     std::vector<std::string> ids;
     bool profile_wanted = false;
@@ -112,7 +112,7 @@ int main(const int argc, char** argv) {
             ids.push_back(argument);
         }
     }
-    const std::filesystem::path out = std::filesystem::path(GOLFPP_BUILD_DIR) / "picture_check";
+    const std::filesystem::path out = std::filesystem::path(MMORPGOLF_BUILD_DIR) / "picture_check";
     std::error_code made;
     std::filesystem::create_directories(out, made);
     const game_content_load_result content = load_game_content(root);
@@ -127,7 +127,7 @@ int main(const int argc, char** argv) {
         }
     }
     window display;
-    if (!display.init("golf++ picture check", profile_wanted ? 1920 : check_window_width, profile_wanted ? 1080 : check_window_height, false, root + "/interface/icons/mmorpgolf-icon.bmp", true)) {
+    if (!display.init("mmorpgolf picture check", profile_wanted ? 1920 : check_window_width, profile_wanted ? 1080 : check_window_height, false, root + "/interface/icons/mmorpgolf-icon.bmp", true)) {
         return 1;
     }
     // The rough's blades against the sky never show the scene's cleared colour.
@@ -195,25 +195,25 @@ int main(const int argc, char** argv) {
             continue;
         }
         if (turf_label) {
-            const std::filesystem::path review = std::filesystem::path(GOLFPP_BUILD_DIR) / "turf_review";
+            const std::filesystem::path review = std::filesystem::path(MMORPGOLF_BUILD_DIR) / "turf_review";
             passed = run_turf_review(loaded, *content.content, *palette, root, display.sdl_window(), {*turf_label, review, diagnose_wanted}) && passed;
             SDL_SetWindowSize(display.sdl_window(), check_window_width, check_window_height);
             continue;
         }
         if (dap_label) {
-            const std::filesystem::path review = std::filesystem::path(GOLFPP_BUILD_DIR) / "dap_review";
+            const std::filesystem::path review = std::filesystem::path(MMORPGOLF_BUILD_DIR) / "dap_review";
             passed = run_dap_review(loaded, *content.content, *palette, root, display.sdl_window(), {*dap_label, review}) && passed;
             SDL_SetWindowSize(display.sdl_window(), check_window_width, check_window_height);
             continue;
         }
         if (own_view_label) {
-            const std::filesystem::path review = std::filesystem::path(GOLFPP_BUILD_DIR) / "own_view_review";
+            const std::filesystem::path review = std::filesystem::path(MMORPGOLF_BUILD_DIR) / "own_view_review";
             passed = run_own_view_review(loaded, *content.content, *palette, root, display.sdl_window(), {*own_view_label, review}) && passed;
             SDL_SetWindowSize(display.sdl_window(), check_window_width, check_window_height);
             continue;
         }
         if (crowd_label) {
-            const std::filesystem::path review = std::filesystem::path(GOLFPP_BUILD_DIR) / "crowd_review";
+            const std::filesystem::path review = std::filesystem::path(MMORPGOLF_BUILD_DIR) / "crowd_review";
             passed = run_crowd_review(loaded, *content.content, *palette, root, display.sdl_window(), {*crowd_label, against, review}) && passed;
             SDL_SetWindowSize(display.sdl_window(), check_window_width, check_window_height);
             continue;
@@ -227,7 +227,7 @@ int main(const int argc, char** argv) {
             continue;
         }
         if (blip_sweep_wanted) {
-            const std::filesystem::path found = std::filesystem::path(GOLFPP_BUILD_DIR) / "blip_sweep";
+            const std::filesystem::path found = std::filesystem::path(MMORPGOLF_BUILD_DIR) / "blip_sweep";
             const blip_sweep_result sweep = run_blip_sweep(loaded, *course, *content.content, *palette, root, display.sdl_window(), found, only_hole);
             std::printf("  blip sweep: %lld views, %d faulty%s\n", sweep.views, sweep.faulty, sweep.ran ? "" : " (cannot draw)");
             passed = sweep.ran && sweep.faulty == 0 && passed;
@@ -235,7 +235,7 @@ int main(const int argc, char** argv) {
             continue;
         }
         if (pond_label) {
-            const std::filesystem::path review = std::filesystem::path(GOLFPP_BUILD_DIR) / "pond_review" / id;
+            const std::filesystem::path review = std::filesystem::path(MMORPGOLF_BUILD_DIR) / "pond_review" / id;
             passed = run_pond_review(loaded, *content.content, *palette, root, display.sdl_window(), {*pond_label, against, review}) && passed;
             SDL_SetWindowSize(display.sdl_window(), check_window_width, check_window_height);
             continue;

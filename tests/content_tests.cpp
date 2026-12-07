@@ -1970,7 +1970,7 @@ TEST_CASE("the shipped online config loads, and dev overrides replace only what 
 TEST_CASE("a server override never gets a sign-in token and needs TLS unless it is this machine") {
     online_config trusted;
     trusted.server_uri = "http://lan-server:3000";
-    trusted.database = "golfpp";
+    trusted.database = "mmorpgolf";
     trusted.anonymous = false;
 
     for (const char* uri : {"https://golf.example.com", "wss://golf.example.com:443/x", "HTTPS://Golf.Example.com",

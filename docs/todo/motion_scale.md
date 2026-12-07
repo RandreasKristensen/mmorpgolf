@@ -15,7 +15,7 @@ delete this file.
 
 ## Why
 
-**Today:** `update_motion` (`server/golfpp_module/src/lib.cpp`) has no limit on
+**Today:** `update_motion` (`server/mmorpgolf_module/src/lib.cpp`) has no limit on
 how often a client may call it, and before it can tell a call is a repeat
 (`play_move` `repeated`) it builds the room's movement world
 (`room_move_world`: every cart and avatar in the room, effects, weather).

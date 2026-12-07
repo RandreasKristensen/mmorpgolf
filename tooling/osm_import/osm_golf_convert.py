@@ -3,7 +3,7 @@
 osm_golf_convert.py — Convert OSM golf course data to hole JSON files.
 
 Searches OpenStreetMap via the Overpass API and outputs one hole JSON file
-per hole, plus a course JSON manifest, matching the golf++ schema.
+per hole, plus a course JSON manifest, matching the mmorpgolf schema.
 
 Usage:
   python osm_golf_convert.py "Aarhus Golf Klub"
@@ -3355,7 +3355,7 @@ def _project_root() -> Path:
 def main():
     ap = argparse.ArgumentParser(
         prog="osm_golf_convert.py",
-        description="Convert an OSM golf course to hole JSON files (golf++ schema)",
+        description="Convert an OSM golf course to hole JSON files (mmorpgolf schema)",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:

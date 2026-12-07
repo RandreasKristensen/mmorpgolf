@@ -13,7 +13,7 @@
 # CMAKE_OSX_ARCHITECTURES and CMAKE_OSX_DEPLOYMENT_TARGET in the environment
 # pick what it is built for. SDL3 is built without iconv everywhere, so it
 # converts text with its own code and no LGPL libiconv ships on Windows.
-# GOLFPP_DEPS_WORK moves the unpacked sources and builds: SDL3's build
+# MMORPGOLF_DEPS_WORK moves the unpacked sources and builds: SDL3's build
 # fails under a long path on Windows, where the release script points it at
 # a short one.
 set -euo pipefail
@@ -36,7 +36,7 @@ case "$(uname -s)" in
     *) pwd_native() { pwd; } ;;
 esac
 prefix=$(cd "$1" && pwd_native)
-work="${GOLFPP_DEPS_WORK:-$prefix/src}"
+work="${MMORPGOLF_DEPS_WORK:-$prefix/src}"
 mkdir -p "$work"
 work=$(cd "$work" && pwd_native)
 

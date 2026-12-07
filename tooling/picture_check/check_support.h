@@ -22,7 +22,7 @@
 
 #include <glm/vec4.hpp>
 
-// A course started as GOLFPP_COURSE starts it, and its ground as the
+// A course started as MMORPGOLF_COURSE starts it, and its ground as the
 // renderer draws it (core/app_scene.cpp).
 struct check_course {
     game_state game;

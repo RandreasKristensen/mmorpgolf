@@ -21,13 +21,13 @@ bool loopback_endpoint(const std::string& server) {
 }
 int main(const int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
-    if (argc < 3 || argc > 4) { std::fprintf(stderr, "usage: golfpp-online-check <loopback server URI> <disposable database> [course id | --tee-book-timing | --hud]\n"); return 2; }
+    if (argc < 3 || argc > 4) { std::fprintf(stderr, "usage: mmorpgolf-online-check <loopback server URI> <disposable database> [course id | --tee-book-timing | --hud]\n"); return 2; }
     const std::string server = argv[1], database = argv[2];
     if (!loopback_endpoint(server) || database.rfind("cleanup2-check-", 0) != 0) {
         std::fprintf(stderr, "requires loopback server and fresh database named cleanup2-check-<unique suffix>\n"); return 2;
     }
-    auto content = load_game_content(GOLFPP_ASSETS_DIR);
-    const auto text = read_text_file(std::filesystem::path(GOLFPP_ASSETS_DIR) / online_config_path);
+    auto content = load_game_content(MMORPGOLF_ASSETS_DIR);
+    const auto text = read_text_file(std::filesystem::path(MMORPGOLF_ASSETS_DIR) / online_config_path);
     auto config = text ? parse_online_config_from_text(*text) : std::nullopt;
     if (!content.content || !config) { std::fprintf(stderr, "cannot load game content or online configuration\n"); return 2; }
     config->auth_client_id = database; // isolated credential namespace, even for guest lifecycle checks

@@ -9,7 +9,7 @@ Build the current server WASM and network release first (see
 [development procedures](../../../docs/development.md)), then:
 
 ```powershell
-cmake --build build/release --target golfpp-online-check
+cmake --build build/release --target mmorpgolf-online-check
 # Choose an unused loopback port, fresh data directory and unique database name.
 $checkPort = 3079
 $checkName = 'cleanup2-check-' + [Guid]::NewGuid().ToString('N')
@@ -20,13 +20,13 @@ $checkLauncher = Start-Process spacetime -WindowStyle Hidden -PassThru -Argument
 ) -RedirectStandardOutput "$checkRoot/server.log" -RedirectStandardError "$checkRoot/server-error.log"
 $checkServer = "http://127.0.0.1:$checkPort"
 # Wait for that listener; verify its process belongs to this launcher before publishing.
-spacetime publish $checkName --server $checkServer --bin-path server/golfpp_module/build/lib.wasm --no-config --yes=skip-login
+spacetime publish $checkName --server $checkServer --bin-path server/mmorpgolf_module/build/lib.wasm --no-config --yes=skip-login
 # Only the new database's publisher can configure it. Never print this secret.
 $checkBytes = New-Object byte[] 32
 [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($checkBytes)
 $checkSecret = -join ($checkBytes | ForEach-Object { $_.ToString('x2') })
 spacetime call $checkName admin_set_config '"https://cleanup2.invalid"' '"cleanup2"' true ('"' + $checkSecret + '"') false --server $checkServer
-.\build\release\golfpp-online-check.exe $checkServer $checkName
+.\build\release\mmorpgolf-online-check.exe $checkServer $checkName
 ```
 
 Run commands separately and stop on failure. The harness exits nonzero on the
@@ -40,7 +40,7 @@ reasonably reachable first green. Navigation timeouts fail rather than teleport.
 The client loads only complete room snapshots. Guest sign-out/reconnect and
 process exit delete its temporary accounts and bookings.
 
-`golfpp-online-check <server> <database> --hud` is a short, separate run on a
+`mmorpgolf-online-check <server> <database> --hud` is a short, separate run on a
 fresh disposable database. It checks bag-move and club-swap acknowledgement,
 their exact outgoing/incoming clubs and server starts, a held watch's shared
 start, and an item use resumed silently. An observer disconnects before each bag
@@ -86,7 +86,7 @@ no XP effects), exact expiry boundary and a whole completed card have native
 coverage; this harness does not claim live evidence for those cases. SDL rendering
 requires a separate game run; headless results do not verify appearance.
 
-Measured, not asserted: `golfpp-online-check <server> <database> --tee-book-timing`
+Measured, not asserted: `mmorpgolf-online-check <server> <database> --tee-book-timing`
 (a fresh database, never run with the lifecycle checks) times the tee book through the
 real SDK: a list request for a never-opened large course, a second open, manual
 refreshes, other courses, a refresh after 61 s idle, then booking and a cold bus

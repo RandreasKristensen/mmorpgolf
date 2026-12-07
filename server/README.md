@@ -1,8 +1,8 @@
-# The golf++ server
+# The mmorpgolf server
 
-Online golf++ talks to a SpacetimeDB database built from `server/golfpp_module`.
-The official one is `golfpp` on Maincloud. Owners run their own from the
-release's server package (`golfpp-server-<version>.zip`, built by
+Online mmorpgolf talks to a SpacetimeDB database built from `server/mmorpgolf_module`.
+The official one is `mmorpgolf` on Maincloud. Owners run their own from the
+release's server package (`mmorpgolf-server-<version>.zip`, built by
 `tooling/release/build_release.ps1`), whose README is `hosting.md`: starting
 a server, choosing who may sign in, pointing the game at it, watching it and
 browser sign-in are there. This file is building the module and running the
@@ -15,7 +15,7 @@ account's online progress. Online and offline progress never mix.
 ## What you need
 
 - **The SpacetimeDB CLI, version 2.10.2**, the version of the module's bindings
-  (`SPACETIMEDB_CPP_VERSION` in `golfpp_module/CMakeLists.txt`); `hosting.md`
+  (`SPACETIMEDB_CPP_VERSION` in `mmorpgolf_module/CMakeLists.txt`); `hosting.md`
   names it too. Install and pick it as `hosting.md` says.
 - **The Emscripten SDK, 4.0.21 or newer**, which builds the module to WebAssembly:
 
@@ -33,13 +33,13 @@ shown first, then Bash.
 
 ```powershell
 . <emsdk>\emsdk_env.ps1
-spacetime build --module-path server/golfpp_module
-spacetime publish golfpp --server local --bin-path server/golfpp_module/build/lib.wasm
+spacetime build --module-path server/mmorpgolf_module
+spacetime publish mmorpgolf --server local --bin-path server/mmorpgolf_module/build/lib.wasm
 ```
 ```bash
 source <emsdk>/emsdk_env.sh
-spacetime build --module-path server/golfpp_module
-spacetime publish golfpp --server local --bin-path server/golfpp_module/build/lib.wasm
+spacetime build --module-path server/mmorpgolf_module
+spacetime publish mmorpgolf --server local --bin-path server/mmorpgolf_module/build/lib.wasm
 ```
 
 with a local server started (`spacetime start`) and set up as `hosting.md`
@@ -52,8 +52,8 @@ The official server:
 
 ```
 spacetime login
-spacetime publish golfpp --server maincloud --bin-path server/golfpp_module/build/lib.wasm
-spacetime call golfpp admin_set_config <issuer> <client id> false <secret> false --server maincloud
+spacetime publish mmorpgolf --server maincloud --bin-path server/mmorpgolf_module/build/lib.wasm
+spacetime call mmorpgolf admin_set_config <issuer> <client id> false <secret> false --server maincloud
 ```
 
 with SpacetimeAuth's issuer, the game's client id and a link secret of its own
@@ -75,7 +75,7 @@ with every change to the module's tables, views or reducers, and generate the
 game's client bindings from the module:
 
 ```
-spacetime generate --lang rust --bin-path server/golfpp_module/build/lib.wasm --out-dir net/client_bridge/src/module_bindings
+spacetime generate --lang rust --bin-path server/mmorpgolf_module/build/lib.wasm --out-dir net/client_bridge/src/module_bindings
 ```
 
 then rebuild the game. Players need the build that matches the server.
@@ -89,7 +89,7 @@ module after changing gameplay content and give players the same files;
 restart the game after editing them. Presentation assets and `online.json`
 do not affect compatibility; offline play does not need a matching server.
 
-## For golf++ development
+## For mmorpgolf development
 
 `.\tooling\gb -m` starts a local server, publishes the module with anonymous
 logins on and opens two anonymous clients; `.\tooling\gb -x` stops them and

@@ -1,6 +1,6 @@
 """Generate the window/installer icon from the native menu logo renderer.
 
-Build golfpp-icon first, then run this script. Pillow only resizes the native
+Build mmorpgolf-icon first, then run this script. Pillow only resizes the native
 drawings and packages the BMP and ICO. --check compares without writing assets.
 """
 import argparse
@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--exe", type=Path, default=ROOT / "build/test/golfpp-icon.exe")
+    parser.add_argument("--exe", type=Path, default=ROOT / "build/test/mmorpgolf-icon.exe")
     parser.add_argument("--out", type=Path, default=ROOT / "assets/interface/icons")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()

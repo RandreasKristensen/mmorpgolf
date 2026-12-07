@@ -306,7 +306,7 @@ bool check_tree_images(const lighting_palette& palette_in, const std::string& ro
     bool passed = passed_cache;
     std::ofstream csv;
     if (full) {
-        csv.open(std::filesystem::path(GOLFPP_BUILD_DIR) / "tree_images.csv");
+        csv.open(std::filesystem::path(MMORPGOLF_BUILD_DIR) / "tree_images.csv");
         csv << "look,variant,shape,season,night,wind,az,el,pixels,displacement,area,luminance,depth\n";
     }
     const auto record = [&](const image_case& spec, const image_measure& m, const char* season) {

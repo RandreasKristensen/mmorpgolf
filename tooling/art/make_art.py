@@ -1,4 +1,4 @@
-"""Draws golf++'s procedural images: the rough's grass texture, the cart
+"""Draws mmorpgolf's procedural images: the rough's grass texture, the cart
 paths' asphalt, the fences' net and the two backdrop panoramas every course in assets/courses names (a sky, and the land
 in front of it), as uncompressed BMPs. Courses without a theme of their own
 below (fresh imports) get the default parkland one, seeded by their id.

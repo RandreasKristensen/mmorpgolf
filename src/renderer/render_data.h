@@ -19,6 +19,7 @@
 #include "renderer/god_menu_overlay.h"
 #include "renderer/lying_body.h"
 #include "renderer/menu_overlay.h"
+#include "renderer/mouse_cursor_overlay.h"
 #include "renderer/remote_avatar_batch.h"
 #include "renderer/render_mesh.h"
 
@@ -154,6 +155,7 @@ struct render_handled_prop {
     float t = 0.0f;
     float arc = 0.0f;
     float club_loft_degrees = 0.0f;
+    std::vector<render_bag_club> bag_clubs;  // a bag's: the clubs standing in it on the way
 };
 
 // How the swing dial's hand reads (renderer/swing_dial.h): rising to the
@@ -472,6 +474,9 @@ struct render_data {
     // from its foot to its tip.
     std::vector<glm::vec3> flags_out;
     std::vector<std::pair<glm::vec3, glm::vec3>> lying_flags;
+    // Each flagstick held upright in someone's hand: its foot and its
+    // height in metres.
+    std::vector<std::pair<glm::vec3, float>> carried_flags;
     // The collectibles that can be claimed now.
     std::vector<render_collectible> collectibles;
 
@@ -492,9 +497,11 @@ struct render_data {
     // Bags set down on the ground (renderer/bag_batch.h).
     std::vector<render_ground_bag> ground_bags;
     std::vector<render_lying_club> lying_clubs;
-    // Looking into my bag: each club's head in it, by its index in the bag
-    // order, and the bag's mouth and the way its strap side faces, which the
-    // view is framed from (core/render_frame.h).
+    // Looking into my bag: each club's head in it standing at rest (none
+    // lifted), by its index in the bag order, which the view is framed on and
+    // the cursor picks from (core/render_gear.h bag_club_at), and the bag's
+    // mouth and the way its strap side faces, which the view is framed from
+    // (core/render_frame.h).
     std::vector<std::pair<std::size_t, glm::vec3>> bag_heads;
     glm::vec3 bag_mouth{0.0f};
     glm::vec3 bag_strap_side{0.0f};
@@ -581,6 +588,11 @@ struct render_data {
     // Crouched on a green: its slope's dots on the OSD (game/green_read.h).
     std::vector<render_read_dot> green_read_dots;
     render_startup_menu startup_menu;
+    // A click would work something under the free mouse (the book, my bag, the
+    // radio; the menus' tiles are found from `startup_menu`): it shows the hand.
+    bool mouse_on_clickable = false;
+    // While the mouse is free and over the window, drawn over everything.
+    std::optional<render_mouse_cursor> mouse_cursor;
 
     // The tape (renderer/tape_pass.h); looks only, never read by gameplay.
     float clock_seconds = 0.0f;  // since start, wrapped so it keeps its precision

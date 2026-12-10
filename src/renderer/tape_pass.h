@@ -18,6 +18,7 @@
 //   https://www.digitalfaq.com/forum/video-capture/13372-color-horizontal-resolution-print.html - about 45 colour lines
 
 #include "renderer/gl_storage.h"
+#include "renderer/tape_field.h"
 #include "game/picture_loader.h"
 #include "profiling/profiling.h"
 #include "renderer/framebuffer.h"
@@ -47,6 +48,7 @@ private:
     shader_program shader_;
     framebuffer target_;
     tape_style style_;
+    tape_field field_;
     float wear_ = 0.0f;
     unsigned int screen_vao_ = 0;
 };

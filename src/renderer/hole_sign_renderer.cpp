@@ -89,7 +89,7 @@ void hole_sign_renderer::upload(const render_hole_signs& signs, frame_profile* p
 
 void hole_sign_renderer::draw(const render_hole_signs* signs,
                               const glm::mat4& view_proj,
-                              frame_profile* profile, const glm::mat4& model) {
+                              frame_profile* profile, const glm::mat4& model, const std::optional<std::size_t> only) {
     if (signs == nullptr || signs->signs.empty() || shader_.id() == 0 || vao_ == 0) {
         return;
     }
@@ -102,7 +102,7 @@ void hole_sign_renderer::draw(const render_hole_signs* signs,
     shader_.set_mat4("u_view_proj", view_proj);
     shader_.set_mat4("u_model", model);
     glBindVertexArray(vao_);
-    for (std::size_t i = 0; i < signs->signs.size() && i < faces_.size(); ++i) {
+    for (std::size_t i = only.value_or(0); i < signs->signs.size() && i < faces_.size() && (!only || i == *only); ++i) {
         const render_hole_sign& sign = signs->signs[i];
         shader_.set_float("u_glow", sign.glow);
         faces_[i].bind(face_texture_unit);

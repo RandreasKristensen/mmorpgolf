@@ -33,9 +33,10 @@ std::map<std::string, std::string> with_required(std::map<std::string, std::stri
     files["fence"] = R"({"kind": "fence", "colors": {"post": [0, 0, 0]}})";
     files["floodlight"] = R"({"kind": "floodlight", "colors": {"pole": [0, 0, 0], "head": [0, 0, 0]}})";
     files["hole_sign"] = R"({"kind": "hole_sign", "colors": {"board": [0, 0, 0], "post": [0, 0, 0]}})";
-    files["wristwatch"] = R"({"kind": "wristwatch", "colors": {"glass": [0,0,0], "digits": [0,1,0]},
-        "points": {"board_center": [0,0,0], "board_size": [0.03,0.012,0], "board_normal": [0,0,1]},
-        "numbers": {"first_person_magnification": 1}})";
+    files["wristwatch"] = R"({"kind": "wristwatch",
+        "colors": {"glass": [0,0,0], "digits": [0,1,0], "steel": [0.5,0.5,0.5], "brushed": [0.7,0.7,0.7]},
+        "points": {"board_center": [0,0,0], "board_size": [0.03,0.012,0], "board_normal": [0,0,1], "lug_end": [0,0.0175,0.004]},
+        "numbers": {"first_person_magnification": 1, "strap_width": 0.02, "strap_thickness": 0.003}})";
     return files;
 }
 
@@ -234,7 +235,7 @@ TEST_CASE("an instance places its canonical mesh exactly as the matrix transform
         CHECK(instance.glow == -3.0f);
         CHECK(instance.alpha == 0.5f);
         const glm::mat3 normals = glm::transpose(glm::inverse(glm::mat3(model)));
-        for (const prop_mesh mesh : {prop_mesh::cylinder, prop_mesh::sphere, prop_mesh::quad}) {
+        for (const prop_mesh mesh : all_prop_meshes) {
             REQUIRE(meshes.vertex_count(mesh) > 0U);
             for (std::size_t i = 0; i < meshes.vertex_count(mesh); ++i) {
                 const float* at = &meshes.vertices(mesh)[i * canonical_meshes::floats_per_vertex];
@@ -274,7 +275,7 @@ TEST_CASE("the corners an instance is tracked by move at least as far as any of 
                                                     glm::vec3(1.0f), 0.0f);
     const mesh_instance after = make_mesh_instance(awkward_model(0.5f, glm::vec3(0.7f, 1.1f, 0.5f), glm::vec3(1.2f, 2.0f, 2.7f)),
                                                    glm::vec3(1.0f), 0.0f);
-    for (const prop_mesh mesh : {prop_mesh::cylinder, prop_mesh::sphere, prop_mesh::quad}) {
+    for (const prop_mesh mesh : all_prop_meshes) {
         float vertex_moved = 0.0f;
         for (std::size_t i = 0; i < meshes.vertex_count(mesh); ++i) {
             vertex_moved = std::max(vertex_moved, glm::length(placed_position(after, meshes, mesh, i) - placed_position(before, meshes, mesh, i)));

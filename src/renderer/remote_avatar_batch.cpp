@@ -77,6 +77,13 @@ public:
         batch_.append_instance(prop_mesh::quad, local_panel_model(feet_, feet_ + forward_, centre * h_, rotation, half_size * h_),
                                color, no_glow);
     }
+    // A point in the frame, as fractions of the height, in the world; and a direction.
+    glm::vec3 world(const glm::vec3& local) const {
+        return feet_ + world_direction(local) * h_;
+    }
+    glm::vec3 world_direction(const glm::vec3& local) const {
+        return left_ * local.x + world_up * local.y + forward_ * local.z;
+    }
     // A world point in the frame, as fractions of the height.
     glm::vec3 local(const glm::vec3& world) const {
         const glm::vec3 offset = world - feet_;
@@ -166,7 +173,7 @@ void append_remote_avatar(world_marker_batch& batch, const render_remote_avatar&
     const glm::vec3 shirt = remote_tint(clothes, avatar.player_id);
     const glm::vec3 cap = avatar.group_id != 0 ? group_highlight(clothes, avatar.group_id) : clothes.cap;
     // Over the ball (addressing or swinging) the golfer is bent at the hips.
-    const float bend = avatar.swing && !avatar.seated ? avatar.swing->bend_radians : 0.0f;
+    const float bend = avatar.seated ? 0.0f : avatar.swing ? avatar.swing->bend_radians : avatar.push ? figure_push_bend_radians : 0.0f;
     append_upper_body(figure, bend, view, shirt, cap, clothes.skin);
     const watch_pose* watch = avatar.watch ? &*avatar.watch : nullptr;
     const arm_colors arms{shirt, clothes.skin};
@@ -180,8 +187,22 @@ void append_remote_avatar(world_marker_batch& batch, const render_remote_avatar&
             figure.limb(side(seated_knee), side(seated_foot), leg_radius, clothes.trousers);
             figure.sphere(side(seated_shoe), shoe_radius, clothes.shoes);
         }
-        const glm::vec3 hand = avatar.at_wheel ? figure_wheel_hand : figure_lap_hand;
-        append_arms(figure, hand, mirrored(hand), arms, watch, view);
+        if (!avatar.wheel_hands) {
+            append_arms(figure, figure_lap_hand, mirrored(figure_lap_hand), arms, watch, view);
+            return;
+        }
+        // Holding the wheel, the elbows down and out.
+        for (const std::size_t i : {std::size_t{0}, std::size_t{1}}) {
+            const bool right = i == 1U;
+            if (watch && watch->raised > 0.0f && watch->right == right) {
+                append_watch_arm(figure, *watch, arms, view);
+                continue;
+            }
+            const glm::vec3 shoulder = figure.world(right ? mirrored(figure_shoulder) : figure_shoulder);
+            const glm::vec3 wrist = (*avatar.wheel_hands)[i];
+            const glm::vec3 out = figure.world_direction(glm::vec3(right ? -1.0f : 1.0f, -1.0f, 0.0f));
+            append_bent_arm(figure, shoulder, figure_elbow(shoulder, wrist, out, h), wrist, arms, view);
+        }
         return;
     }
 
@@ -225,6 +246,12 @@ void append_remote_avatar(world_marker_batch& batch, const render_remote_avatar&
         } else {
             append_arms(figure, figure_hanging_hand, hand, arms, watch, view);
         }
+    } else if (avatar.push) {
+        // Both hands out from the leaning shoulders.
+        for (const bool right : {false, true}) {
+            const glm::vec3 shoulder = bent_at_hips(right ? mirrored(figure_shoulder) : figure_shoulder, bend);
+            append_straight_arm(figure, shoulder, shoulder + figure_push_reach, arms, view);
+        }
     } else if (avatar.swing) {
         const auto posed = swing_arms_at(avatar.position, avatar.yaw, *avatar.swing, eye_height, ball_radius);
         for (std::size_t i = 0; i < posed.size(); ++i) {
@@ -249,6 +276,20 @@ void pose_for_dap(render_remote_avatar& figure, const dap_hand_pose& pose, const
     figure.swing.reset();
     figure.carried_club_model.clear();
     figure.carried_spares.clear();
+}
+
+void pose_for_push(render_remote_avatar& figure, const glm::vec3& point) {
+    const glm::vec3 to = point - figure.position;
+    if (to.x * to.x + to.z * to.z > 0.0f) {
+        figure.yaw = det_atan2(to.x, to.z);
+    }
+    figure.push = point;
+    figure.reach.reset();
+    figure.dap.reset();
+    figure.swing.reset();
+    figure.crouch = 0.0f;
+    figure.seated = false;
+    figure.at_wheel = false;
 }
 
 std::optional<prop_holder> remote_prop_holder(const render_remote_avatar& avatar, const float eye_height,

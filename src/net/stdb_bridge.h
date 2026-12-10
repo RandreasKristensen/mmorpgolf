@@ -95,7 +95,8 @@ typedef enum stdb_table {
     STDB_TABLE_MY_ROUND_HISTORY = 38,
     STDB_TABLE_MY_HISTORY_PAGE = 39,
     STDB_TABLE_MY_TEE_BOOK_STATUS = 26,
-    STDB_TABLE_LEFT_CLUB = 40
+    STDB_TABLE_LEFT_CLUB = 40,
+    STDB_TABLE_FLAG_CHANGE_EVENT = 41
 } stdb_table;
 
 typedef enum stdb_row_change {
@@ -236,6 +237,7 @@ typedef struct stdb_motion {
     float gaze_yaw;
     float gaze_pitch;
     int64_t swing_started_at;
+    uint64_t righting_owner;  // avatar motion only: whose tipped cart they hold up
 } stdb_motion;
 
 // A run of fixed steps with the same input (game/movement_step.h move_run).
@@ -302,6 +304,7 @@ typedef struct stdb_practice_ball {
     float z;
     bool in_cup;
     int64_t placed_at;  // server microseconds
+    int64_t shot_at;    // UTC milliseconds: the shot it is finishing, 0 none
 } stdb_practice_ball;
 
 // A knocked-out golfer lying in the room (the body table, game/fallen_body.h).
@@ -331,6 +334,19 @@ typedef struct stdb_golf_cart {
     uint8_t condition;   // cart_condition (physics/cart_dynamics.h)
     uint64_t driver;
     double motion_id;
+    float lying_x;  // tipped: the frame's orientation, a quaternion
+    float lying_y;
+    float lying_z;
+    float lying_w;
+    float fall_x;  // how it went over (physics/cart_fall.h cart_fall_start)
+    float fall_y;
+    float fall_z;
+    float fall_yaw;
+    float fall_vx;
+    float fall_vz;
+    float fall_yaw_rate;
+    float fall_roll_rate;
+    int64_t fell_at_ms;  // shared clock
 } stdb_golf_cart;
 
 // A setup to play (game/shot_setup.h), and the holes whose flag the
@@ -357,6 +373,7 @@ typedef struct stdb_snapshot_entry {
     float yaw;
     bool shooter;
     uint64_t account;  // a person's; 0 for anyone else
+    float length;      // a flag's
 } stdb_snapshot_entry;
 
 // A golfer's level in a skill, as a shot used it.
@@ -389,12 +406,11 @@ typedef struct stdb_shot_event {
 } stdb_shot_event;
 
 // A ball in flight met a golfer or a cart (the ball_contact_event table,
-// game/flight_cursor.h flight_contact): shot (account_id, hole, stroke), contact `index`.
+// game/flight_cursor.h flight_contact): shot (account_id, shot_at), contact `index`.
 typedef struct stdb_ball_contact {
     uint64_t room_id;
     uint64_t account_id;  // the shooter
-    int32_t hole;
-    int32_t stroke;
+    int64_t shot_at;      // UTC milliseconds
     int32_t index;
     int32_t step;
     uint8_t kind;  // snapshot_kind
@@ -408,6 +424,23 @@ typedef struct stdb_ball_contact {
     float speed_mps;
     float height_m;
 } stdb_ball_contact;
+
+// A flag handled while a ball moved (the flag_change_event table,
+// game/green_flags.h flag_change): shot (account_id, shot_at), change `index`.
+typedef struct stdb_flag_change {
+    uint64_t room_id;
+    uint64_t account_id;  // the shooter
+    int64_t shot_at;      // UTC milliseconds
+    int32_t index;
+    int32_t step;
+    uint8_t kind;  // flag_action_kind
+    int32_t hole;
+    float x;
+    float y;
+    float z;
+    float yaw;
+    uint64_t actor;
+} stdb_flag_change;
 
 // Lightning struck a golfer (the lightning_strike_event table): where the
 // bolt came down in room `room_id`.
@@ -506,6 +539,11 @@ typedef struct stdb_green_flag {
     uint64_t id;
     uint64_t room_id;
     int32_t hole;
+    uint64_t carrier;  // whose hands it is in; 0 lying
+    float x;           // lying: its foot
+    float y;
+    float z;
+    float yaw;         // lying: the way its tip points
 } stdb_green_flag;
 
 typedef struct stdb_running_effect {
@@ -605,6 +643,7 @@ typedef union stdb_row {
     stdb_knockout_notice knockout_notice;
     stdb_shot_event shot_event;
     stdb_ball_contact ball_contact;
+    stdb_flag_change flag_change;
     stdb_lightning_strike lightning_strike;
     stdb_item_in_use item_in_use;
     stdb_left_club left_club;
@@ -704,9 +743,10 @@ void stdb_take_wheel(stdb_client* client, uint64_t expected_room);
 void stdb_leave_wheel(stdb_client* client, uint64_t expected_room);
 void stdb_board_cart(stdb_client* client, uint64_t expected_room, uint64_t owner);
 void stdb_leave_cart(stdb_client* client, uint64_t expected_room);
-void stdb_right_cart(stdb_client* client, uint64_t expected_room, uint64_t owner);
+void stdb_hold_cart(stdb_client* client, uint64_t expected_room, uint64_t owner);
+void stdb_release_cart(stdb_client* client, uint64_t expected_room);
 void stdb_take_shot(stdb_client* client, uint64_t expected_room, const stdb_shot* shot);
-void stdb_set_flag(stdb_client* client, uint64_t expected_room, int32_t hole, bool out);
+void stdb_handle_flag(stdb_client* client, uint64_t expected_room, uint8_t action, int32_t hole, float yaw);
 void stdb_god_strike(stdb_client* client, uint64_t expected_room, bool knock_out);
 void stdb_place_bag(stdb_client* client, uint64_t expected_room, uint8_t place, uint8_t seat, uint64_t cart_owner, float x, float y, float z, float yaw);
 void stdb_take_club(stdb_client* client, uint64_t expected_room, const char* club_id, size_t len, uint32_t replacement);

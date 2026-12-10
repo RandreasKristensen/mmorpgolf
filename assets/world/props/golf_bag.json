@@ -4,19 +4,51 @@
     "body": [0.46, 0.16, 0.12],
     "trim": [0.78, 0.74, 0.62],
     "pocket": [0.36, 0.12, 0.09],
-    "strap": [0.12, 0.11, 0.1]
+    "strap": [0.12, 0.11, 0.1],
+    "opening": [0.03, 0.025, 0.02]
   },
   "paint": {"body": 1.0, "pocket": 0.78},
   "parts": [
     {"shape": "cylinder", "from": [0, 0, 0], "to": [0, 0.04, 0], "radius": 0.17, "color": "trim"},
-    {"shape": "cylinder", "from": [0, 0.04, 0], "to": [0, 0.82, 0], "radius": 0.16, "color": "body"},
-    {"shape": "cylinder", "from": [0, 0.82, 0], "to": [0, 0.9, 0], "radius": 0.175, "color": "trim"},
+    {"shape": "cylinder", "from": [0, 0.04, 0], "to": [0, 0.84, 0], "radius": 0.16, "color": "body"},
+    {"shape": "cylinder", "from": [0, 0.84, 0], "to": [0, 0.9, 0], "radius": 0.175, "color": "trim"},
     {"shape": "box", "at": [0, 0.36, 0.15], "size": [0.2, 0.42, 0.06], "color": "pocket"},
     {"shape": "box", "at": [0, 0.63, 0.155], "size": [0.15, 0.12, 0.05], "color": "pocket"},
-    {"shape": "box", "at": [0, 0.5, -0.165], "size": [0.05, 0.62, 0.02], "color": "strap"}
+    {"shape": "box", "at": [0, 0.5, -0.165], "size": [0.05, 0.62, 0.02], "color": "strap"},
+    {"shape": "cylinder", "from": [-0.0614, 0.9, 0.09], "to": [-0.0614, 0.902, 0.09], "radius": 0.026, "color": "opening"},
+    {"shape": "cylinder", "from": [0.0, 0.9, 0.09], "to": [0.0, 0.902, 0.09], "radius": 0.026, "color": "opening"},
+    {"shape": "cylinder", "from": [0.0614, 0.9, 0.09], "to": [0.0614, 0.902, 0.09], "radius": 0.026, "color": "opening"},
+    {"shape": "cylinder", "from": [-0.1046, 0.9, 0.03], "to": [-0.1046, 0.902, 0.03], "radius": 0.026, "color": "opening"},
+    {"shape": "cylinder", "from": [-0.0349, 0.9, 0.03], "to": [-0.0349, 0.902, 0.03], "radius": 0.026, "color": "opening"},
+    {"shape": "cylinder", "from": [0.0349, 0.9, 0.03], "to": [0.0349, 0.902, 0.03], "radius": 0.026, "color": "opening"},
+    {"shape": "cylinder", "from": [0.1046, 0.9, 0.03], "to": [0.1046, 0.902, 0.03], "radius": 0.026, "color": "opening"},
+    {"shape": "cylinder", "from": [-0.1046, 0.9, -0.03], "to": [-0.1046, 0.902, -0.03], "radius": 0.026, "color": "opening"},
+    {"shape": "cylinder", "from": [-0.0349, 0.9, -0.03], "to": [-0.0349, 0.902, -0.03], "radius": 0.026, "color": "opening"},
+    {"shape": "cylinder", "from": [0.0349, 0.9, -0.03], "to": [0.0349, 0.902, -0.03], "radius": 0.026, "color": "opening"},
+    {"shape": "cylinder", "from": [0.1046, 0.9, -0.03], "to": [0.1046, 0.902, -0.03], "radius": 0.026, "color": "opening"},
+    {"shape": "cylinder", "from": [-0.0614, 0.9, -0.09], "to": [-0.0614, 0.902, -0.09], "radius": 0.026, "color": "opening"},
+    {"shape": "cylinder", "from": [0.0, 0.9, -0.09], "to": [0.0, 0.902, -0.09], "radius": 0.026, "color": "opening"},
+    {"shape": "cylinder", "from": [0.0614, 0.9, -0.09], "to": [0.0614, 0.902, -0.09], "radius": 0.026, "color": "opening"},
+    {"shape": "box", "at": [0, 0.906, 0.06], "size": [0.2966, 0.012, 0.006], "color": "trim"},
+    {"shape": "box", "at": [0, 0.906, 0.0], "size": [0.32, 0.012, 0.006], "color": "trim"},
+    {"shape": "box", "at": [0, 0.906, -0.06], "size": [0.2966, 0.012, 0.006], "color": "trim"}
   ],
   "points": {
     "hang": [0, 0, 0],
-    "mouth": [0, 0.9, 0]
+    "mouth": [0, 0.9, 0],
+    "slot_1": [-0.0614, 1.035, 0.09],
+    "slot_2": [0.0, 1.035, 0.09],
+    "slot_3": [0.0614, 1.035, 0.09],
+    "slot_4": [-0.1046, 0.99, 0.03],
+    "slot_5": [-0.0349, 0.99, 0.03],
+    "slot_6": [0.0349, 0.99, 0.03],
+    "slot_7": [0.1046, 0.99, 0.03],
+    "slot_8": [-0.1046, 0.945, -0.03],
+    "slot_9": [-0.0349, 0.945, -0.03],
+    "slot_10": [0.0349, 0.945, -0.03],
+    "slot_11": [0.1046, 0.945, -0.03],
+    "slot_12": [-0.0614, 0.9, -0.09],
+    "slot_13": [0.0, 0.9, -0.09],
+    "slot_14": [0.0614, 0.9, -0.09]
   }
 }

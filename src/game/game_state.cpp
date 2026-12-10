@@ -15,6 +15,7 @@
 #include "game/social_dap.h"
 #include "game/boarding.h"
 #include "game/hub_flow.h"
+#include "game/loose_shots.h"
 #include "game/my_balls.h"
 #include "game/mode_dispatch.h"
 #include "game/motion_sync.h"
@@ -201,6 +202,8 @@ void update_game(game_state& state, const game_input& input, const float raw_dt,
     tick_item_use(state.smoking, state.items, dt);
     tick_item_use(state.drinking, state.items, dt);
     update_shot_playback(state, dt);
+    update_loose_shots(state, dt);
+    keep_righting(state, scope != input_scope::none && input.interact_held);
     update_carts(state, dt);
     update_bag_handling(state, dt);
     update_overlays(state, scope == input_scope::none ? game_input{} : input, dt);
@@ -248,27 +251,8 @@ bool shot_playing(const game_state& state) {
     return state.shot.has_value();
 }
 
-std::optional<std::size_t> flag_in_reach(const game_state& state) {
-    if (sample_area(state.area, state.player.position).material != terrain_material::green) {
-        return std::nullopt;
-    }
-    const std::vector<cup>& cups = state.area.cups;
-    for (std::size_t i = 0; i < cups.size() && i < state.flags_in.size(); ++i) {
-        if (horizontal_distance(state.player.position, cups[i].centre) <= state.tuning.player.flag_reach) {
-            return i;
-        }
-    }
-    return std::nullopt;
-}
-
-void toggle_flag_in_reach(game_state& state) {
-    if (const std::optional<std::size_t> cup = flag_in_reach(state)) {
-        record_flag(state, *cup, state.flags_in[*cup]);
-    }
-}
-
 shot_course current_shot_course(const game_state& state) {
-    auto course = make_shot_course(state.area, state.ball->hole.value_or(state.area.cups.size()), state.weather, state.place, state.flags_in, state.tuning);
+    auto course = make_shot_course(state.area, state.ball->hole.value_or(state.area.cups.size()), state.weather, state.place, flags_in_of(state.flags_out, state.area.cups.size()), state.tuning);
     course.practice = !state.place.rules.scored;
     const float speed = sample_area(state.area, state.ball->position).green_stimp_feet;
     if (speed > 0) { course.green_stimp_feet = speed; }
@@ -357,8 +341,7 @@ glm::vec3 tee_anchor_position(const game_state& state, const std::size_t hole) {
 }
 
 float pin_height_meters(const game_state& state, const std::size_t pin) {
-    const float own = pin < state.area.cups.size() ? state.area.cups[pin].flag_height_meters : 0.0f;
-    return own > 0.0f ? own : state.tuning.scale.pin_visual_height_meters;
+    return flagstick_length(state.area.cups, pin, state.tuning) * state.tuning.scale.meters_per_world_unit;
 }
 
 glm::vec3 pin_anchor_position(const game_state& state, const std::size_t hole) {

@@ -13,6 +13,8 @@ afstand p� F Clubs B bag st�rre
 
 ## **Wishlist before Alpha 0.4: Pro Edition (første public release)**
 
+- ground reflected in the water is too blurry, it becomes big triangles. Should probably just not be reflected? or whatever reflected should be smoothed somehow.
+- RENAME DB!!
 - weather on course info in teebook
 - better login expereince? Can you do it on your own page, but through the spacetimedb? so the email and pages are prettier, but the underlying logic is the same?
 - new name and logo.
@@ -42,6 +44,7 @@ afstand p� F Clubs B bag st�rre
 
 ## **Todo Agent Setup rules**
 
+- Færre builds og tests! Kun test de ting man ændre mens man implementerer. Når noget er færdig, fuld test og build, fix tests. Så man skal gå efter KUN 2 FULDE BUILDS PER OGPAVE! Hvad er en opgave?
 - perpetual agents. Github CLI. Todos become issues -> branches -> pull requests with automatic merges and review and builds so I just playtest and create new issues and they become solved and merged automatically. (?) So each release might be like a round of these issues, when 0 are left we release.
 - Its important for me with the seggregation of stuff like what draws assets, animations, sound etc to always be explicit, so its like a shell that can be changed later.
 - UI should be minimal - In the perfect world we would have none. Time would be a watch and an animation to look at it, ui should be hidden in real world objects like the wind in the rangefinder or the particles.

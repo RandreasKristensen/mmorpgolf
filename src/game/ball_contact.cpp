@@ -98,7 +98,7 @@ std::optional<flight_contact> first_contact(const ball_flight& flight, const mov
         }
         ++counted.chunks_overlapping;
         flight_cursor cursor = flight.checkpoints[static_cast<std::size_t>(chunk_start / flight_checkpoint_steps)].cursor;
-        flight_stepper stepper(flown_course, tuning, flight.contacts);
+        flight_stepper stepper(flown_course, tuning, flight.contacts, flight.flag_changes);
         const int chunk_end = std::min(chunk_start + flight_chunk_steps, flight.steps);
         for (int step = chunk_start; step < chunk_end; ++step) {
             const flight_advance flown = stepper.advance(cursor);
@@ -108,9 +108,10 @@ std::optional<flight_contact> first_contact(const ball_flight& flight, const mov
                 ++counted.steps_tested;
                 if (may_touch(cursor, flown.after, thing)) {
                     ++counted.steps_confirmed;
-                    const shot_course met = with_mover(flown_course, thing, there->shooter);
+                    const shot_course& here = stepper.course_at(step);
+                    const shot_course met = with_mover(here, thing, there->shooter);
                     const flight_advance struck = advance_flight(cursor, met, tuning);
-                    if (struck.hit_dynamic && *struck.hit_dynamic == flown_course.dynamic.size()) {
+                    if (struck.hit_dynamic && *struck.hit_dynamic == here.dynamic.size()) {
                         flight_contact contact;
                         contact.step = step;
                         contact.mover = *there;
@@ -137,6 +138,20 @@ ball_flight replay_after_contact(const ball_flight& flight, const flight_contact
     return resume_flight(flight, contact.step, contacts, flown_course, tuning);
 }
 
+ball_flight replay_after_flag_change(const ball_flight& flight, const flag_change& change, const shot_course& flown_course,
+                                     const game_tuning& tuning) {
+    flag_change made = change;
+    if (!flight.flag_changes.empty()) {
+        made.step = std::max(made.step, flight.flag_changes.back().step);
+    }
+    if (made.step >= flight.steps) {
+        return flight;
+    }
+    ball_flight changed = flight;
+    changed.flag_changes.push_back(made);
+    return resume_flight(changed, made.step, flight.contacts, flown_course, tuning);
+}
+
 ball_flight fly_struck_shot(const shot_record& record, const golfer_profile& golfer, const shot_course& course,
                             const game_tuning& tuning, const std::vector<club_definition>& clubs) {
     return replay_contacts(record, golfer, course, tuning, clubs, {});
@@ -144,7 +159,7 @@ ball_flight fly_struck_shot(const shot_record& record, const golfer_profile& gol
 
 ball_flight replay_contacts(const shot_record& record, const golfer_profile& golfer, const shot_course& course,
                             const game_tuning& tuning, const std::vector<club_definition>& clubs,
-                            const std::vector<flight_contact>& contacts) {
+                            const std::vector<flight_contact>& contacts, const std::vector<flag_change>& changes) {
     const shot_course flown = struck_course(record, course, tuning);
     const std::optional<shot_launch> launch =
         launch_shot(record.setup, flown, tuning, clubs, struck_swing_errors(record, golfer, course, tuning, clubs));
@@ -155,7 +170,7 @@ ball_flight replay_contacts(const shot_record& record, const golfer_profile& gol
         still.result.trajectory.push_back(record.setup.ball_start);
         return still;
     }
-    ball_flight flight = fly_ball(launch->ball, record.setup.shot_at, flown, tuning, contacts);
+    ball_flight flight = fly_ball(launch->ball, record.setup.shot_at, flown, tuning, contacts, changes);
     flight.result.strike_centredness = launch->strike_centredness;
     return flight;
 }

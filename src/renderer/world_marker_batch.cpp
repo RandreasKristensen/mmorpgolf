@@ -1,4 +1,5 @@
 #include "renderer/world_marker_batch.h"
+#include "renderer/pixel_floor.h"
 
 #include "physics/vector_math.h"
 #include "renderer/camera_local.h"
@@ -16,16 +17,6 @@
 #include <cmath>
 
 namespace {
-// A tee box: grey tiles with grout between them, a mat of fake turf on top.
-// Tiles are about this many metres square, with this much grout between them.
-constexpr float tee_tile_size = 1.5f;
-constexpr float tee_grout_gap = 0.08f;
-// Over the box's top: the tiles, then the mat.
-constexpr float tee_tile_lift = 0.01f;
-constexpr float tee_mat_lift = 0.02f;
-// The mat's share of the box's top, across and along the hole.
-constexpr float tee_mat_share_across = 0.7f;
-constexpr float tee_mat_share_along = 0.75f;
 // A flag: its length out from the pole and half its height; in calm it
 // hangs this far from straight down; how much of a wave runs along it, and
 // how far its wave's phase moves per metre across the course.
@@ -203,7 +194,7 @@ void world_marker_batch::join_instances(std::vector<mesh_instance>& out) const {
 
 std::vector<world_marker_vertex> world_marker_batch::instanced_vertices() const {
     std::vector<world_marker_vertex> vertices;
-    for (const prop_mesh mesh : {prop_mesh::cylinder, prop_mesh::sphere, prop_mesh::quad}) {
+    for (const prop_mesh mesh : all_prop_meshes) {
         for (const mesh_instance& instance : instances(mesh)) {
             for (std::size_t i = 0; i < meshes_.vertex_count(mesh); ++i) {
                 vertices.push_back(world_marker_vertex{placed_position(instance, meshes_, mesh, i), instance.color, instance.glow});
@@ -304,58 +295,6 @@ void append_collectible(world_marker_batch& batch, const render_collectible& col
                         collectible_color(collectible.index, colors), glow, true);
 }
 
-glm::mat4 ground_rect_model(const glm::vec3& center, const glm::vec3& down_hole, const glm::vec2& half_size) {
-    const glm::vec3 along = safe_normalize(horizontal(down_hole), glm::vec3(0.0f, 0.0f, 1.0f));
-    const glm::vec3 across = glm::normalize(glm::cross(along, world_up));
-    glm::mat4 model(1.0f);
-    model[0] = glm::vec4(across * half_size.x, 0.0f);
-    model[1] = glm::vec4(along * half_size.y, 0.0f);
-    model[2] = glm::vec4(world_up, 0.0f);
-    model[3] = glm::vec4(center, 1.0f);
-    return model;
-}
-
-namespace {
-void append_tee_box_layer(world_marker_batch& batch, const tee_box& box, const marker_colors& colors,
-                          const tee_box_layer layer) {
-    const glm::vec3 along = box.down_hole;
-    const glm::vec3 across = glm::normalize(glm::cross(along, world_up));
-    const glm::vec2 half(box.half_width, box.half_length);
-    batch.set_layer(static_cast<int>(layer));
-    if (layer == tee_box_layer::mat) {
-        const glm::vec2 mat_half(half.x * tee_mat_share_across, half.y * tee_mat_share_along);
-        batch.append_quad(ground_rect_model(box.center + world_up * tee_mat_lift, along, mat_half), colors.tee_mat, no_glow, true);
-        return;
-    }
-    if (layer == tee_box_layer::tiles) {
-        // Whole tiles across the top, as near tee_tile_size as fits.
-        const int tiles_across = std::max(1, static_cast<int>(std::lround(2.0f * half.x / tee_tile_size)));
-        const int tiles_along = std::max(1, static_cast<int>(std::lround(2.0f * half.y / tee_tile_size)));
-        const glm::vec2 tile(2.0f * half.x / static_cast<float>(tiles_across), 2.0f * half.y / static_cast<float>(tiles_along));
-        const glm::vec2 tile_half = glm::max(tile * 0.5f - glm::vec2(tee_grout_gap * 0.5f), glm::vec2(0.0f));
-        for (int row = 0; row < tiles_along; ++row) {
-            for (int column = 0; column < tiles_across; ++column) {
-                const float x = (static_cast<float>(column) + 0.5f) * tile.x - half.x;
-                const float y = (static_cast<float>(row) + 0.5f) * tile.y - half.y;
-                const glm::vec3 center = box.center + across * x + along * y + world_up * tee_tile_lift;
-                batch.append_quad(ground_rect_model(center, along, tile_half), colors.tee_tile, no_glow, true);
-            }
-        }
-        return;
-    }
-
-    // The top in grout colour, on the levelled ground.
-    batch.append_quad(ground_rect_model(box.center, along, half), colors.tee_grout, no_glow, true);
-}
-}
-
-void append_tee_box(world_marker_batch& batch, const tee_box& box, const marker_colors& colors) {
-    for (const tee_box_layer layer : {tee_box_layer::grout, tee_box_layer::tiles, tee_box_layer::mat}) {
-        append_tee_box_layer(batch, box, colors, layer);
-    }
-    batch.set_layer(0);
-}
-
 void append_cup_holes(world_marker_batch& batch, const std::vector<glm::vec3>& centres, const float radius,
                       const float depth, const marker_colors& colors, const glow_floors& glow) {
     // Round a cup's axis, `height` over its centre.
@@ -412,6 +351,11 @@ std::vector<shadow_flagstick> standing_flagsticks(const world_marker_scene& scen
                 others[i], std::max(least_pin_height, marker_height(scene.pin_marker_heights, i, scene.pin_visual_height_meters))});
         }
     }
+    if (scene.carried_flags != nullptr) {
+        for (const auto& [foot, height] : *scene.carried_flags) {
+            standing.push_back(shadow_flagstick{foot, std::max(least_pin_height, height)});
+        }
+    }
     return standing;
 }
 
@@ -421,7 +365,7 @@ float flagstick_draw_radius(const world_marker_scene& scene, const glm::vec3& po
     const float distance = std::max(glm::length(position - scene.camera_position),
                                     glm::length(position + world_up * height_meters - scene.camera_position));
     const float across_flats = std::cos(glm::pi<float>() / static_cast<float>(primitive_cylinder_segments));
-    return std::max(scene.flagstick_radius_meters, 0.5f * distance * pixel_per_meter / across_flats);
+    return primitive_draw_radius(scene.flagstick_radius_meters, distance, pixel_per_meter, across_flats);
 }
 
 void append_pin_pole(world_marker_batch& batch, const glm::vec3& position, const float pin_visual_height_meters,
@@ -478,20 +422,7 @@ void append_lying_flagstick(world_marker_batch& batch, const glm::vec3& foot, co
                             hoist + side * flag_length, colors.flag, glow.flag, true);
 }
 
-void build_tee_box_batch(world_marker_batch& batch, const std::vector<tee_box>* boxes, const marker_colors& colors) {
-    batch.clear();
-    if (boxes != nullptr) {
-        for (const tee_box_layer layer : {tee_box_layer::grout, tee_box_layer::tiles, tee_box_layer::mat}) {
-            for (const tee_box& box : *boxes) {
-                append_tee_box_layer(batch, box, colors, layer);
-            }
-        }
-    }
-    batch.set_layer(0);
-}
-
 namespace {
-// Every cup's opening, the hole's and the course's.
 void append_cups(world_marker_batch& batch, const world_marker_scene& scene, const scene_colors& colors) {
     std::vector<glm::vec3> cups;
     if (scene.pin_markers != nullptr) {

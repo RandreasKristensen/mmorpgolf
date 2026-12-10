@@ -71,6 +71,25 @@ live_flight flight_after_movement(live_flight live, mover_path path, const bool 
     return live;
 }
 
+live_flight flight_after_flag_change(live_flight live, flag_change change, const std::int64_t at_ms,
+                                     const std::vector<known_mover>& movers, const flight_env& env) {
+    const std::int64_t since_launch = std::max<std::int64_t>(0, at_ms - live.flight.launch_ms);
+    change.step = static_cast<int>((since_launch * 120 + 999) / 1000);
+    if (!live.flight.contacts.empty()) {
+        change.step = std::max(change.step, live.flight.contacts.back().step + 1);
+    }
+    const shot_course flown = struck_course(live.record, env.course, env.tuning);
+    const std::size_t before = live.flight.flag_changes.size();
+    live.flight = replay_after_flag_change(live.flight, change, flown, env.tuning);
+    if (live.flight.flag_changes.size() == before) {
+        return live;
+    }
+    if (!live.pending.empty() && live.pending.front().step >= live.flight.flag_changes.back().step) {
+        live.pending = standing_contacts(live, movers, flown, env.tuning);
+    }
+    return live;
+}
+
 settlement settle_flight(live_flight live, const std::int64_t settled_until, const std::vector<known_mover>& movers,
                          const flight_env& env) {
     settlement settled;

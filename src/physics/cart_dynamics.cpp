@@ -1,5 +1,6 @@
 #include "physics/cart_dynamics.h"
 
+#include "physics/cart_fall.h"
 #include "physics/det_math.h"
 #include "physics/flight_model.h"
 #include "physics/vector_math.h"
@@ -40,6 +41,17 @@ slope slope_of(const float rise) {
 cart_motion stopped(cart_motion motion) {
     motion.velocity = glm::vec2(0.0f);
     motion.yaw_rate = 0.0f;
+    motion.lift_seconds = 0.0f;
+    motion.load = 0.0f;
+    motion.roll_rate = 0.0f;
+    return motion;
+}
+
+// `motion` gone over, turning at `roll_rate` (positive: to its left side),
+// still going as it was.
+cart_motion tipped_over(cart_motion motion, const float roll_rate) {
+    motion.condition = cart_condition::tipped;
+    motion.roll_rate = roll_rate;
     motion.lift_seconds = 0.0f;
     motion.load = 0.0f;
     return motion;
@@ -94,6 +106,16 @@ float cart_forward_speed(const cart_motion& motion) {
     return glm::dot(motion.velocity, heading(motion.yaw));
 }
 
+cart_motion cart_contact_trip(const cart_motion& after, const glm::vec2& velocity_before, const cart_spec& spec) {
+    const glm::vec2 left = left_of(after.yaw);
+    const float sliding = glm::dot(velocity_before, left);
+    const float arrested = std::clamp(sign_of(sliding) * (sliding - glm::dot(after.velocity, left)), 0.0f, std::abs(sliding));
+    if (after.condition != cart_condition::upright || arrested <= cart_critical_sliding_speed(spec)) {
+        return after;
+    }
+    return tipped_over(after, sign_of(sliding) * cart_trip_roll_rate(spec, arrested));
+}
+
 float cart_stability(const cart_spec& spec) {
     return spec.track_m / (2.0f * std::max(spec.cg_height_m, 0.01f));
 }
@@ -136,23 +158,34 @@ cart_motion step_cart(const cart_motion& in, const cart_controls& controls, cons
         yaw_rate *= grip / turning;
     }
 
-    // Sideways the slope pulls it down, and what grip the turn leaves holds it.
-    float sideways = glm::dot(in.velocity, left) - g * side.sine * dt;
-    const float hold = std::max(grip - std::abs(yaw_rate * speed), 0.0f) * dt;
+    // Sideways, the slope pulls it down and its turn has it drift outwards
+    // unless the ground gives the side force for both; the tyres hold it up to
+    // their grip, and past it it slides.
+    float sideways = glm::dot(in.velocity, left) - (g * side.sine + yaw_rate * speed) * dt;
+    const float hold = grip * dt;
     sideways = std::abs(sideways) <= hold ? 0.0f : sideways - sign_of(sideways) * hold;
 
+    // Sliding sideways faster than its critical sliding speed onto ground its
+    // wheels on that side dig into, it trips.
+    if (std::abs(sideways) > cart_critical_sliding_speed(spec) && (sideways > 0.0f ? ground.digs_in_left : ground.digs_in_right)) {
+        // Its sideways speed turns it over at the wheels; what it had along its heading it keeps.
+        cart_motion tripped = tipped_over(out, sign_of(sideways) * cart_trip_roll_rate(spec, std::abs(sideways)));
+        tripped.velocity = heading(in.yaw) * speed;
+        return tripped;
+    }
+
     // The turn pulls it outwards (to the right turning left) and the slope
-    // downhill; together past its stability its uphill wheels lift.
-    const float pull_right = yaw_rate * speed + g * side.sine;
+    // downhill, but the ground can push back no harder than the tyres' grip:
+    // past it the cart slides, and only what the ground does push can lift its
+    // uphill wheels, together past its stability.
+    const float pull_right = std::clamp(yaw_rate * speed + g * side.sine, -grip, grip);
     if (std::abs(pull_right) > cart_stability(spec) * g * side.cosine) {
         out.lift_seconds = in.lift_seconds + dt;
     } else {
         out.lift_seconds = 0.0f;
     }
     if (out.lift_seconds >= spec.tip_seconds) {
-        cart_motion tipped = stopped(out);
-        tipped.condition = pull_right > 0.0f ? cart_condition::on_right_side : cart_condition::on_left_side;
-        return tipped;
+        return tipped_over(out, (pull_right > 0.0f ? -1.0f : 1.0f) * cart_tip_roll_rate(spec));
     }
 
     out.yaw = wrap_angle(in.yaw + yaw_rate * dt);

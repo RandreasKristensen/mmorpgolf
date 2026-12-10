@@ -111,6 +111,8 @@ bool has_applied_settings(const std::vector<setting_definition>& definitions) {
         find_setting(definitions, setting_handedness) != nullptr &&
         find_setting(definitions, setting_favourite_colour) != nullptr &&
         find_setting(definitions, setting_tracer_colour) != nullptr &&
+        find_setting(definitions, setting_cursor_size) != nullptr &&
+        find_setting(definitions, setting_cursor_colour) != nullptr &&
         find_setting(definitions, setting_natural_shape) != nullptr && find_setting(definitions, setting_title) != nullptr;
 }
 

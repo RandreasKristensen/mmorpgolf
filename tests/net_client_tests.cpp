@@ -766,7 +766,9 @@ TEST_CASE("my room's rows become its players, balls, carts, loadouts, groups, sh
     row.player = stdb_player{43, fake_text(other), true, 0};
     queue_event(row_event(STDB_TABLE_PLAYER, STDB_ROW_INSERT, row));
     row = stdb_row{};
-    row.avatar_motion = stdb_avatar_motion{43, 7, stdb_motion{1, 1.0f, 2.0f, 3.0f, 0.5f, 1.2f, 0.0f, 0.0}, 2000000};
+    stdb_motion walking{1, 1.0f, 2.0f, 3.0f, 0.5f, 1.2f, 0.0f, 0.0};
+    walking.righting_owner = 42;
+    row.avatar_motion = stdb_avatar_motion{43, 7, walking, 2000000};
     queue_event(row_event(STDB_TABLE_AVATAR_MOTION, STDB_ROW_INSERT, row));
     row = stdb_row{};
     row.avatar_motion = stdb_avatar_motion{42, 7, stdb_motion{0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0}, 9000000000};
@@ -775,7 +777,8 @@ TEST_CASE("my room's rows become its players, balls, carts, loadouts, groups, sh
     row.ball = stdb_ball{43, 7, 1, 4.0f, 5.0f, 6.0f, 2, 1500, true, false};
     queue_event(row_event(STDB_TABLE_BALL, STDB_ROW_INSERT, row));
     row = stdb_row{};
-    row.golf_cart = stdb_golf_cart{43, 7, 10.0f, 1.0f, -3.0f, 0.75f, 42, static_cast<std::uint8_t>(cart_condition::on_left_side)};
+    row.golf_cart = stdb_golf_cart{43, 7, 10.0f, 1.0f, -3.0f, 0.75f, 42, static_cast<std::uint8_t>(cart_condition::tipped), 0, 0.0,
+                                   0.1f, 0.2f, 0.3f, 0.9f, 4.0f, 5.0f, 6.0f, 0.5f, 1.5f, -2.5f, 0.25f, -0.75f, 123456};
     queue_event(row_event(STDB_TABLE_GOLF_CART, STDB_ROW_INSERT, row));
     row = stdb_row{};
     row.golf_group = stdb_golf_group{9, 7, 1};
@@ -815,6 +818,7 @@ TEST_CASE("my room's rows become its players, balls, carts, loadouts, groups, sh
     CHECK(them.motion->mode == motion_mode::walk);
     CHECK(near(them.motion->position, glm::vec3(1.0f, 2.0f, 3.0f)));
     CHECK(them.motion_at == 2000000);
+    CHECK(them.motion->righting_owner == 42U);
     CHECK(state.online.players.at(42).name == "ME");
 
     // My own motion row sets the server clock: no earlier than its stamp.
@@ -828,7 +832,18 @@ TEST_CASE("my room's rows become its players, balls, carts, loadouts, groups, sh
     CHECK(near(state.online.carts.at(43).position, glm::vec3(10.0f, 1.0f, -3.0f)));
     CHECK(near(state.online.carts.at(43).yaw, 0.75f));
     CHECK(state.online.carts.at(43).passenger == 42U);
-    CHECK(state.online.carts.at(43).condition == cart_condition::on_left_side);
+    CHECK(state.online.carts.at(43).condition == cart_condition::tipped);
+    // How it lies and how it went over arrive with the row.
+    const room_cart& lying = state.online.carts.at(43);
+    CHECK(near(lying.lying.x, 0.1f));
+    CHECK(near(lying.lying.w, 0.9f));
+    CHECK(near(lying.toppling.start.origin, glm::vec3(4.0f, 5.0f, 6.0f)));
+    CHECK(near(lying.toppling.start.yaw, 0.5f));
+    CHECK(near(lying.toppling.start.velocity.x, 1.5f));
+    CHECK(near(lying.toppling.start.velocity.y, -2.5f));
+    CHECK(near(lying.toppling.start.yaw_rate, 0.25f));
+    CHECK(near(lying.toppling.start.roll_rate, -0.75f));
+    CHECK(lying.toppling.began_ms == 123456);
     CHECK(state.online.group_sizes.at(9) == 1);
     REQUIRE(state.online.shots.size() == 1U);
     const room_shot& shot = state.online.shots.front();
@@ -955,16 +970,20 @@ TEST_CASE("stepping into and out of another's cart reaches its reducers, whose r
     CHECK(fake_bridge().calls[0].number == 43);
     CHECK(fake_bridge().calls[1].name == "stdb_leave_cart");
 
-    // Righting someone's cart.
-    net_command right;
-    right.type = net_command_type::right_cart;
-    right.cart_owner = 44;
-    state.net_commands.push_back(right);
+    // Holding someone's tipped cart up, and letting go.
+    net_command hold;
+    hold.type = net_command_type::hold_cart;
+    hold.cart_owner = 44;
+    state.net_commands.push_back(hold);
+    net_command release;
+    release.type = net_command_type::release_cart;
+    state.net_commands.push_back(release);
     fake_bridge().calls.clear();
     client.update(state);
-    REQUIRE(fake_bridge().calls.size() == 1U);
-    CHECK(fake_bridge().calls[0].name == "stdb_right_cart");
+    REQUIRE(fake_bridge().calls.size() == 2U);
+    CHECK(fake_bridge().calls[0].name == "stdb_hold_cart");
     CHECK(fake_bridge().calls[0].number == 44);
+    CHECK(fake_bridge().calls[1].name == "stdb_release_cart");
 
     const std::string board_cart = reducer_board_cart;
     const std::string seat_taken = "seat_taken";
@@ -1121,12 +1140,12 @@ TEST_CASE("motion interest: inserts before old deletes preserve motion acknowled
 
     queue_event(row_event(STDB_TABLE_GOLF_CART, STDB_ROW_DELETE, cart));
     cart.golf_cart.passenger = 0;
-    cart.golf_cart.condition = static_cast<std::uint8_t>(cart_condition::on_left_side);
+    cart.golf_cart.condition = static_cast<std::uint8_t>(cart_condition::tipped);
     queue_event(row_event(STDB_TABLE_GOLF_CART, STDB_ROW_INSERT, cart));
     client.update(state);
     REQUIRE(state.online.carts.count(42) == 1U);
     CHECK(state.online.carts.at(42).passenger == 0U);
-    CHECK(state.online.carts.at(42).condition == cart_condition::on_left_side);
+    CHECK(state.online.carts.at(42).condition == cart_condition::tipped);
 }
 
 TEST_CASE("sync: motion becomes sent only at dispatch, and remains due after disconnect") {
@@ -1277,6 +1296,7 @@ TEST_CASE("paced and crouched fixed steps survive the network bridge") {
     command.type = net_command_type::motion;
     command.first_step = 51;
     command.last_step = 58;
+    command.motion.righting_owner = 99;  // only the server says who holds a cart up
     for (const int style : {0, 1, 2, 3}) {
         move_input input;
         input.forward = -1;
@@ -1291,6 +1311,7 @@ TEST_CASE("paced and crouched fixed steps survive the network bridge") {
     REQUIRE(fake_bridge().calls.size() == 1U);
     const auto& call = fake_bridge().calls.front();
     CHECK(call.name == "stdb_update_motion");
+    CHECK(call.motion.righting_owner == 0U);
     CHECK(call.first_step == 51);
     REQUIRE(call.runs.size() == command.runs.size());
     for (std::size_t i = 0; i < call.runs.size(); ++i) {

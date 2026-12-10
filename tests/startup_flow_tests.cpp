@@ -26,7 +26,7 @@ startup_catalog two_courses() {
     second.id = "second";
     second.name = "Second";
     startup_catalog catalog;
-    catalog.courses = {startup_course_option{first, 0, std::nullopt}, startup_course_option{second, 0, std::nullopt}};
+    catalog.courses = {startup_course_option{first, 0, {}}, startup_course_option{second, 0, {}}};
     return catalog;
 }
 }
@@ -124,14 +124,17 @@ TEST_CASE("the natural shot picker opens on straight, starts its course with the
 }
 
 
-TEST_CASE("the catalog totals each course's par and previews hole 1") {
+TEST_CASE("the catalog totals each course's par and maps every hole where the course places it") {
     const startup_catalog catalog = *load_startup_catalog(*load_game_content(MMORPGOLF_ASSETS_DIR).content, shipped_text_assets()).catalog;
     REQUIRE(!catalog.courses.empty());
     CHECK(catalog.name_max_length > 0U);
     CHECK(catalog.name_chars.find('A') != std::string::npos);
     for (const startup_course_option& option : catalog.courses) {
         CHECK(option.total_par >= static_cast<int>(option.course.holes.size()) * 3);
-        CHECK(option.preview.has_value());
+        CHECK(option.map.tees.size() == option.course.holes.size());
+        CHECK(option.map.pins.size() == option.course.holes.size());
+        CHECK(option.map.outline.size() >= 3U);
+        CHECK(!option.map.patches.empty());
     }
 }
 

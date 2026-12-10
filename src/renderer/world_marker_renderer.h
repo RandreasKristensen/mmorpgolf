@@ -30,7 +30,7 @@
 class world_marker_renderer {
 public:
     explicit world_marker_renderer(gl_storage storage = {})
-        : shader_(storage), instanced_shader_(storage), meshes_(storage), buffer_(storage), instance_buffer_(storage) {}
+        : shader_(storage), instanced_shader_(storage), ball_shader_(storage), meshes_(storage), buffer_(storage), instance_buffer_(storage) {}
 
     // `instanced`: the batches staged hold instances too (the vertex shader's INSTANCED variant draws them).
     bool init(const std::string& vertex_path, const std::string& fragment_path, bool instanced = false);
@@ -42,7 +42,7 @@ public:
     // enabled and no VAO bound on return.
     // `glow_floors`: this frame's floors by slot (prop_glow.h) for cached pieces.
     void draw(const world_marker_batch& batch, marker_view view, const glm::mat4& view_proj,
-              const std::array<glm::vec4, 2>& glow_floors, frame_profile* profile);
+              const std::array<glm::vec4, 2>& glow_floors, frame_profile* profile, const glm::vec4& ball_view = glm::vec4(0.0f));
     unsigned int buffer() const { return buffer_.id(); }
     unsigned int instance_buffer() const { return instance_buffer_.id(); }
     const shader_program& shader() const { return shader_; }
@@ -50,6 +50,7 @@ public:
 private:
     shader_program shader_;
     shader_program instanced_shader_;
+    shader_program ball_shader_;
     instance_meshes meshes_;
     unsigned int vao_ = 0;
     dynamic_vertex_buffer buffer_;

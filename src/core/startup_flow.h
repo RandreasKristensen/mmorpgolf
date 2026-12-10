@@ -72,7 +72,7 @@ enum class main_menu_item {
 struct startup_course_option {
     course_definition course;
     int total_par = 0;
-    std::optional<render_hole_preview> preview;  // hole 1
+    render_course_preview map;
     // The holes' playing lengths summed, tee to green along each hole's line
     // of play, in metres: a scorecard's length, not the walk between holes.
     int length_meters = 0;

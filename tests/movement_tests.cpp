@@ -2,6 +2,7 @@
 
 #include "game/address_view.h"
 #include "game/body_contact.h"
+#include "game/cart_toppling.h"
 #include "game/game_state.h"
 #include "game/golf_cart.h"
 #include "game/motion_sync.h"
@@ -460,9 +461,26 @@ TEST_CASE("the server's own steps tip my cart over on a slope too steep, and put
     CHECK(over.cart->driver == 0U);
     CHECK(over.cart->passenger == 0U);
     CHECK(over.shown.mode == motion_mode::idle);
-    const glm::vec3 door = step_out_position(cart_pose{over.cart->position, over.cart->yaw}, cart_seat::driver,
-                                             state.tuning.cart);
-    CHECK(horizontal_distance(over.mover.position, door) < 0.001f);
+    // It lies tipped, its row the pose it lies in and how it went over; I stand beside where it began
+    // going over, clear of where it lies.
+    REQUIRE(over.cart->condition == cart_condition::tipped);
+    CHECK(over.cart->toppling.began_ms == 0);
+    const cart_pose began{over.cart->toppling.start.origin, over.cart->toppling.start.yaw};
+    const glm::vec3 door = step_out_position(began, cart_seat::driver, state.tuning.cart);
+    CHECK(horizontal_distance(over.mover.position, door) < 1.5f);
+    // Every client playing that row's fall from its start ends in the pose the row has.
+    const toppling_world replay{state.area, state.tuning, world.spec, nullptr};
+    cart_fall played = begin_toppling(over.cart->toppling.start, replay);
+    while (!played.resting) {
+        played = step_toppling(played, replay);
+    }
+    const cart_pose ends = toppling_pose(played, replay);
+    CHECK(horizontal_distance(ends.position, over.cart->position) < 0.05f);
+    CHECK(std::abs(glm::dot(*ends.lying, over.cart->lying)) > 0.999f);
+    const solid lying = cart_solid(pose_of(*over.cart), state.tuning.cart, state.tuning.rangefinder.cart_height);
+    CHECK(!move_among({lying}, solid_mover::walker,
+                      circle_body(state.tuning.player.body_radius, 0.0f, state.tuning.player.step_up), over.mover.position,
+                      over.mover.position).touched);
 }
 
 TEST_CASE("movement XP is paid for at most the hour's meters") {

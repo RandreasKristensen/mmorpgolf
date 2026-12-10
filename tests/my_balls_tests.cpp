@@ -7,6 +7,7 @@
 #include "game/golf_cart.h"
 #include "game/hub_session.h"
 #include "game/interactables.h"
+#include "game/loose_shots.h"
 #include "game/motion_sync.h"
 #include "game/my_balls.h"
 #include "game/online_play.h"
@@ -68,6 +69,10 @@ void drop_in_a_cluster(game_state& state, const int count) {
 float hold_seconds(const game_state& state) { return state.tuning.player.ball_pickup_hold_seconds + 0.1f; }
 
 std::size_t balls_out(const game_state& state) { return state.spare_balls.size() + (state.ball ? 1U : 0U); }
+
+void play_for(game_state& state, const float seconds) {
+    for (float played = 0.0f; played < seconds; played += 0.02f) { update_game(state, game_input{}, 0.02f); }
+}
 }
 
 TEST_CASE("the cap removes the oldest spares first and never the new ball in play") {
@@ -90,19 +95,21 @@ TEST_CASE("the cap removes the oldest spares first and never the new ball in pla
     CHECK((ids(spares_after_new_ball(spares, newest, 4)) == id_list{2, 3, 0}));
 }
 
-TEST_CASE("playing a spare needs it in reach on foot and a ball in play that is at rest") {
+TEST_CASE("playing a spare needs it at rest in reach on foot and a ball in play that is at rest") {
     const game_state state = hub_state();
     const game_tuning& tuning = state.tuning;
     const glm::vec3 me(0.0f);
     const spare_ball near_spare = spare(1, 1, glm::vec3(1.0f, 0.0f, 0.0f));
     const std::optional<ball_in_play_state> resting = ball_in_play_state{ball_kind::practice, true};
-    CHECK(play_spare_error(resting, true, me, near_spare, tuning).empty());
-    CHECK(play_spare_error(std::nullopt, true, me, near_spare, tuning).empty());
-    CHECK((play_spare_error(resting, true, me, spare(2, 1, glm::vec3(50.0f, 0.0f, 0.0f)), tuning) == error_too_far));
-    CHECK(play_spare_error(resting, false, me, near_spare, tuning) == error_too_far);
-    CHECK(play_spare_error(ball_in_play_state{ball_kind::practice, false}, true, me, near_spare, tuning) == error_ball_in_play);
-    CHECK(play_spare_error(ball_in_play_state{ball_kind::scored, true}, true, me, near_spare, tuning) == error_ball_in_play);
-    CHECK((play_spare_error(resting, true, me, spare(3, 1, glm::vec3(1.0f, 0.0f, 0.0f), true), tuning) == error_ball_in_cup));
+    CHECK(play_spare_error(resting, true, me, near_spare, true, tuning).empty());
+    CHECK(play_spare_error(std::nullopt, true, me, near_spare, true, tuning).empty());
+    CHECK((play_spare_error(resting, true, me, spare(2, 1, glm::vec3(50.0f, 0.0f, 0.0f)), true, tuning) == error_too_far));
+    CHECK(play_spare_error(resting, false, me, near_spare, true, tuning) == error_too_far);
+    CHECK(play_spare_error(ball_in_play_state{ball_kind::practice, false}, true, me, near_spare, true, tuning) == error_ball_in_play);
+    CHECK(play_spare_error(ball_in_play_state{ball_kind::scored, true}, true, me, near_spare, true, tuning) == error_ball_in_play);
+    CHECK((play_spare_error(resting, true, me, spare(3, 1, glm::vec3(1.0f, 0.0f, 0.0f), true), true, tuning) == error_ball_in_cup));
+    // A spare still finishing its shot cannot be played until it stops (Rule 10.1d).
+    CHECK(play_spare_error(resting, true, me, near_spare, false, tuning) == error_too_soon);
 }
 
 TEST_CASE("the nearest of my balls in reach is the one to lift; a spare wins a tie, the oldest first") {
@@ -157,13 +164,57 @@ TEST_CASE("offline G drops a ball and keeps the one I was playing where it lies"
     CHECK(near(state.spare_balls.front().position.x, first.x, 0.01f));
     CHECK(near(state.ball->position.x, first.x + 5.0f, 0.01f));
     CHECK(state.mode == game_mode::walking);
-    // A ball still flying is not at rest: it is thrown away, as before.
-    play_shot(state, shot_result{state.ball->position + glm::vec3(50, 0, 0), false, 3.0f,
-        {state.ball->position, state.ball->position + glm::vec3(50, 0, 0)}, {}});
-    REQUIRE(state.shot);
+}
+
+TEST_CASE("offline G while my ball moves keeps it: its shot plays on and it rests where the shot ends, as a spare") {
+    game_state state = hub_state();
     drop(state);
+    REQUIRE(state.ball);
+    const glm::vec3 from = state.ball->position;
+    const glm::vec3 rest = from + glm::vec3(50, 0, 0);
+    play_shot(state, shot_result{rest, false, 3.0f, {from, rest}, {}});
+    play_for(state, 1.0f);
+    REQUIRE(shot_playing(state));
+    const glm::vec3 flying = state.ball->position;
+    state.player.position = from + glm::vec3(0, 0, 3);
+    drop(state);
+    REQUIRE(state.ball);
     CHECK(!shot_playing(state));
-    CHECK(state.spare_balls.size() == 1U);
+    CHECK(near(state.ball->position.z, from.z + 3.0f, 0.01f));
+    REQUIRE(state.spare_balls.size() == 1U);
+    const spare_ball kept = state.spare_balls.front();
+    CHECK(near(kept.position, rest, 0.001f));
+    REQUIRE(state.loose_shots.size() == 1U);
+    // While it moves it is drawn from its shot and is not to hand.
+    CHECK(spare_in_flight(state, kept));
+    CHECK(my_spare_balls(state).empty());
+    state.player.position = rest;
+    CHECK(!nearest_interactable(state) || nearest_interactable(state)->kind != interactable_kind::spare_ball);
+    CHECK(near(remote_shot_position(state.loose_shots.front()), flying, 0.5f));
+    play_for(state, 1.0f);
+    CHECK(remote_shot_position(state.loose_shots.front()).x > flying.x);
+    play_for(state, 1.5f);
+    // At rest it is an ordinary spare where the shot ended: F plays it.
+    CHECK(!spare_in_flight(state, kept));
+    REQUIRE(my_spare_balls(state).size() == 1U);
+    const auto near_spare = nearest_interactable(state);
+    REQUIRE(near_spare);
+    CHECK(near_spare->kind == interactable_kind::spare_ball);
+    CHECK(balls_out(state) == 2U);
+}
+
+TEST_CASE("offline a ball put away moving that the cap removes still plays out, then is gone") {
+    game_state state = hub_state();
+    state.place.rules.balls_out = 1;
+    drop(state);
+    const glm::vec3 from = state.ball->position;
+    play_shot(state, shot_result{from + glm::vec3(50, 0, 0), false, 3.0f, {from, from + glm::vec3(50, 0, 0)}, {}});
+    play_for(state, 0.5f);
+    drop(state);
+    CHECK(state.spare_balls.empty());
+    REQUIRE(state.loose_shots.size() == 1U);
+    CHECK(remote_shot_playing(state.loose_shots.front()));
+    CHECK(balls_out(state) == 1U);
 }
 
 TEST_CASE("offline every ball out is one array of ten: the eleventh removes the oldest, never the ball in play") {
@@ -378,4 +429,47 @@ TEST_CASE("online a drop, a swap and a lift each wait for the server's rows, and
     CHECK(state.ball);
     CHECK(my_spare_balls(state).empty());
 
+}
+
+TEST_CASE("online G while my ball moves: the server's rows make it a spare and its shot plays on to its rest") {
+    game_state state = hub_state();
+    state.play = play_mode::online;
+    state.online.account_id = 1; state.online.room_ready = true;
+    state.online.room = online_room{7, online_hub_course, 1, 1, place_kind::hub};
+    state.online.players[1].motion = current_motion(state);
+    const float radius = state.tuning.scale.ball_physics_radius_meters;
+    const glm::vec3 here = resting_ball_position(state.area, state.player.position, radius);
+    const glm::vec3 rest = here + glm::vec3(50, 0, 0);
+    const std::int64_t shot_at = 1800006000000;
+    state.ball = my_ball{std::nullopt, here, 0, ball_place::at_rest, ball_kind::practice};
+    play_shot(state, shot_result{rest, false, 3.0f, {here, rest}, {}});
+    room_shot answered; answered.account_id = 1; answered.hole = -1; answered.stroke = 1; answered.record.setup.shot_at = shot_at;
+    state.shot->source = answered;
+    state.online.balls[1] = {-1, rest, 1, false, ball_kind::practice, -1, shot_at};
+    play_for(state, 1.0f);
+    REQUIRE(shot_playing(state));
+
+    request_practice_drop(state);
+    REQUIRE(state.hub_flow.ball_request == net_command_type::place_practice_ball);
+    play_for(state, 0.1f);
+    CHECK(shot_playing(state));  // nothing predicted: my shot plays on while the server answers
+    state.online.balls[1] = {-1, here, 0, false, ball_kind::practice};
+    state.online.spare_balls[10] = spare_ball{10, 1, rest, false, 1, shot_at}; ++state.online.ball_updates;
+    update_online_play(state, 0);
+    CHECK(!state.hub_flow.ball_request);
+    CHECK(!shot_playing(state));
+    REQUIRE(state.ball); CHECK(near(state.ball->position, here, 0.001f));
+    REQUIRE(state.loose_shots.size() == 1U);
+    CHECK(state.loose_shots.front().source->record.setup.shot_at == shot_at);
+    // Not to hand, and drawn from its shot (not its row) until it rests.
+    CHECK(my_spare_balls(state).empty());
+    const auto drawn_at_rest = [&] {
+        const std::vector<shown_ball> balls = remote_balls(state);
+        return std::any_of(balls.begin(), balls.end(), [&](const shown_ball& ball) { return near(ball.position, rest, 0.001f); });
+    };
+    CHECK(!drawn_at_rest());
+    play_for(state, 2.5f);
+    CHECK(!spare_in_flight(state, state.online.spare_balls.at(10)));
+    CHECK(my_spare_balls(state).size() == 1U);
+    CHECK(drawn_at_rest());
 }

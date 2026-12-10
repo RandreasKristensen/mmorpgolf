@@ -69,7 +69,7 @@ TEST_CASE("a pond is shallow at its edge and deepest past its bank") {
     REQUIRE(near(tuning.water_bank_meters, 4.0f));
     const play_area area = flat_area({circle_zone(material_zone_type::water, pool, 2.0f),
                                       circle_zone(material_zone_type::water, lake, 20.0f)});
-    REQUIRE(area.water_levels.size() == 2U);
+    REQUIRE(area.water_levels.size() == area.zones.size());
     CHECK(near(area.water_levels[1] - terrain_height(area, lake), tuning.water_max_depth, 0.05f));
     CHECK(near(area.water_levels[1] - terrain_height(area, lake + glm::vec3(0.0f, 0.0f, 10.0f)), tuning.water_max_depth, 0.05f));
     // Half the bank in, half way between the least and most depth.
@@ -111,7 +111,7 @@ TEST_CASE("a pond fills its outline to just under its lowest rim, and overlappin
     const play_area area = flat_area({circle_zone(material_zone_type::water, a, 9.0f),
                                       circle_zone(material_zone_type::water, b, 9.0f),
                                       circle_zone(material_zone_type::bunker, glm::vec3(0.0f, 0.0f, 40.0f), 3.0f)});
-    REQUIRE(area.water_levels.size() == 3U);
+    REQUIRE(area.water_levels.size() == area.zones.size());
     CHECK(area.water_levels[0] == area.water_levels[1]);
     // Under the rim by its straight bank's rise over a fine cell's diagonal.
     const float rim = terrain_height(area, a + glm::vec3(-12.0f, 0.0f, 0.0f));
@@ -139,7 +139,7 @@ TEST_CASE("a pond's water meets its bank at its outline, with no dry ground belo
     const glm::vec3 centre(0.0f, 0.0f, 120.0f);
     const float radius = 10.0f;
     const play_area area = flat_area({circle_zone(material_zone_type::water, centre, radius)});
-    REQUIRE(area.water_levels.size() == 1U);
+    REQUIRE(area.water_levels.size() == area.zones.size());
     const float level = area.water_levels[0];
     const terrain_zone_tuning& tuning = zone_tuning();
     REQUIRE(tuning.water_shore_meters > 0.5f);
@@ -196,16 +196,29 @@ TEST_CASE("a pond's surface knows how far each point is from its shore, and the 
     for (const render_water_vertex& vertex : water.triangles) {
         const float from_middle = glm::length(glm::vec2(vertex.position.x - centre.x, vertex.position.z - centre.z));
         // The outline is a polygon round the circle: within a few centimetres of it.
-        CHECK(std::abs(vertex.shore - (radius - from_middle)) < 0.1f);
+        CHECK(vertex.shore <= radius - from_middle + 0.1f);
+        CHECK(vertex.shore >= std::min(32.0f, radius - from_middle - 0.6f));
         CHECK(vertex.shore >= 0.0f);
         nearest = std::min(nearest, vertex.shore);
         farthest = std::max(farthest, vertex.shore);
+    }
+    for (std::size_t i = 0; i + 2 < water.triangles.size(); i += 3) {
+        const auto& a = water.triangles[i];
+        const auto& b = water.triangles[i + 1];
+        const auto& c = water.triangles[i + 2];
+        for (const glm::vec3 weights : {glm::vec3(0.333333f), glm::vec3(0.8f, 0.1f, 0.1f), glm::vec3(0.1f, 0.8f, 0.1f)}) {
+            const glm::vec3 point = a.position * weights.x + b.position * weights.y + c.position * weights.z;
+            const float distance = zone_edge_distance(area.zones.front(), point);
+            const float shore = a.shore * weights.x + b.shore * weights.y + c.shore * weights.z;
+            CHECK(shore <= distance + 0.001f);
+            if (distance < 1.0f) { CHECK(shore < 1.0f); }
+        }
     }
     CHECK(nearest < 0.01f);
     CHECK(farthest > 2.0f);
     const std::optional<std::string> frag = read_text_file(std::filesystem::path(asset_root()) / "picture" / "shaders" / "water.frag");
     REQUIRE(frag.has_value());
-    CHECK(frag->find("float shore = 1.0 - smoothstep(0.0, u_shore_soft, v_shore);") != std::string::npos);
+    CHECK(frag->find("float shore = 1.0 - smoothstep(u_shore_soft + shore_footprint,") != std::string::npos);
     CHECK(frag->find("float own = max(masked, shore);") != std::string::npos);
 }
 

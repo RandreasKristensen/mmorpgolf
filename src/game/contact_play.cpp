@@ -1,5 +1,6 @@
 #include "game/contact_play.h"
 
+#include "game/flag_shots.h"
 #include "game/game_state.h"
 #include "game/golf_cart.h"
 #include "game/mode_dispatch.h"
@@ -25,7 +26,8 @@ void replay_with(const game_state& state, Playing& playing, const glm::vec3& dra
     if (predicted) {
         contacts.push_back(*predicted);
     }
-    playing.result = room_shot_result(state, *playing.source, contacts);
+    playing.result = room_shot_result(state, *playing.source, contacts,
+                                      shown_flag_changes(playing.flag_changes, playing.predicted_flag));
     playing.correction = correction;
     const float duration = playing.result.duration;
     const float at = std::clamp(playing.elapsed, 0.0f, duration);
@@ -40,15 +42,17 @@ void replay_with(const game_state& state, Playing& playing, const glm::vec3& dra
         }));
 }
 
-// The flight as the rows have it, built when first needed and again when a contact row joined it.
+// The flight as the rows have it, built when first needed and again when a
+// contact or flag change row joined it.
 template <typename Playing>
 const ball_flight& flight_of(const game_state& state, Playing& playing) {
     contact_watch& watch = playing.watch;
-    if (!watch.flight || watch.flight_contacts != playing.contacts.size()) {
+    const std::size_t rows = playing.contacts.size() + playing.flag_changes.size();
+    if (!watch.flight || watch.flight_contacts != rows) {
         const room_shot& source = *playing.source;
         watch.flight = replay_contacts(source.record, source.golfer, room_shot_course(state, source), state.tuning, state.clubs,
-                                       playing.contacts);
-        watch.flight_contacts = playing.contacts.size();
+                                       playing.contacts, playing.flag_changes);
+        watch.flight_contacts = rows;
     }
     return *watch.flight;
 }
@@ -112,9 +116,10 @@ void note_my_path(game_state& state, const std::int64_t time_ms) {
         return;
     }
     const bool driving = driving_cart(state);
-    const glm::vec3 at = driving ? state.cart.pose.position : state.player.position;
+    const cart_pose cart = upright_over(state.cart.pose, state.tuning.cart);
+    const glm::vec3 at = driving ? cart.position : state.player.position;
     note_path_sample(state.motion_sync.path, driving ? snapshot_kind::cart : snapshot_kind::person,
-                     mover_sample{time_ms, at, driving ? state.cart.pose.yaw : 0.0f}, time_ms - hold_ms(state.tuning.net));
+                     mover_sample{time_ms, at, driving ? cart.yaw : 0.0f}, time_ms - hold_ms(state.tuning.net));
 }
 
 void update_contact_prediction(game_state& state) {
@@ -123,6 +128,7 @@ void update_contact_prediction(game_state& state) {
     if (!is_online(state) || state.online.status != net_status::connected || passenger) {
         return;
     }
+    retract_overdue_flag_predictions(state);
     me_now me;
     me.now_ms = shot_unix_ms(state);
     note_my_path(state, me.now_ms);
@@ -133,6 +139,9 @@ void update_contact_prediction(game_state& state) {
         follow_flight(state, *state.shot, state.ball->position, me);
     }
     for (auto& [account, shot] : state.remote_shots) {
+        follow_flight(state, shot, remote_shot_position(shot), me);
+    }
+    for (remote_shot& shot : state.loose_shots) {
         follow_flight(state, shot, remote_shot_position(shot), me);
     }
 }

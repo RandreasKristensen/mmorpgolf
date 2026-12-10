@@ -34,6 +34,7 @@ struct tape_look {
 
 // VHS playback (renderer/tape_pass.h).
 struct tape_style {
+    float twitter = 0.0f;           // attenuation of isolated one-line luma detail
     float fields_per_second = 0.0f;  // how often the noise changes
     float grain_width = 0.0f;        // how far a grain stretches sideways
     float chroma_noise_size = 0.0f;

@@ -1,7 +1,8 @@
 #pragma once
 
-// Where the XP drops stand (render_xp_drop): under the club label, right-aligned
-// with it, each falling a modest way and fading out over its life. The newest
+// Where the XP drops stand (render_xp_drop): top left, mirroring the club
+// display in the top right (the same margin from the left edge, the same top),
+// left-aligned, each falling a modest way and fading out over its life. The newest
 // (last) starts in the top slot; an older one never overlaps a newer one, it
 // waits a line lower. Only the newest few are shown. GL-free.
 
@@ -20,4 +21,4 @@ struct xp_drop_slot {
 inline constexpr std::size_t xp_drops_shown = 4;
 
 // Slots for the newest drops, newest first.
-std::vector<xp_drop_slot> layout_xp_drops(const std::vector<render_xp_drop>& drops, const overlay_grid& grid, std::size_t club_count);
+std::vector<xp_drop_slot> layout_xp_drops(const std::vector<render_xp_drop>& drops, const overlay_grid& grid);

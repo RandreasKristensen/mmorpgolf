@@ -83,15 +83,22 @@ and bent by `posture_at_address`. The swing leaves that eye still. Tests
 hold the camera at the figure's eyes for every club and both height extremes,
 and sight the ball and the clubhead past my arms. The standard golfer soles
 the club at its lie; other heights use the shared posture's shaft angle. Only the
-watch is enlarged in my view, and only as it comes up. These shapes stand
+watch is enlarged in my view, and only as it comes up. It is worn as a real
+watch: on the back of the wrist, `from_wrist_meters` up the forearm from the hand,
+square to it, its strap drawn round that arm's own thickness (`watch_pose.h`);
+raised, the forearm crosses the line of sight level on screen. At a cart's wheel the
+driver's hands hold the rim at ten and two and turn with it (`cart_wheel_grips`). These shapes stand
 until the figure's rig (`docs/todo/figure_cart_covers.md`) replaces them.
 
 The swing's arms (`renderer/swing_pose.h`) follow the club's actual grip
 and shaft, with bent elbows and two hands, from the same takeback share in
 first person and on a figure. The figure's arms cast its shadow; its hands
 and club use the shared prop upload. A stronger shot takes those arms
-further back. After impact it continues through to a held finish; putts use
-a short through-stroke. `swing.json` owns the follow and hold times, and
+further back. After impact it continues through to a held finish, as a real
+swing does: the hands high on the target side and the club over the head and
+down behind it (`swing_club.cpp`). How far is `finish_by_backswing`: a chip's
+finish is short, from a three-quarter swing up it is full. Putts mirror their
+backswing in a short through-stroke. `swing.json` owns the follow and hold times, and
 `swing_club_raise` supplies the same curve to my figure, mirrors, shadows
 and other players. My finish has its own presentation clock, so a short putt
 stopping does not cut it off; moving away or beginning another action ends it.
@@ -114,12 +121,25 @@ writes review frames of all three.
 
 **Every bag holds its clubs' heads** (`renderer/bag_batch.h`
 `append_bag_clubs`): the club models themselves, one per club still in the bag
-(not carried, not laid down), in four rows of its mouth, longest at the back;
-the bag model has no heads of its own. **Looking into my bag**
+(not carried, not laid down), each through its own opening in the bag's
+divider top (the bag model's `slot_N` points: rows from the pocket side, the
+longest clubs standing highest, to the strap side), leant out of the bag's
+middle with its toe pointing that way, so the heads spread like a bunch of
+flowers with their soles up to a golfer looking down in; a bag on its way
+(`handled_props`) keeps them. Each club has its own model, its family's head
+(driver, fairway wood, hybrid, iron, wedge, putter; `tooling/art/make_club_props.py`)
+as `base` and its sole's `stamp` (`3`, `7`, `PW`), its letters alone (the face
+clear round them) painted like a prop board and turned to read left to right
+from the eye on clubs near it (`renderer/club_stamp_display.h`). **Looking into my bag**
 (`game/bag_view.h`) the view eases down to its mouth
 (`player.bag_view.ease_seconds`, `frame_back_meters`, `frame_above_meters`) and the highlighted club lifts
-`bag_view.lift` out; with the cursor freed the head under it is highlighted
-(`bag_club_at`, through the camera as drawn). The prompt names the club and
+`bag_view.lift` out. The freed cursor picks by zones, not by hitting a head
+(`bag_club_at` in `core/render_gear.h`): each head at rest owns a square
+zone on the screen out to where the next head's begins, so the zones tile the
+bag with no gaps and never move as a club lifts or the view settles; the
+highlighted club keeps a border until another head is clearly nearer; only
+a moving or clicking cursor changes the highlight, so it never fights the keys;
+a click takes what is highlighted, and a click off the bag takes nothing. The prompt names the club and
 whether F adds, swaps or puts it back; no carry distances or recommendations. Clubs laid down
 lie on the ground, face up (`lying_club_frame`), drawn to everyone in their
 owner's room.
@@ -218,6 +238,13 @@ grass, pond-bed mud, chunk, cull or GPU buffer, so changing how the 3D ground is
 drawn cannot change a map. Tests print every shipped course's map and check its pin
 on green, its tee, its greens' area and that the paper's ground has no gaps.
 
+The tee book's course cards show the placed holes as a simplified whole-course
+map (`renderer/menu_card.h`), fitted to the card without mirroring. Fairway
+ribbons, zone triangles and tee/pin marks are clipped to its frame. Their
+time, weather and wind badges show current conditions at the course, not a
+forecast for a tee time. The pixel icons are agent-drawn placeholders marked
+`ai_generated: true`; the owner intends to replace them.
+
 **The ball, cup and flag stay readable at every time of day.** Contrast tests
 in `tests/content_tests.cpp` check them at every palette key and at night:
 when one fails, fix the palette, not the check.
@@ -268,7 +295,11 @@ gain noise; the rangefinder's eyepiece is part of the scene) → tape
 (`crt.frag`, window resolution, last; nearest vertically, soft horizontally).
 The camcorder doesn't repeat what the tape owns. Paused, the scene and
 camcorder hold their last frame while the tape plays on. The tape wear setting
-blends the whole tape look between `picture.json`'s fresh and worn. The line count is art direction (`picture.json`'s `scene_lines`, 360), never a
+blends the tape wear between `picture.json`'s fresh and worn. Isolated one-line
+luma detail twitters between fields (`tape.twitter`, independent of wear,
+0..0.3); two-line bars and step edges stay still. The field clock advances at
+signal rate, capped to one change per presented frame to avoid stationary
+parity at 30 fps. HUD and menus are added afterwards. The line count is art direction (`picture.json`'s `scene_lines`, 360), never a
 setting (owner, 2026-12-06: the earlier finer preset was removed because the
 standard picture looks better). Each scene line is a whole
 number of window rows (`picture_size.h`); square pixels and even scaling hold at
@@ -306,11 +337,12 @@ it is as without the rangefinder. The flag brackets use the same zoom; other
 overlay items placed in the world still project with the main view.
 
 **Water reflects the real scene.** Each visible water level gets a mirrored
-scene pass, at quarter scene resolution, clipped at its surface (`reflection_pass.h`,
+scene pass, clipped at its surface, with a 2x2 supersampled source resolved to
+quarter scene resolution (`reflection_pass.h`,
 `water_reflection.h`). Current-frame depth queries reject occluded water
 planes before drawing; no previous frame decides visibility. The pass is cropped
 to the picture rectangle the water's lookups reach (`water_crop.h`): a crop matrix
-on its projection, at the same quarter-scale texel density, so terrain, trees,
+on its projection, aligned to the full picture's texel grid, so terrain, trees,
 grass and props are selected by the crop's tighter frustum. The rectangle is the
 water's clipped footprint widened by the most `water.frag` can move a lookup
 (its tilt, smear and slopes, from the style and weather: `water_reflection_reach`
@@ -325,19 +357,27 @@ painted into the reflected backdrop. Ripples too small to resolve pass their slo
 projected-area Fresnel filtering and the broadened sun glint in `water.frag`
 (`water_light.h` mirrors Fresnel for tests). Rough water also streaks the
 reflection down the picture, by its roughness (`streak_spread`), as real
-ripples do, which hides the mirror's quarter-scale texels (the owner keeps
-quarter scale: a sharper, cheaper reflection pass is not wanted for now). Within
-`shore_soft_meters` of a pond's outline (each surface point's distance to it,
-`render_water_vertex::shore`) the reflection gives way to the water's own light,
-as shallow water and a wet bank do, so the mirrored bank never meets the real one
-at a hard, stepped line. Fading normals must never turn a
+ripples do. The lookup integrates the smear densely and a bounded pixel
+footprint; its one-texel crop guard includes that footprint and every tap clamps
+inside captured texels, never the unused part of a pooled target. Quarter-scale
+reflection textures are retained. The shore has a reflection-free band of
+`shore_soft_meters` plus the projected pixel footprint, followed by a smooth
+transition of the same width into reflection. `render_water_vertex::shore` is a
+conservative distance to the outline: triangles within 32 m of the bank are refined
+to at most 0.5 m across, with vertex distances reduced by 0.5 m; coarser interior
+triangles subtract their diameter. Thus interpolation never overstates clearance
+at concave banks. Unresolved projected wave frequencies transfer their slope to
+smear. The water's own light replaces the reflection in the band, so the mirrored
+bank never meets the real one at a hard, stepped line. Fading normals must never turn a
 windy pond into a flat mirror. Wave faces pointing into the next wave see the
 water's own light, as the share of the undrawn slopes that tilt the ray down
 (`water_masked_share`), never a per-pixel noise pick, which speckles far water. Shallow angles reflect more; never fix a pale pond with
 exposure, a distance fade or a reflection cap. `GPU REF` measures the extra
 scene passes separately. Lower their resolution if needed, never substitute
 a different scene. The rendered water check includes an off-screen tree and
-compares every cropped mirror with the whole-picture one.
+compares every cropped mirror with the whole-picture one, checks zero reflected-tree
+contribution in the shore band, and compares frozen-wave camera motion with a
+twice-resolution mirror.
 
 **The ground has coarser levels for mirrors.** At course load each terrain chunk gets `terrain_lod.levels`
 index lists on the same vertices (`render_mesh_lod.h`), thinned by collapsing vertices that touch no other
@@ -477,7 +517,7 @@ tour show no HUD.
 | Effect shelf: my bag | play started: on the cart, on my back or set down | top right |
 | Effect shelf: effects | while one runs on me | top right |
 | Club display | a row per carry slot: each carried club (class icon and name, the one in hand bright, the one F swaps underlined looking into my bag), mine laid down (DOWN), free hands and locked slots (their level); burned in like the camcorder's text so it reads over cloud and dark | top right |
-| XP drops | as XP is paid | under the club display |
+| XP drops | as XP is paid | top left, mirroring the club display |
 | Name tags | online: other golfers in view | over their heads |
 | Prompt lines | what F does in reach, holding F to lift a ball or work a flag, walking into a free cart seat (setting `interact_prompt`); looking into my bag, the highlighted club's name | bottom centre |
 | Shot preview | at address, until the swing | over the ball |
@@ -519,6 +559,14 @@ long as it is open, so its things can be pointed at and clicked. Views held open
 (the course map, the rangefinder) keep it captured: the look stays on the mouse.
 A new screen picks one of the two and follows it.
 
+The free mouse uses the chunky arrow or gloved hand from `interface/cursor.json`,
+drawn last in the overlay through the TV pass at the hit-test UI pixel. The
+system cursor is hidden while ours is drawn and restored for blocking course loads.
+Screen settings choose four sizes (medium by default) and six fill/outline
+colour pairs. Clickable menus, book controls, bag clubs and radio controls
+use the hand. Effect tooltips clear the cursor sprite. Benchmarks and scripted
+screenshots omit the drawn cursor.
+
 **Screen vignettes** (the dazed red edge) are overlay quads (`renderer/vignette_overlay.h`),
 drawn first in the HUD so the tape and TV take them: the event's colour at the screen
 edge, clear a fixed way in, its strength falling evenly from 1 to 0 over the vignette's
@@ -537,8 +585,9 @@ sky still lights the clouds over the golfer's bearing. Its thunder is heard afte
 has come the distance from the camera, the close clap or the far rumble as for any strike.
 Presentation only.
 
-**XP drops** are an icon and `+N XP` text with no panel, right-aligned under the club
-label (`renderer/xp_drop_layout.h`), one per award (no stacking; gains below
+**XP drops** are an icon and `+N XP` text with no panel, top left, left-aligned at the
+club display's margin from the edge and level with its top, so the HUD is not right-heavy
+(owner, 2026-12-09; `renderer/xp_drop_layout.h`), one per award (no stacking; gains below
 `min_visible_xp` pool until visible). Each falls a short way and fades over
 `xp_drops.lifetime_seconds`; simultaneous drops are spaced a line apart, newest on top,
 and only the newest few show.
@@ -571,6 +620,14 @@ and then lit where the depth is equal, so leaves overlapping many deep are lit
 once. Flagsticks are vertical cylinders that never turn toward the eye;
 the picture widens a pole to the anti-aliasing floor of its pass (`flagstick_draw_radius`:
 its real radius, or where thinner, one scene pixel; the zoom has its own, `zoom_poles`).
+Active balls use the same radius floor helper (`pixel_floor.h`), with a
+sphere silhouette allowance and enough coverage to hit a sample even between
+four pixel centres. Each pass supplies its own projection and height: my ball
+on the CPU, remote balls in the marker shader's BALL variant, sharing the
+unchanged instance upload. A grown ball lifts by its added radius to keep its
+bottom in place. Shadows and collectible lost balls keep their normal size;
+depth, lighting and haze still apply. `mmorpgolf-picture-check --pixel-ball`
+walks a ball to 300 m across subpixel phases and checks both tape fields.
 Falling leaves (`falling_leaf.h`, presentation
 only) are a pure function of a near tree's instance, the leaf's slot and the clock, drawn from the near runs in
 the picture, zoom and mirror passes, never in a shadow map or bake, and only where a leaf covers at least

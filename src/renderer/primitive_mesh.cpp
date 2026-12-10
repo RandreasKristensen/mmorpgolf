@@ -85,6 +85,30 @@ std::vector<float> make_cylinder_vertices(const int segments) {
     return vertices;
 }
 
+std::vector<float> make_dome_vertices(const int latitude_segments, const int longitude_segments) {
+    // The sphere's upper half and the disc closing it, turned so its pole is
+    // at -z: (x, y, z) to (x, z, -y), a rotation, so the winding holds.
+    std::vector<float> upper;
+    const std::vector<float> sphere = make_sphere_vertices(2 * latitude_segments, longitude_segments);
+    const std::size_t half = sphere.size() / 2;
+    upper.assign(sphere.begin(), sphere.begin() + static_cast<std::ptrdiff_t>(half));
+    const glm::vec3 down(0.0f, -1.0f, 0.0f);
+    for (int lon = 0; lon < longitude_segments; ++lon) {
+        const float phi0 = 2.0f * glm::pi<float>() * static_cast<float>(lon) / static_cast<float>(longitude_segments);
+        const float phi1 = 2.0f * glm::pi<float>() * static_cast<float>(lon + 1) / static_cast<float>(longitude_segments);
+        append_mesh_vertex(upper, glm::vec3(0.0f), down);
+        append_mesh_vertex(upper, glm::vec3(std::cos(phi1), 0.0f, std::sin(phi1)), down);
+        append_mesh_vertex(upper, glm::vec3(std::cos(phi0), 0.0f, std::sin(phi0)), down);
+    }
+    std::vector<float> vertices;
+    vertices.reserve(upper.size());
+    for (std::size_t i = 0; i + 5 < upper.size(); i += 6) {
+        append_mesh_vertex(vertices, glm::vec3(upper[i], upper[i + 2], -upper[i + 1]),
+                           glm::vec3(upper[i + 3], upper[i + 5], -upper[i + 4]));
+    }
+    return vertices;
+}
+
 std::vector<float> make_xy_quad_vertices() {
     std::vector<float> vertices;
     const glm::vec3 normal(0.0f, 0.0f, 1.0f);

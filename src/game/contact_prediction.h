@@ -44,7 +44,7 @@ struct contact_watch {
     // The flight as the rows have it (the shot with the contacts so far),
     // built when a mover first comes near, rebuilt when a contact row joins it.
     std::optional<ball_flight> flight;
-    std::size_t flight_contacts = 0;  // the contacts it was built with
+    std::size_t flight_contacts = 0;  // the contacts and flag changes it was built with
     std::optional<flight_contact> predicted;  // my own, found from my steps
     glm::vec3 correction_before{0.0f};  // the shot's correction before it was predicted
     bool given_up = false;  // a prediction the server never confirmed: not again

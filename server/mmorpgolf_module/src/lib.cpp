@@ -10,6 +10,8 @@
 
 #include "account_rules.h"
 #include "cart_rules.h"
+#include "game/cart_righting.h"
+#include "game/cart_toppling.h"
 #include "flight_codec.h"
 #include "flight_rules.h"
 #include "interest_rules.h"
@@ -42,6 +44,7 @@
 #include "game/dap_rules.h"
 #include "progress_rollup.h"
 #include "game/server_errors.h"
+#include "game/green_flags.h"
 
 #include <spacetimedb.h>
 
@@ -367,10 +370,12 @@ struct avatar_motion_row {
     float gaze_yaw = 0.0f;
     float gaze_pitch = 0.0f;
     std::int64_t swing_started_at = 0;
+    // On foot: whose tipped cart they hold F at to stand it up (hold_cart), 0 for none.
+    std::uint64_t righting_owner = 0;
 };
 SPACETIMEDB_STRUCT(avatar_motion_row, account_id, room_id, mode, x, y, z, yaw, speed, turn_rate, client_time, setup_aim,
                    setup_face_open, setup_ball_position, setup_backswing, crouched, server_time, area_x, area_z, area_key,
-                   watch_held, watch_changed_at, watch_from, gaze_yaw, gaze_pitch, swing_started_at)
+                   watch_held, watch_changed_at, watch_from, gaze_yaw, gaze_pitch, swing_started_at, righting_owner)
 SPACETIMEDB_TABLE(avatar_motion_row, avatar_motion, Private)
 FIELD_PrimaryKey(avatar_motion, account_id)
 FIELD_Index(avatar_motion, room_id)
@@ -408,9 +413,11 @@ SPACETIMEDB_TABLE(ball_row, ball, Public)
 FIELD_PrimaryKey(ball, account_id)
 FIELD_Index(ball, room_id)
 
-// One of a golfer's other balls (game/my_balls.h): at rest where they put it,
-// not the ball in play. `ball` plus these are every ball they have out, at most
-// the place's rules.balls_out. Deleted when lifted, past the cap, or when they
+// One of a golfer's other balls (game/my_balls.h), not the ball in play. `ball`
+// plus these are every ball they have out, at most the place's rules.balls_out.
+// One put away while its shot still moved finishes it: `shot_at` names the
+// shot (its flight's), x, y, z are where it rests so far and `rests_at` when,
+// as the ball row has them. Deleted when lifted, past the cap, or when they
 // leave the room (the bus takes them).
 struct practice_ball_row {
     std::uint64_t id;
@@ -421,8 +428,10 @@ struct practice_ball_row {
     float z;
     bool in_cup;
     std::int64_t placed_at;  // server microseconds: the oldest goes first past the cap
+    std::int64_t shot_at;    // UTC milliseconds; 0 none
+    Timestamp rests_at;
 };
-SPACETIMEDB_STRUCT(practice_ball_row, id, account_id, room_id, x, y, z, in_cup, placed_at)
+SPACETIMEDB_STRUCT(practice_ball_row, id, account_id, room_id, x, y, z, in_cup, placed_at, shot_at, rests_at)
 SPACETIMEDB_TABLE(practice_ball_row, practice_ball, Public)
 FIELD_PrimaryKeyAutoInc(practice_ball, id)
 FIELD_Index(practice_ball, account_id)
@@ -434,7 +443,12 @@ FIELD_Index(practice_ball, room_id)
 // middle of its seat). `passenger` rides in its other seat (board_cart).
 // `condition` is a cart_condition (physics/cart_dynamics.h): the server's
 // steps of its driver tip or sink it (update_motion), anyone beside it
-// rights it (right_cart), and a sunk one is towed back (tow_cart).
+// rights it (hold_cart: two golfers, or one strong enough, finish_righting), and a sunk one is towed back (tow_cart). Tipped,
+// x, y, z and yaw are where it lies (the frame's origin, where its front
+// points), `lying_*` the frame's orientation there (a quaternion), and
+// `fall_*` how it went over (physics/cart_fall.h cart_fall_start: the ground
+// under its seat, yaw, velocity, turn rate and roll rate) at `fell_at_ms`
+// on the shared clock, so everyone plays the same fall to the same pose.
 struct golf_cart_row {
     std::uint64_t owner;
     std::uint64_t room_id;
@@ -446,11 +460,26 @@ struct golf_cart_row {
     std::uint8_t condition;
     std::uint64_t driver;
     double motion_id;
+    float lying_x;
+    float lying_y;
+    float lying_z;
+    float lying_w;
+    float fall_x;
+    float fall_y;
+    float fall_z;
+    float fall_yaw;
+    float fall_vx;
+    float fall_vz;
+    float fall_yaw_rate;
+    float fall_roll_rate;
+    std::int64_t fell_at_ms;
     std::int32_t area_x;
     std::int32_t area_z;
     std::string area_key;
 };
-SPACETIMEDB_STRUCT(golf_cart_row, owner, room_id, x, y, z, yaw, passenger, condition, driver, motion_id, area_x, area_z, area_key)
+SPACETIMEDB_STRUCT(golf_cart_row, owner, room_id, x, y, z, yaw, passenger, condition, driver, motion_id, lying_x, lying_y, lying_z,
+                   lying_w, fall_x, fall_y, fall_z, fall_yaw, fall_vx, fall_vz, fall_yaw_rate, fall_roll_rate, fell_at_ms, area_x,
+                   area_z, area_key)
 SPACETIMEDB_TABLE(golf_cart_row, golf_cart, Private)
 FIELD_PrimaryKey(golf_cart, owner)
 FIELD_Index(golf_cart, room_id)
@@ -470,6 +499,33 @@ SPACETIMEDB_TABLE(cart_tow_row, cart_tow, Private)
 FIELD_PrimaryKeyAutoInc(cart_tow, scheduled_id)
 FIELD_Index(cart_tow, owner)
 SPACETIMEDB_SCHEDULE(cart_tow, 1, tow_cart)
+
+// Stands `owner`'s tipped cart up its spec's right_seconds after enough
+// golfers began holding it (refresh_righting); letting go cancels it.
+struct cart_right_row {
+    std::uint64_t scheduled_id;
+    ScheduleAt scheduled_at;
+    std::uint64_t owner;
+};
+SPACETIMEDB_STRUCT(cart_right_row, scheduled_id, scheduled_at, owner)
+SPACETIMEDB_TABLE(cart_right_row, cart_right, Private)
+FIELD_PrimaryKeyAutoInc(cart_right, scheduled_id)
+FIELD_Index(cart_right, owner)
+SPACETIMEDB_SCHEDULE(cart_right, 1, finish_righting)
+
+// A fall ending on its wheels restores driving when its playback finishes.
+// The start time guards against a callback for a replaced cart or fall.
+struct cart_settle_row {
+    std::uint64_t scheduled_id;
+    ScheduleAt scheduled_at;
+    std::uint64_t owner;
+    std::int64_t began_ms;
+};
+SPACETIMEDB_STRUCT(cart_settle_row, scheduled_id, scheduled_at, owner, began_ms)
+SPACETIMEDB_TABLE(cart_settle_row, cart_settle, Private)
+FIELD_PrimaryKeyAutoInc(cart_settle, scheduled_id)
+FIELD_Index(cart_settle, owner)
+SPACETIMEDB_SCHEDULE(cart_settle, 1, settle_cart)
 
 // The server's view of a player's movement (movement_rules.h mover_state):
 // where its steps have them and how they move up and down, the last step
@@ -521,8 +577,9 @@ struct snapshot_row_entry {
     float yaw;
     bool shooter;
     std::uint64_t account;  // a person's; 0 for anyone else
+    float length;           // a flag's
 };
-SPACETIMEDB_STRUCT(snapshot_row_entry, kind, x, y, z, yaw, shooter, account)
+SPACETIMEDB_STRUCT(snapshot_row_entry, kind, x, y, z, yaw, shooter, account, length)
 
 // A golfer's level in a skill, as a shot used it.
 struct skill_level_entry {
@@ -694,14 +751,21 @@ SPACETIMEDB_TABLE(ride_motion_row, ride_motion, Public)
 FIELD_PrimaryKey(ride_motion, rider)
 FIELD_Index(ride_motion, owner)
 
-// A green whose flag is out in a room (set_flag): there while it is out,
-// for everyone on that green, until someone puts it back.
+// A green's flag out of its cup in a room (handle_flag, game/green_flags.h):
+// in `carrier`'s hands, or lying with its foot at x, y, z and its tip the way
+// `yaw` points when that is 0, until someone puts it back. A carrier leaving
+// the room puts it back.
 struct green_flag_row {
     std::uint64_t id;
     std::uint64_t room_id;
     std::int32_t hole;
+    std::uint64_t carrier;
+    float x;
+    float y;
+    float z;
+    float yaw;
 };
-SPACETIMEDB_STRUCT(green_flag_row, id, room_id, hole)
+SPACETIMEDB_STRUCT(green_flag_row, id, room_id, hole, carrier, x, y, z, yaw)
 SPACETIMEDB_TABLE(green_flag_row, green_flag, Public)
 FIELD_PrimaryKeyAutoInc(green_flag, id)
 FIELD_Index(green_flag, room_id)
@@ -867,8 +931,18 @@ glm::vec3 position_of(const motion_state_row& mover) {
     return glm::vec3(mover.x, mover.y, mover.z);
 }
 
+// A row's cart as the game has it (net_types.h room_cart, which every rule works on).
+room_cart cart_value(const golf_cart_row& row) {
+    room_cart cart{glm::vec3(row.x, row.y, row.z), row.yaw, row.passenger, static_cast<cart_condition>(row.condition), row.driver,
+                   row.motion_id, glm::quat(row.lying_w, row.lying_x, row.lying_y, row.lying_z)};
+    cart.toppling.start = cart_fall_start{glm::vec3(row.fall_x, row.fall_y, row.fall_z), row.fall_yaw,
+                                          glm::vec2(row.fall_vx, row.fall_vz), row.fall_yaw_rate, row.fall_roll_rate};
+    cart.toppling.began_ms = row.fell_at_ms;
+    return cart;
+}
+
 cart_pose pose_of(const golf_cart_row& cart) {
-    return cart_pose{glm::vec3(cart.x, cart.y, cart.z), cart.yaw};
+    return pose_of(cart_value(cart));
 }
 
 // Takes `account` out of any passenger seat in `room_id`. False when they had none.
@@ -1196,6 +1270,16 @@ void cancel_tows(ReducerContext& ctx, const std::uint64_t owner) {
     }
 }
 
+void cancel_cart_settling(ReducerContext& ctx, const std::uint64_t owner) {
+    std::vector<std::uint64_t> ids;
+    for (const cart_settle_row& settling : ctx.db[cart_settle_owner].filter(owner)) {
+        ids.push_back(settling.scheduled_id);
+    }
+    for (const std::uint64_t id : ids) {
+        ctx.db[cart_settle_scheduled_id].delete_by_key(id);
+    }
+}
+
 // The bus takes a golfer's spare balls with them, as the staff collect them.
 void erase_spare_balls(ReducerContext& ctx, const std::uint64_t account) {
     std::vector<std::uint64_t> ids;
@@ -1206,6 +1290,8 @@ void erase_spare_balls(ReducerContext& ctx, const std::uint64_t account) {
 // Makes the account's shot in flight final now (flight_reducers.h), if it has
 // one; with `ball_has_rested` only once its ball has stopped (as shot_has_played).
 void land_flight_of(ReducerContext& ctx, std::uint64_t account_id, bool ball_has_rested);
+// Starts or stops the standing up of `owner`'s cart for who holds it now (hold_cart).
+void refresh_righting(ReducerContext& ctx, std::uint64_t room_id, std::uint64_t owner, std::uint64_t firing = 0);
 
 void leave_room_state(ReducerContext& ctx, const std::uint64_t account_id) {
     erase_daps(ctx, account_id);
@@ -1228,6 +1314,11 @@ void leave_room_state(ReducerContext& ctx, const std::uint64_t account_id) {
     }
     leave_group_state(ctx, *member);
     leave_passenger_seat(ctx, member->room_id, account_id);
+    std::vector<std::uint64_t> held_flags;
+    for (const green_flag_row& flag : ctx.db[green_flag_room_id].filter(member->room_id)) {
+        if (flag.carrier == account_id) { held_flags.push_back(flag.id); }
+    }
+    for (const std::uint64_t id : held_flags) { ctx.db[green_flag_id].delete_by_key(id); }
     if (const std::optional<golf_cart_row> cart = ctx.db[golf_cart_owner].find(account_id)) {
         if (const server_course* course = member_course(ctx, *member)) {
             set_down_bags_from(ctx, member->room_id, account_id, pose_of(*cart), *course);
@@ -1238,13 +1329,19 @@ void leave_room_state(ReducerContext& ctx, const std::uint64_t account_id) {
     }
     ctx.db[golf_cart_owner].delete_by_key(account_id);
     cancel_tows(ctx, account_id);
+    cancel_cart_settling(ctx, account_id);
+    refresh_righting(ctx, member->room_id, account_id);
     if (auto bag = ctx.db[player_bag_account_id].find(account_id)) {
         bag->room_id = 0;
         bag->place = static_cast<std::uint8_t>(bag_where::on_back);
         bag->cart_owner = 0;
         ctx.db[player_bag_account_id].update(*bag);
     }
+    const std::optional<avatar_motion_row> leaving = ctx.db[avatar_motion_account_id].find(account_id);
     ctx.db[avatar_motion_account_id].delete_by_key(account_id);
+    if (leaving && leaving->righting_owner != 0) {
+        refresh_righting(ctx, member->room_id, leaving->righting_owner);
+    }
     ctx.db[ball_account_id].delete_by_key(account_id);
     erase_spare_balls(ctx, account_id);
     delete_rows(ctx.db[item_in_use_account_id].filter(account_id), ctx.db[item_in_use_id]);
@@ -1331,21 +1428,32 @@ bool shot_has_played(const ball_row& ball, const Timestamp& now, const server_tu
     return seconds_between(now, ball.rests_at) <= tuning.timing_slack_seconds;
 }
 
-spare_ball spare_of(const practice_ball_row& row) {
-    return spare_ball{row.id, row.account_id, glm::vec3(row.x, row.y, row.z), row.in_cup, row.placed_at};
+// Whether a spare has come to rest, by the same clock and slack.
+bool spare_has_rested(const practice_ball_row& spare, const Timestamp& now, const server_tuning& tuning) {
+    return seconds_between(now, spare.rests_at) <= tuning.timing_slack_seconds;
 }
 
-// `fresh` becomes its golfer's ball in play: the ball they were playing, lying
-// at rest, joins their spares, and the oldest spares past the place's balls_out
-// go (game/my_balls.h). One transaction, so no reader sees two balls in play.
+spare_ball spare_of(const practice_ball_row& row) {
+    return spare_ball{row.id, row.account_id, glm::vec3(row.x, row.y, row.z), row.in_cup, row.placed_at, row.shot_at};
+}
+
+// `own`, the ball in play, as a spare: at rest, or finishing its shot.
+practice_ball_row spare_row_of(const ball_row& own) {
+    return practice_ball_row{0, own.account_id, own.room_id, own.x, own.y, own.z, own.in_cup, own.placed_at, own.last_shot_at,
+                             own.rests_at};
+}
+
+// `fresh` becomes its golfer's ball in play: the practice ball they were
+// playing, at rest or still moving, joins their spares, and the oldest spares
+// past the place's balls_out go (game/my_balls.h). One transaction, so no
+// reader sees two balls in play.
 void put_new_ball_in_play(ReducerContext& ctx, const ball_row& fresh, const int balls_out) {
     const std::optional<ball_row> own = ctx.db[ball_account_id].find(fresh.account_id);
     std::vector<spare_ball> spares;
     for (const practice_ball_row& row : ctx.db[practice_ball_account_id].filter(fresh.account_id)) { spares.push_back(spare_of(row)); }
     std::optional<spare_ball> demoted;
-    if (own && own->kind == static_cast<std::uint8_t>(ball_kind::practice) &&
-        shot_has_played(*own, ctx.timestamp, cached_content()->tuning.server)) {
-        demoted = spare_ball{0, own->account_id, glm::vec3(own->x, own->y, own->z), own->in_cup, own->placed_at};
+    if (own && own->kind == static_cast<std::uint8_t>(ball_kind::practice)) {
+        demoted = spare_of(spare_row_of(*own));
     }
     const std::vector<spare_ball> kept = spares_after_new_ball(spares, demoted, balls_out);
     for (const spare_ball& spare : spares) {
@@ -1354,8 +1462,7 @@ void put_new_ball_in_play(ReducerContext& ctx, const ball_row& fresh, const int 
     }
     for (const spare_ball& spare : kept) {
         if (spare.id == 0) {
-            ctx.db[practice_ball].insert(practice_ball_row{0, fresh.account_id, fresh.room_id, spare.position.x, spare.position.y,
-                spare.position.z, spare.in_cup, spare.placed_at});
+            ctx.db[practice_ball].insert(spare_row_of(*own));
         }
     }
     if (own) { ctx.db[ball_account_id].update(fresh); } else { ctx.db[ball].insert(fresh); }
@@ -1499,6 +1606,70 @@ xp_effects account_xp_effects(ReducerContext& ctx, const std::uint64_t account_i
 // The build of the cart the account has equipped (fitted, so a cart item).
 const cart_spec& account_cart_spec(ReducerContext& ctx, const std::uint64_t account_id) {
     return *cached_content()->items.find(load_loadout(ctx, account_id).cart)->cart;
+}
+
+// The golfers holding F at `owner`'s cart in `room_id`, with the Strength
+// level their own rows give them (never a client's claim).
+std::vector<righting_holder> righting_holders(ReducerContext& ctx, const std::uint64_t room_id, const std::uint64_t owner) {
+    const server_content& content = *cached_content();
+    std::vector<righting_holder> holders;
+    for (const avatar_motion_row& avatar : ctx.db[avatar_motion_room_id].filter(room_id)) {
+        if (avatar.righting_owner != owner) {
+            continue;
+        }
+        const save_data progress = load_progress(ctx, permanent_golfer(ctx, avatar.account_id));
+        holders.push_back(righting_holder{avatar.account_id, skill_level(content.skills, progress.skills, skill_strength)});
+    }
+    return holders;
+}
+
+// Whether enough golfers hold `owner`'s tipped cart in `room_id` now.
+bool righting_holds_now(ReducerContext& ctx, const std::uint64_t room_id, const std::uint64_t owner) {
+    return righting_holds(righting_holders(ctx, room_id, owner), cached_content()->tuning.cart.lone_right_strength_level);
+}
+
+// Drops the standing up scheduled for `owner`'s cart but the one firing now.
+void cancel_righting(ReducerContext& ctx, const std::uint64_t owner, const std::uint64_t firing) {
+    std::vector<std::uint64_t> scheduled;
+    for (const cart_right_row& righting : ctx.db[cart_right_owner].filter(owner)) {
+        if (righting.scheduled_id != firing) {
+            scheduled.push_back(righting.scheduled_id);
+        }
+    }
+    for (const std::uint64_t id : scheduled) {
+        ctx.db[cart_right_scheduled_id].delete_by_key(id);
+    }
+}
+
+void refresh_righting(ReducerContext& ctx, const std::uint64_t room_id, const std::uint64_t owner, const std::uint64_t firing) {
+    const std::optional<golf_cart_row> cart = ctx.db[golf_cart_owner].find(owner);
+    if (!cart || cart->room_id != room_id || !cart_tipped(static_cast<cart_condition>(cart->condition))) {
+        // Nothing left to stand up: whoever held it lets go.
+        std::vector<avatar_motion_row> holding;
+        for (const avatar_motion_row& avatar : ctx.db[avatar_motion_room_id].filter(room_id)) {
+            if (avatar.righting_owner == owner) {
+                holding.push_back(avatar);
+            }
+        }
+        for (avatar_motion_row& avatar : holding) {
+            avatar.righting_owner = 0;
+            ctx.db[avatar_motion_account_id].update(avatar);
+        }
+        cancel_righting(ctx, owner, firing);
+        return;
+    }
+    bool scheduled = false;
+    for (const cart_right_row& righting : ctx.db[cart_right_owner].filter(owner)) {
+        scheduled = scheduled || righting.scheduled_id != firing;
+    }
+    const bool holds = righting_holds_now(ctx, room_id, owner);
+    if (holds && !scheduled) {
+        const std::int64_t micros = static_cast<std::int64_t>(
+            static_cast<double>(account_cart_spec(ctx, owner).right_seconds) * static_cast<double>(micros_per_second));
+        ctx.db[cart_right].insert(cart_right_row{0, ScheduleAt::time(ctx.timestamp + TimeDuration::from_micros(micros)), owner});
+    } else if (!holds) {
+        cancel_righting(ctx, owner, firing);
+    }
 }
 
 // The first free parking spot beside `course`'s hole 1 among the carts in `room_id`.
@@ -1688,13 +1859,19 @@ golfer_profile golfer_of(ReducerContext& ctx, const player_row& player, const sa
     return golfer;
 }
 
-// The holes whose flag is out in the room.
-std::vector<int> room_flags_out(ReducerContext& ctx, const std::uint64_t room_id) {
-    std::vector<int> out;
+// The flags out of their cups in the room.
+std::vector<flag_out> room_flags(ReducerContext& ctx, const std::uint64_t room_id) {
+    std::vector<flag_out> out;
     for (const green_flag_row& flag : ctx.db[green_flag_room_id].filter(room_id)) {
-        out.push_back(flag.hole);
+        out.push_back(flag_out{static_cast<std::size_t>(std::max(0, flag.hole)),
+            flag.carrier != 0 ? std::optional<std::uint64_t>(flag.carrier) : std::nullopt, glm::vec3(flag.x, flag.y, flag.z), flag.yaw});
     }
     return out;
+}
+
+// The holes whose flag is out in the room.
+std::vector<int> room_flags_out(ReducerContext& ctx, const std::uint64_t room_id) {
+    return holes_out(room_flags(ctx, room_id));
 }
 
 // The bodies lying in the room, as its rows have them.
@@ -1728,17 +1905,18 @@ std::vector<snapshot_entry> room_movers(ReducerContext& ctx, const std::uint64_t
     }
     for (const golf_cart_row& cart : ctx.db[golf_cart_room_id].filter(room_id)) {
         if (cart.condition != static_cast<std::uint8_t>(cart_condition::sunk)) {
-            entries.push_back(snapshot_entry{snapshot_kind::cart, glm::vec3(cart.x, cart.y, cart.z), cart.yaw, false, cart.owner});
+            const cart_pose pose = upright_over(pose_of(cart), cached_content()->tuning.cart);
+            entries.push_back(snapshot_entry{snapshot_kind::cart, pose.position, pose.yaw, false, cart.owner});
         }
     }
     return entries;
 }
 
 // What does not move that `shooter`'s shot may meet: the bodies lying, every
-// other ball at rest by now (resting_balls) and every spare ball at rest
-// (spares_in_snapshot).
+// other ball at rest by now (resting_balls), every spare ball at rest by now,
+// with no timing slack as for those (spares_in_snapshot), and the flags lying.
 std::vector<snapshot_entry> room_still(ReducerContext& ctx, const std::uint64_t room_id, const std::uint64_t shooter,
-                                       const glm::vec3& struck_from) {
+                                       const glm::vec3& struck_from, const play_area& area) {
     std::vector<snapshot_entry> entries;
     for (const fallen_body& lying : room_bodies(ctx, room_id)) {
         entries.push_back(body_snapshot_entry(lying));
@@ -1752,9 +1930,13 @@ std::vector<snapshot_entry> room_still(ReducerContext& ctx, const std::uint64_t 
     entries.insert(entries.end(), resting.begin(), resting.end());
     // Everyone's spares, the shooter's own too: a chip can hit an earlier ball.
     std::vector<spare_ball> spares;
-    for (const practice_ball_row& row : ctx.db[practice_ball_room_id].filter(room_id)) { spares.push_back(spare_of(row)); }
+    for (const practice_ball_row& row : ctx.db[practice_ball_room_id].filter(room_id)) {
+        if (row.rests_at.micros_since_epoch() <= ctx.timestamp.micros_since_epoch()) { spares.push_back(spare_of(row)); }
+    }
     const std::vector<snapshot_entry> lying = spares_in_snapshot(spares, struck_from, cached_content()->tuning);
     entries.insert(entries.end(), lying.begin(), lying.end());
+    const std::vector<snapshot_entry> flags = lying_flag_entries(room_flags(ctx, room_id), area.cups, cached_content()->tuning);
+    entries.insert(entries.end(), flags.begin(), flags.end());
     return entries;
 }
 
@@ -1828,7 +2010,7 @@ std::vector<snapshot_row_entry> snapshot_rows(const std::vector<snapshot_entry>&
     std::vector<snapshot_row_entry> rows;
     for (const snapshot_entry& entry : entries) {
         rows.push_back(snapshot_row_entry{static_cast<std::uint8_t>(entry.kind), entry.position.x, entry.position.y,
-                                          entry.position.z, entry.yaw, entry.shooter, entry.account});
+                                          entry.position.z, entry.yaw, entry.shooter, entry.account, entry.length});
     }
     return rows;
 }
@@ -2203,26 +2385,22 @@ SPACETIMEDB_REDUCER(redeem_link_code, ReducerContext ctx, std::string typed_code
 // it is, its cart, and the movement XP, as offline. A refused motion leaves
 // every row as it was.
 namespace {
-room_cart cart_value(const golf_cart_row& row) {
-    return {glm::vec3(row.x, row.y, row.z), row.yaw, row.passenger,
-            static_cast<cart_condition>(row.condition), row.driver, row.motion_id};
-}
 void write_cart(golf_cart_row& row, const room_cart& cart) {
     row.x = cart.position.x; row.y = cart.position.y; row.z = cart.position.z;
     row.yaw = cart.yaw; row.passenger = cart.passenger;
     row.condition = static_cast<std::uint8_t>(cart.condition);
     row.driver = cart.driver; row.motion_id = cart.motion_id;
+    row.lying_x = cart.lying.x; row.lying_y = cart.lying.y; row.lying_z = cart.lying.z; row.lying_w = cart.lying.w;
+    const cart_fall_start& start = cart.toppling.start;
+    row.fall_x = start.origin.x; row.fall_y = start.origin.y; row.fall_z = start.origin.z; row.fall_yaw = start.yaw;
+    row.fall_vx = start.velocity.x; row.fall_vz = start.velocity.y;
+    row.fall_yaw_rate = start.yaw_rate; row.fall_roll_rate = start.roll_rate;
+    row.fell_at_ms = cart.toppling.began_ms;
 }
 
 // Each green's flag in its cup but those out in the room.
 std::vector<bool> room_flags_in(ReducerContext& ctx, const std::uint64_t room_id, const std::size_t holes) {
-    std::vector<bool> flags_in(holes, true);
-    for (const int out : room_flags_out(ctx, room_id)) {
-        if (out >= 0 && static_cast<std::size_t>(out) < holes) {
-            flags_in[static_cast<std::size_t>(out)] = false;
-        }
-    }
-    return flags_in;
+    return flags_in_of(room_flags(ctx, room_id), holes);
 }
 
 // What `member`'s steps meet in its room now, what its items do, and what
@@ -2286,11 +2464,13 @@ void schedule_tow(ReducerContext& ctx, const std::uint64_t owner) {
 }
 
 // Takes `rider` out of `cart`'s passenger seat, standing beside it.
-void put_out_rider(ReducerContext& ctx, const std::uint64_t rider, const cart_pose& cart, const server_course& course) {
+void put_out_rider(ReducerContext& ctx, const std::uint64_t rider, const room_cart& cart, const server_course& course) {
     ctx.db[ride_motion_rider].delete_by_key(rider);
     if (const std::optional<room_member_row> member = ctx.db[room_member_account_id].find(rider)) {
-        const glm::vec3 out = step_out_position(cart, cart_seat::passenger, cached_content()->tuning.cart);
-        place_player(ctx, *member, glm::vec3(out.x, terrain_height(course.area, out), out.z));
+        const game_tuning& tuning = cached_content()->tuning;
+        const glm::vec3 out = step_out_position(departure_pose(cart), cart_seat::passenger, tuning.cart);
+        const glm::vec3 spot(out.x, terrain_height(course.area, out), out.z);
+        place_player(ctx, *member, cart_tipped(cart.condition) ? clear_of_cart(spot, pose_of(cart), course.area, tuning) : spot);
     }
 }
 
@@ -2437,7 +2617,7 @@ SPACETIMEDB_REDUCER(update_motion,
         const bool had_wheel = own_cart->driver == account;
         write_cart(*own_cart, *moved.cart);
         if (rider != 0 && own_cart->passenger == 0) {
-            put_out_rider(ctx, rider, pose_of(*own_cart), *course);
+            put_out_rider(ctx, rider, cart_value(*own_cart), *course);
         } else if (had_wheel && own_cart->driver != account) {
             ctx.db[ride_motion_rider].delete_by_key(rider);
         }
@@ -2446,6 +2626,16 @@ SPACETIMEDB_REDUCER(update_motion,
         }
         if (moved.overturned && cart_tipped(static_cast<cart_condition>(own_cart->condition))) {
             count_statistic(ctx, account, stat_carts_tipped, 1);
+            cancel_cart_settling(ctx, account);
+            const cart_spec& spec = account_cart_spec(ctx, account);
+            const toppling_world world{course->area, cached_content()->tuning, spec};
+            if (cart_on_wheels(pose_of(*own_cart), world)) {
+                const cart_rest rest = toppling_rest(moved.cart->toppling.start, world);
+                const std::int64_t duration_ms = static_cast<std::int64_t>(std::ceil(static_cast<double>(rest.seconds) * 1000.0));
+                const std::int64_t wait_ms = std::max<std::int64_t>(0, own_cart->fell_at_ms + duration_ms - now_unix_ms(ctx));
+                ctx.db[cart_settle].insert(cart_settle_row{0,
+                    ScheduleAt::time(ctx.timestamp + TimeDuration::from_micros(wait_ms * 1000)), account, own_cart->fell_at_ms});
+            }
         }
         index_motion(*own_cart);
         ctx.db[golf_cart_owner].update(*own_cart);
@@ -2480,8 +2670,21 @@ SPACETIMEDB_REDUCER(update_motion,
         cached_content()->tuning.player.max_look_pitch);
     avatar.swing_started_at = shown.mode != motion_mode::swing ? 0 :
         previous && previous->mode == static_cast<std::uint8_t>(motion_mode::swing) ? previous->swing_started_at : now;
+    const std::uint64_t held_cart = previous ? previous->righting_owner : 0;
+    if (held_cart != 0) {
+        // Still holding while they stay on foot within reach of it.
+        const std::optional<golf_cart_row> held = ctx.db[golf_cart_owner].find(held_cart);
+        const bool on_foot = shown.mode == motion_mode::walk || shown.mode == motion_mode::idle;
+        if (held && held->room_id == me.member->room_id && on_foot &&
+            hold_cart_error(cart_value(*held), shown.position, cached_content()->tuning).empty()) {
+            avatar.righting_owner = held_cart;
+        }
+    }
     index_motion(avatar);
     ctx.db[avatar_motion_account_id].update(avatar);
+    if (held_cart != 0 && avatar.righting_owner == 0) {
+        refresh_righting(ctx, me.member->room_id, held_cart);
+    }
     if (at_ball(shown.mode) && !(previous && at_ball(static_cast<motion_mode>(previous->mode)))) {
         lay_spare_clubs_of(ctx, account, me.member->room_id, shown.position, shown.yaw, *course);
     }
@@ -2660,26 +2863,119 @@ SPACETIMEDB_REDUCER(update_ride,
     return Ok();
 }
 
-// Stands `owner`'s tipped cart in my room back on its wheels, from beside it.
-SPACETIMEDB_REDUCER(right_cart, ReducerContext ctx, std::uint64_t expected_room, std::uint64_t owner) {
+// Holds F at `owner`'s tipped cart in my room, to stand it up with whoever
+// else holds it (or alone, strong enough): from beside it, on foot, until
+// release_cart or I move out of reach.
+SPACETIMEDB_REDUCER(hold_cart, ReducerContext ctx, std::uint64_t expected_room, std::uint64_t owner) {
     const member_result me = caller_member(ctx);
     if (!me.member) {
         return refused(me);
     }
     if (me.member->room_id != expected_room) { return Err(error_not_in_room); }
     if (dap_busy(ctx, me.member->account_id)) { return Err(error_not_available); }
-    std::optional<golf_cart_row> cart = ctx.db[golf_cart_owner].find(owner);
+    const std::optional<golf_cart_row> cart = ctx.db[golf_cart_owner].find(owner);
     if (!cart || cart->room_id != me.member->room_id) {
         return Err(error_unknown_cart);
     }
     const std::optional<motion_state_row> mover = ctx.db[motion_state_account_id].find(me.member->account_id);
-    if (!mover) {
+    std::optional<avatar_motion_row> avatar = ctx.db[avatar_motion_account_id].find(me.member->account_id);
+    if (!mover || !avatar) {
         return Err(error_not_in_room);
     }
-    const cart_decision decision = right_cart_rule(cart_value(*cart), position_of(*mover), cached_content()->tuning);
-    if (!decision.cart) { return Err(decision.error); }
+    const bool on_foot = avatar->mode == static_cast<std::uint8_t>(motion_mode::walk) ||
+        avatar->mode == static_cast<std::uint8_t>(motion_mode::idle);
+    if (!on_foot) { return Err(error_not_available); }
+    const std::string refusal = hold_cart_error(cart_value(*cart), position_of(*mover), cached_content()->tuning);
+    if (!refusal.empty()) { return Err(refusal); }
+    const std::uint64_t before = avatar->righting_owner;
+    if (before != owner) {
+        avatar->righting_owner = owner;
+        ctx.db[avatar_motion_account_id].update(*avatar);
+    }
+    if (before != 0 && before != owner) {
+        refresh_righting(ctx, me.member->room_id, before);
+    }
+    refresh_righting(ctx, me.member->room_id, owner);
+    return Ok();
+}
+
+// Lets go of the cart I hold.
+SPACETIMEDB_REDUCER(release_cart, ReducerContext ctx, std::uint64_t expected_room) {
+    const member_result me = caller_member(ctx);
+    if (!me.member) {
+        return refused(me);
+    }
+    if (me.member->room_id != expected_room) { return Err(error_not_in_room); }
+    std::optional<avatar_motion_row> avatar = ctx.db[avatar_motion_account_id].find(me.member->account_id);
+    if (!avatar || avatar->righting_owner == 0) {
+        return Ok();
+    }
+    const std::uint64_t held = avatar->righting_owner;
+    avatar->righting_owner = 0;
+    ctx.db[avatar_motion_account_id].update(*avatar);
+    refresh_righting(ctx, me.member->room_id, held);
+    return Ok();
+}
+
+// The cart has been held up for its right_seconds: if enough golfers still
+// hold it (their rows decide, as when they began), it stands on its wheels
+// where it lies.
+SPACETIMEDB_REDUCER(finish_righting, ReducerContext ctx, cart_right_row righting) {
+    if (ctx.sender() != ctx.database_identity()) {
+        return Err(error_internal_only);
+    }
+    std::optional<golf_cart_row> cart = ctx.db[golf_cart_owner].find(righting.owner);
+    const std::optional<room_member_row> member = ctx.db[room_member_account_id].find(righting.owner);
+    const server_course* course = member ? member_course(ctx, *member) : nullptr;
+    if (!cart || course == nullptr || !cart_tipped(static_cast<cart_condition>(cart->condition))) {
+        return Ok();
+    }
+    const std::uint64_t room_id = cart->room_id;
+    if (!righting_holds_now(ctx, room_id, righting.owner)) {
+        refresh_righting(ctx, room_id, righting.owner, righting.scheduled_id);
+        return Ok();
+    }
+    // What it must stand clear of: the other carts, the people about (not those holding it up) and the bodies.
+    std::vector<cart_pose> other_carts;
+    for (const golf_cart_row& other : ctx.db[golf_cart_room_id].filter(room_id)) {
+        if (other.owner != righting.owner) {
+            other_carts.push_back(pose_of(other));
+        }
+    }
+    std::vector<glm::vec3> people;
+    for (const avatar_motion_row& avatar : ctx.db[avatar_motion_room_id].filter(room_id)) {
+        const motion_mode mode = static_cast<motion_mode>(avatar.mode);
+        if (avatar.righting_owner != righting.owner && (mode == motion_mode::walk || mode == motion_mode::idle)) {
+            people.push_back(glm::vec3(avatar.x, avatar.y, avatar.z));
+        }
+    }
+    const game_tuning& tuning = cached_content()->tuning;
+    const std::vector<solid> others =
+        cart_obstacles_of(other_carts, people, course->area.cups, room_flags_in(ctx, room_id, course->area.cups.size()),
+                          tuning, room_bodies(ctx, room_id));
+    const cart_decision decision = right_cart_rule(cart_value(*cart), tuning, course->area, others);
+    if (!decision.cart) {
+        return Err(decision.error);
+    }
     write_cart(*cart, *decision.cart);
     ctx.db[golf_cart_owner].update(*cart);
+    refresh_righting(ctx, room_id, righting.owner, righting.scheduled_id);
+    return Ok();
+}
+
+SPACETIMEDB_REDUCER(settle_cart, ReducerContext ctx, cart_settle_row settling) {
+    if (ctx.sender() != ctx.database_identity()) { return Err(error_internal_only); }
+    std::optional<golf_cart_row> cart = ctx.db[golf_cart_owner].find(settling.owner);
+    const auto member = ctx.db[room_member_account_id].find(settling.owner);
+    const server_course* course = member ? member_course(ctx, *member) : nullptr;
+    if (!cart || !course || cart->fell_at_ms != settling.began_ms) { return Ok(); }
+    const cart_decision decision = settle_cart_rule(cart_value(*cart), now_unix_ms(ctx), account_cart_spec(ctx, settling.owner),
+        cached_content()->tuning, course->area, room_move_world(ctx, *member, *course).cart_obstacles);
+    if (!decision.cart) { return Err(decision.error); }
+    write_cart(*cart, *decision.cart);
+    index_motion(*cart);
+    ctx.db[golf_cart_owner].update(*cart);
+    refresh_righting(ctx, cart->room_id, settling.owner);
     return Ok();
 }
 
@@ -2873,7 +3169,8 @@ SPACETIMEDB_REDUCER(take_shot,
     const save_data before = load_progress(ctx, owner);
     const server_golfer golfer{golfer_of(ctx, *me.player, before), bag ? bag->club_in_hand : std::string(),
                                bag && bag->place == static_cast<std::uint8_t>(bag_where::on_back),
-                               room_flags_out(ctx, me.member->room_id)};
+                               room_flags_out(ctx, me.member->room_id),
+                               flag_in_hands(room_flags(ctx, me.member->room_id), account) != nullptr};
     const glm::vec3 from(ball_now->x, ball_now->y, ball_now->z);
     const shot_check check =
         check_shot(shot_request{stroke, aim_angle, face_open, ball_position, backswing, strike_timing, club_id, shot_at,
@@ -2906,7 +3203,7 @@ SPACETIMEDB_REDUCER(take_shot,
         }
     }
     const shot_record record{input, server_shot_seed(secret, ctx.timestamp.micros_since_epoch(), account, stroke),
-                             room_still(ctx, me.member->room_id, account, from)};
+                             room_still(ctx, me.member->room_id, account, from, course->area)};
     const server_content& played = content;
     const flight_world world{played, server_shot_course(*course, hole, input.shot_at, golfer.flags_out, played)};
     const live_flight live = begin_flight(record, golfer.golfer, ball_now->hole, stroke, golfer.flags_out,
@@ -2943,35 +3240,53 @@ SPACETIMEDB_REDUCER(take_shot,
     return Ok();
 }
 
-// Takes the flag of hole `hole`'s green out (`out`) or puts it back, for
-// everyone in the room: from within player.flag_reach of its cup, as P offline.
-SPACETIMEDB_REDUCER(set_flag, ReducerContext ctx, std::uint64_t expected_room, std::int32_t hole, bool out) {
+// F held with a flag (game/green_flags.h): `action` a flag_action_kind at
+// green `hole`, done from where the server has me, `yaw` the way I face.
+// Balls moving in the room meet the flags as changed (game/flight_flags.h).
+SPACETIMEDB_REDUCER(handle_flag, ReducerContext ctx, std::uint64_t expected_room, std::uint8_t action, std::int32_t hole, float yaw) {
     const member_result me = caller_member(ctx);
     if (!me.member) {
         return refused(me);
     }
     if (me.member->room_id != expected_room) { return Err(error_not_in_room); }
     const server_course* course = member_course(ctx, *me.member);
-    if (course == nullptr || hole < 0 || static_cast<std::size_t>(hole) >= course->area.cups.size()) {
+    if (course == nullptr || hole < 0 || static_cast<std::size_t>(hole) >= course->area.cups.size() ||
+        action > static_cast<std::uint8_t>(flag_action_kind::put_back) || !std::isfinite(yaw)) {
         return Err(error_unknown_hole);
     }
-    const std::optional<motion_state_row> mover = ctx.db[motion_state_account_id].find(me.member->account_id);
+    const std::uint64_t account = me.member->account_id;
+    const std::optional<motion_state_row> mover = ctx.db[motion_state_account_id].find(account);
+    if (!mover) { return Err(error_too_far); }
     const game_tuning& tuning = cached_content()->tuning;
-    if (!mover || !within_interact_reach(position_of(*mover), course->area.cups[static_cast<std::size_t>(hole)].centre,
-                                          tuning.player.flag_reach, tuning.server)) {
-        return Err(error_too_far);
+    const flag_action asked{static_cast<flag_action_kind>(action), static_cast<std::size_t>(hole)};
+    const std::vector<flag_out> before = room_flags(ctx, me.member->room_id);
+    const auto after = apply_flag_action(before, course->area, asked, account, position_of(*mover), wrap_angle(yaw),
+                                         tuning.player.flag_reach + tuning.server.interact_slack, tuning);
+    if (!after) {
+        return Err(flag_action_at(before, course->area, position_of(*mover), account,
+                                  tuning.player.flag_reach + tuning.server.interact_slack, tuning) ? error_flag_changed : error_too_far);
     }
-    std::optional<green_flag_row> taken_out;
+    std::optional<green_flag_row> row;
     for (const green_flag_row& flag : ctx.db[green_flag_room_id].filter(me.member->room_id)) {
-        if (flag.hole == hole) {
-            taken_out = flag;
+        if (flag.hole == hole) { row = flag; }
+    }
+    const auto now = std::find_if(after->begin(), after->end(), [&](const flag_out& flag) { return flag.hole == asked.hole; });
+    if (now == after->end()) {
+        if (row) { ctx.db[green_flag_id].delete_by_key(row->id); }
+    } else {
+        green_flag_row next{row ? row->id : 0, me.member->room_id, hole, now->carrier.value_or(0), now->foot.x, now->foot.y,
+                            now->foot.z, now->yaw};
+        if (row) {
+            ctx.db[green_flag_id].update(next);
+        } else {
+            ctx.db[green_flag].insert(next);
         }
     }
-    if (out && !taken_out) {
-        ctx.db[green_flag].insert(green_flag_row{0, me.member->room_id, hole});
-    } else if (!out && taken_out) {
-        ctx.db[green_flag_id].delete_by_key(taken_out->id);
-    }
+    // Balls moving meet it as it was handled, when I last stepped.
+    const std::int64_t now_ms = now_unix_ms(ctx);
+    const std::int64_t rewind_ms = static_cast<std::int64_t>(std::llround(tuning.server.contact_rewind_seconds * 1000.0f));
+    const std::int64_t at_ms = mover->step_time_ms != 0 ? std::clamp(mover->step_time_ms, now_ms - rewind_ms, now_ms) : now_ms;
+    flights_after_flag_change(ctx, *me.member, *course, change_of(asked, account, before, *after), at_ms);
     return Ok();
 }
 
@@ -3192,10 +3507,11 @@ SPACETIMEDB_REDUCER(play_ball, ReducerContext ctx, std::uint64_t expected_room, 
         playing = ball_in_play_state{static_cast<ball_kind>(own->kind), shot_has_played(*own, ctx.timestamp, content.tuning.server)};
     }
     const motion_mode mode = static_cast<motion_mode>(mover->mode);
-    const std::string error = play_spare_error(playing, !in_cart(mode) && !at_ball(mode), position_of(*mover), spare_of(*spare), content.tuning);
+    const std::string error = play_spare_error(playing, !in_cart(mode) && !at_ball(mode), position_of(*mover), spare_of(*spare),
+        spare_has_rested(*spare, ctx.timestamp, content.tuning.server), content.tuning);
     if (!error.empty()) { return Err(error); }
     if (own) {
-        ctx.db[practice_ball].insert(practice_ball_row{0, account, expected_room, own->x, own->y, own->z, own->in_cup, own->placed_at});
+        ctx.db[practice_ball].insert(spare_row_of(*own));
     }
     ctx.db[practice_ball_id].delete_by_key(spare_id);
     const ball_row promoted{account, expected_room, -1, spare->x, spare->y, spare->z, 0, 0, ctx.timestamp, false,
@@ -3219,8 +3535,9 @@ SPACETIMEDB_REDUCER(pick_up_ball, ReducerContext ctx, std::uint64_t expected_roo
         const std::optional<motion_state_row> walker = ctx.db[motion_state_account_id].find(me.member->account_id);
         if (!spare || spare->account_id != me.member->account_id || spare->room_id != expected_room) { return Err(error_not_available); }
         const motion_mode mode = walker ? static_cast<motion_mode>(walker->mode) : motion_mode::cart;
-        if (!walker || !practice_pickup_in_reach(ball_kind::practice, true, !in_cart(mode) && !at_ball(mode), position_of(*walker),
-            {spare->x, spare->y, spare->z}, cached_content()->tuning)) { return Err(error_too_far); }
+        const game_tuning& tuning = cached_content()->tuning;
+        if (!walker || !practice_pickup_in_reach(ball_kind::practice, spare_has_rested(*spare, ctx.timestamp, tuning.server),
+            !in_cart(mode) && !at_ball(mode), position_of(*walker), {spare->x, spare->y, spare->z}, tuning)) { return Err(error_too_far); }
         ctx.db[practice_ball_id].delete_by_key(ball_id);
         return Ok();
     }

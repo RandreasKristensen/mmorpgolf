@@ -4,7 +4,7 @@
 // (physics/solid.h), built once with the area (play_area::solids): tree trunks
 // and their leaves, the poles of signs, fences and floodlights and the
 // floodlights' lamp heads, the signs' boards, the fences' nets and the cart
-// paths' slabs. The ball meets all of them, the leaves as a porous canopy it
+// paths' slabs and raised turf mats. The ball meets all of them, the leaves as a porous canopy it
 // flies through and the slabs as the surface it lands and rolls on; people
 // and carts everything but leaves and lamp heads, and stand on the slabs.
 // Restitution and friction come from the tuning's `solids`. The flagsticks
@@ -12,6 +12,7 @@
 // (flagstick_solids). Pure.
 
 #include "game/game_tuning.h"
+#include "game/green_flags.h"
 #include "game/hole_data.h"
 #include "physics/cup.h"
 #include "physics/solid.h"
@@ -24,9 +25,13 @@ struct play_area;
 // floodlights finished).
 std::vector<solid> standing_solids(const play_area& area, const game_tuning& tuning);
 
-// Every green's flagstick by its flag (`flags_in` by hole; a hole past its
-// end has its flag in): in, standing in its cup, its real thickness to the
-// ball and scale.flagstick_radius_meters to people and carts; out, lying on
-// the green beside the cup, which only the ball meets.
-std::vector<solid> flagstick_solids(const std::vector<cup>& cups, const std::vector<bool>& flags_in,
+// The flagsticks standing in their cups (`flags_in` by hole; a hole past its
+// end has its flag in), each its real thickness to the ball and
+// scale.flagstick_radius_meters to people and carts.
+std::vector<solid> standing_flagstick_solids(const std::vector<cup>& cups, const std::vector<bool>& flags_in,
+                                             const game_tuning& tuning);
+
+// Every green's flagstick (game/green_flags.h): standing in its cup; lying
+// where it was laid, which only the ball meets; carried, none.
+std::vector<solid> flagstick_solids(const std::vector<cup>& cups, const std::vector<flag_out>& flags,
                                     const game_tuning& tuning);

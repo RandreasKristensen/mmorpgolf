@@ -6,7 +6,8 @@ const std::vector<model_kind>& model_kinds() {
         {"cigarette", {"ember_dim", "ember_bright", "smoke"}, {"smoke"}, {}, {"ember"}},
         // Beer poured from its opening.
         {"can", {"beer", "foam"}, {"pour"}, {}, {}},
-        {"wristwatch", {"glass", "digits"}, {"board_center", "board_size", "board_normal"}, {}, {}},
+        // Its strap, drawn round the wearer's arm from the lugs, is in steel and brushed links.
+        {"wristwatch", {"glass", "digits", "steel", "brushed"}, {"board_center", "board_size", "board_normal", "lug_end"}, {}, {}},
         // Its wheels' hubs and its steering wheel's, which the code turns,
         // where each seat's bag straps on, and its dash radio: the display the
         // song scrolls on and the controls clicked in the world.
@@ -21,8 +22,9 @@ const std::vector<model_kind>& model_kinds() {
         {"club", {}, {"grip", "heel", "face"}, {}, {}},
         // Hung at a mount by its hang point.
         {"trinket", {}, {"hang"}, {}, {}},
-        // Its mouth the top its clubs come out of.
-        {"bag", {}, {"hang", "mouth"}, {}, {}},
+        // Its mouth the top its clubs come out of, through its openings
+        // slot_1, slot_2, ... (renderer/bag_batch.h bag_club_frame).
+        {"bag", {}, {"hang", "mouth", "slot_1"}, {}, {}},
         // Fitted to the course by the code: colours only.
         {"fence", {"post"}, {}, {}, {}},
         {"floodlight", {"pole", "head"}, {}, {}, {}},

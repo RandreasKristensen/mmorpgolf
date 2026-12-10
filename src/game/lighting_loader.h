@@ -284,9 +284,8 @@ struct map_inks {
 // most in the ball's white, a share of them in one of the paints.
 struct marker_colors {
     glm::vec3 ball{0.0f};
-    glm::vec3 tee_grout{0.0f};
-    glm::vec3 tee_tile{0.0f};
     glm::vec3 tee_mat{0.0f};
+    glm::vec3 tee_backing{0.0f};
     std::vector<glm::vec3> collectible_paints;
     float collectible_paint_share = 0.0f;
     glm::vec3 cup{0.0f};

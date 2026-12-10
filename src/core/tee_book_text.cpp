@@ -2,6 +2,7 @@
 // clock, a course's time and season there, and the booking line.
 #include "core/tee_book.h"
 #include "core/departure_board.h"
+#include "game/condition_icons.h"
 #include "game/hub_flow.h"
 #include "game/mode_dispatch.h"
 #include "game/model_kinds.h"
@@ -10,6 +11,7 @@
 #include "game/sky_clock.h"
 #include "game/tee_times.h"
 #include "game/tree_season.h"
+#include "game/weather.h"
 #include "game/text_ids.h"
 #include <cmath>
 
@@ -47,8 +49,7 @@ const char* part_of_day_key(const float sun_elevation_deg, const bool before_noo
     return before_noon ? text_hub_part_morning : text_hub_part_afternoon;
 }
 
-std::string course_time_text(const course_definition& course, const game_state& game, const text_assets& text,
-                             const std::int64_t unix_ms) {
+course_moment course_moment_at(const course_definition& course, const game_state& game, const std::int64_t unix_ms) {
     const sky_timeline& clock = game.tuning.sky_clock;
     const double offset = static_cast<double>(course.sky.utc_offset_hours);
     const double day = game_day_on_date(course_clock_at(clock, course.sky, unix_ms), course_date(clock, course.sky), offset);
@@ -57,8 +58,31 @@ std::string course_time_text(const course_definition& course, const game_state& 
     const sky_state sky = compute_sky_state(day, static_cast<double>(game.world.latitude_deg),
                                             static_cast<double>(game.world.longitude_deg));
     const float from_noon = 24.0f * (sky.day_fraction - 0.5f);
-    const char* part = part_of_day_key(glm::degrees(sky.sun_elevation), from_noon < 0.0f, std::abs(from_noon));
-    return format_text(text, text_hub_course_time, {{"time", clock_time_text(text, day, offset)}, {"part", lookup_text(text, part)}});
+    const float elevation = glm::degrees(sky.sun_elevation);
+    return course_moment{day, elevation, part_of_day_key(elevation, from_noon < 0.0f, std::abs(from_noon))};
+}
+
+std::string course_time_text(const course_definition& course, const game_state& game, const text_assets& text,
+                             const std::int64_t unix_ms) {
+    const course_moment moment = course_moment_at(course, game, unix_ms);
+    const double offset = static_cast<double>(course.sky.utc_offset_hours);
+    return format_text(text, text_hub_course_time, {{"time", clock_time_text(text, moment.day, offset)}, {"part", lookup_text(text, moment.part_key)}});
+}
+
+std::vector<render_tile_badge> course_condition_badges(const course_definition& course, const game_state& game,
+                                                       const text_assets& text, const std::int64_t unix_ms) {
+    const course_moment moment = course_moment_at(course, game, unix_ms);
+    const game_tuning& tuning = game.tuning;
+    const weather_state weather = weather_at(tuning.weather, tuning.wind, tuning.sky_clock, course, unix_ms);
+    const float wind = wind_speed(weather);
+    const auto badge = [&game](const std::string& icon, std::string label) {
+        const pixel_icon* found = find_pixel_icon(game.icons, icon);
+        return render_tile_badge{found != nullptr ? *found : pixel_icon{}, std::move(label)};
+    };
+    const std::string weather_key = std::string("weather.") + weather_kind_name(weather.kind);
+    return {badge(part_of_day_icon(moment.part_key), clock_time_text(text, moment.day, static_cast<double>(course.sky.utc_offset_hours))),
+            badge(weather_icon(weather.kind, moment.sun_elevation_deg > 0.0f), lookup_text(text, weather_key.c_str())),
+            badge(wind_icon(wind), format_text(text, text_hub_course_wind, {{"speed", std::to_string(std::lround(wind))}}))};
 }
 std::string tee_clock_text(const std::int64_t micros, const game_state& game, const text_assets& text) {
     return clock_time_text(text, game_day_at(game.tuning.sky_clock, micros / 1000), static_cast<double>(game.hub_sky.utc_offset_hours));
@@ -72,11 +96,10 @@ std::string course_figures_text(const startup_course_option& option, const text_
     return format_text(text, text_hub_course_figures, {{"holes", std::to_string(option.course.holes.size())}, {"par", std::to_string(option.total_par)},
         {"length", with_thousands(option.length_meters)}});
 }
-std::string course_detail_text(const startup_course_option& option, const game_state& game, const text_assets& text, const std::int64_t unix_ms) {
+std::string course_detail_text(const startup_course_option& option, const game_state& game, const text_assets& text) {
     const course_definition& course = option.course;
     const year_season& season = season_on(game.tuning.trees, day_of_year(course.sky.month, course.sky.day));
-    const std::string detail = format_text(text, text_hub_course_detail, {{"there", course_time_text(course, game, text, unix_ms)},
-        {"season", lookup_text(text, season_text_key(season.name).c_str())}});
+    const std::string detail = lookup_text(text, season_text_key(season.name).c_str());
     return course.carts ? detail : format_text(text, text_hub_course_detail_carry_only, {{"detail", detail}, {"carry", lookup_text(text, text_hub_carry_only)}});
 }
 std::string booking_text(const game_state& game, const startup_catalog& catalog, const text_assets& text) {

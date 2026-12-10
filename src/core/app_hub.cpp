@@ -12,6 +12,7 @@
 #include <algorithm>
 
 bool app::arrive_at_place(const std::string& place_id) {
+    show_loading_screen();
     const std::string destination = place_id;
     const auto start = std::chrono::steady_clock::now();
     if (!enter_place_saving(game_, destination, progress_saver_)) { return false; }

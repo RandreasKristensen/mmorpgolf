@@ -68,11 +68,11 @@ TEST_CASE("the shaders carry the constants the lookup reach is derived from") {
         read_text_file(std::filesystem::path(asset_root()) / "picture" / "shaders" / "water.frag");
     REQUIRE(source.has_value());
     for (const char* text : {"(0.08 * distance(haze_eye.xyz,world))", "vec2 spread = vec2(0.003, 0.04) * smear + vec2(0.0, streak_spread * rough);", "const float streak_spread = 0.03;",
-                             "spread * (float(i) / float(SMEAR_SAMPLES - 1) - 0.5)", "#define SMEAR_SAMPLES 4",
+                             "spread * (float(i) / float(SMEAR_SAMPLES - 1) - 0.5)", "#define SMEAR_SAMPLES 32",
                              "vec3(0.0, 1.0, 0.34), vec3(0.6, 0.63, 0.24), vec3(-0.5, 0.41, 0.18),",
                              "vec3(1.1, 0.26, 0.14), vec3(-1.0, 0.17, 0.10)",
                              "const float e = 0.15;", "value_noise(ground + vec2(e, 0.0)) - value_noise(ground - vec2(e, 0.0))",
-                             "/ (3.0 * e)", "clamp(uv + distortion + offset, u_reflection_range.xy, u_reflection_range.zw)",
+                             "/ (3.0 * e)", "clamp(tap, u_reflection_range.xy, u_reflection_range.zw)",
                              "max(tilted.w,0.01)", "smear += 0.5 * u_rain * u_gusts.z * (1.0 - fine_fade);",
                              "(-sin(3.14159265 * x) * u_gusts.z * (1.0 - age) * near)"}) {
         const bool found = source->find(text) != std::string::npos;
@@ -139,10 +139,12 @@ TEST_CASE("a crop takes a picture's pixels to the same pixels of a smaller captu
             CHECK(near(reflection_texture_matrix(whole)[column][row], column == row ? 1.0f : 0.0f, 1.0e-4f));
         }
     }
-    // The clamp sits half a texel inside the picture's edges, wherever the crop is.
+    // The clamp stays half a texel inside the captured rectangle.
     const glm::vec4 range = reflection_lookup_range(crop);
-    CHECK(near(range.x * width, 0.5f - static_cast<float>(crop.x), 1.0e-4f));
-    CHECK(near(range.z * width, width - 0.5f - static_cast<float>(crop.x), 1.0e-4f));
+    CHECK(near(range.x * width, 0.5f, 1.0e-4f));
+    CHECK(near(range.z * width, crop.width - 0.5f, 1.0e-4f));
+    CHECK(near(range.y * height, 0.5f, 1.0e-4f));
+    CHECK(near(range.w * height, crop.height - 0.5f, 1.0e-4f));
     const glm::vec4 whole_range = reflection_lookup_range(whole);
     CHECK(near(whole_range.x * width, 0.5f, 1.0e-4f));
     CHECK(near(whole_range.w * height, height - 0.5f, 1.0e-4f));

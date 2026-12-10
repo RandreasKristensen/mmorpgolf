@@ -199,7 +199,7 @@ void shadow_map_pass::draw_instances(const marker_caster_source& figures, const 
     model_shader_.set_profile(profile);
     model_shader_.use();
     model_shader_.set_mat4("u_view_proj", view_proj_);
-    for (const prop_mesh mesh : {prop_mesh::cylinder, prop_mesh::sphere, prop_mesh::quad}) {
+    for (const prop_mesh mesh : all_prop_meshes) {
         const std::size_t m = static_cast<std::size_t>(mesh);
         meshes_.draw(models.static_buffer, mesh, models.static_runs[m].first, models.static_runs[m].count, profile);
         if (models.frame_batch == nullptr) {

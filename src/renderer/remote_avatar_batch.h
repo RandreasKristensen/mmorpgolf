@@ -30,6 +30,10 @@ struct render_remote_avatar {
     float yaw = 0.0f;          // see yaw_direction in physics/vector_math.h
     bool seated = false;    // in a cart's seat, `position` under it
     bool at_wheel = false;  // seated in the driver's seat
+    // At the wheel: where the left and right hands hold it (cart_wheel_grips).
+    std::optional<std::array<glm::vec3, 2>> wheel_hands;
+    // How far the right hand has let go of the wheel for the lap (cart_ride::hand_off_wheel).
+    float hand_off_wheel = 0.0f;
     std::uint64_t player_id = 0;  // picks the tint
     float scale = 1.0f;  // their height over the standard golfer's (game/body_shape.h)
     std::uint64_t group_id = 0;   // 0: none
@@ -58,6 +62,9 @@ struct render_remote_avatar {
     // How far they bend their knees (0 to 1): handling a bag or a club, or
     // crouched reading the green.
     float crouch = 0.0f;
+    // Pushing at a tipped cart: leaning in, hands out to it, at this world
+    // point of its side (pose_for_push turns the figure to it).
+    std::optional<glm::vec3> push;
 };
 
 struct render_remote_ball {
@@ -85,6 +92,9 @@ void append_remote_ball(world_marker_batch& batch, const render_remote_ball& bal
 // A figure in a dap: stood at `feet`, where the pair has it, turned to its
 // partner, its right arm bent out to the pose's hand and nothing else in hand or mouth.
 void pose_for_dap(render_remote_avatar& figure, const dap_hand_pose& pose, const glm::vec3& feet);
+
+// A figure straining against a cart at `point`, turned to it.
+void pose_for_push(render_remote_avatar& figure, const glm::vec3& point);
 
 // What they smoke and drink, held at their figure's mouth, its models from
 // `props`; none when they use nothing.

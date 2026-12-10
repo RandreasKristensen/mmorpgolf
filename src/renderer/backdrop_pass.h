@@ -42,7 +42,10 @@ public:
     // Draws the prepared backdrop in this frame's light (the frame_lighting
     // block must hold the prepared haze) wherever the depth buffer is still
     // clear; `seconds` runs the stars' twinkle. Leaves depth testing on.
-    void draw(const glm::mat4& view, const glm::mat4& proj, float seconds, const render_lightning& lightning, bool reflection = false);
+    // `block` > 1 draws the sky in square blocks of that many target pixels,
+    // counted from the top-left of a picture `picture_height` tall.
+    void draw(const glm::mat4& view, const glm::mat4& proj, float seconds, const render_lightning& lightning, bool reflection = false,
+              int block = 1, int picture_height = 1);
 
 private:
     void load(const course_backdrop& backdrop);

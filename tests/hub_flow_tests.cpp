@@ -9,6 +9,9 @@
 #include "renderer/picture_size.h"
 #include "core/vcr_frame.h"
 #include "game/text_ids.h"
+#include "game/condition_icons.h"
+#include "game/mode_dispatch.h"
+#include "game/weather.h"
 #include "renderer/hud_overlay.h"
 #include "game/hub_flow.h"
 #include "game/tee_times.h"
@@ -49,7 +52,7 @@ game_state hub_game() {
 startup_catalog courses() {
     startup_catalog catalog;
     course_definition course; course.id = "course"; course.name = "Meadow Course"; course.carts = true;
-    catalog.courses.push_back({course,0,std::nullopt});
+    catalog.courses.push_back({course, 0, {}});
     return catalog;
 }
 input_state accept() { input_state input; input.enter.pressed = true; return input; }
@@ -161,7 +164,7 @@ TEST_CASE("offline tee book chooses PLAY NOW and both buses preserve solo progre
     auto game = make_game_state(fixture_content(), save_data{});
     REQUIRE(enter_place(game, online_hub_course));
     startup_catalog catalog;
-    catalog.courses.push_back({fixture_hub_course(), 0, std::nullopt});
+    catalog.courses.push_back({fixture_hub_course(), 0, {}});
     tee_book_state menu;
     game.hub_flow.screen = hub_screen::book;
     // What I carry is not progress: the warmup hands me my putter.
@@ -177,9 +180,9 @@ TEST_CASE("offline tee book chooses PLAY NOW and both buses preserve solo progre
     REQUIRE(page.tiles.size() == 2);
     // Esc and R do the rest: no back or refresh rows, no key footer.
     CHECK(page.tiles.front().title == "TRANSPORT: TAKE A CART");
-    // The course's card: its time of day there, then its season.
+    // The course's card: the time, weather and wind there, then its season.
     CHECK(page.screen == startup_menu_screen::course_book);
-    CHECK(page.tiles.back().subtitle.find(" - ") != std::string::npos);
+    CHECK(page.tiles.back().badges.size() == 3U);
     menu.selection = 1; menu.selected_time = 0;
     update_tee_book(menu, game, catalog, accept(), {}, {});
     REQUIRE(active_booking(game));
@@ -198,6 +201,9 @@ TEST_CASE("offline tee book chooses PLAY NOW and both buses preserve solo progre
     request_ball_preparation(game, net_command_type::tee_up, 0);
     REQUIRE(game.ball); CHECK(game.ball->kind == ball_kind::warmup);
     CHECK(game.clubs[game.selected_club].club_class == "putter");
+    // One press places the ball and addresses it.
+    CHECK(game.mode == game_mode::addressing);
+    game.mode = game_mode::walking; game.address = address_state{};
     // Any club can be picked before the round; the warmup ball is still putted.
     open_bag_view(game); CHECK(game.bag_view); game.bag_view.reset();
     apply_carried_clubs(game, club_inventory{{game.clubs[0].id}, 0}); REQUIRE(game.clubs[0].club_class != "putter");
@@ -208,6 +214,7 @@ TEST_CASE("offline tee book chooses PLAY NOW and both buses preserve solo progre
     CHECK(!hole_played(*game.round, 0));
     request_ball_preparation(game, net_command_type::start_booked_round);
     REQUIRE(game.ball); CHECK(game.ball->kind == ball_kind::scored);
+    CHECK(game.mode == game_mode::addressing);
     CHECK(!course_warmup(game));
     // On a course the bus offers the way back.
     game.hub_flow.screen = hub_screen::bus;
@@ -346,7 +353,7 @@ void set_hub_clock(game_state& game, const std::int64_t now) {
 }
 }
 
-TEST_CASE("the tee book's courses are cards: name, holes, par and length, then the time there, season and carts") {
+TEST_CASE("the tee book's courses are cards: name, holes, par and length, then the time, weather and wind there, season and carts") {
     auto game = hub_game();
     const auto& text = shipped_text_assets();
     startup_catalog catalog;
@@ -360,10 +367,23 @@ TEST_CASE("the tee book's courses are cards: name, holes, par and length, then t
     CHECK(page.tiles[0].title == "Links Course");
     CHECK(page.tiles[0].figures == "3 HOLES  PAR 11  5,912 M");
     // Midsummer begins on the 21st of June; a course without carts says so.
-    CHECK(page.tiles[0].subtitle.find(" - MIDSUMMER - CARRY ONLY") != std::string::npos);
+    CHECK(page.tiles[0].subtitle == "MIDSUMMER - CARRY ONLY");
     // The 19th of March is still winter, and a cart is no remark.
-    CHECK(page.tiles[1].subtitle.find(" - WINTER") != std::string::npos);
-    CHECK(page.tiles[1].subtitle.find("CARRY") == std::string::npos);
+    CHECK(page.tiles[1].subtitle == "WINTER");
+    // The time there, its weather (the course's own, as the server plays it) and its wind, each with its icon.
+    const std::int64_t now_ms = shared_unix_ms(game, game.local_unix_ms);
+    const course_definition& links = catalog.courses[0].course;
+    const weather_state weather = weather_at(game.tuning.weather, game.tuning.wind, game.tuning.sky_clock, links, now_ms);
+    const course_moment moment = course_moment_at(links, game, now_ms);
+    const auto& badges = page.tiles[0].badges;
+    REQUIRE(badges.size() == 3U);
+    // The time alone: its icon is the part of the day.
+    CHECK(badges[0].label == clock_time_text(text, moment.day, static_cast<double>(links.sky.utc_offset_hours)));
+    CHECK(badges[0].icon.rows == find_pixel_icon(game.icons, part_of_day_icon(moment.part_key))->rows);
+    CHECK(badges[1].label == lookup_text(text, (std::string("weather.") + weather_kind_name(weather.kind)).c_str()));
+    CHECK(badges[1].icon.rows == find_pixel_icon(game.icons, weather_icon(weather.kind, moment.sun_elevation_deg > 0.0f))->rows);
+    CHECK(badges[2].label == std::to_string(std::lround(wind_speed(weather))) + " M/S");
+    CHECK(badges[2].icon.rows == find_pixel_icon(game.icons, wind_icon(wind_speed(weather)))->rows);
     CHECK(with_thousands(0) == "0");
     CHECK(with_thousands(999) == "999");
     CHECK(with_thousands(1000) == "1,000");
@@ -496,7 +516,7 @@ const net_command* last_command(const game_state& game, const net_command_type t
 startup_catalog carts_and_carry() {
     startup_catalog catalog = courses();
     course_definition walkers; walkers.id = "walkers"; walkers.name = "Walkers Links"; walkers.carts = false;
-    catalog.courses.push_back({walkers, 0, std::nullopt});
+    catalog.courses.push_back({walkers, 0, {}});
     return catalog;
 }
 }
@@ -580,7 +600,7 @@ TEST_CASE("offline PLAY NOW takes the same choice: cart or carry, carry on a cou
     auto game = make_game_state(fixture_content(), save_data{});
     REQUIRE(enter_place(game, online_hub_course));
     startup_catalog catalog;
-    catalog.courses.push_back({fixture_hub_course(), 0, std::nullopt});
+    catalog.courses.push_back({fixture_hub_course(), 0, {}});
     const std::string id = fixture_hub_course().id;
     const auto& text = shipped_text_assets();
     tee_book_state menu;
@@ -625,7 +645,7 @@ TEST_CASE("offline PLAY NOW takes the same choice: cart or carry, carry on a cou
     REQUIRE(enter_place(walking, online_hub_course));
     startup_catalog walkers;
     auto no_carts = fixture_hub_course(); no_carts.carts = false;
-    walkers.courses.push_back({no_carts, 0, std::nullopt});
+    walkers.courses.push_back({no_carts, 0, {}});
     tee_book_state walkers_menu;
     walking.hub_flow.screen = hub_screen::book;
     update_tee_book(walkers_menu, walking, walkers, {}, {}, {});
@@ -885,7 +905,7 @@ TEST_CASE("leaving the book drops the list state; offline sends no list request"
     CHECK(menu.course.empty()); CHECK(menu.list.phase == list_phase::idle);
     auto offline = make_game_state(fixture_content(), save_data{});
     REQUIRE(enter_place(offline, online_hub_course));
-    startup_catalog catalog; catalog.courses.push_back({fixture_hub_course(), 0, std::nullopt});
+    startup_catalog catalog; catalog.courses.push_back({fixture_hub_course(), 0, {}});
     tee_book_state solo; offline.hub_flow.screen = hub_screen::book;
     update_tee_book(solo, offline, catalog, {}, {}, {});
     solo.selection = 1; update_tee_book(solo, offline, catalog, accept(), {}, {});

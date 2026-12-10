@@ -18,8 +18,8 @@ struct hub_target {
     glm::vec3 board{0.0f};  // where its distance board stands
     int distance_meters = 0;  // what the board says: from the nearest bay of the tee line that fires at it
 };
-// One levelled strip of the hitting line: the tee box every bay on it stands
-// on, as a tee box is for a hole (game/tee_box.h).
+// One levelled strip beneath a line of individual practice mats. It shapes
+// the ground only; each raised hub_tee_mat places its own physical mat.
 struct hub_tee_strip {
     glm::vec3 position{0.0f};  // the middle of its top
     glm::vec3 aim{0.0f};       // the way it faces

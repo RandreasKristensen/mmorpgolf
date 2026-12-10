@@ -52,6 +52,7 @@ inline constexpr const char* error_cart_upright = "cart_upright";
 inline constexpr const char* error_club_not_in_hand = "club_not_in_hand";
 inline constexpr const char* error_bag_on_back = "bag_on_back";
 inline constexpr const char* error_flag_changed = "flag_changed";
+inline constexpr const char* error_flag_in_hand = "flag_in_hand";
 inline constexpr const char* error_bag_out_of_reach = "bag_out_of_reach";
 inline constexpr const char* error_bag_spot_taken = "bag_spot_taken";
 inline constexpr const char* error_dap_busy = "dap_busy";

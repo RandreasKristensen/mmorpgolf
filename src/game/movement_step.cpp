@@ -1,6 +1,7 @@
 #include "game/movement_step.h"
 
 #include "game/area_solids.h"
+#include "game/cart_toppling.h"
 #include "game/play_area.h"
 #include "game/player_jump.h"
 #include "physics/det_math.h"
@@ -31,8 +32,20 @@ void add_carts(std::vector<solid>& solids, const std::vector<cart_pose>& carts, 
 
 void add_flagsticks(std::vector<solid>& solids, const std::vector<cup>& cups, const std::vector<bool>& flags_in,
                     const game_tuning& tuning) {
-    const std::vector<solid> sticks = flagstick_solids(cups, flags_in, tuning);
+    const std::vector<solid> sticks = standing_flagstick_solids(cups, flags_in, tuning);
     solids.insert(solids.end(), sticks.begin(), sticks.end());
+}
+
+// `out`'s cart has just gone over: it falls on the ground under it and lies
+// where it comes to rest, its way of going over kept for the others to play.
+void topple(cart_mover& cart, const cart_world& world) {
+    cart.fall = cart_fall_start{cart.pose.position, cart.pose.yaw, cart.motion.velocity, cart.motion.yaw_rate,
+                                cart.motion.roll_rate};
+    cart.pose = lying_pose(*cart.fall, toppling_world{world.area, world.tuning, world.spec, world.profile});
+    cart.motion.velocity = glm::vec2(0.0f);
+    cart.motion.yaw_rate = 0.0f;
+    cart.motion.roll_rate = 0.0f;
+    cart.vertical = vertical_body{cart.pose.position.y, 0.0f, true};
 }
 
 bool standing_still(const walker& in, const move_input& input) {
@@ -103,6 +116,10 @@ walk_step step_walker(const walker& in, const move_input& input, const walk_worl
     out.bumped = moved.touched && walking_on && !in.against_obstacle;
     after.against_obstacle = moved.touched && walking_on;
     after.position = moved.position;
+    if (moved.touched && after.speed != 0.0f) {
+        // Pushing into something is no walking: others carry on what I do.
+        after.speed = std::copysign(horizontal_distance(after.position, in.position) / move_step_seconds, after.speed);
+    }
     const vertical_body taking_off = input.jump && !input.crouched ? hopped(in.vertical, tuning) : in.vertical;
     after.vertical = settle_on_foot(taking_off, after.position.y, terrain_height(world.area, after.position, world.profile),
                                     tuning, move_step_seconds);
@@ -133,14 +150,29 @@ cart_ground cart_ground_under(const cart_pose& pose, const cart_world& world) {
     const glm::vec3 half_track = left * (0.5f * world.spec.track_m / unit);
     float grip = 0.0f;
     float rolling_resistance = 0.0f;
+    // front left, front right, rear left, rear right
+    glm::vec3 contact[4];
+    int next = 0;
+    bool left_digs = false;
+    bool right_digs = false;
     for (const glm::vec3& wheel : {middle + half_base + half_track, middle + half_base - half_track,
                                    middle - half_base + half_track, middle - half_base - half_track}) {
-        const cart_ground under = cart_ground_at(world.area, tuning, world.wetness, wheel, world.profile);
+        const terrain_sample sample = sample_area(world.area, wheel, world.profile);
+        const cart_ground under = cart_ground_of(world.area, tuning, world.wetness, wheel, sample);
         grip += 0.25f * under.grip;
         rolling_resistance += 0.25f * under.rolling_resistance;
+        // Wheels 0 and 2 are on its left, 1 and 3 on its right.
+        (next % 2 == 0 ? left_digs : right_digs) |= under.digs_in_left;
+        contact[next++] = glm::vec3(wheel.x, sample.point.y, wheel.z);
     }
     ground.grip = grip;
     ground.rolling_resistance = rolling_resistance;
+    ground.digs_in_left = left_digs;
+    ground.digs_in_right = right_digs;
+    // The body sits on its four wheels: the plane through them, not the slope
+    // at one point under its seat, which a ground edge between wheels would kick.
+    const glm::vec3 plane = glm::cross(contact[0] - contact[3], contact[1] - contact[2]);
+    ground.normal = safe_normalize(plane.y < 0.0f ? -plane : plane, ground.normal);
     return ground;
 }
 
@@ -148,7 +180,9 @@ cart_move step_cart_mover(const cart_mover& in, const cart_controls& controls, c
     const game_tuning& tuning = world.tuning;
     cart_move out{in, 0.0f};
     cart_mover& cart = out.after;
+    cart.fall.reset();
     cart.motion.yaw = cart.pose.yaw;
+    const float yaw_before = cart.pose.yaw;
     cart_ground ground = cart_ground_under(cart.pose, world);
     ground.grip *= world.grip_scale;
     ground.on_ground = cart.vertical.grounded;
@@ -156,14 +190,25 @@ cart_move step_cart_mover(const cart_mover& in, const cart_controls& controls, c
     cart.motion = step_cart(cart.motion, controls, ground, world.spec, cart_seconds);
     cart.pose.yaw = cart.motion.yaw;
     if (cart.motion.condition != cart_condition::upright) {
+        if (cart_tipped(cart.motion.condition) && in.motion.condition == cart_condition::upright) {
+            topple(cart, world);
+        }
         return out;
     }
     const glm::vec3 from = cart.pose.position;
     const glm::vec2 travel = cart.motion.velocity * (cart_seconds / tuning.scale.meters_per_world_unit);
     cart.pose.position += glm::vec3(travel.x, 0.0f, travel.y);
 
-    const body_move moved = move_body(body_obstacles{world.area.solids, world.area.solids_grid, world.others, solid_mover::cart},
-                                      cart_body(cart.pose, tuning.cart), from, cart.pose.position);
+    const glm::vec2 velocity_before_contact = cart.motion.velocity;
+    // A cart at rest is not pushed: nobody can shove a braked cart, so what overlaps it (a person who
+    // stepped up to it) leaves it where it stands.
+    const bool at_rest = travel == glm::vec2(0.0f) && cart.pose.yaw == yaw_before;
+    body_move moved;
+    moved.position = cart.pose.position;
+    if (!at_rest) {
+        moved = move_body(body_obstacles{world.area.solids, world.area.solids_grid, world.others, solid_mover::cart},
+                          cart_body(cart.pose, tuning.cart), from, cart.pose.position);
+    }
     cart.against_obstacle = moved.touched;
     cart.pose.position = moved.position;
     // Into what it met it bounces back; along it, it scrapes.
@@ -172,6 +217,11 @@ cart_move step_cart_mover(const cart_mover& in, const cart_controls& controls, c
         out.crash_speed = into;
         const glm::vec2 along = cart.motion.velocity + moved.normal * into;
         cart.motion.velocity = moved.normal * (into * moved.restitution) + along * (1.0f - tuning.cart.scrape_friction);
+        cart.motion = cart_contact_trip(cart.motion, velocity_before_contact, world.spec);
+        if (cart_tipped(cart.motion.condition)) {
+            topple(cart, world);
+            return out;
+        }
     }
 
     const float gravity = gravity_meters_per_second2 / tuning.scale.meters_per_world_unit;

@@ -5,6 +5,7 @@
 // edits in assets/ do not break them.
 
 #include "game/address_play.h"
+#include "game/cart_toppling.h"
 #include "game/content_files.h"
 #include "game/course_definition.h"
 #include "game/course_loader.h"
@@ -174,6 +175,23 @@ inline void sit_in_cart(game_state& state) {
     }
 }
 
+// How fast a cart of mine goes over just beyond its tipping point.
+inline float my_tip_roll_rate(const game_state& state) {
+    return cart_tip_roll_rate(my_cart_spec(state));
+}
+
+// My cart gone over where it stands, turning at `roll_rate` (positive towards
+// its left side) and going at `velocity` (m/s), lying where it comes to rest
+// (offline as the world has it).
+inline void tip_my_cart(game_state& state, const float roll_rate, const glm::vec2& velocity = glm::vec2(0.0f)) {
+    const cart_spec spec = my_cart_spec(state);
+    state.cart.toppling = cart_toppling{
+        cart_fall_start{state.cart.pose.position, state.cart.pose.yaw, velocity, 0.0f, roll_rate}, shot_unix_ms(state)};
+    state.cart.pose = lying_pose(state.cart.toppling->start, toppling_world{state.area, state.tuning, spec, nullptr});
+    state.cart.motion.condition = cart_condition::tipped;
+    state.cart.vertical = vertical_body{state.cart.pose.position.y, 0.0f, true};
+}
+
 // `club`'s stock setup, right-handed, for a ball at the origin lying on
 // `lie`, aimed `aim`, swung back `backswing`.
 inline shot_setup stock_swing(const club_definition& club, const game_tuning& tuning, const float backswing = 1.0f,
@@ -214,6 +232,20 @@ inline shot_setup stocked(const shot_setup& setup, const game_state& state, cons
 inline game_input interact_input() {
     game_input input;
     input.interact = true;
+    return input;
+}
+
+// The offline save at exactly `level` in `skill_id`.
+inline void set_skill_level(game_state& state, const std::string& skill_id, const int level) {
+    const skill_definition* skill = find_skill(state.skills, skill_id);
+    state.save.skills[skill_id].xp = state.skills.curves.at(skill->curve).level_xp[static_cast<std::size_t>(level - 1)];
+}
+
+// F held this frame: the first (with `pressed`) or a later one.
+inline game_input held_f_input(const bool pressed = false) {
+    game_input input;
+    input.interact = pressed;
+    input.interact_held = true;
     return input;
 }
 

@@ -50,6 +50,10 @@
     "clearance": 1.0
   },
   "tee_box": {
+    "mat_width": 2.0,
+    "mat_length": 1.5,
+    "mat_backing": 0.012,
+    "mat_pile": 0.030,
     "width": 9.6,
     "length": 6.4,
     "sample_spacing": 0.5,

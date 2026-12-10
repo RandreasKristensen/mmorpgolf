@@ -3,6 +3,7 @@
 #include "game/address_play.h"
 #include "game/ball_lift.h"
 #include "game/course_session.h"
+#include "game/flag_play.h"
 #include "game/golf_bag.h"
 #include "game/carried_clubs.h"
 #include "game/my_balls.h"
@@ -29,8 +30,8 @@ namespace {
 void interact(game_state& state) {
     const std::optional<interactable> near = nearest_interactable(state);
     if (!near) {
-        // Only the flag: holding F takes it out or puts it back.
-        if (flag_to_hold(state)) { state.ball_holding = ball_hold{}; }
+        // Only a flag: holding F does what it does with it (game/flag_play.h).
+        if (my_flag_action(state)) { state.ball_holding = ball_hold{}; }
         return;
     }
     switch (near->kind) {

@@ -10,6 +10,11 @@ pub struct GreenFlagRow {
     pub id: u64,
     pub room_id: u64,
     pub hole: i32,
+    pub carrier: u64,
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
+    pub yaw: f32,
 }
 
 impl __sdk::InModule for GreenFlagRow {
@@ -23,6 +28,11 @@ pub struct GreenFlagRowCols {
     pub id: __sdk::__query_builder::Col<GreenFlagRow, u64>,
     pub room_id: __sdk::__query_builder::Col<GreenFlagRow, u64>,
     pub hole: __sdk::__query_builder::Col<GreenFlagRow, i32>,
+    pub carrier: __sdk::__query_builder::Col<GreenFlagRow, u64>,
+    pub x: __sdk::__query_builder::Col<GreenFlagRow, f32>,
+    pub y: __sdk::__query_builder::Col<GreenFlagRow, f32>,
+    pub z: __sdk::__query_builder::Col<GreenFlagRow, f32>,
+    pub yaw: __sdk::__query_builder::Col<GreenFlagRow, f32>,
 }
 
 impl __sdk::__query_builder::HasCols for GreenFlagRow {
@@ -32,6 +42,11 @@ impl __sdk::__query_builder::HasCols for GreenFlagRow {
             id: __sdk::__query_builder::Col::new(table_name, "id"),
             room_id: __sdk::__query_builder::Col::new(table_name, "room_id"),
             hole: __sdk::__query_builder::Col::new(table_name, "hole"),
+            carrier: __sdk::__query_builder::Col::new(table_name, "carrier"),
+            x: __sdk::__query_builder::Col::new(table_name, "x"),
+            y: __sdk::__query_builder::Col::new(table_name, "y"),
+            z: __sdk::__query_builder::Col::new(table_name, "z"),
+            yaw: __sdk::__query_builder::Col::new(table_name, "yaw"),
         }
     }
 }

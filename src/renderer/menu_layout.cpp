@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 
 namespace {
 bool single_column(const startup_menu_screen screen) {
@@ -106,6 +107,17 @@ int startup_tile_at(const startup_menu_screen screen, const int count, const glm
         }
     }
     return -1;
+}
+
+bool startup_menu_clickable_at(const render_startup_menu& menu, const glm::vec2 point) {
+    if (menu.screen == startup_menu_screen::none) {
+        return false;
+    }
+    const int tile = startup_tile_at(menu.screen, static_cast<int>(menu.tiles.size()), point);
+    if (tile >= 0 && !menu.tiles[static_cast<std::size_t>(tile)].heading) {
+        return true;
+    }
+    return !menu.tabs.empty() && startup_tab_at(static_cast<int>(menu.tabs.size()), point) >= 0;
 }
 
 ui_rect startup_tab_box(const int index, const int count) {

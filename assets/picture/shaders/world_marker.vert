@@ -19,6 +19,9 @@ layout(location = 2) in float a_glow;
 #endif
 
 uniform mat4 u_view_proj;
+#ifdef BALL
+uniform vec4 u_ball_view; // eye and pixel footprint, including sphere coverage
+#endif
 // The glow floors by slot (renderer/prop_glow.h), this frame's: a glow below
 // zero names one (a cached piece's, so night glow is never baked into it).
 uniform vec4 u_glow_floors[2];
@@ -29,6 +32,11 @@ out vec3 v_world;
 void main() {
 #ifdef INSTANCED
     vec3 a_pos = instance_world(a_local);
+#ifdef BALL
+    float radius = length(a_axis_x);
+    float drawn = max(radius, 0.5 * length(a_origin - u_ball_view.xyz) * u_ball_view.w);
+    a_pos = a_origin + a_local * drawn + vec3(0.0, drawn - radius, 0.0);
+#endif
     vec3 a_color = a_tint.rgb;
 #endif
     gl_Position = u_view_proj * vec4(a_pos, 1.0);

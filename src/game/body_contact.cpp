@@ -22,12 +22,16 @@ std::vector<cart_pose> shown_carts(const game_state& state, const bool skip_mine
     return carts;
 }
 
-// Other players on foot, where they are shown.
+// Other players on foot, where their rows put them: the places the server
+// stops carts at, never where they are drawn.
 std::vector<glm::vec3> people_on_foot(const game_state& state) {
     std::vector<glm::vec3> people;
-    for (const auto& [account, avatar] : state.remote_avatars) {
-        if (avatar.mode == motion_mode::walk || avatar.mode == motion_mode::idle) {
-            people.push_back(avatar.position);
+    for (const auto& [account, player] : state.online.players) {
+        if (account == state.online.account_id || !player.motion) {
+            continue;
+        }
+        if (player.motion->mode == motion_mode::walk || player.motion->mode == motion_mode::idle) {
+            people.push_back(player.motion->position);
         }
     }
     return people;
@@ -35,7 +39,7 @@ std::vector<glm::vec3> people_on_foot(const game_state& state) {
 }
 
 std::vector<solid> walking_obstacles(const game_state& state) {
-    return walker_obstacles(shown_carts(state, false), state.area.cups, state.flags_in, state.tuning, bodies_in_world(state));
+    return walker_obstacles(shown_carts(state, false), state.area.cups, flags_in_of(state.flags_out, state.area.cups.size()), state.tuning, bodies_in_world(state));
 }
 
 void keep_walker_clear(game_state& state, const glm::vec3& before) {
@@ -49,6 +53,6 @@ void keep_walker_clear(game_state& state, const glm::vec3& before) {
 }
 
 std::vector<solid> cart_obstacles(const game_state& state) {
-    return cart_obstacles_of(shown_carts(state, true), people_on_foot(state), state.area.cups, state.flags_in, state.tuning,
+    return cart_obstacles_of(shown_carts(state, true), people_on_foot(state), state.area.cups, flags_in_of(state.flags_out, state.area.cups.size()), state.tuning,
                              bodies_in_world(state));
 }

@@ -94,6 +94,36 @@ shot_course with_solid(const shot_course& course, const solid& thing) {
 constexpr std::int64_t forever = launch_ms + 600'000;
 }
 
+TEST_CASE("a flag laid in a rolling ball's way when its handler last stepped: flown on from that step, kept to the bit") {
+    game_state state = started_hole();
+    const float radius = still_ball(state).radius;
+    const lane l = flat_lane(state, 8.0f, radius);
+    const game_tuning& tuning = state.tuning;
+    const flight_env env{l.course, tuning, state.clubs};
+    const live_flight live = lane_flight(l, tuning);
+    REQUIRE(live.flight.result.rest_position.x > l.feet.x - 4.0f);
+    flag_change laid;
+    laid.kind = flag_action_kind::lay_down;
+    laid.foot = resting_on_terrain(state, l.feet + glm::vec3(-5.0f, 0.0f, -1.0f));
+    laid.yaw = yaw_towards(laid.foot, laid.foot + glm::vec3(0.0f, 0.0f, 1.0f));
+    laid.actor = 21;
+    const live_flight changed = flight_after_flag_change(live, laid, launch_ms + 100, {}, env);
+    REQUIRE(changed.flight.flag_changes.size() == 1U);
+    CHECK(changed.flight.flag_changes.front().step == 12);
+    REQUIRE(changed.flight.result.deflected);
+    CHECK(changed.flight.result.deflected->actor == 21U);
+    CHECK(changed.flight.result.rest_position == live.flight.result.rest_position);  // Rule 11.2c(1)
+    CHECK(changed.flight.result.trajectory.back().x < laid.foot.x);
+    const std::optional<live_flight> back = decode_live_flight(encode_live_flight(changed));
+    REQUIRE(back);
+    CHECK(encode_live_flight(*back) == encode_live_flight(changed));
+    REQUIRE(back->flight.result.deflected);
+    CHECK(back->flight.result.deflected->actor == 21U);
+    // Once the ball has rested, a flag handled changes nothing.
+    const live_flight late = flight_after_flag_change(live, laid, flight_end_ms(live.flight) + 50, {}, env);
+    CHECK(late.flight.flag_changes.empty());
+}
+
 TEST_CASE("a flight and a live flight encode to bytes and decode to the same to the bit, and resume the same") {
     game_state state = started_hole();
     const lane l = flat_lane(state, 40.0f, 1.0f);

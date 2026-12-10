@@ -33,7 +33,7 @@ owner creates and merges it; the orchestrator does not commit, branch or merge.
   `headcover` and `bag_attachment` kinds in `src/game/prop_loader.*` and
   `model_kinds.*`.
 - Shared: `assets/world/props/golf_cart.json` and `src/renderer/cart_batch.*`
-  with `cart_fixes.md` (build the cart after its model changes land);
+  with the cart physics (the cart rules are built, so only its model changes);
   `dap_pose.*` (the dap already draws the 7-block hand and an arm bent at a
   ball elbow; part 3 makes them the figure's own and ports the dap to a clip); `protocol_version`
   and the bindings (bump last, after bringing the tree up to date with `main`),
@@ -224,7 +224,7 @@ keeps painting the body?
 Seats, doors, the steering wheel, bag mounts and the solid box are gameplay
 (`cart_seats.h` is shared with the server). Keep them unless the real
 measurements say otherwise; if they move, change `cart_seats.h`, the server
-and their tests together, coordinated with `cart_fixes.md`.
+and their tests together.
 
 **Tests:** seated figures' hands on the wheel and hips on the seat, projected;
 the rolled cart's lowest point and bag mounts still where the existing tests

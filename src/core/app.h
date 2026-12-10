@@ -106,6 +106,9 @@ private:
     void update_radio(render_data& data, float dt);
     void stop_radio();
     static std::int64_t unix_now_ms();
+    // A course loads in one blocking call: the title card and the system cursor
+    // stand in, so no frozen frame keeps a drawn cursor behind the real mouse.
+    void show_loading_screen();
     bool load_course(const course_definition& course);
     void refresh_render_meshes();
     double course_load_ms_ = 0;
@@ -119,6 +122,9 @@ private:
     render_data make_frame(float dt, bool snap_camera, frame_profile* profile,
                            const std::optional<camera_view>& fixed_camera = std::nullopt);
     void present_frame(render_data& data, frame_profile* profile);
+    // The cursor drawn in `data` while the mouse is free over the window, the
+    // system's hidden then (core/mouse_cursor.h; app_loop.cpp).
+    void show_mouse_cursor(render_data& data) const;
     // F9 in god mode: the view just drawn, saved to be drawn again
     // (renderer/scene_capture.h), with its faulty pixels (app_capture.cpp).
     void capture_scene(const render_data& data);
@@ -130,10 +136,11 @@ private:
     input_state input_;
     effect_cursor_state effect_cursor_;  // the mouse freed to point at the effect shelf while walking
     touchpad_drag touchpad_;  // two fingers as the right button (core/touchpad_drag.h)
-    // Looking into my bag: its club heads and the camera as last drawn, for the freed cursor to pick.
+    // Looking into my bag: its club heads at rest and the camera as last drawn,
+    // and the cursor last frame, for the freed cursor to pick as it moves.
     std::vector<std::pair<std::size_t, glm::vec3>> bag_heads_;
     glm::mat4 bag_view_proj_{1.0f};
-    float bag_aspect_ = 1.0f;
+    std::optional<glm::vec2> bag_cursor_;
     book_view book_;  // the golfer's book (K)
     game_content content_;
     text_assets text_;

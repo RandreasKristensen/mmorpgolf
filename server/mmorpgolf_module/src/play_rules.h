@@ -129,13 +129,14 @@ struct server_ball {
 };
 
 // The player as the server has them when they shoot: who they are as a
-// golfer, the club in their hand, whether their bag is on their back, and
-// which greens' flags are out in their room.
+// golfer, the club in their hand, whether their bag is on their back,
+// which greens' flags are out in their room and whether one is in their hands.
 struct server_golfer {
     golfer_profile golfer;
     std::string club_in_hand;
     bool bag_on_back = false;
     std::vector<int> flags_out;
+    bool carrying_flag = false;
 };
 
 struct shot_check {
@@ -144,7 +145,8 @@ struct shot_check {
 };
 
 // The next stroke, hit from beside the ball (player.ball_interact_radius,
-// plus slack), with the club in hand and the bag set down, the flags as the
+// plus slack), with the club in hand, the bag set down and no flag in hand
+// (game/green_flags.h), the flags as the
 // room has them, an aim wrapped into [-pi, pi] (wrap_angle), every dial
 // finite and within the golfer's limits (shot_ability.h), and a shot time
 // within server.shot_time_slack_seconds of `now_unix_ms` and no earlier than

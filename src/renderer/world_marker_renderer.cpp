@@ -1,4 +1,5 @@
 #include "renderer/world_marker_renderer.h"
+#include "renderer/pixel_floor.h"
 
 #include <SDL3/SDL.h>
 
@@ -64,7 +65,7 @@ bool world_marker_renderer::init(const std::string& vertex_path, const std::stri
     shutdown();
 
     if (!shader_.load_from_files(vertex_path, fragment_path) ||
-        (instanced && (!instanced_shader_.load_from_files(vertex_path, fragment_path, "#define INSTANCED\n") || !meshes_.init() ||
+        (instanced && (!instanced_shader_.load_from_files(vertex_path, fragment_path, "#define INSTANCED\n") || !ball_shader_.load_from_files(vertex_path, fragment_path, "#define INSTANCED\n#define BALL\n") || !meshes_.init() ||
                        !instance_buffer_.init(initial_instance_capacity * sizeof(mesh_instance))))) {
         shutdown();
         return false;
@@ -117,6 +118,7 @@ void world_marker_renderer::shutdown() {
     instance_buffer_.shutdown();
     meshes_.shutdown();
     instanced_shader_.shutdown();
+    ball_shader_.shutdown();
 
     if (vao_ != 0) {
         glDeleteVertexArrays(1, &vao_);
@@ -146,7 +148,7 @@ void world_marker_renderer::stage(const world_marker_batch& batch, frame_profile
 }
 
 void world_marker_renderer::draw(const world_marker_batch& batch, const marker_view view, const glm::mat4& view_proj,
-                                 const std::array<glm::vec4, 2>& glow_floors, frame_profile* profile) {
+                                 const std::array<glm::vec4, 2>& glow_floors, frame_profile* profile, const glm::vec4& ball_view) {
     if (batch.empty() || shader_.id() == 0 || vao_ == 0) {
         return;
     }
@@ -186,6 +188,14 @@ void world_marker_renderer::draw(const world_marker_batch& batch, const marker_v
     instanced_shader_.set_vec4_array("u_glow_floors", glow_floors.data(), 2);
     for (const world_marker_instance_run& run : batch.instance_runs()) {
         if (batch.shown_in(run.part, view)) {
+            shader_program& program = run.part == marker_part::balls ? ball_shader_ : instanced_shader_;
+            program.set_profile(profile);
+            program.use();
+            program.set_mat4("u_view_proj", view_proj);
+            program.set_vec4_array("u_glow_floors", glow_floors.data(), 2);
+            if (run.part == marker_part::balls) {
+                program.set_vec4("u_ball_view", glm::vec4(glm::vec3(ball_view), ball_view.w * ball_pixel_radius_scale()));
+            }
             meshes_.draw(instance_buffer_.id(), run.mesh, batch.instance_base(run.mesh) + run.first, run.count, profile);
         }
     }

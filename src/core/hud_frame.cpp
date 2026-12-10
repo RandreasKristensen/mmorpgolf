@@ -177,8 +177,7 @@ void add_bag_prompts(render_data& data, const game_state& game, const text_asset
     } else if (carried.size() < static_cast<std::size_t>(my_club_capacity(game)) || carried.empty()) {
         action = format_text(text, text_prompt_bag_add, {{"club", club}});
     } else {
-        const club_definition* out = find_club(game.clubs, carried[std::min(game.bag_view->replacement, carried.size() - 1)]);
-        action = format_text(text, text_prompt_bag_swap, {{"out", out ? lookup_text(text, out->name.c_str()) : std::string()}, {"club", club}});
+        action = format_text(text, text_prompt_bag_swap, {{"club", club}});
         data.prompts.push_back(format_text(text, text_prompt_bag_mark,
             {{"left", lookup_text(text, text_controls_key_a)}, {"right", lookup_text(text, text_controls_key_d)}}));
     }

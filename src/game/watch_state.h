@@ -11,7 +11,7 @@ struct watch_tuning {
     float ahead_meters = 0.0f;
     float below_eye_meters = 0.0f;
     float side_meters = 0.0f;
-    float elbow_out_meters = 0.0f;
+    float from_wrist_meters = 0.0f;  // the case's middle up the forearm from the wrist
     float view_tilt_radians = 0.0f;
     float fist_curl_degrees = 0.0f;  // each finger joint's bend in the raised hand's fist
 };

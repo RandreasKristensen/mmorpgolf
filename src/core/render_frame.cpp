@@ -11,10 +11,13 @@
 #include "game/address_play.h"
 #include "game/boarding.h"
 #include "game/area_solids.h"
+#include "game/flag_play.h"
 
 #include "game/golf_bag.h"
 #include "game/carried_clubs.h"
 #include "game/interactables.h"
+#include "game/loose_shots.h"
+#include "game/remote_players.h"
 #include "game/hub_flow.h"
 #include "core/tee_book.h"
 #include "game/mode_dispatch.h"
@@ -92,6 +95,7 @@ render_remote_avatar my_figure(const game_state& game, const render_data& data, 
     me.crouch = game.crouch;
     me.seated = game.ride && !game.ride->step;
     me.at_wheel = me.seated && game.ride->seat == cart_seat::driver;
+    me.hand_off_wheel = me.at_wheel ? game.ride->hand_off_wheel : 0.0f;
     me.swing = data.my_club;
     if (!me.swing && game.address.follow_elapsed) {
         const club_definition* struck = find_club(game.clubs, game.address.setup.club_id);
@@ -115,6 +119,9 @@ render_remote_avatar my_figure(const game_state& game, const render_data& data, 
             const club_definition* spare = id != club->id ? find_club(game.clubs, id) : nullptr;
             if (spare != nullptr) { me.carried_spares.push_back(render_bag_club{spare->model, spare->spec.static_loft_degrees, 0, 1, 0.0f}); }
         }
+    }
+    if (const std::optional<glm::vec3> pushed = righting_point(game, 0, game.player.position)) {
+        pose_for_push(me, *pushed);
     }
     if (bag_on_back(game)) {
         me.bag_model = bag_model_of(game, 0);
@@ -300,33 +307,6 @@ glm::vec3 drawn_ball_center(const glm::vec3& physics_center, const world_scale_t
     return drawn;
 }
 
-std::optional<render_club_pose> club_pose_at(const game_state& game, const shot_setup& setup, const float raise, const float scale,
-                                             const std::string& club_model, const prop_catalog& props) {
-    const auto model = props.find(club_model);
-    if (model == props.end()) {
-        return std::nullopt;
-    }
-    render_club_pose pose;
-    pose.ball_position = drawn_ball_center(setup.ball_start, game.tuning.scale);
-    pose.aim_angle = setup.aim_angle;
-    pose.face_turn = world_face_yaw(setup) - setup.aim_angle;
-    if (const club_definition* club = find_club(game.clubs, setup.club_id)) {
-        pose.shaft_lean =
-            glm::radians(game.tuning.swing.ball_position_loft_degrees) * (club->spec.stock_ball_position - setup.ball_position);
-        pose.putt = club->club_class == "putter";
-        pose.loft_degrees = club->spec.static_loft_degrees;
-        // Held as this golfer's height has it: a tall one's more upright, toe down.
-        const address_posture posture = posture_at_address(club->spec, scale, game.tuning);
-        pose.lie_degrees = posture.shaft_degrees;
-        pose.bend_radians = posture.bend_radians;
-    }
-    pose.raise = raise;
-    pose.left_handed = setup.hand == handedness::left;
-    pose.club_model = club_model;
-    pose.fit = club_fit_of(model->second, pose.loft_degrees);
-    return pose;
-}
-
 void add_flight_line(render_data& data, const flight_line& line, const flight_path_tuning& tuning, const std::size_t colour) {
     if (line.points.size() >= 2) {
         const glm::vec3 color = tuning.colors[std::min(colour, tuning.colors.size() - 1)];
@@ -399,21 +379,36 @@ render_data make_render_data(const game_state& game,
         }
     }
     for (const spare_ball& spare : game.spare_balls) {
-        data.remote_balls.push_back(render_remote_ball{drawn_ball_center(spare.position, scale, game.area.cups), 0});
+        if (!spare_in_flight(game, spare)) {
+            data.remote_balls.push_back(render_remote_ball{drawn_ball_center(spare.position, scale, game.area.cups), 0});
+        }
+    }
+    // Balls finishing their shots as spares (game/loose_shots.h), traced as they were.
+    for (const remote_shot& loose : game.loose_shots) {
+        const std::uint64_t account = loose.source ? loose.source->account_id : 0;
+        const bool mine = !loose.source || account == game.online.account_id;
+        if (remote_shot_playing(loose)) {
+            data.remote_balls.push_back(
+                render_remote_ball{drawn_ball_center(remote_shot_position(loose), scale, game.area.cups), account});
+        }
+        add_flight_line(data, loose.trail, game.tuning.flight_path, mine ? game.tracer_colour : 0);
     }
     data.tee_boxes = &game.area.tee_boxes;
     data.world_props = &game.area.props;
     data.bus_doors_open = bus_doors_open(game);
     data.bus_doors_settled = !is_online(game) || game.online.server_now != 0;
     add_other_pin_markers(data, game);
-    for (std::size_t i = 0; i < game.flags_in.size() && i < game.static_anchors.pins.size(); ++i) {
-        if (!game.flags_in[i]) {
+    const std::vector<bool> flags_in = flags_in_of(game.flags_out, game.area.cups.size());
+    for (std::size_t i = 0; i < flags_in.size() && i < game.static_anchors.pins.size(); ++i) {
+        if (!flags_in[i]) {
             data.flags_out.push_back(game.static_anchors.pins[i]);
         }
     }
-    for (const solid& stick : flagstick_solids(game.area.cups, game.flags_in, game.tuning)) {
-        if (stick.shape == solid_shape::wall) {
-            data.lying_flags.emplace_back(stick.base, stick.end);
+    for (const flag_out& flag : game.flags_out) {
+        if (!flag.carrier) {
+            data.lying_flags.emplace_back(flag.foot, lying_flag_tip(flag, game.area.cups, game.tuning));
+        } else if (const std::optional<glm::vec3> held = carried_flag_foot(game, *flag.carrier)) {
+            data.carried_flags.emplace_back(*held, pin_height_meters(game, flag.hole));
         }
     }
     add_collectibles(data, game);
@@ -457,6 +452,7 @@ render_data make_render_data(const game_state& game,
     add_putting_read(data, game, text);
     add_lying_bodies(data, game);
     add_online_render_data(data, game, text, props, fits);
+    hold_wheels(data, props, game.tuning.camera.walking_eye_height);
     add_watches(data, game);
     return data;
 }

@@ -1,9 +1,12 @@
 #include "check_runtime.h"
 #include "game/address_view.h"
+#include "game/golf_bag.h"
 #include "game/my_balls.h"
 #include "game/mode_dispatch.h"
 #include "game/movement_step.h"
+#include "game/remote_players.h"
 #include "game/sent_setup.h"
+#include "game/shot_setup.h"
 #include "game/server_errors.h"
 #include "physics/vector_math.h"
 #include <algorithm>
@@ -82,6 +85,78 @@ bool check_claims(live_check& run) {
     claim(run, motion_mode::address, before + glm::vec3(1, 0, 0));
     return run.refusal(0, reducer_update_motion, error_too_far) && unmoved(run, "no-ball address claim leaves the body", before);
 }
+
+// A drop while my ball still moves keeps it: a spare naming that shot, which
+// its flight, with any golfer it meets on the way, brings to rest.
+bool check_moving_drop(live_check& run) {
+    auto& s = run.state(0);
+    const std::uint64_t me = s.online.account_id;
+    net_command drop; drop.type = net_command_type::place_practice_ball; drop.placed = s.player.position; run.send(0, drop);
+    if (!run.require("a fresh ball to strike", run.until([&] {
+        const auto found = s.online.balls.find(me);
+        return found != s.online.balls.end() && found->second.stroke_count == 0 && !found->second.in_cup;
+    }))) { return false; }
+    const room_ball ball = s.online.balls.at(me);
+    move_bag(s);
+    if (!run.require("bag set down to strike", run.until([&] {
+        return !s.handling && s.online.bags.at(me).place.where == bag_where::on_ground;
+    }))) { return false; }
+    const auto& bag = s.online.bags.at(me);
+    const auto club = std::find_if(s.clubs.begin(), s.clubs.end(), [&](const auto& c) { return c.id == bag.club_in_hand; });
+    if (!run.require("a club in hand to strike with", club != s.clubs.end())) { return false; }
+    // Away from the other checkers, who stand together: none is knocked out for later checks.
+    glm::vec3 others(0.0f);
+    int counted = 0;
+    for (const auto& [id, player] : s.online.players) {
+        if (id != me && player.motion) { others += player.motion->position; ++counted; }
+    }
+    const float aim = counted > 0 ? yaw_towards(others / static_cast<float>(counted), ball.position) : s.player.yaw;
+    net_command c; c.type = net_command_type::take_shot; c.stroke = 1;
+    c.shot = stock_setup(*club, lie_at(s.area, ball.position), ball.position, aim, handedness::right, 0, s.tuning.setup);
+    c.shot.backswing = 0.8f; c.shot.shot_at = shot_unix_ms(s);
+    c.flags_out = s.online.flags_out;
+    const std::size_t count = run[0].shots.size();
+    run.send(0, c);
+    if (!run.require("the practice shot is accepted", run.until([&] {
+        return std::any_of(run[0].shots.begin() + static_cast<std::ptrdiff_t>(count), run[0].shots.end(),
+                           [&](const room_shot& shot) { return shot.account_id == me; });
+    }))) { return false; }
+    const room_shot shot = *std::find_if(run[0].shots.rbegin(), run[0].shots.rend(), [&](const room_shot& each) { return each.account_id == me; });
+    const float duration = room_shot_result(s, shot).duration;
+    if (!run.require("the shot moves long enough to drop during it", duration > 1.0f)) { return false; }
+    drop.placed = s.player.position; run.send(0, drop);
+    const auto finishing = [&]() -> const spare_ball* {
+        for (const auto& [id, spare] : s.online.spare_balls) {
+            if (spare.account == me && spare.shot_at == shot.record.setup.shot_at) { return &spare; }
+        }
+        return nullptr;
+    };
+    if (!run.require("the moving ball is a spare naming its shot, a new ball in play", run.until([&] {
+        const auto found = s.online.balls.find(me);
+        return finishing() != nullptr && found != s.online.balls.end() && found->second.stroke_count == 0 &&
+            found->second.last_shot_at == 0;
+    }))) { return false; }
+    run.wait(duration + s.tuning.server.contact_rewind_seconds + 1.0f);
+    std::vector<room_contact> met;
+    for (const room_contact& contact : run[0].contacts) {
+        if (contact.account_id == me && contact.shot_at == shot.record.setup.shot_at) { met.push_back(contact); }
+    }
+    std::sort(met.begin(), met.end(), [](const room_contact& a, const room_contact& b) { return a.index < b.index; });
+    std::vector<flight_contact> flown;
+    for (const room_contact& contact : met) { flown.push_back(contact.contact); }
+    const glm::vec3 rest = room_shot_result(s, shot, flown).rest_position;
+    const spare_ball* landed = finishing();
+    if (landed != nullptr) {
+        std::printf("  %zu contacts; replayed rest (%.3f,%.3f,%.3f) spare (%.3f,%.3f,%.3f)\n", flown.size(), rest.x, rest.y, rest.z,
+                    landed->position.x, landed->position.y, landed->position.z);
+    }
+    if (!run.require("its flight lands it as a spare where the shot and its contacts end",
+                     landed != nullptr && glm::length(landed->position - rest) < 0.01f)) { return false; }
+    move_bag(s);
+    return run.require("bag back on to carry on", run.until([&] {
+        return !s.handling && s.online.bags.at(me).place.where == bag_where::on_back;
+    }));
+}
 }
 
 bool check_practice(live_check& run) {
@@ -148,5 +223,6 @@ bool check_practice(live_check& run) {
     }) && save_data_to_json(state.online.progress) == progress)) { return false; }
     const auto feet = my_room_player(state)->motion->position;
     drop.placed += glm::vec3(100, 0, 100); run.send(0, drop);
-    return run.require("out-of-reach drop request lands at the accepted feet", run.until([&] { return ball_near(feet); })) && check_claims(run);
+    return run.require("out-of-reach drop request lands at the accepted feet", run.until([&] { return ball_near(feet); })) && check_claims(run) &&
+        check_moving_drop(run);
 }

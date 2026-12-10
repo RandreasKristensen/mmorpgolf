@@ -2,6 +2,7 @@
 #include "game/swing.h"
 #include "game/game_state.h"
 #include "game/course_session.h"
+#include "game/flag_shots.h"
 #include "game/mode_dispatch.h"
 #include "game/text_ids.h"
 #include "game/world_sounds.h"
@@ -69,8 +70,16 @@ void update_shot_playback(game_state& state, const float dt) {
     const glm::vec3 watched =
         shot.result.lost && !shot.result.trajectory.empty() ? shot.result.trajectory.back() + shot.correction : ball.position;
     // Lost in water, the ball is back where it was hit from, a stroke later;
-    // a ball hit on the green costs two.
+    // a ball hit on the green costs two. Deflected from the green by a flag
+    // put in its way, the stroke does not count (game/flight_flags.h).
     ball.strokes += shot.result.penalty_strokes;
+    if (shot.result.replayed) {
+        push_world_word(state, text_hud_stroke_replayed, ball.position);
+        if (!is_online(state)) { ball.strokes = std::max(0, ball.strokes - 1); }
+    }
+    // Offline the flag in its way was mine: two strokes (Rule 11.2b).
+    if (shot.result.deflected && !is_online(state) && ball.kind == ball_kind::scored) { ball.strokes += 2; }
+    word_flag_penalty(state, shot.result, ball.position);
     if (shot.result.penalty_strokes > 0) {
         glm::vec3 consequence = watched;
         const terrain_sample at = sample_area(state.area, consequence);

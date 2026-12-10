@@ -1,13 +1,13 @@
 #pragma once
 
-// Draws the actual scene at quarter scene resolution for each water level the
-// view may show (water_candidate). A candidate with a query is drawn under
+// Draws the actual scene with 2x2 source supersampling, resolved to quarter
+// scene resolution for each visible water level (water_candidate). A candidate with a query is drawn under
 // conditional rendering on it, so the GPU skips a level whose water is hidden
 // this frame and draws whenever the result is not yet known. The callback is
 // the caller's ordinary scene path, without water (no recursion); it receives
 // the mirrored, surface-clipped view, cropped to the candidate's coverage
-// rectangle (renderer/water_crop.h): drawn into a viewport of the crop's size
-// at the corner of a target as large as the whole quarter-scale picture, so
+// rectangle (renderer/water_crop.h): drawn at twice the crop dimensions and
+// resolved into the corner of a full quarter-scale target, so
 // targets never reallocate as the crop moves. Targets are pooled: the pool
 // grows to the most levels captured in one frame and is trimmed after it
 // stays larger than needed for `pool_idle_frames` frames. `parent` is the
@@ -22,7 +22,7 @@
 class reflection_pass {
 public:
     explicit reflection_pass(gl_storage storage = {})
-        : storage_(storage) {}
+        : storage_(storage), capture_(storage) {}
 
     using draw_scene = std::function<void(const water_reflection_view&)>;
     bool draw(const glm::mat4& view, const glm::mat4& projection, const glm::vec3& eye, const draw_target& parent,
@@ -34,6 +34,7 @@ public:
 private:
     void trim_pool();
     gl_storage storage_;
+    framebuffer capture_;
     std::vector<framebuffer> targets_;
     std::vector<water_reflection> surfaces_;
     int idle_frames_ = 0;

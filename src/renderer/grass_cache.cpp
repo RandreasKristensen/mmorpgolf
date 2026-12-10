@@ -189,6 +189,7 @@ std::uint64_t grass_content_key(const render_static_mesh& ground, const render_s
     }
     h = hash_value(tees.size(), h);
     for (const tee_box& tee : tees) {
+        h = hash_value(tee.grass, h);
         const std::array<float, 8> corners{tee.center.x, tee.center.y, tee.center.z, tee.down_hole.x, tee.down_hole.z, tee.half_width,
                                           tee.half_length, tee.down_hole.y};
         h = hash_value(corners, h);

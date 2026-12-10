@@ -19,6 +19,7 @@
 #include "game/game_input.h"
 #include "game/game_tuning.h"
 #include "game/golf_cart.h"
+#include "game/green_flags.h"
 #include "game/hole_data.h"
 #include "game/effect_catalog.h"
 #include "game/flight_line.h"
@@ -42,7 +43,7 @@
 #include "game/weather.h"
 #include "game/world_word.h"
 #include "physics/body_collision.h"
-#include "physics/cart_rollover.h"
+#include "physics/cart_fall.h"
 #include "physics/terrain.h"
 #include "physics/tree_body.h"
 #include "profiling/profiling.h"
@@ -193,11 +194,16 @@ struct shot_playback {
     // Online: where the server says it rests, less where it played to here;
     // blended in over the playback.
     glm::vec3 correction{0.0f};
-    // Online: the shot as the server played it and the contacts it has met so
-    // far (ball_contact_event rows): each rebuilds the result from them and
-    // blends from where the ball was drawn.
+    // The shot as struck (online: as the server played it) and the contacts
+    // it has met so far (online: ball_contact_event rows): each rebuilds the
+    // result from them and blends from where the ball was drawn.
     std::optional<room_shot> source;
     std::vector<flight_contact> contacts;
+    std::vector<flag_change> flag_changes;  // flags handled while it moved (game/flight_flags.h)
+    // Online: a flag I handled while it moved, shown until the server's row
+    // (game/flag_shots.h); `predicted_flag_at` the shot's elapsed then.
+    std::optional<flag_change> predicted_flag;
+    float predicted_flag_at = 0.0f;
     contact_blend blend;
     contact_watch watch;
 };
@@ -250,18 +256,23 @@ struct remote_avatar {
 
 // Another player's shot playing back here, from the server's event: the
 // club comes down first (elapsed below zero), and the ball leaves at impact,
-// as mine leaves after the server's answer.
+// as mine leaves after the server's answer. Also a loose shot, mine or
+// another's (game/loose_shots.h).
 struct remote_shot {
     shot_setup input;
     shot_result result;
     glm::vec3 correction{0.0f};  // the server's rest less this simulation's
     std::optional<room_shot> source;  // see shot_playback
     std::vector<flight_contact> contacts;
+    std::vector<flag_change> flag_changes;
+    std::optional<flag_change> predicted_flag;
+    float predicted_flag_at = 0.0f;
     contact_blend blend;
     contact_watch watch;
     float elapsed = 0.0f;
     std::size_t next_event = 0;  // first of result.events not heard yet
     flight_line trail;
+    std::uint64_t spare_id = 0;  // offline, a loose shot's spare (online the spare's row names the shot)
 };
 
 // A failure (error) or a delayed operation (status). Ordinary consequences
@@ -395,10 +406,10 @@ struct game_state {
     course_world_definition world;
     std::vector<course_hole> holes;  // empty until a course starts
     play_area area;                  // the whole course
-    // Each green's flag, by hole: in its cup, or taken out and laid beside
-    // it (P). Every flag is in when a course starts; never saved. Online the
-    // room's, as its rows have them.
-    std::vector<bool> flags_in;
+    // The greens' flags out of their cups (game/green_flags.h): every flag
+    // is in when a course starts; never saved. Online the room's, as its
+    // green_flag rows have them.
+    std::vector<flag_out> flags_out;
 
     // Offline or online, fixed from the menu until the player returns to it.
     // Progress changes only go through game/mode_dispatch.h, which keeps the
@@ -423,6 +434,8 @@ struct game_state {
     std::optional<ball_blend> ball_correction;
     std::map<std::uint64_t, remote_avatar> remote_avatars;
     std::map<std::uint64_t, remote_shot> remote_shots;
+    // Shots playing on whose balls are spares now (game/loose_shots.h), offline too.
+    std::vector<remote_shot> loose_shots;
     std::optional<game_notice> notice;
     std::vector<world_word> world_words;
 
@@ -568,11 +581,6 @@ bool shot_playing(const game_state& state);
 // My ball's hole's course for simulate_shot. Borrows from `state`; needs a ball.
 shot_course current_shot_course(const game_state& state);
 
-// The cup whose flag P reaches from where I stand: on its green, within
-// player.flag_reach. Online the room's flags (green_flag rows) are the server's.
-std::optional<std::size_t> flag_in_reach(const game_state& state);
-// P: takes the flag in reach out of its cup, or puts it back.
-void toggle_flag_in_reach(game_state& state);
 // Follows `result` from the ball's position until it has played.
 void play_shot(game_state& state, shot_result result);
 // Walking on foot with something interact would act on in reach

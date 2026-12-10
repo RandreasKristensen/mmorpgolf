@@ -23,6 +23,8 @@ pub mod body_row_type;
 pub mod body_table;
 pub mod book_tee_reducer;
 pub mod cancel_tee_reducer;
+pub mod cart_right_row_type;
+pub mod cart_settle_row_type;
 pub mod cart_tow_row_type;
 pub mod claim_collectible_reducer_reducer;
 pub mod claim_name_reducer;
@@ -35,6 +37,8 @@ pub mod dap_pair_table;
 pub mod dap_row_type;
 pub mod departure_board_table;
 pub mod departure_view_type;
+pub mod flag_change_event_row_type;
+pub mod flag_change_event_table;
 pub mod flight_due_row_type;
 pub mod give_up_hole_reducer;
 pub mod god_strike_reducer;
@@ -47,7 +51,9 @@ pub mod golfer_skill_row_type;
 pub mod golfer_statistic_row_type;
 pub mod green_flag_row_type;
 pub mod green_flag_table;
+pub mod handle_flag_reducer;
 pub mod history_page_row_type;
+pub mod hold_cart_reducer;
 pub mod item_in_use_row_type;
 pub mod item_in_use_table;
 pub mod item_use_row_type;
@@ -107,10 +113,10 @@ pub mod player_table;
 pub mod practice_ball_row_type;
 pub mod practice_ball_table;
 pub mod redeem_link_code_reducer;
+pub mod release_cart_reducer;
 pub mod return_to_hub_reducer;
 pub mod ride_motion_row_type;
 pub mod ride_motion_table;
-pub mod right_cart_reducer;
 pub mod room_member_row_type;
 pub mod room_member_table;
 pub mod room_row_type;
@@ -125,7 +131,6 @@ pub mod server_content_info_type;
 pub mod server_protocol_info_type;
 pub mod server_protocol_table;
 pub mod session_row_type;
-pub mod set_flag_reducer;
 pub mod set_golfer_reducer;
 pub mod shot_event_row_type;
 pub mod shot_event_table;
@@ -169,6 +174,8 @@ pub use body_row_type::BodyRow;
 pub use body_table::*;
 pub use book_tee_reducer::book_tee;
 pub use cancel_tee_reducer::cancel_tee;
+pub use cart_right_row_type::CartRightRow;
+pub use cart_settle_row_type::CartSettleRow;
 pub use cart_tow_row_type::CartTowRow;
 pub use claim_collectible_reducer_reducer::claim_collectible_reducer;
 pub use claim_name_reducer::claim_name;
@@ -181,6 +188,8 @@ pub use dap_pair_table::*;
 pub use dap_row_type::DapRow;
 pub use departure_board_table::*;
 pub use departure_view_type::DepartureView;
+pub use flag_change_event_row_type::FlagChangeEventRow;
+pub use flag_change_event_table::*;
 pub use flight_due_row_type::FlightDueRow;
 pub use give_up_hole_reducer::give_up_hole;
 pub use god_strike_reducer::god_strike;
@@ -193,7 +202,9 @@ pub use golfer_skill_row_type::GolferSkillRow;
 pub use golfer_statistic_row_type::GolferStatisticRow;
 pub use green_flag_row_type::GreenFlagRow;
 pub use green_flag_table::*;
+pub use handle_flag_reducer::handle_flag;
 pub use history_page_row_type::HistoryPageRow;
+pub use hold_cart_reducer::hold_cart;
 pub use item_in_use_row_type::ItemInUseRow;
 pub use item_in_use_table::*;
 pub use item_use_row_type::ItemUseRow;
@@ -253,10 +264,10 @@ pub use player_table::*;
 pub use practice_ball_row_type::PracticeBallRow;
 pub use practice_ball_table::*;
 pub use redeem_link_code_reducer::redeem_link_code;
+pub use release_cart_reducer::release_cart;
 pub use return_to_hub_reducer::return_to_hub;
 pub use ride_motion_row_type::RideMotionRow;
 pub use ride_motion_table::*;
-pub use right_cart_reducer::right_cart;
 pub use room_member_row_type::RoomMemberRow;
 pub use room_member_table::*;
 pub use room_row_type::RoomRow;
@@ -271,7 +282,6 @@ pub use server_content_info_type::ServerContentInfo;
 pub use server_protocol_info_type::ServerProtocolInfo;
 pub use server_protocol_table::*;
 pub use session_row_type::SessionRow;
-pub use set_flag_reducer::set_flag;
 pub use set_golfer_reducer::set_golfer;
 pub use shot_event_row_type::ShotEventRow;
 pub use shot_event_table::*;
@@ -347,6 +357,16 @@ pub enum Reducer {
         expected_room: u64,
         knock_out: bool,
     },
+    HandleFlag {
+        expected_room: u64,
+        action: u8,
+        hole: i32,
+        yaw: f32,
+    },
+    HoldCart {
+        expected_room: u64,
+        owner: u64,
+    },
     JoinCourse {
         course_id: String,
     },
@@ -406,21 +426,15 @@ pub enum Reducer {
     RedeemLinkCode {
         typed_code: String,
     },
+    ReleaseCart {
+        expected_room: u64,
+    },
     ReturnToHub {
         room_id: u64,
-    },
-    RightCart {
-        expected_room: u64,
-        owner: u64,
     },
     SelectCarriedClub {
         expected_room: u64,
         club_id: String,
-    },
-    SetFlag {
-        expected_room: u64,
-        hole: i32,
-        out: bool,
     },
     SetGolfer {
         hand: u8,
@@ -520,6 +534,8 @@ impl __sdk::Reducer for Reducer {
             Reducer::CreateLinkCode => "create_link_code",
             Reducer::GiveUpHole { .. } => "give_up_hole",
             Reducer::GodStrike { .. } => "god_strike",
+            Reducer::HandleFlag { .. } => "handle_flag",
+            Reducer::HoldCart { .. } => "hold_cart",
             Reducer::JoinCourse { .. } => "join_course",
             Reducer::LeaveCart { .. } => "leave_cart",
             Reducer::LeaveGroup { .. } => "leave_group",
@@ -534,10 +550,9 @@ impl __sdk::Reducer for Reducer {
             Reducer::PlacePracticeBall { .. } => "place_practice_ball",
             Reducer::PlayBall { .. } => "play_ball",
             Reducer::RedeemLinkCode { .. } => "redeem_link_code",
+            Reducer::ReleaseCart { .. } => "release_cart",
             Reducer::ReturnToHub { .. } => "return_to_hub",
-            Reducer::RightCart { .. } => "right_cart",
             Reducer::SelectCarriedClub { .. } => "select_carried_club",
-            Reducer::SetFlag { .. } => "set_flag",
             Reducer::SetGolfer { .. } => "set_golfer",
             Reducer::StartBookedRound { .. } => "start_booked_round",
             Reducer::TakeBus { .. } => "take_bus",
@@ -627,6 +642,24 @@ impl __sdk::Reducer for Reducer {
             } => __sats::bsatn::to_vec(&god_strike_reducer::GodStrikeArgs {
                 expected_room: expected_room.clone(),
                 knock_out: knock_out.clone(),
+            }),
+            Reducer::HandleFlag {
+                expected_room,
+                action,
+                hole,
+                yaw,
+            } => __sats::bsatn::to_vec(&handle_flag_reducer::HandleFlagArgs {
+                expected_room: expected_room.clone(),
+                action: action.clone(),
+                hole: hole.clone(),
+                yaw: yaw.clone(),
+            }),
+            Reducer::HoldCart {
+                expected_room,
+                owner,
+            } => __sats::bsatn::to_vec(&hold_cart_reducer::HoldCartArgs {
+                expected_room: expected_room.clone(),
+                owner: owner.clone(),
             }),
             Reducer::JoinCourse { course_id } => {
                 __sats::bsatn::to_vec(&join_course_reducer::JoinCourseArgs {
@@ -732,33 +765,22 @@ impl __sdk::Reducer for Reducer {
                     typed_code: typed_code.clone(),
                 })
             }
+            Reducer::ReleaseCart { expected_room } => {
+                __sats::bsatn::to_vec(&release_cart_reducer::ReleaseCartArgs {
+                    expected_room: expected_room.clone(),
+                })
+            }
             Reducer::ReturnToHub { room_id } => {
                 __sats::bsatn::to_vec(&return_to_hub_reducer::ReturnToHubArgs {
                     room_id: room_id.clone(),
                 })
             }
-            Reducer::RightCart {
-                expected_room,
-                owner,
-            } => __sats::bsatn::to_vec(&right_cart_reducer::RightCartArgs {
-                expected_room: expected_room.clone(),
-                owner: owner.clone(),
-            }),
             Reducer::SelectCarriedClub {
                 expected_room,
                 club_id,
             } => __sats::bsatn::to_vec(&select_carried_club_reducer::SelectCarriedClubArgs {
                 expected_room: expected_room.clone(),
                 club_id: club_id.clone(),
-            }),
-            Reducer::SetFlag {
-                expected_room,
-                hole,
-                out,
-            } => __sats::bsatn::to_vec(&set_flag_reducer::SetFlagArgs {
-                expected_room: expected_room.clone(),
-                hole: hole.clone(),
-                out: out.clone(),
             }),
             Reducer::SetGolfer {
                 hand,
@@ -923,6 +945,7 @@ pub struct DbUpdate {
     dap_offer: __sdk::TableUpdate<DapOfferRow>,
     dap_pair: __sdk::TableUpdate<DapRow>,
     departure_board: __sdk::TableUpdate<DepartureView>,
+    flag_change_event: __sdk::TableUpdate<FlagChangeEventRow>,
     golf_group: __sdk::TableUpdate<GolfGroupRow>,
     green_flag: __sdk::TableUpdate<GreenFlagRow>,
     item_in_use: __sdk::TableUpdate<ItemInUseRow>,
@@ -985,6 +1008,9 @@ impl TryFrom<__ws::v2::TransactionUpdate> for DbUpdate {
                 "departure_board" => db_update
                     .departure_board
                     .append(departure_board_table::parse_table_update(table_update)?),
+                "flag_change_event" => db_update
+                    .flag_change_event
+                    .append(flag_change_event_table::parse_table_update(table_update)?),
                 "golf_group" => db_update
                     .golf_group
                     .append(golf_group_table::parse_table_update(table_update)?),
@@ -1132,6 +1158,7 @@ impl __sdk::DbUpdate for DbUpdate {
         diff.dap_pair = cache
             .apply_diff_to_table::<DapRow>("dap_pair", &self.dap_pair)
             .with_updates_by_pk(|row| &row.id);
+        diff.flag_change_event = self.flag_change_event.into_event_diff();
         diff.golf_group = cache
             .apply_diff_to_table::<GolfGroupRow>("golf_group", &self.golf_group)
             .with_updates_by_pk(|row| &row.group_id);
@@ -1251,6 +1278,9 @@ impl __sdk::DbUpdate for DbUpdate {
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 "departure_board" => db_update
                     .departure_board
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
+                "flag_change_event" => db_update
+                    .flag_change_event
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 "golf_group" => db_update
                     .golf_group
@@ -1391,6 +1421,9 @@ impl __sdk::DbUpdate for DbUpdate {
                 "departure_board" => db_update
                     .departure_board
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
+                "flag_change_event" => db_update
+                    .flag_change_event
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 "golf_group" => db_update
                     .golf_group
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
@@ -1520,6 +1553,7 @@ pub struct AppliedDiff<'r> {
     dap_offer: __sdk::TableAppliedDiff<'r, DapOfferRow>,
     dap_pair: __sdk::TableAppliedDiff<'r, DapRow>,
     departure_board: __sdk::TableAppliedDiff<'r, DepartureView>,
+    flag_change_event: __sdk::TableAppliedDiff<'r, FlagChangeEventRow>,
     golf_group: __sdk::TableAppliedDiff<'r, GolfGroupRow>,
     green_flag: __sdk::TableAppliedDiff<'r, GreenFlagRow>,
     item_in_use: __sdk::TableAppliedDiff<'r, ItemInUseRow>,
@@ -1581,6 +1615,11 @@ impl<'r> __sdk::AppliedDiff<'r> for AppliedDiff<'r> {
         callbacks.invoke_table_row_callbacks::<DepartureView>(
             "departure_board",
             &self.departure_board,
+            event,
+        );
+        callbacks.invoke_table_row_callbacks::<FlagChangeEventRow>(
+            "flag_change_event",
+            &self.flag_change_event,
             event,
         );
         callbacks.invoke_table_row_callbacks::<GolfGroupRow>("golf_group", &self.golf_group, event);
@@ -2389,6 +2428,7 @@ impl __sdk::SpacetimeModule for RemoteModule {
         dap_offer_table::register_table(client_cache);
         dap_pair_table::register_table(client_cache);
         departure_board_table::register_table(client_cache);
+        flag_change_event_table::register_table(client_cache);
         golf_group_table::register_table(client_cache);
         green_flag_table::register_table(client_cache);
         item_in_use_table::register_table(client_cache);
@@ -2433,6 +2473,7 @@ impl __sdk::SpacetimeModule for RemoteModule {
         "dap_offer",
         "dap_pair",
         "departure_board",
+        "flag_change_event",
         "golf_group",
         "green_flag",
         "item_in_use",

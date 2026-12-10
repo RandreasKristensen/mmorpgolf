@@ -60,7 +60,8 @@ void replay_cart(game_state& state, const predicted_motion& prediction, const ro
     const glm::vec2 velocity = state.cart.motion.velocity;
     state.cart.motion.velocity = glm::vec2(velocity.x * std::cos(turn) + velocity.y * std::sin(turn),
                                            velocity.y * std::cos(turn) - velocity.x * std::sin(turn));
-    state.cart.pose = cart_pose{row.position, row.yaw};
+    state.cart.pose = pose_of(row);
+    state.cart.toppling = cart_tipped(row.condition) ? std::optional<cart_toppling>(row.toppling) : std::nullopt;
     state.cart.motion.yaw = row.yaw;
     state.cart.motion.condition = row.condition;
     state.cart.vertical.y = row.position.y;
@@ -125,9 +126,9 @@ void reconcile_motion(game_state& state, const float dt) {
     const auto mine = state.online.carts.find(state.online.account_id);
     if (mine != state.online.carts.end()) {
         const room_cart& row = mine->second;
-        const cart_pose authoritative{row.position, row.yaw};
+        const cart_pose authoritative = pose_of(row);
         const bool changed = !sync.observed_cart || row.motion_id != sync.observed_cart->motion_id ||
-            differs(authoritative, cart_pose{sync.observed_cart->position, sync.observed_cart->yaw}, state.tuning.net) ||
+            differs(authoritative, pose_of(*sync.observed_cart), state.tuning.net) ||
             row.condition != sync.observed_cart->condition || row.driver != sync.observed_cart->driver;
         if (driving_cart(state) && changed) {
             const auto found = std::find_if(sync.history.begin(), sync.history.end(), [&row](const predicted_motion& p) {

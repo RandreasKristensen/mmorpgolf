@@ -41,6 +41,12 @@ struct contact_search_stats {
 std::optional<flight_contact> first_contact(const ball_flight& flight, const mover_path& path, const shot_course& flown_course,
                                             const game_tuning& tuning, contact_search_stats* stats = nullptr);
 
+// `flight` with `change` made from its step (not before its last change):
+// what came before unchanged, the rest flown with the flags as changed. A
+// change once the ball has rested leaves it as it was.
+ball_flight replay_after_flag_change(const ball_flight& flight, const flag_change& change, const shot_course& flown_course,
+                                     const game_tuning& tuning);
+
 // `flight` with `contact` played in: what came before unchanged, the contact
 // step (and the steps the ball keeps striking the mover) with the mover's solid
 // present, then the rest flown on the static course. The contact must be later
@@ -53,10 +59,11 @@ ball_flight replay_after_contact(const ball_flight& flight, const flight_contact
 ball_flight fly_struck_shot(const shot_record& record, const golfer_profile& golfer, const shot_course& course,
                             const game_tuning& tuning, const std::vector<club_definition>& clubs);
 
-// The shot with `contacts` (in time order) applied, flown from the swing
-// in one pass: what a client rebuilds from the shot's record and its contact
-// rows. Equal, bit for bit, to fly_struck_shot followed by replay_after_contact
-// for each.
+// The shot with `contacts` and flag `changes` (each in time order) applied,
+// flown from the swing in one pass: what a client rebuilds from the shot's
+// record and its contact and flag rows. Equal, bit for bit, to
+// fly_struck_shot followed by replay_after_contact and
+// replay_after_flag_change for each in turn.
 ball_flight replay_contacts(const shot_record& record, const golfer_profile& golfer, const shot_course& course,
                             const game_tuning& tuning, const std::vector<club_definition>& clubs,
-                            const std::vector<flight_contact>& contacts);
+                            const std::vector<flight_contact>& contacts, const std::vector<flag_change>& changes = {});

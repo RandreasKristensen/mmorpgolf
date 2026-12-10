@@ -3,19 +3,29 @@
   "colors": {
     "grip": [0.08, 0.08, 0.075],
     "shaft": [0.18, 0.18, 0.2],
+    "ferrule": [0.04, 0.04, 0.04],
     "head": [0.1, 0.1, 0.11],
-    "face": [0.42, 0.41, 0.38]
+    "face": [0.3, 0.29, 0.27],
+    "sole": [0.1, 0.1, 0.11],
+    "stamp": [0.86, 0.84, 0.76]
   },
   "parts": [
     {"shape": "cylinder", "from": [0, -0.27, 0], "to": [0, 0, 0], "radius": 0.016, "color": "grip"},
-    {"shape": "cylinder", "from": [0, -1.08, 0], "to": [0, -0.27, 0], "radius": 0.011, "color": "shaft"},
-    {"shape": "cylinder", "from": [0, -1.095, 0], "to": [0, -1.08, 0], "radius": 0.014, "color": "head"},
-    {"shape": "box", "at": [-0.076, -1.1186, -0.055], "size": [0.138, 0.066, 0.13], "turn": [0, 0, 32], "color": "head", "tag": "club_head"},
-    {"shape": "panel", "at": [-0.076, -1.1186, 0.0105], "size": [0.126, 0.056], "turn": [0, 0, 32], "color": "face", "tag": "club_head"}
+    {"shape": "cylinder", "from": [0, -0.5556, 0], "to": [0, -0.27, 0], "radius": 0.011, "color": "shaft"},
+    {"shape": "cylinder", "from": [0, -1.0101, 0], "to": [0, -0.5556, 0], "radius": 0.0095, "color": "shaft"},
+    {"shape": "cylinder", "from": [0.0, -1.0101, 0.0], "to": [0, -0.9981, 0], "radius": 0.0105, "color": "ferrule"},
+    {"shape": "cylinder", "from": [0.0, -1.0501, 0.0], "to": [0.0, -1.0101, 0.0], "radius": 0.0115, "color": "head"},
+    {"shape": "cylinder", "from": [0.0, -1.0501, 0.0], "to": [-0.0115, -1.0695, -0.0017], "radius": 0.0115, "color": "head"},
+    {"shape": "dome", "at": [-0.0398, -1.0942, 0.0153], "radii": [0.053, 0.021, 0.085], "color": "head", "turn": [0, 0, 31.5], "tag": "club_head"},
+    {"shape": "panel", "at": [-0.0398, -1.0942, 0.0157], "size": [0.0763, 0.0277], "color": "face", "turn": [0, 0, 31.5], "tag": "club_head"}
   ],
   "points": {
     "grip": [0, 0, 0],
-    "heel": [-0.0175, -1.082, 0],
-    "face": [-0.076, -1.1186, 0.0105]
+    "heel": [0.0, -1.0501, 0.0],
+    "face": [-0.0398, -1.0942, 0.0157],
+    "stamp_center": [-0.0298, -1.1105, -0.023],
+    "stamp_right": [0.8526, 0.5225, 0],
+    "stamp_normal": [0.5185, -0.8461, -0.1235],
+    "stamp_size": [0.0424, 0.0238, 0]
   }
 }

@@ -14,7 +14,7 @@
 
 // `projection` is the cropped, surface-clipped one the scene is drawn with;
 // `sky_projection` is the same crop without the oblique clip plane, for the sky.
-// The capture is drawn into a viewport of the crop's size at the target's corner.
+// The capture viewport supersamples the crop; target carries its actual size.
 struct water_reflection_view {
     glm::mat4 view{1.0f};
     glm::mat4 projection{1.0f};
@@ -22,7 +22,7 @@ struct water_reflection_view {
     glm::vec3 eye{0.0f};
     float level = 0.0f;
     reflection_crop crop;  // the texels of the quarter-scale picture this capture holds
-    draw_target target;    // set by reflection_pass: the capture's framebuffer and crop-sized viewport
+    draw_target target;    // set by reflection_pass: the source framebuffer and supersampled viewport
 };
 
 glm::mat4 water_mirror(float level);

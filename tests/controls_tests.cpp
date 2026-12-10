@@ -3,7 +3,11 @@
 #include "core/touchpad_drag.h"
 #include "core/key_bindings.h"
 #include "core/render_frame.h"
+#include "game/area_solids.h"
 #include "game/carried_clubs.h"
+#include "game/flag_play.h"
+#include "game/prompts.h"
+#include "game/text_ids.h"
 #include "game/interactables.h"
 #include "game/address_play.h"
 #include "game/game_state.h"
@@ -35,6 +39,8 @@ setup_tuning bound_setup() {
     setup.swipe_drag_counts = 100;
     setup.swipe_wheel_amount = 2.0f;
     setup.touchpad_grace_seconds = 0.25f;
+    setup.touchpad_cursor_grace_seconds = 1.0f;
+    setup.touchpad_axis_lock_amount = 0.3f;
     return setup;
 }
 const setup_tuning bound = bound_setup();
@@ -257,6 +263,125 @@ TEST_CASE("looking down, the ball moves on the screen the way the arrow or the p
     }
 }
 
+TEST_CASE("a touchpad gesture keeps to one axis: up and down step the backswing, sideways swipes") {
+    // Pushed away, a little sideways: once past the lock it is up and down
+    // only, its travel so far counts, and a step a whole scroll unit.
+    touchpad_drag drag;
+    input_state fingers;
+    fingers.touchpad_travel = glm::vec2(0.05f, -0.2f);
+    const input_state small = with_touchpad_drag(fingers, drag, bound, touchpad_use::drag, 0.016f);
+    CHECK(small.mouse_right.is_down);
+    CHECK(small.touchpad_steps == glm::ivec2(0));
+    CHECK(small.mouse_dx == 0.0f);
+    fingers.touchpad_travel = glm::vec2(0.1f, -0.9f);
+    const input_state away = with_touchpad_drag(fingers, drag, bound, touchpad_use::drag, 0.016f);
+    CHECK(drag.axis == touchpad_axis::up_down);
+    CHECK(away.touchpad_steps == glm::ivec2(0, 1));
+    CHECK(away.mouse_dx == 0.0f);
+    CHECK(away.mouse_dy == 0.0f);
+    const game_input power = game_input_from_keys(away, 0.01f, bound);
+    CHECK(power.backswing_steps == 1);
+    CHECK(power.carried_steps == 0);
+    CHECK(power.swipe == 0.0f);
+    // Drifting sideways later never swipes; back towards me steps down.
+    fingers.touchpad_travel = glm::vec2(1.5f, 1.5f);
+    const input_state back = with_touchpad_drag(fingers, drag, bound, touchpad_use::drag, 0.016f);
+    CHECK(back.mouse_dx == 0.0f);
+    CHECK(back.touchpad_steps == glm::ivec2(0, -1));
+
+    // Lifted past the grace, the next gesture decides again: sideways is the
+    // mouse's travel, its drift up and down nothing.
+    with_touchpad_drag(input_state{}, drag, bound, touchpad_use::drag, 1.0f);
+    REQUIRE(!drag.held);
+    fingers.touchpad_travel = glm::vec2(0.4f, 0.1f);
+    const input_state across = with_touchpad_drag(fingers, drag, bound, touchpad_use::drag, 0.016f);
+    CHECK(drag.axis == touchpad_axis::sideways);
+    CHECK(near(across.mouse_dx, touchpad_counts(glm::vec2(0.4f, 0.0f), bound).x));
+    fingers.touchpad_travel = glm::vec2(0.0f, -3.0f);
+    const input_state drift = with_touchpad_drag(fingers, drag, bound, touchpad_use::drag, 0.016f);
+    CHECK(drift.touchpad_steps == glm::ivec2(0));
+    CHECK(game_input_from_keys(drift, 0.01f, bound).backswing_steps == 0);
+
+    // At address the two fingers' steps lengthen the backswing as the wheel's.
+    for (const bool looking_down : {false, true}) {
+        game_state by_fingers = started_hole();
+        game_state by_wheel = started_hole();
+        enter_addressing(by_fingers);
+        enter_addressing(by_wheel);
+        if (looking_down) {
+            by_fingers.address.look = down_look(by_fingers.tuning.camera);
+            by_wheel.address.look = down_look(by_wheel.tuning.camera);
+        }
+        by_fingers.address.setup.backswing = 0.5f;
+        by_wheel.address.setup.backswing = 0.5f;
+        input_state wheel;
+        wheel.wheel_steps = 1;
+        update_game(by_fingers, game_input_from_keys(away, 0.01f, bound), 0.016f);
+        update_game(by_wheel, game_input_from_keys(wheel, 0.0f, bound), 0.016f);
+        CHECK(by_fingers.address.setup.backswing > 0.5f);
+        CHECK(near(by_fingers.address.setup.backswing, by_wheel.address.setup.backswing, 0.0001f));
+        wheel.wheel_steps = -1;
+        update_game(by_fingers, game_input_from_keys(back, 0.01f, bound), 0.016f);
+        update_game(by_wheel, game_input_from_keys(wheel, 0.0f, bound), 0.016f);
+        CHECK(near(by_fingers.address.setup.backswing, by_wheel.address.setup.backswing, 0.0001f));
+    }
+    // A mouse's right-drag up and down never steps.
+    input_state mouse;
+    mouse.mouse_right.is_down = true;
+    mouse.right_drag_counts = bound.drag_threshold_counts + 1;
+    mouse.mouse_dy = -500.0f;
+    CHECK(game_input_from_keys(mouse, 0.01f, bound).backswing_steps == 0);
+}
+
+TEST_CASE("in my bag two fingers sideways move the swap mark, up and down the highlight") {
+    touchpad_drag drag;
+    input_state fingers;
+    fingers.touchpad_travel = glm::vec2(1.2f, 0.1f);
+    const input_state right = with_touchpad_drag(fingers, drag, bound, touchpad_use::bag, 0.016f);
+    CHECK(right.touchpad_steps == glm::ivec2(1, 0));
+    CHECK(right.mouse_dx == 0.0f);
+    const game_input mark = game_input_from_keys(right, 0.0f, bound, true);
+    CHECK(mark.replacement_steps == 1);
+    CHECK(mark.bag_steps == 0);
+    fingers.touchpad_travel = glm::vec2(-2.0f, 0.0f);
+    CHECK(with_touchpad_drag(fingers, drag, bound, touchpad_use::bag, 0.016f).touchpad_steps == glm::ivec2(-1, 0));
+
+    with_touchpad_drag(input_state{}, drag, bound, touchpad_use::bag, 1.0f);
+    fingers.touchpad_travel = glm::vec2(0.0f, -1.0f);
+    const input_state away = with_touchpad_drag(fingers, drag, bound, touchpad_use::bag, 0.016f);
+    const game_input highlight = game_input_from_keys(away, 0.0f, bound, true);
+    CHECK(highlight.bag_steps == 1);
+    CHECK(highlight.replacement_steps == 0);
+    CHECK(highlight.carried_steps == 0);
+}
+
+TEST_CASE("where the right button frees the cursor, two fingers move it and one finger or a click keeps it free") {
+    touchpad_drag drag;
+    input_state fingers;
+    fingers.touchpad_travel = glm::vec2(0.5f, 0.2f);
+    const input_state moved = with_touchpad_drag(fingers, drag, bound, touchpad_use::pointer, 0.016f);
+    CHECK(moved.mouse_right.is_down);
+    CHECK(moved.touchpad_steps == glm::ivec2(0));
+    const glm::vec2 counts = touchpad_counts(fingers.touchpad_travel, bound);
+    CHECK(near(moved.mouse_dx, counts.x));
+    CHECK(near(moved.mouse_dy, counts.y));
+    // Past the short grace while one finger points, and while a click is held.
+    input_state one_finger;
+    one_finger.mouse_dx = 3.0f;
+    CHECK(with_touchpad_drag(input_state{}, drag, bound, touchpad_use::pointer, 0.5f).mouse_right.is_down);
+    CHECK(with_touchpad_drag(one_finger, drag, bound, touchpad_use::pointer, 0.9f).mouse_right.is_down);
+    input_state clicking;
+    clicking.mouse_left.is_down = true;
+    CHECK(with_touchpad_drag(clicking, drag, bound, touchpad_use::pointer, 0.9f).mouse_right.is_down);
+    CHECK(with_touchpad_drag(input_state{}, drag, bound, touchpad_use::pointer, 0.9f).mouse_right.is_down);
+    // Still, it lets go after the cursor's grace.
+    const input_state let_go = with_touchpad_drag(input_state{}, drag, bound, touchpad_use::pointer, 0.2f);
+    CHECK(!let_go.mouse_right.is_down);
+    CHECK(let_go.mouse_right.released);
+    // One finger alone never frees it.
+    CHECK(!with_touchpad_drag(one_finger, drag, bound, touchpad_use::pointer, 0.016f).mouse_right.is_down);
+}
+
 TEST_CASE("raw wheel and touchpad scroll directions are normalized before gesture routing") {
     // A wheel's click away scrolls up.
     CHECK(wheel_steps_away(1, 0.0f, 1.0f, false) == 1);
@@ -332,7 +457,7 @@ TEST_CASE("a right-drag past the threshold turns the stance (looking up) or swip
     input_state fingers;
     fingers.wheel_steps = 1;
     fingers.touchpad_travel = glm::vec2(bound.swipe_wheel_amount * 0.5f, 0.0f);
-    const input_state as_mouse = with_touchpad_drag(fingers, drag, bound, 0.016f);
+    const input_state as_mouse = with_touchpad_drag(fingers, drag, bound, touchpad_use::drag, 0.016f);
     CHECK(as_mouse.mouse_right.is_down);
     CHECK(as_mouse.mouse_right.pressed);
     CHECK(as_mouse.wheel_steps == 0);
@@ -350,8 +475,8 @@ TEST_CASE("a right-drag past the threshold turns the stance (looking up) or swip
     CHECK(next_frame_input(fingers).touchpad_travel == glm::vec2(0.0f));
     // Still: held through the grace, then let go, never aiming.
     const input_state still;
-    CHECK(with_touchpad_drag(still, drag, bound, 0.1f).mouse_right.is_down);
-    const input_state lifted = with_touchpad_drag(still, drag, bound, 0.2f);
+    CHECK(with_touchpad_drag(still, drag, bound, touchpad_use::drag, 0.1f).mouse_right.is_down);
+    const input_state lifted = with_touchpad_drag(still, drag, bound, touchpad_use::drag, 0.2f);
     CHECK(!lifted.mouse_right.is_down);
     CHECK(lifted.mouse_right.released);
     CHECK(!game_input_from_keys(lifted, 0.01f, bound).aim_at_view);
@@ -838,23 +963,102 @@ TEST_CASE("jumping onto a platform the hop keeps its arc over its edge and lands
     CHECK(elapsed < hop_seconds(tuning));
 }
 
-TEST_CASE("F held at the pin on a green takes the flag out and puts it back; a tap never does") {
+TEST_CASE("F held at the pin takes the flag into my hands; I walk off with it, and a tap never takes it") {
     game_state state = started_hole();
     const std::size_t hole = *state.ball->hole;
     const cup& target = state.area.cups[hole];
     state.player.position = anchor_on_terrain(state.area, target.centre + glm::vec3(1.0f, 0.0f, 0.0f));
     REQUIRE(sample_area(state.area, state.player.position).material == terrain_material::green);
-    REQUIRE(state.flags_in[hole]);
+    REQUIRE(state.flags_out.empty());
     update_game(state, interact_input(), 0.016f);
-    CHECK(state.flags_in[hole]);
+    CHECK(state.flags_out.empty());
     hold_f(state);
-    CHECK(!state.flags_in[hole]);
+    REQUIRE(state.flags_out.size() == 1U);
+    CHECK(state.flags_out.front().hole == hole);
+    CHECK(carrying_flag(state));
+    // No stick stands in the cup or lies on the green: it is in my hands.
+    CHECK(flagstick_solids(state.area.cups, state.flags_out, state.tuning).size() ==
+          flagstick_solids(state.area.cups, {}, state.tuning).size() - 2U);
+    game_input forward;
+    forward.forward_held = true;
+    for (int i = 0; i < 60; ++i) { update_game(state, forward, 0.05f); }
+    CHECK(horizontal_distance(state.player.position, target.centre) > state.tuning.player.flag_reach);
+    CHECK(carrying_flag(state));
+    // Drawn upright at my side, where I walked to.
+    const std::optional<glm::vec3> held = carried_flag_foot(state, my_flag_account(state));
+    REQUIRE(held.has_value());
+    CHECK(horizontal_distance(*held, state.player.position) < 1.0f / state.tuning.scale.meters_per_world_unit);
+}
+
+TEST_CASE("F held takes the flag out while my ball is still moving") {
+    game_state state = started_hole();
+    const std::size_t hole = *state.ball->hole;
+    const glm::vec3 far = state.ball->position;
+    play_shot(state, shot_result{far, false, 30.0f, {state.ball->position, far}, {}});
+    state.mode = game_mode::walking;
+    REQUIRE(shot_playing(state));
+    state.player.position = anchor_on_terrain(state.area, state.area.cups[hole].centre + glm::vec3(1.0f, 0.0f, 0.0f));
     hold_f(state);
-    CHECK(state.flags_in[hole]);
-    // Out of reach, nothing.
+    REQUIRE(state.flags_out.size() == 1U);
+    CHECK(carrying_flag(state));
+}
+
+TEST_CASE("a flag in hand: F held lays it at my feet, away from its cup; back at its cup it goes back in") {
+    game_state state = started_hole();
+    const std::size_t hole = *state.ball->hole;
+    const cup& target = state.area.cups[hole];
+    state.player.position = anchor_on_terrain(state.area, target.centre + glm::vec3(1.0f, 0.0f, 0.0f));
+    hold_f(state);
+    REQUIRE(carrying_flag(state));
+    // Away from the cup, the hold lays it down where I stand, the way I face.
+    state.player.position = anchor_on_terrain(state.area, target.centre + glm::vec3(0.0f, 0.0f, state.tuning.player.flag_reach + 2.0f));
+    state.player.yaw = 0.0f;
+    REQUIRE(my_flag_action(state)->kind == flag_action_kind::lay_down);
+    hold_f(state);
+    REQUIRE(state.flags_out.size() == 1U);
+    const flag_out lying = state.flags_out.front();
+    CHECK(!lying.carrier);
+    CHECK(!carrying_flag(state));
+    CHECK(horizontal_distance(lying.foot, state.player.position) <= state.tuning.player.flag_reach);
+    CHECK(near(lying.foot.y, sample_area(state.area, lying.foot).point.y, 1e-4f));
+    CHECK(lying_flag_tip(lying, state.area.cups, state.tuning).z > lying.foot.z);
+    // It lies there to the ball: a stick on the ground, not in the cup.
+    const auto sticks = flagstick_solids(state.area.cups, state.flags_out, state.tuning);
+    CHECK(std::count_if(sticks.begin(), sticks.end(), [](const solid& s) { return s.shape == solid_shape::wall; }) == 1);
+    // Picked up again by its tip end, then put back at its own cup.
+    state.player.position = anchor_on_terrain(state.area, lying_flag_tip(lying, state.area.cups, state.tuning));
+    REQUIRE(my_flag_action(state)->kind == flag_action_kind::pick_up);
+    hold_f(state);
+    CHECK(carrying_flag(state));
+    state.player.position = anchor_on_terrain(state.area, target.centre + glm::vec3(1.0f, 0.0f, 0.0f));
+    REQUIRE(my_flag_action(state)->kind == flag_action_kind::put_back);
+    hold_f(state);
+    CHECK(state.flags_out.empty());
+    // Out of reach of a cup with nothing in hand, nothing.
     state.player.position = anchor_on_terrain(state.area, target.centre + glm::vec3(state.tuning.player.flag_reach + 1.0f, 0.0f, 0.0f));
     hold_f(state);
-    CHECK(state.flags_in[hole]);
+    CHECK(state.flags_out.empty());
+}
+
+TEST_CASE("owner rule: holding a flag I cannot address my ball until I lay it down") {
+    game_state state = started_hole();
+    const std::size_t hole = *state.ball->hole;
+    state.flags_out = {flag_out{hole, std::uint64_t{0}}};
+    REQUIRE(carrying_flag(state));
+    state.player.position = state.ball->position - yaw_direction(state.player.yaw) * state.tuning.player.ball_stand_off_distance;
+    REQUIRE(nearest_interactable(state)->kind == interactable_kind::ball);
+    // The prompt does not offer it, and a tap says why.
+    const std::vector<prompt_line> lines = prompts_here(state);
+    CHECK(std::none_of(lines.begin(), lines.end(),
+                       [](const prompt_line& line) { return std::string(line.action) == text_prompt_address; }));
+    tap_interact(state);
+    CHECK(state.mode == game_mode::walking);
+    CHECK(std::any_of(state.world_words.begin(), state.world_words.end(),
+                      [](const world_word& word) { return word.text_key == text_hud_flag_in_hand; }));
+    // Laid down, the same tap addresses it.
+    state.flags_out = {laid_flag(hole, state.area, state.player.position, state.player.yaw + glm::pi<float>(), state.tuning)};
+    tap_interact(state);
+    CHECK(state.mode == game_mode::addressing);
 }
 
 TEST_CASE("my ball in the cup beside the flag: a tap lifts the ball, the flag stays") {
@@ -864,11 +1068,11 @@ TEST_CASE("my ball in the cup beside the flag: a tap lifts the ball, the flag st
     state.ball->position = target.centre;
     state.ball->place = ball_place::in_cup;
     state.player.position = anchor_on_terrain(state.area, target.centre + glm::vec3(0.5f, 0.0f, 0.0f));
-    REQUIRE(flag_to_hold(state).has_value());
+    REQUIRE(my_flag_action(state).has_value());
     const std::optional<interactable> near = nearest_interactable(state);
     REQUIRE(near.has_value());
     CHECK(near->kind == interactable_kind::cup_ball);
     update_game(state, interact_input(), 0.016f);
-    CHECK(state.flags_in[hole]);
+    CHECK(state.flags_out.empty());
     CHECK((!state.ball || state.ball->place != ball_place::in_cup));
 }

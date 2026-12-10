@@ -5,10 +5,14 @@
 swing_tempo swing_tempo_for(const club_definition& club, const swing_tuning& tuning) {
     if (club.club_class == "putter") {
         return swing_tempo{tuning.putt_backswing_seconds, tuning.putt_downswing_seconds, tuning.putt_follow_seconds,
-                           tuning.finish_hold_seconds, tuning.finish_share};
+                           tuning.finish_hold_seconds, {}};
     }
+    return full_swing_tempo(tuning);
+}
+
+swing_tempo full_swing_tempo(const swing_tuning& tuning) {
     return swing_tempo{tuning.backswing_seconds, tuning.downswing_seconds, tuning.follow_seconds, tuning.finish_hold_seconds,
-                       tuning.finish_share};
+                       tuning.finish_by_backswing};
 }
 
 float swing_impact_seconds(const swing_tempo& tempo) {
@@ -32,7 +36,8 @@ float swing_club_raise(const float elapsed, const float backswing, const swing_t
     }
     // Through the ball at speed, slowing into the finish.
     const float through = tempo.follow_seconds > 0.0f ? std::min(1.0f, after / tempo.follow_seconds) : 1.0f;
-    return -backswing * tempo.finish_share * through * (2.0f - through);
+    const float finish = tempo.finish.points.empty() ? backswing : tempo.finish.at(backswing);
+    return -finish * through * (2.0f - through);
 }
 
 float swing_meter_rise(const float elapsed, const swing_tuning& tuning) {

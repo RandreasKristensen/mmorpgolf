@@ -20,6 +20,7 @@ net_motion motion_of(const stdb_motion& m) {
     motion.gaze_yaw = m.gaze_yaw;
     motion.gaze_pitch = m.gaze_pitch;
     motion.swing_started_at = m.swing_started_at;
+    motion.righting_owner = m.righting_owner;
     return motion;
 }
 
@@ -50,7 +51,7 @@ room_shot shot_of(const stdb_shot_event& event) {
     for (std::size_t i = 0; i < event.snapshot_count; ++i) {
         const stdb_snapshot_entry& entry = event.snapshot[i];
         const snapshot_kind kind = snapshot_kind_from_index(entry.kind).value_or(snapshot_kind::person);
-        shot.record.snapshot.push_back(snapshot_entry{kind, glm::vec3(entry.x, entry.y, entry.z), entry.yaw, entry.shooter, entry.account});
+        shot.record.snapshot.push_back(snapshot_entry{kind, glm::vec3(entry.x, entry.y, entry.z), entry.yaw, entry.shooter, entry.account, entry.length});
     }
     shot.golfer.hand = setup.hand;
     shot.golfer.natural = natural_shape_from_index(event.natural_shape).value_or(natural_shape::neutral);
@@ -68,8 +69,7 @@ room_shot shot_of(const stdb_shot_event& event) {
 room_contact contact_of(const stdb_ball_contact& event) {
     room_contact contact;
     contact.account_id = event.account_id;
-    contact.hole = event.hole;
-    contact.stroke = event.stroke;
+    contact.shot_at = event.shot_at;
     contact.index = event.index;
     flight_contact& met = contact.contact;
     met.step = event.step;
@@ -79,6 +79,22 @@ room_contact contact_of(const stdb_ball_contact& event) {
     met.speed_mps = event.speed_mps;
     met.height_m = event.height_m;
     return contact;
+}
+
+room_flag_change flag_change_of(const stdb_flag_change& event) {
+    room_flag_change change;
+    change.account_id = event.account_id;
+    change.shot_at = event.shot_at;
+    change.index = event.index;
+    flag_change& made = change.change;
+    made.step = event.step;
+    made.kind = event.kind <= static_cast<std::uint8_t>(flag_action_kind::put_back) ? static_cast<flag_action_kind>(event.kind)
+                                                                                     : flag_action_kind::take_out;
+    made.hole = static_cast<std::size_t>(std::max(0, event.hole));
+    made.foot = glm::vec3(event.x, event.y, event.z);
+    made.yaw = event.yaw;
+    made.actor = event.actor;
+    return change;
 }
 
 room_bag bag_of(const stdb_player_bag& row) {
@@ -142,6 +158,7 @@ bool room_rows::apply(const stdb_event& event,
     case STDB_TABLE_GREEN_FLAG: room = row.green_flag.room_id; break;
     case STDB_TABLE_SHOT_EVENT: room = row.shot_event.room_id; break;
     case STDB_TABLE_BALL_CONTACT_EVENT: room = row.ball_contact.room_id; break;
+    case STDB_TABLE_FLAG_CHANGE_EVENT: room = row.flag_change.room_id; break;
     case STDB_TABLE_LIGHTNING_STRIKE_EVENT: room = row.lightning_strike.room_id; break;
     case STDB_TABLE_ITEM_IN_USE: room = row.item_in_use.room_id; break;
     default: break;
@@ -196,13 +213,14 @@ bool room_rows::apply(const stdb_event& event,
     case STDB_TABLE_BALL: {
         const stdb_ball& b = row.ball;
         if (b.account_id == my_account) { ++state.online.ball_updates; }
-        apply_change(balls_, b.account_id, change, room_ball{b.hole, glm::vec3(b.x, b.y, b.z), b.stroke_count, b.in_cup, ball_kind_from_index(b.kind).value_or(ball_kind::practice), b.tee_mat});
+        apply_change(balls_, b.account_id, change, room_ball{b.hole, glm::vec3(b.x, b.y, b.z), b.stroke_count, b.in_cup, ball_kind_from_index(b.kind).value_or(ball_kind::practice), b.tee_mat,
+            b.last_shot_at});
         break;
     }
     case STDB_TABLE_PRACTICE_BALL: {
         const stdb_practice_ball& b = row.practice_ball;
         if (b.account_id == my_account) { ++state.online.ball_updates; }
-        apply_change(spares_, b.id, change, spare_ball{b.id, b.account_id, glm::vec3(b.x, b.y, b.z), b.in_cup, b.placed_at});
+        apply_change(spares_, b.id, change, spare_ball{b.id, b.account_id, glm::vec3(b.x, b.y, b.z), b.in_cup, b.placed_at, b.shot_at});
         break;
     }
     case STDB_TABLE_BODY: {
@@ -221,13 +239,17 @@ bool room_rows::apply(const stdb_event& event,
     }
     case STDB_TABLE_GOLF_CART: {
         const stdb_golf_cart& c = row.golf_cart;
-        apply_view_change(carts_, c.owner, change,
-                     room_cart{glm::vec3(c.x, c.y, c.z), c.yaw, c.passenger,
-                               cart_condition_from_number(c.condition).value_or(cart_condition::upright), c.driver, c.motion_id},
-            [](const room_cart& left, const room_cart& right) {
-                return left.position == right.position && left.yaw == right.yaw && left.passenger == right.passenger &&
-                    left.condition == right.condition && left.driver == right.driver && left.motion_id == right.motion_id;
-            });
+        room_cart cart{glm::vec3(c.x, c.y, c.z), c.yaw, c.passenger,
+                       cart_condition_from_number(c.condition).value_or(cart_condition::upright), c.driver, c.motion_id,
+                       glm::quat(c.lying_w, c.lying_x, c.lying_y, c.lying_z)};
+        cart.toppling.start = cart_fall_start{glm::vec3(c.fall_x, c.fall_y, c.fall_z), c.fall_yaw, glm::vec2(c.fall_vx, c.fall_vz),
+                                              c.fall_yaw_rate, c.fall_roll_rate};
+        cart.toppling.began_ms = c.fell_at_ms;
+        apply_view_change(carts_, c.owner, change, cart, [](const room_cart& left, const room_cart& right) {
+            return left.position == right.position && left.yaw == right.yaw && left.passenger == right.passenger &&
+                left.condition == right.condition && left.driver == right.driver && left.motion_id == right.motion_id &&
+                left.lying == right.lying && left.toppling.began_ms == right.toppling.began_ms;
+        });
         break;
     }
     case STDB_TABLE_SHOT_EVENT:
@@ -240,6 +262,12 @@ bool room_rows::apply(const stdb_event& event,
     case STDB_TABLE_BALL_CONTACT_EVENT:
         if (change != STDB_ROW_DELETE) {
             contacts_.push_back(contact_of(row.ball_contact));
+        }
+        changed_ = true;
+        return true;
+    case STDB_TABLE_FLAG_CHANGE_EVENT:
+        if (change != STDB_ROW_DELETE) {
+            flag_changes_.push_back(flag_change_of(row.flag_change));
         }
         changed_ = true;
         return true;
@@ -256,9 +284,12 @@ bool room_rows::apply(const stdb_event& event,
     case STDB_TABLE_PLAYER_BAG:
         apply_change(bags_, row.player_bag.account_id, change, bag_of(row.player_bag));
         break;
-    case STDB_TABLE_GREEN_FLAG:
-        apply_change(flags_, row.green_flag.id, change, static_cast<int>(row.green_flag.hole));
+    case STDB_TABLE_GREEN_FLAG: {
+        const stdb_green_flag& f = row.green_flag;
+        apply_change(flags_, f.id, change, flag_out{static_cast<std::size_t>(std::max(0, f.hole)),
+            f.carrier != 0 ? std::optional<std::uint64_t>(f.carrier) : std::nullopt, glm::vec3(f.x, f.y, f.z), f.yaw});
         break;
+    }
     case STDB_TABLE_DAP: {
         const auto& d = row.dap;
         apply_change(daps_, d.id, change, room_dap{d.id, d.first, d.second, d.started_at,
@@ -318,9 +349,11 @@ void room_rows::publish(game_state& state) {
         ? ride_ : std::nullopt;
     state.online.shots.insert(state.online.shots.end(), shots_.begin(), shots_.end());
     state.online.contacts.insert(state.online.contacts.end(), contacts_.begin(), contacts_.end());
+    state.online.flag_changes.insert(state.online.flag_changes.end(), flag_changes_.begin(), flag_changes_.end());
     state.online.strikes.insert(state.online.strikes.end(), strikes_.begin(), strikes_.end());
     shots_.clear();
     contacts_.clear();
+    flag_changes_.clear();
     strikes_.clear();
     state.online.item_uses = item_uses_;
     state.online.daps = daps_;
@@ -335,8 +368,8 @@ void room_rows::publish(game_state& state) {
         it = members_.count(it->first) == 0 ? state.online.loadouts.erase(it) : std::next(it);
     }
     state.online.flags_out.clear();
-    for (const auto& [id, hole] : flags_) {
-        state.online.flags_out.push_back(hole);
+    for (const auto& [id, flag] : flags_) {
+        state.online.flags_out.push_back(flag);
     }
     state.online.group_sizes = group_sizes_;
 }
@@ -347,11 +380,13 @@ void room_rows::clear(game_state& state) {
     ride_.reset();
     shots_.clear();
     contacts_.clear();
+    flag_changes_.clear();
     item_uses_.clear();
     strikes_.clear();
     state.online.room_ready = false;
     state.online.shots.clear();
     state.online.contacts.clear();
+    state.online.flag_changes.clear();
     state.online.item_uses.clear();
     state.online.strikes.clear();
     state.online.ride.reset();

@@ -26,8 +26,7 @@ branch or merge.
 - Shared: `src/game/game_tuning.h` and `assets/play/tuning/player.json`
   (other todos add fields there), `docs/gameplay_rules.md`, the content hash.
   If a motion row or reducer changes, bump `protocol_version` last, after
-  bringing the tree up to date with `main` (`cart_fixes.md` and
-  `figure_cart_covers.md` bump it too).
+  bringing the tree up to date with `main` (`figure_cart_covers.md` bumps it too).
 
 ## 1. Jumping and then interacting leaves me in the air
 

@@ -279,7 +279,7 @@ TEST_CASE("another golfer's hub practice shot flies from its event before restin
     CHECK(state.remote_shots.empty());
 }
 
-TEST_CASE("a practice drop puts a fresh ball in play, keeps the one at rest as a spare and throws away one in flight, whatever I am doing") {
+TEST_CASE("a practice drop puts a fresh ball in play, keeps the one I was playing as a spare, at rest or in flight, whatever I am doing") {
     auto state = practice_game();
     const auto at = resting_ball_position(state.area, state.player.position, state.tuning.scale.ball_physics_radius_meters);
     state.ball = my_ball{std::nullopt, at + glm::vec3(150, 0, 0), 3, ball_place::at_rest, ball_kind::practice, std::size_t{0}};
@@ -301,8 +301,9 @@ TEST_CASE("a practice drop puts a fresh ball in play, keeps the one at rest as a
     state.mode = game_mode::addressing;
     update_game(state, drop, 0.016f);
     CHECK(state.mode == game_mode::walking); CHECK(!state.notice);
-    // The ball in flight went; the one addressed at rest stayed as a spare.
-    CHECK(state.spare_balls.size() == 3U);
+    // The ball in flight and the one addressed at rest both stayed as spares.
+    CHECK(state.spare_balls.size() == 4U);
+    CHECK(state.loose_shots.size() == 1U);
 }
 
 TEST_CASE("a practice drop rests on whatever is under it, anywhere in the hub, never on a course") {

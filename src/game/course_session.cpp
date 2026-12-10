@@ -73,7 +73,7 @@ bool start_course(game_state& state, const course_definition& course) {
     state.world = *world;
     state.holes = place_holes(*world, *holes);
     state.course_holes = std::move(*holes);
-    state.flags_in.assign(state.course_holes.size(), true);
+    state.flags_out.clear();
     mark_terrain_render_dirty(state);
     state.round = start_round(state.course_holes.size());
     state.history_round.reset();
@@ -86,7 +86,7 @@ bool start_course(game_state& state, const course_definition& course) {
     state.shot_number.reset();
     state.world_words.clear();
     state.pending_xp_drop_amounts.clear();
-    state.ball.reset(); state.spare_balls.clear();
+    state.ball.reset(); state.spare_balls.clear(); state.loose_shots.clear();
     end_ball_play(state);
     leave_cart_at_once(state);
     state.smoking.reset();

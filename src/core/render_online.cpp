@@ -130,6 +130,9 @@ void add_online_render_data(render_data& data, const game_state& game, const tex
             continue;
         }
         data.remote_avatars.push_back(shown_avatar(game, account, avatar, player->second, props));
+        if (const std::optional<glm::vec3> pushed = righting_point(game, account, avatar.position)) {
+            pose_for_push(data.remote_avatars.back(), *pushed);
+        }
         if (avatar.handling && !data.remote_avatars.back().seated && !active_dap(game, account)) {
             add_handling(data, data.remote_avatars.back(), game, *avatar.handling, account, bag_model_of(game, account), props, fits);
         }

@@ -309,9 +309,18 @@ pub unsafe extern "C" fn stdb_board_cart(client: *mut StdbClient, expected_room:
 /// # Safety
 /// See `client`.
 #[no_mangle]
-pub unsafe extern "C" fn stdb_right_cart(client: *mut StdbClient, expected_room: u64, owner: u64) {
+pub unsafe extern "C" fn stdb_hold_cart(client: *mut StdbClient, expected_room: u64, owner: u64) {
     if let Some(c) = self::client(client) {
-        c.call("right_cart", |conn, done| conn.reducers.right_cart_then(expected_room, owner, done));
+        c.call("hold_cart", |conn, done| conn.reducers.hold_cart_then(expected_room, owner, done));
+    }
+}
+
+/// # Safety
+/// See `client`.
+#[no_mangle]
+pub unsafe extern "C" fn stdb_release_cart(client: *mut StdbClient, expected_room: u64) {
+    if let Some(c) = self::client(client) {
+        c.call("release_cart", |conn, done| conn.reducers.release_cart_then(expected_room, done));
     }
 }
 
@@ -399,9 +408,9 @@ pub unsafe extern "C" fn stdb_god_strike(client: *mut StdbClient, expected_room:
 /// # Safety
 /// See `client`.
 #[no_mangle]
-pub unsafe extern "C" fn stdb_set_flag(client: *mut StdbClient, expected_room: u64, hole: i32, out: bool) {
+pub unsafe extern "C" fn stdb_handle_flag(client: *mut StdbClient, expected_room: u64, action: u8, hole: i32, yaw: f32) {
     if let Some(c) = self::client(client) {
-        c.call("set_flag", |conn, done| conn.reducers.set_flag_then(expected_room, hole, out, done));
+        c.call("handle_flag", |conn, done| conn.reducers.handle_flag_then(expected_room, action, hole, yaw, done));
     }
 }
 

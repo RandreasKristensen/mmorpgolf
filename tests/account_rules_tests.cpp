@@ -169,7 +169,8 @@ TEST_CASE("coded numbers become enums only inside their range") {
     CHECK(ball_kind_from_index(2) == ball_kind::practice);
     CHECK(!ball_kind_from_index(3));
     CHECK(snapshot_kind_from_index(3) == snapshot_kind::body);
-    CHECK(!snapshot_kind_from_index(4));
+    CHECK(snapshot_kind_from_index(4) == snapshot_kind::flag);
+    CHECK(!snapshot_kind_from_index(5));
 }
 
 TEST_CASE("a golfer's settings must name a hand, a natural shape and a colour in range") {

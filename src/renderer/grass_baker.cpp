@@ -109,6 +109,7 @@ grass_baker::grass_baker(const render_static_mesh& ground, const render_static_m
     tile_counts_ = extent.counts;
 
     for (const tee_box& tee : tees) {
+        if (tee.grass) { continue; }
         const glm::vec3 along = tee.down_hole * tee.half_length;
         const glm::vec3 across(-tee.down_hole.z * tee.half_width, 0.0f, tee.down_hole.x * tee.half_width);
         const glm::vec3 c[4] = {tee.center - along - across, tee.center + along - across, tee.center + along + across, tee.center - along + across};

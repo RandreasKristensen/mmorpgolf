@@ -154,6 +154,21 @@ terrain_sample get_ground(reader& in) {
     return ground;
 }
 
+void put_deflection(writer& out, const std::optional<flag_deflection>& deflected) {
+    out.flag(deflected.has_value());
+    out.number(deflected ? deflected->actor : std::uint64_t{0});
+    out.index(deflected ? deflected->change : 0);
+}
+
+std::optional<flag_deflection> get_deflection(reader& in) {
+    const bool deflected = in.flag();
+    const std::uint64_t actor = in.number<std::uint64_t>();
+    const std::size_t change = in.index();
+    return deflected ? std::optional<flag_deflection>(flag_deflection{actor, change}) : std::nullopt;
+}
+
+constexpr std::size_t deflection_bytes = 1 + 8 + 8;
+
 void put_cursor(writer& out, const flight_cursor& cursor) {
     put_ball(out, cursor.ball);
     put_ground(out, cursor.ground);
@@ -175,6 +190,7 @@ void put_cursor(writer& out, const flight_cursor& cursor) {
     }
     out.maybe_index(cursor.resting_cup);
     out.maybe_index(cursor.in_contact);
+    put_deflection(out, cursor.deflected);
 }
 
 flight_cursor get_cursor(reader& in) {
@@ -202,11 +218,12 @@ flight_cursor get_cursor(reader& in) {
     }
     cursor.resting_cup = in.maybe_index<std::size_t>();
     cursor.in_contact = in.maybe_index<std::size_t>();
+    cursor.deflected = get_deflection(in);
     return cursor;
 }
 
 // What a cursor takes at the least: its ball, ground, flags and counts.
-constexpr std::size_t cursor_bytes = 40 + 49 + 4 + 5 + 4 + 2 + 9 * 3 + 4;
+constexpr std::size_t cursor_bytes = 40 + 49 + 4 + 5 + 4 + 2 + 9 * 3 + 4 + deflection_bytes;
 
 void put_entry(writer& out, const snapshot_entry& entry) {
     out.number(static_cast<std::uint8_t>(entry.kind));
@@ -214,20 +231,22 @@ void put_entry(writer& out, const snapshot_entry& entry) {
     out.number(entry.yaw);
     out.flag(entry.shooter);
     out.number(entry.account);
+    out.number(entry.length);
 }
 
 snapshot_entry get_entry(reader& in) {
     snapshot_entry entry;
     const std::uint8_t kind = in.number<std::uint8_t>();
-    entry.kind = kind <= static_cast<std::uint8_t>(snapshot_kind::body) ? static_cast<snapshot_kind>(kind) : snapshot_kind::person;
+    entry.kind = kind <= static_cast<std::uint8_t>(snapshot_kind::flag) ? static_cast<snapshot_kind>(kind) : snapshot_kind::person;
     entry.position = in.vec();
     entry.yaw = in.number<float>();
     entry.shooter = in.flag();
     entry.account = in.number<std::uint64_t>();
+    entry.length = in.number<float>();
     return entry;
 }
 
-constexpr std::size_t entry_bytes = 1 + 12 + 4 + 1 + 8;
+constexpr std::size_t entry_bytes = 1 + 12 + 4 + 1 + 8 + 4;
 
 void put_contact(writer& out, const flight_contact& contact) {
     out.number<std::int32_t>(contact.step);
@@ -248,6 +267,30 @@ flight_contact get_contact(reader& in) {
 }
 
 constexpr std::size_t contact_bytes = 4 + entry_bytes + 12;
+
+void put_change(writer& out, const flag_change& change) {
+    out.number<std::int32_t>(change.step);
+    out.number(static_cast<std::uint8_t>(change.kind));
+    out.index(change.hole);
+    out.vec(change.foot);
+    out.number(change.yaw);
+    out.number(change.actor);
+}
+
+flag_change get_change(reader& in) {
+    flag_change change;
+    change.step = in.number<std::int32_t>();
+    const std::uint8_t kind = in.number<std::uint8_t>();
+    change.kind = kind <= static_cast<std::uint8_t>(flag_action_kind::put_back) ? static_cast<flag_action_kind>(kind)
+                                                                                 : flag_action_kind::take_out;
+    change.hole = in.index();
+    change.foot = in.vec();
+    change.yaw = in.number<float>();
+    change.actor = in.number<std::uint64_t>();
+    return change;
+}
+
+constexpr std::size_t change_bytes = 4 + 1 + 8 + 12 + 4 + 8;
 
 void put_result(writer& out, const shot_result& result) {
     out.vec(result.rest_position);
@@ -273,6 +316,8 @@ void put_result(writer& out, const shot_result& result) {
     out.number(result.strike_centredness);
     out.flag(result.lost);
     out.number<std::int32_t>(result.penalty_strokes);
+    put_deflection(out, result.deflected);
+    out.flag(result.replayed);
 }
 
 shot_result get_result(reader& in) {
@@ -305,6 +350,8 @@ shot_result get_result(reader& in) {
     result.strike_centredness = in.number<float>();
     result.lost = in.flag();
     result.penalty_strokes = in.number<std::int32_t>();
+    result.deflected = get_deflection(in);
+    result.replayed = in.flag();
     return result;
 }
 
@@ -324,6 +371,10 @@ void put_flight(writer& out, const ball_flight& flight) {
     out.count(flight.contacts.size());
     for (const flight_contact& contact : flight.contacts) {
         put_contact(out, contact);
+    }
+    out.count(flight.flag_changes.size());
+    for (const flag_change& change : flight.flag_changes) {
+        put_change(out, change);
     }
     out.number<std::int32_t>(flight.steps);
     out.number<std::int32_t>(flight.open_from_step);
@@ -351,6 +402,10 @@ ball_flight get_flight(reader& in) {
     const std::size_t contacts = in.count(contact_bytes);
     for (std::size_t i = 0; i < contacts; ++i) {
         flight.contacts.push_back(get_contact(in));
+    }
+    const std::size_t changes = in.count(change_bytes);
+    for (std::size_t i = 0; i < changes; ++i) {
+        flight.flag_changes.push_back(get_change(in));
     }
     flight.steps = in.number<std::int32_t>();
     flight.open_from_step = in.number<std::int32_t>();

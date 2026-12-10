@@ -12,6 +12,7 @@
 #include <unordered_set>
 
 #include <glm/common.hpp>
+#include <glm/geometric.hpp>
 
 namespace {
 using cell_key = std::int64_t;
@@ -182,6 +183,37 @@ void index_render_water(render_water& water) {
     water.triangles = std::move(sorted);
 }
 
+namespace {
+// Distance to an outline is 1-Lipschitz. Subtracting a triangle's diameter
+// makes its interpolated samples a lower bound everywhere, even at concave banks.
+// Refine the bank band to 0.5 m; farther in, keep a coarse conservative bound.
+void append_shore_triangle(render_water& water, const material_zone& zone,
+                           const std::array<glm::vec3, 3>& points) {
+    std::array<float, 3> distances{};
+    std::array<float, 3> edges{};
+    for (std::size_t i = 0; i < 3; ++i) {
+        distances[i] = zone_edge_distance(zone, points[i]);
+        edges[i] = glm::length(points[i] - points[(i + 1) % 3]);
+    }
+    const auto longest = static_cast<std::size_t>(std::max_element(edges.begin(), edges.end()) - edges.begin());
+    const float diameter = edges[longest];
+    if (diameter > 0.5f && *std::min_element(distances.begin(), distances.end()) < diameter + 32.0f) {
+        const std::size_t next = (longest + 1) % 3;
+        const std::size_t other = (longest + 2) % 3;
+        const glm::vec3 middle = (points[longest] + points[next]) * 0.5f;
+        append_shore_triangle(water, zone, {points[longest], middle, points[other]});
+        append_shore_triangle(water, zone, {middle, points[next], points[other]});
+        return;
+    }
+    for (std::size_t i = 0; i < 3; ++i) {
+        render_water_vertex vertex;
+        vertex.position = points[i];
+        vertex.shore = std::max(0.0f, distances[i] - std::max(0.5f, diameter));
+        water.triangles.push_back(vertex);
+    }
+}
+}
+
 render_water build_render_water(const play_area& area, const std::uint64_t revision) {
     render_water water;
     water.revision = revision;
@@ -199,13 +231,9 @@ render_water build_render_water(const play_area& area, const std::uint64_t revis
         if (!pond || !level) {
             continue;
         }
-        for (glm::vec3 point : corners) {
-            point.y = *level;
-            render_water_vertex vertex;
-            vertex.position = point;
-            vertex.shore = zone_edge_distance(area.zones[pond->index], point);
-            water.triangles.push_back(vertex);
-        }
+        auto surface = corners;
+        for (auto& point : surface) { point.y = *level; }
+        append_shore_triangle(water, area.zones[pond->index], surface);
     }
     index_render_water(water);
     fetch_grid grid(water_cells(water.triangles));

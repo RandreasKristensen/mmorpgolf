@@ -1,6 +1,7 @@
 // Rendered checks of the picture through the game's own shaders, on shipped
 // courses (tooling/picture_check/README.md). Exits 1 when any fails.
 #include "blip_sweep_check.h"
+#include "pixel_ball_check.h"
 #include "capture_replay_check.h"
 #include "check_support.h"
 #include "grass_check.h"
@@ -41,6 +42,7 @@ int main(const int argc, char** argv) {
     const std::string root = MMORPGOLF_ASSETS_DIR;
     // --grass or --water runs only that check; the rest name courses.
     std::vector<std::string> ids;
+    bool pixel_ball_wanted = false;
     bool profile_wanted = false;
     bool isolate_components = false;
     bool night = false;
@@ -70,7 +72,8 @@ int main(const int argc, char** argv) {
     bool water_wanted = true;
     for (int i = 1; i < argc; ++i) {
         const std::string argument = argv[i];
-        if (argument == "--profile") { profile_wanted = true; }
+        if (argument == "--pixel-ball") { pixel_ball_wanted = true; }
+        else if (argument == "--profile") { profile_wanted = true; }
         else if (argument == "--isolate") { isolate_components = true; }
         else if (argument == "--night") { night = true; }
         else if (argument == "--motion") { motion_wanted = true; }
@@ -130,6 +133,11 @@ int main(const int argc, char** argv) {
     if (!display.init("mmorpgolf picture check", profile_wanted ? 1920 : check_window_width, profile_wanted ? 1080 : check_window_height, false, root + "/interface/icons/mmorpgolf-icon.bmp", true)) {
         return 1;
     }
+    if (pixel_ball_wanted) {
+        const bool ok = check_pixel_ball(root);
+        display.shutdown();
+        return ok ? 0 : 1;
+    }
     // The rough's blades against the sky never show the scene's cleared colour.
     const auto check_horizon = [&](const check_course& loaded, const std::filesystem::path& course_out) {
         const grass_horizon_result horizon = check_grass_horizon(loaded, *content.content, *palette, root, display.sdl_window(), course_out);
@@ -175,7 +183,7 @@ int main(const int argc, char** argv) {
         display.shutdown();
         return trees_ok ? 0 : 1;
     }
-    bool passed = profile_wanted || receivers_wanted || ponds_wanted || pond_label || dap_label || own_view_label || blip_sweep_wanted ||
+    bool passed = (!grass_wanted && water_wanted) || profile_wanted || receivers_wanted || ponds_wanted || pond_label || dap_label || own_view_label || blip_sweep_wanted ||
         (check_trees(*palette,root) && check_tree_seasons(*palette,content.content->tuning.trees,root) && check_tree_images(*palette,root,tree_image_scope::gate));
     for (const std::string& id : ids) {
         const course_definition* course = nullptr;

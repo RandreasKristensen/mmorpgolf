@@ -30,9 +30,12 @@ void append_watch(prop_batch& batch, const render_remote_avatar& avatar, const p
     const scene_colors& colors, const std::optional<glm::vec3>& eye) {
     const auto model = props.find(wristwatch_model);
     if (!avatar.watch || model == props.end()) { return; }
-    const glm::mat4 frame = eye ? read_watch_frame(*avatar.watch, *eye, model->second.number("first_person_magnification"))
-                                : avatar.watch->frame;
+    const float magnification = model->second.number("first_person_magnification");
+    const glm::mat4 frame = eye ? read_watch_frame(*avatar.watch, *eye, magnification) : avatar.watch->frame;
     append_prop_model(batch, model->second, frame, colors.glow);
+    // The strap stays on the physical wrist; pulling its underside toward
+    // the eye with the enlarged case makes it show through the forearm.
+    append_watch_strap(batch, model->second, avatar.watch->frame, avatar.watch->wrist_radius);
     if (avatar.watch->raised > 0.0f) {
         append_watch_hand(batch, *avatar.watch, colors.figures.skin, remote_tint(colors.figures, avatar.player_id), false);
     }
@@ -64,7 +67,7 @@ void append_in_hand(prop_batch& batch, const render_remote_avatar& avatar, const
 
 void prop_frame::close(const group finished) {
     for (const bool blended : {false, true}) {
-        for (const prop_mesh mesh : {prop_mesh::cylinder, prop_mesh::sphere, prop_mesh::quad}) {
+        for (const prop_mesh mesh : all_prop_meshes) {
             ends_[finished][blended ? 1 : 0][static_cast<std::size_t>(mesh)] = batch_.instances(blended, mesh).size();
         }
     }
@@ -75,7 +78,10 @@ void prop_frame::build(const render_data& data, const prop_catalog& props, const
     append_carts_and_bags(batch_, data, props, colors);
     if (const auto model = props.find(wristwatch_model); model != props.end()) {
         for (const auto& body : data.lying_bodies) {
-            if (body.watch) { append_prop_model(batch_, model->second, *body.watch, colors.glow); }
+            if (body.watch) {
+                append_prop_model(batch_, model->second, *body.watch, colors.glow);
+                append_watch_strap(batch_, model->second, *body.watch, body.watch_wrist_radius);
+            }
         }
     }
     close(carts);

@@ -2,7 +2,9 @@
 
 #include "game/address_play.h"
 #include "game/course_session.h"
+#include "game/flag_shots.h"
 #include "game/ball_contact.h"
+#include "game/loose_shots.h"
 #include "game/mode_dispatch.h"
 #include "game/play_area.h"
 #include "game/player_jump.h"
@@ -130,9 +132,7 @@ void follow_item_uses(game_state& state, const std::uint64_t account, remote_ava
 swing_tempo remote_tempo(const game_state& state, const shot_setup& setup) {
     const club_definition* club = find_club(state.clubs, setup.club_id);
     const swing_tuning& swing = state.tuning.swing;
-    return club != nullptr ? swing_tempo_for(*club, swing)
-                           : swing_tempo{swing.backswing_seconds, swing.downswing_seconds, swing.follow_seconds,
-                                         swing.finish_hold_seconds, swing.finish_share};
+    return club != nullptr ? swing_tempo_for(*club, swing) : full_swing_tempo(swing);
 }
 
 }
@@ -163,24 +163,30 @@ void update_remote_players(game_state& state, const float dt) {
     }
 
     for (auto it = state.remote_shots.begin(); it != state.remote_shots.end();) {
-        remote_shot& shot = it->second;
-        const bool resting = shot.elapsed >= shot.result.duration;
-        const bool struck = shot.elapsed >= 0.0f;
-        shot.elapsed += dt;
-        shot.blend.elapsed += dt;
-        if (!struck && shot.elapsed >= 0.0f) {
-            if (const club_definition* club = find_club(state.clubs, shot.input.club_id)) {
-                push_club_hit(state, *club, shot.result, shot.input.ball_start);
-            }
-        }
-        shot.next_event = push_shot_events(state, shot.result, shot.correction, shot.next_event, shot.elapsed);
-        if (shot.result.holed && !resting && shot.elapsed >= shot.result.duration) {
-            push_audio_event(state, audio_event_type::ball_cup, remote_shot_position(shot));
-        }
-        extend_flight_line(shot.trail, remote_shot_position(shot), state.tuning.flight_path);
-        shot.trail.rested_seconds = std::max(0.0f, shot.elapsed - shot.result.duration);
-        it = flight_line_faded(shot.trail, state.tuning.flight_path) ? state.remote_shots.erase(it) : std::next(it);
+        it = play_remote_shot(state, it->second, dt) ? std::next(it) : state.remote_shots.erase(it);
     }
+}
+
+bool play_remote_shot(game_state& state, remote_shot& shot, const float dt) {
+    const bool resting = shot.elapsed >= shot.result.duration;
+    const bool struck = shot.elapsed >= 0.0f;
+    shot.elapsed += dt;
+    shot.blend.elapsed += dt;
+    if (!struck && shot.elapsed >= 0.0f) {
+        if (const club_definition* club = find_club(state.clubs, shot.input.club_id)) {
+            push_club_hit(state, *club, shot.result, shot.input.ball_start);
+        }
+    }
+    shot.next_event = push_shot_events(state, shot.result, shot.correction, shot.next_event, shot.elapsed);
+    if (shot.result.holed && !resting && shot.elapsed >= shot.result.duration) {
+        push_audio_event(state, audio_event_type::ball_cup, remote_shot_position(shot));
+    }
+    if (!resting && shot.elapsed >= shot.result.duration) {
+        word_flag_penalty(state, shot.result, remote_shot_position(shot));
+    }
+    extend_flight_line(shot.trail, remote_shot_position(shot), state.tuning.flight_path);
+    shot.trail.rested_seconds = std::max(0.0f, shot.elapsed - shot.result.duration);
+    return !flight_line_faded(shot.trail, state.tuning.flight_path);
 }
 
 shot_course room_shot_course(const game_state& state, const room_shot& shot) {
@@ -197,26 +203,23 @@ shot_course room_shot_course(const game_state& state, const room_shot& shot) {
     return course;
 }
 
-shot_result room_shot_result(const game_state& state, const room_shot& shot, const std::vector<flight_contact>& contacts) {
+shot_result room_shot_result(const game_state& state, const room_shot& shot, const std::vector<flight_contact>& contacts,
+                             const std::vector<flag_change>& flag_changes) {
     const shot_course course = room_shot_course(state, shot);
-    if (contacts.empty()) {
+    if (contacts.empty() && flag_changes.empty()) {
         return simulate_struck_shot(shot.record, shot.golfer, course, state.tuning, state.clubs);
     }
-    return replay_contacts(shot.record, shot.golfer, course, state.tuning, state.clubs, contacts).result;
+    return replay_contacts(shot.record, shot.golfer, course, state.tuning, state.clubs, contacts, flag_changes).result;
 }
 
 namespace {
-// The shot as it plays after `contact` (a ball_contact_event row) joined its
-// contacts: the result rebuilt, the sounds already heard not repeated, and
-// the ball blending from where it was drawn.
+// The shot as it plays after a contact or flag change joined it: the result
+// rebuilt, the sounds already heard not repeated, and the ball blending from
+// where it was drawn.
 template <typename Playing>
-void meet_contact(const game_state& state, Playing& playing, const room_contact& met, const glm::vec3& drawn) {
-    if (!playing.source || met.index != static_cast<int>(playing.contacts.size())) {
-        return;
-    }
-    playing.contacts.push_back(met.contact);
-    playing.watch.predicted.reset();  // the row's contact replaces my own prediction
-    playing.result = room_shot_result(state, *playing.source, playing.contacts);
+void replay_rows(const game_state& state, Playing& playing, const glm::vec3& drawn) {
+    playing.result = room_shot_result(state, *playing.source, playing.contacts,
+                                      shown_flag_changes(playing.flag_changes, playing.predicted_flag));
     playing.correction = glm::vec3(0.0f);
     const float at = std::clamp(playing.elapsed, 0.0f, playing.result.duration);
     playing.blend = contact_blend{drawn - shot_position_at(playing.result, at), 0.0f, state.tuning.net.shot_correction_seconds};
@@ -224,26 +227,82 @@ void meet_contact(const game_state& state, Playing& playing, const room_contact&
         playing.result.events.begin(), playing.result.events.end(),
         [&playing](const shot_event& event) { return event.time <= playing.elapsed; }));
 }
+
+template <typename Playing>
+void meet_contact(const game_state& state, Playing& playing, const room_contact& met, const glm::vec3& drawn) {
+    if (!playing.source || met.index != static_cast<int>(playing.contacts.size())) {
+        return;
+    }
+    playing.contacts.push_back(met.contact);
+    playing.watch.predicted.reset();  // the row's contact replaces my own prediction
+    replay_rows(state, playing, drawn);
+}
+
+template <typename Playing>
+void meet_flag_change(const game_state& state, Playing& playing, const room_flag_change& made, const glm::vec3& drawn) {
+    if (!playing.source || made.index != static_cast<int>(playing.flag_changes.size())) {
+        return;
+    }
+    playing.flag_changes.push_back(made.change);
+    const std::optional<flag_change>& mine = playing.predicted_flag;
+    if (mine && mine->actor == made.change.actor && mine->kind == made.change.kind && mine->hole == made.change.hole) {
+        playing.predicted_flag.reset();  // the row replaces my prediction
+    }
+    replay_rows(state, playing, drawn);
+}
+
+// Calls `meet` on the shot playing here that is `shooter`'s at `shot_at`
+// with where its ball is drawn; false when none is.
+template <typename Meet>
+bool meet_shot(game_state& state, const std::uint64_t shooter, const std::int64_t shot_at, const Meet& meet) {
+    const auto matches = [&](const auto& playing) {
+        return playing.source && playing.source->account_id == shooter && playing.source->record.setup.shot_at == shot_at;
+    };
+    if (state.shot && matches(*state.shot)) {
+        meet(*state.shot, state.ball ? state.ball->position : glm::vec3(0.0f));
+        return true;
+    }
+    if (const auto shot = state.remote_shots.find(shooter); shot != state.remote_shots.end() && matches(shot->second)) {
+        meet(shot->second, remote_shot_position(shot->second));
+        return true;
+    }
+    for (remote_shot& loose : state.loose_shots) {
+        if (matches(loose)) {
+            meet(loose, remote_shot_position(loose));
+            return true;
+        }
+    }
+    return false;
+}
+}
+
+std::vector<flag_change> shown_flag_changes(const std::vector<flag_change>& rows, const std::optional<flag_change>& predicted) {
+    std::vector<flag_change> shown = rows;
+    if (predicted) {
+        shown.push_back(*predicted);
+        if (rows.size() > 0) {
+            shown.back().step = std::max(shown.back().step, rows.back().step);
+        }
+    }
+    return shown;
+}
+
+void replay_from_rows(const game_state& state, shot_playback& playing, const glm::vec3& drawn) {
+    replay_rows(state, playing, drawn);
+}
+
+void replay_from_rows(const game_state& state, remote_shot& playing, const glm::vec3& drawn) {
+    replay_rows(state, playing, drawn);
 }
 
 bool meet_room_contact(game_state& state, const room_contact& met) {
-    const bool mine = met.account_id == state.online.account_id;
-    const auto matches = [&met](const auto& playing) {
-        return playing.source && playing.source->stroke == met.stroke && playing.source->hole == met.hole;
-    };
-    if (mine) {
-        if (state.shot && matches(*state.shot)) {
-            meet_contact(state, *state.shot, met, state.ball ? state.ball->position : glm::vec3(0.0f));
-            return true;
-        }
-        return false;
-    }
-    const auto shot = state.remote_shots.find(met.account_id);
-    if (shot == state.remote_shots.end() || !matches(shot->second)) {
-        return false;
-    }
-    meet_contact(state, shot->second, met, remote_shot_position(shot->second));
-    return true;
+    return meet_shot(state, met.account_id, met.shot_at,
+                     [&](auto& playing, const glm::vec3& drawn) { meet_contact(state, playing, met, drawn); });
+}
+
+bool meet_room_flag_change(game_state& state, const room_flag_change& made) {
+    return meet_shot(state, made.account_id, made.shot_at,
+                     [&](auto& playing, const glm::vec3& drawn) { meet_flag_change(state, playing, made, drawn); });
 }
 
 void start_remote_shot(game_state& state, const room_shot& shot) {
@@ -267,6 +326,11 @@ void start_remote_shot(game_state& state, const room_shot& shot) {
     playing.correction = shot.rest - playing.result.rest_position;
     playing.elapsed = -remote_tempo(state, setup).down_seconds;
     extend_flight_line(playing.trail, remote_shot_position(playing), state.tuning.flight_path);
+    // Their ball still moving from the shot before is a spare now: it plays on.
+    if (const auto before = state.remote_shots.find(shot.account_id);
+        before != state.remote_shots.end() && remote_shot_playing(before->second)) {
+        state.loose_shots.push_back(std::move(before->second));
+    }
     state.remote_shots[shot.account_id] = std::move(playing);
 }
 
@@ -339,7 +403,8 @@ std::vector<shown_ball> remote_balls(const game_state& state) {
     }
     for (const auto& [account, ball] : state.online.balls) {
         const auto shot = state.remote_shots.find(account);
-        const bool playing = shot != state.remote_shots.end() && remote_shot_playing(shot->second);
+        const bool playing = shot != state.remote_shots.end() && remote_shot_playing(shot->second) && shot->second.source &&
+            shot->second.source->record.setup.shot_at == ball.last_shot_at;
         if (account != state.online.account_id && !playing) {
             const bool holed = ball.in_cup && ball.hole >= 0;
             balls.push_back(
@@ -347,8 +412,11 @@ std::vector<shown_ball> remote_balls(const game_state& state) {
         }
     }
     // Everyone's spares at rest, mine too: the rows are the only truth online.
+    // One still finishing its shot is drawn from that shot (game/loose_shots.h).
     for (const auto& [id, spare] : state.online.spare_balls) {
-        balls.push_back(shown_ball{spare.account, spare.position});
+        if (!spare_in_flight(state, spare)) {
+            balls.push_back(shown_ball{spare.account, spare.position});
+        }
     }
     return balls;
 }

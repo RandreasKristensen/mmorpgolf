@@ -27,7 +27,7 @@ bool gameplay_reducer(const std::string& reducer) {
     for (const char* name : {reducer_update_motion, reducer_take_shot, reducer_tee_up, reducer_claim_collectible,
                              reducer_offer_dap, reducer_accept_dap, reducer_use_item, reducer_place_practice_ball, reducer_pick_up_ball, reducer_play_ball, reducer_give_up_hole, "start_booked_round",
                              reducer_leave_group, reducer_take_wheel, reducer_leave_wheel, reducer_board_cart,
-                             reducer_leave_cart, reducer_right_cart, reducer_set_flag, reducer_god_strike,
+                             reducer_leave_cart, reducer_hold_cart, reducer_release_cart, reducer_handle_flag, reducer_god_strike,
                              reducer_place_bag, reducer_take_club, reducer_select_carried_club, reducer_pick_up_clubs, reducer_set_golfer}) {
         if (reducer == name) {
             return true;
@@ -111,7 +111,7 @@ std::vector<std::size_t> stdb_header_layout() {
               offsetof(stdb_motion, turn_rate), offsetof(stdb_motion, client_time), offsetof(stdb_motion, setup),
               offsetof(stdb_motion, crouched), offsetof(stdb_motion, watch_held), offsetof(stdb_motion, watch_changed_at),
               offsetof(stdb_motion, watch_from), offsetof(stdb_motion, gaze_yaw), offsetof(stdb_motion, gaze_pitch),
-              offsetof(stdb_motion, swing_started_at)});
+              offsetof(stdb_motion, swing_started_at), offsetof(stdb_motion, righting_owner)});
     describe(sizeof(stdb_avatar_motion),
              {offsetof(stdb_avatar_motion, account_id), offsetof(stdb_avatar_motion, room_id),
               offsetof(stdb_avatar_motion, motion), offsetof(stdb_avatar_motion, server_time_micros)});
@@ -124,11 +124,17 @@ std::vector<std::size_t> stdb_header_layout() {
     describe(sizeof(stdb_practice_ball), {offsetof(stdb_practice_ball, id), offsetof(stdb_practice_ball, account_id),
                                           offsetof(stdb_practice_ball, room_id), offsetof(stdb_practice_ball, x),
                                           offsetof(stdb_practice_ball, y), offsetof(stdb_practice_ball, z),
-                                          offsetof(stdb_practice_ball, in_cup), offsetof(stdb_practice_ball, placed_at)});
+                                          offsetof(stdb_practice_ball, in_cup), offsetof(stdb_practice_ball, placed_at),
+                                          offsetof(stdb_practice_ball, shot_at)});
     describe(sizeof(stdb_golf_cart),
              {offsetof(stdb_golf_cart, owner), offsetof(stdb_golf_cart, room_id), offsetof(stdb_golf_cart, x),
               offsetof(stdb_golf_cart, y), offsetof(stdb_golf_cart, z), offsetof(stdb_golf_cart, yaw),
-              offsetof(stdb_golf_cart, passenger), offsetof(stdb_golf_cart, condition), offsetof(stdb_golf_cart, driver), offsetof(stdb_golf_cart, motion_id)});
+              offsetof(stdb_golf_cart, passenger), offsetof(stdb_golf_cart, condition), offsetof(stdb_golf_cart, driver), offsetof(stdb_golf_cart, motion_id),
+              offsetof(stdb_golf_cart, lying_x), offsetof(stdb_golf_cart, lying_y), offsetof(stdb_golf_cart, lying_z),
+              offsetof(stdb_golf_cart, lying_w), offsetof(stdb_golf_cart, fall_x), offsetof(stdb_golf_cart, fall_y),
+              offsetof(stdb_golf_cart, fall_z), offsetof(stdb_golf_cart, fall_yaw), offsetof(stdb_golf_cart, fall_vx),
+              offsetof(stdb_golf_cart, fall_vz), offsetof(stdb_golf_cart, fall_yaw_rate),
+              offsetof(stdb_golf_cart, fall_roll_rate), offsetof(stdb_golf_cart, fell_at_ms)});
     describe(sizeof(stdb_shot), {offsetof(stdb_shot, stroke), offsetof(stdb_shot, aim_angle), offsetof(stdb_shot, face_open),
                                  offsetof(stdb_shot, ball_position), offsetof(stdb_shot, backswing),
                                  offsetof(stdb_shot, strike_timing), offsetof(stdb_shot, club_id),
@@ -145,7 +151,7 @@ std::vector<std::size_t> stdb_header_layout() {
     describe(sizeof(stdb_snapshot_entry),
              {offsetof(stdb_snapshot_entry, kind), offsetof(stdb_snapshot_entry, x), offsetof(stdb_snapshot_entry, y),
               offsetof(stdb_snapshot_entry, z), offsetof(stdb_snapshot_entry, yaw), offsetof(stdb_snapshot_entry, shooter),
-              offsetof(stdb_snapshot_entry, account)});
+              offsetof(stdb_snapshot_entry, account), offsetof(stdb_snapshot_entry, length)});
     describe(sizeof(stdb_skill_level), {offsetof(stdb_skill_level, skill_id), offsetof(stdb_skill_level, level)});
     describe(sizeof(stdb_shot_event),
              {offsetof(stdb_shot_event, room_id), offsetof(stdb_shot_event, account_id), offsetof(stdb_shot_event, hole),
@@ -157,12 +163,17 @@ std::vector<std::size_t> stdb_header_layout() {
               offsetof(stdb_shot_event, start_y), offsetof(stdb_shot_event, start_z), offsetof(stdb_shot_event, rest_x),
               offsetof(stdb_shot_event, rest_y), offsetof(stdb_shot_event, rest_z), offsetof(stdb_shot_event, holed)});
     describe(sizeof(stdb_ball_contact),
-             {offsetof(stdb_ball_contact, room_id), offsetof(stdb_ball_contact, account_id), offsetof(stdb_ball_contact, hole),
-              offsetof(stdb_ball_contact, stroke), offsetof(stdb_ball_contact, index), offsetof(stdb_ball_contact, step),
+             {offsetof(stdb_ball_contact, room_id), offsetof(stdb_ball_contact, account_id), offsetof(stdb_ball_contact, shot_at),
+              offsetof(stdb_ball_contact, index), offsetof(stdb_ball_contact, step),
               offsetof(stdb_ball_contact, kind), offsetof(stdb_ball_contact, x), offsetof(stdb_ball_contact, y),
               offsetof(stdb_ball_contact, z), offsetof(stdb_ball_contact, yaw), offsetof(stdb_ball_contact, shooter),
               offsetof(stdb_ball_contact, account), offsetof(stdb_ball_contact, time), offsetof(stdb_ball_contact, speed_mps),
               offsetof(stdb_ball_contact, height_m)});
+    describe(sizeof(stdb_flag_change),
+             {offsetof(stdb_flag_change, room_id), offsetof(stdb_flag_change, account_id), offsetof(stdb_flag_change, shot_at),
+              offsetof(stdb_flag_change, index), offsetof(stdb_flag_change, step), offsetof(stdb_flag_change, kind),
+              offsetof(stdb_flag_change, hole), offsetof(stdb_flag_change, x), offsetof(stdb_flag_change, y),
+              offsetof(stdb_flag_change, z), offsetof(stdb_flag_change, yaw), offsetof(stdb_flag_change, actor)});
     describe(sizeof(stdb_lightning_strike),
              {offsetof(stdb_lightning_strike, room_id), offsetof(stdb_lightning_strike, account_id),
               offsetof(stdb_lightning_strike, x), offsetof(stdb_lightning_strike, y), offsetof(stdb_lightning_strike, z)});
@@ -189,7 +200,9 @@ std::vector<std::size_t> stdb_header_layout() {
               offsetof(stdb_player_bag, from_y), offsetof(stdb_player_bag, from_z), offsetof(stdb_player_bag, from_yaw),
               offsetof(stdb_player_bag, club_out), offsetof(stdb_player_bag, club_in)});
     describe(sizeof(stdb_green_flag),
-             {offsetof(stdb_green_flag, id), offsetof(stdb_green_flag, room_id), offsetof(stdb_green_flag, hole)});
+             {offsetof(stdb_green_flag, id), offsetof(stdb_green_flag, room_id), offsetof(stdb_green_flag, hole),
+              offsetof(stdb_green_flag, carrier), offsetof(stdb_green_flag, x), offsetof(stdb_green_flag, y),
+              offsetof(stdb_green_flag, z), offsetof(stdb_green_flag, yaw)});
     describe(sizeof(stdb_running_effect),
              {offsetof(stdb_running_effect, id), offsetof(stdb_running_effect, account_id), offsetof(stdb_running_effect, source_kind),
               offsetof(stdb_running_effect, source_id),
@@ -426,7 +439,7 @@ void net_client::send_commands(game_state& state) {
             const stdb_setup setup{m.setup.aim, m.setup.face_open, m.setup.ball_position, m.setup.backswing};
             const stdb_motion motion{static_cast<std::uint8_t>(m.mode), m.position.x, m.position.y, m.position.z,
                                      m.yaw, m.speed, m.turn_rate, now, setup, m.crouched, m.watch.held, m.watch.changed_at,
-                                     m.watch.from, m.gaze_yaw, m.gaze_pitch, m.swing_started_at};
+                                     m.watch.from, m.gaze_yaw, m.gaze_pitch, m.swing_started_at, 0};
             std::vector<stdb_move_run> runs;
             runs.reserve(command.runs.size());
             for (const move_run& run : command.runs) {
@@ -448,7 +461,7 @@ void net_client::send_commands(game_state& state) {
         case net_command_type::ride_motion: {
             const net_motion& m = command.motion;
             const stdb_motion motion{static_cast<std::uint8_t>(m.mode), m.position.x, m.position.y, m.position.z,
-                                     m.yaw, m.speed, m.turn_rate, now, {}, false, false, 0, 0.0f, 0.0f, 0.0f, 0};
+                                     m.yaw, m.speed, m.turn_rate, now, {}, false, false, 0, 0.0f, 0.0f, 0.0f, 0, 0};
             stdb_update_ride(client, room_id_, &motion);
             break;
         }
@@ -460,8 +473,9 @@ void net_client::send_commands(game_state& state) {
             stdb_take_shot(client, room_id_, &shot);
             break;
         }
-        case net_command_type::set_flag:
-            stdb_set_flag(client, room_id_, static_cast<std::int32_t>(command.hole_index), command.flag_out);
+        case net_command_type::handle_flag:
+            stdb_handle_flag(client, room_id_, static_cast<std::uint8_t>(command.flag.kind),
+                             static_cast<std::int32_t>(command.flag.hole), command.yaw);
             break;
         case net_command_type::god_strike:
             stdb_god_strike(client, room_id_, command.knock_out);
@@ -548,8 +562,11 @@ void net_client::send_commands(game_state& state) {
         case net_command_type::leave_cart:
             stdb_leave_cart(client, room_id_);
             break;
-        case net_command_type::right_cart:
-            stdb_right_cart(client, room_id_, command.cart_owner);
+        case net_command_type::hold_cart:
+            stdb_hold_cart(client, room_id_, command.cart_owner);
+            break;
+        case net_command_type::release_cart:
+            stdb_release_cart(client, room_id_);
             break;
         }
     }
@@ -947,6 +964,7 @@ void net_client::subscribe_room(const std::uint64_t room_id) {
             "SELECT * FROM green_flag WHERE room_id = " + id,
             "SELECT * FROM shot_event WHERE room_id = " + id,
             "SELECT * FROM ball_contact_event WHERE room_id = " + id,
+            "SELECT * FROM flag_change_event WHERE room_id = " + id,
             "SELECT * FROM lightning_strike_event WHERE room_id = " + id,
             "SELECT * FROM item_in_use WHERE room_id = " + id,
             "SELECT * FROM left_club WHERE room_id = " + id,

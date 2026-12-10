@@ -52,9 +52,9 @@ void draw_profile_overlay(overlay_batch& batch, const text_assets& text, const f
     draw_label(batch, text.font, find_text_style(text, style_debug_profile), lines, rect_from_edges(-0.97f, -0.95f, 0.95f, 0.85f));
 }
 
-void draw_xp_drops(overlay_batch& batch, const text_assets& text, const std::vector<render_xp_drop>& drops, const std::size_t club_count) {
+void draw_xp_drops(overlay_batch& batch, const text_assets& text, const std::vector<render_xp_drop>& drops) {
     const text_style& label_style = find_text_style(text, style_xp_drop);
-    for (const xp_drop_slot& slot : layout_xp_drops(drops, batch.grid, club_count)) {
+    for (const xp_drop_slot& slot : layout_xp_drops(drops, batch.grid)) {
         const render_xp_drop& drop = drops[slot.drop];
         const ui_rect& box = slot.box;
         if (batch.grid.width > 0 && batch.grid.height > 0) {
@@ -100,7 +100,7 @@ void draw_hud(overlay_batch& batch, const text_assets& text, const render_data& 
     }
     draw_carried_clubs(batch, text, data.carried_clubs);
     draw_effect_shelf(batch, text, data.effect_squares, data.effect_cursor, data.carried_clubs.size());
-    draw_xp_drops(batch, text, data.xp_drops, data.carried_clubs.size());
+    draw_xp_drops(batch, text, data.xp_drops);
     if (data.shot_number) {
         draw_shot_number(batch, text, *data.shot_number, view_proj);
     }
@@ -117,7 +117,8 @@ void draw_hud(overlay_batch& batch, const text_assets& text, const render_data& 
     }
     draw_prompts(batch, text, data.prompts);
     draw_notice(batch, text, data.notice_label, data.notice_severity);
-    draw_effect_tooltip(batch, text, data.effect_squares, data.effect_cursor, data.carried_clubs.size());
+    draw_effect_tooltip(batch, text, data.effect_squares, data.effect_cursor, data.carried_clubs.size(),
+                        data.mouse_cursor ? std::optional<ui_rect>(mouse_cursor_box(*data.mouse_cursor, batch.grid)) : std::nullopt);
     if (data.book) {
         draw_book(batch, text, *data.book);
     }

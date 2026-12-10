@@ -27,6 +27,9 @@ slower: pipelines must all be built at load, never during play.
   it. Keep an OpenGL fallback (two renderers to maintain), or drop them?
 - [ ] The Steam Deck runs Vulkan natively: check the launch todo's Deck notes
   still hold.
+- [ ] The web: SDL_GPU's WebGPU backend is planned for SDL 3.6.0 (unreleased
+  as of 2026-12-09) and needs WGSL shaders; until then the web build uses
+  WebGL2 ([web_build.md](web_build.md)).
 
 ## Today
 

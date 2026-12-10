@@ -32,6 +32,7 @@ pub enum Row {
     MyKnockoutNotice(KnockoutNoticeRow),
     ShotEvent(ShotEventRow),
     BallContactEvent(BallContactEventRow),
+    FlagChangeEvent(FlagChangeEventRow),
     LightningStrikeEvent(LightningStrikeEventRow),
     ItemInUse(ItemInUseRow),
     LeftClub(LeftClubRow),
@@ -111,7 +112,16 @@ impl Arena {
     fn snapshot(&mut self, entries: &[SnapshotRowEntry]) -> (*const StdbSnapshotEntry, usize) {
         let owned: Box<[StdbSnapshotEntry]> = entries
             .iter()
-            .map(|e| StdbSnapshotEntry { kind: e.kind, x: e.x, y: e.y, z: e.z, yaw: e.yaw, shooter: e.shooter, account: e.account })
+            .map(|e| StdbSnapshotEntry {
+                kind: e.kind,
+                x: e.x,
+                y: e.y,
+                z: e.z,
+                yaw: e.yaw,
+                shooter: e.shooter,
+                account: e.account,
+                length: e.length,
+            })
             .collect();
         let view = (owned.as_ptr(), owned.len());
         self.snapshots.push(owned);
@@ -319,6 +329,7 @@ fn row_to_c(arena: &mut Arena, row: &Row) -> (StdbTable, StdbRow) {
                         gaze_yaw: r.gaze_yaw,
                         gaze_pitch: r.gaze_pitch,
                         swing_started_at: r.swing_started_at,
+                        righting_owner: r.righting_owner,
                     },
                     server_time_micros: r.server_time.to_micros_since_unix_epoch(),
                 },
@@ -354,6 +365,7 @@ fn row_to_c(arena: &mut Arena, row: &Row) -> (StdbTable, StdbRow) {
                     z: r.z,
                     in_cup: r.in_cup,
                     placed_at: r.placed_at,
+                    shot_at: r.shot_at,
                 },
             },
         ),
@@ -431,8 +443,7 @@ fn row_to_c(arena: &mut Arena, row: &Row) -> (StdbTable, StdbRow) {
                 ball_contact: StdbBallContact {
                     room_id: r.room_id,
                     account_id: r.account_id,
-                    hole: r.hole,
-                    stroke: r.stroke,
+                    shot_at: r.shot_at,
                     index: r.index,
                     step: r.step,
                     kind: r.kind,
@@ -445,6 +456,25 @@ fn row_to_c(arena: &mut Arena, row: &Row) -> (StdbTable, StdbRow) {
                     time: r.time,
                     speed_mps: r.speed_mps,
                     height_m: r.height_m,
+                },
+            },
+        ),
+        Row::FlagChangeEvent(r) => (
+            StdbTable::FlagChangeEvent,
+            StdbRow {
+                flag_change: StdbFlagChange {
+                    room_id: r.room_id,
+                    account_id: r.account_id,
+                    shot_at: r.shot_at,
+                    index: r.index,
+                    step: r.step,
+                    kind: r.kind,
+                    hole: r.hole,
+                    x: r.x,
+                    y: r.y,
+                    z: r.z,
+                    yaw: r.yaw,
+                    actor: r.actor,
                 },
             },
         ),
@@ -530,7 +560,18 @@ fn row_to_c(arena: &mut Arena, row: &Row) -> (StdbTable, StdbRow) {
         ),
         Row::GreenFlag(r) => (
             StdbTable::GreenFlag,
-            StdbRow { green_flag: StdbGreenFlag { id: r.id, room_id: r.room_id, hole: r.hole } },
+            StdbRow {
+                green_flag: StdbGreenFlag {
+                    id: r.id,
+                    room_id: r.room_id,
+                    hole: r.hole,
+                    carrier: r.carrier,
+                    x: r.x,
+                    y: r.y,
+                    z: r.z,
+                    yaw: r.yaw,
+                },
+            },
         ),
         Row::RunningEffect(r) => (
             StdbTable::RunningEffect,
@@ -574,6 +615,19 @@ fn row_to_c(arena: &mut Arena, row: &Row) -> (StdbTable, StdbRow) {
                     condition: r.condition,
                     driver: r.driver,
                     motion_id: r.motion_id,
+                    lying_x: r.lying_x,
+                    lying_y: r.lying_y,
+                    lying_z: r.lying_z,
+                    lying_w: r.lying_w,
+                    fall_x: r.fall_x,
+                    fall_y: r.fall_y,
+                    fall_z: r.fall_z,
+                    fall_yaw: r.fall_yaw,
+                    fall_vx: r.fall_vx,
+                    fall_vz: r.fall_vz,
+                    fall_yaw_rate: r.fall_yaw_rate,
+                    fall_roll_rate: r.fall_roll_rate,
+                    fell_at_ms: r.fell_at_ms,
                 },
             },
         ),
@@ -600,6 +654,7 @@ fn row_to_c(arena: &mut Arena, row: &Row) -> (StdbTable, StdbRow) {
                         gaze_yaw: 0.0,
                         gaze_pitch: 0.0,
                         swing_started_at: 0,
+                        righting_owner: 0,
                     },
                     server_time_micros: r.server_time.to_micros_since_unix_epoch(),
                 },

@@ -8,6 +8,7 @@
 #include "game/hub_definition.h"
 #include "game/prop_loader.h"
 #include "game/course_definition.h"
+#include "game/cursor_art.h"
 #include "game/effect_catalog.h"
 #include "game/game_tuning.h"
 #include "game/item_catalog.h"
@@ -38,6 +39,7 @@ struct game_content {
     effect_catalog effects;  // the event effects (game/effect_catalog.h)
     loadout default_loadout;  // fits `items`
     std::vector<setting_definition> settings;  // settings screen order
+    cursor_art cursor;  // one size and colour per value of their settings
 };
 
 struct game_content_load_result {

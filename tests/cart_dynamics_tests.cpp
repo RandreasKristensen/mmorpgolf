@@ -5,6 +5,7 @@
 #include "game/movement_step.h"
 #include "game/play_area.h"
 #include "physics/cart_dynamics.h"
+#include "physics/cart_fall.h"
 #include "physics/flight_model.h"
 #include "physics/vector_math.h"
 
@@ -38,16 +39,26 @@ cart_ground ground_of(const cart_surface_tuning& surface, const float grade = 0.
     ground.normal = glm::normalize(glm::vec3(-rise_left, 1.0f, -grade));
     ground.rolling_resistance = surface.rolling_resistance;
     ground.grip = surface.grip;
+    ground.digs_in_left = surface.digs_in;
+    ground.digs_in_right = surface.digs_in;
     return ground;
 }
 
-// The cart after `seconds` of the same pedal and steering on the same ground.
+// The cart after `seconds` of the same pedal and steering on the same ground,
+// or as it goes over if it does.
 cart_motion drive_for(cart_motion motion, const cart_controls& controls, const cart_ground& ground, const float seconds) {
     const int steps = static_cast<int>(std::lround(seconds / cart_step_seconds));
-    for (int i = 0; i < steps; ++i) {
+    for (int i = 0; i < steps && !cart_tipped(motion.condition); ++i) {
         motion = step_cart(motion, controls, ground, shipped_cart(), cart_step_seconds);
     }
     return motion;
+}
+
+// Ground a tilt table's way: tyres that never slip, so only the cart's stability decides.
+cart_ground gripping_ground(const float side_degrees) {
+    cart_ground ground = ground_of(cart_surfaces().path, 0.0f, side_degrees);
+    ground.grip = 2.0f * cart_stability(shipped_cart());
+    return ground;
 }
 
 constexpr cart_controls full_throttle{1.0f, 0.0f};
@@ -153,25 +164,28 @@ TEST_CASE("a cart is quicker on a path than on grass, and crawls in sand, where 
     CHECK(stuck.condition == cart_condition::upright);
 }
 
-TEST_CASE("standing on a side slope a cart rolls over near 36 degrees, by its static stability factor") {
+TEST_CASE("standing on a side slope with tyres that grip a cart rolls over near 36 degrees, by its static stability factor") {
     const cart_spec& cart = shipped_cart();
     const float rolls_at = glm::degrees(std::atan(cart_stability(cart)));
     CHECK(rolls_at >= 35.0f);
     CHECK(rolls_at <= 38.0f);
-    const cart_motion holds = drive_for(cart_motion{}, cart_controls{}, ground_of(cart_surfaces().path, 0.0f, rolls_at - 1.0f), 2.0f);
+    const cart_motion holds = drive_for(cart_motion{}, cart_controls{}, gripping_ground(rolls_at - 1.0f), 2.0f);
     CHECK(holds.condition == cart_condition::upright);
     // Rising to its left, it rolls over its right wheels.
-    const cart_motion rolls = drive_for(cart_motion{}, cart_controls{}, ground_of(cart_surfaces().path, 0.0f, rolls_at + 1.0f), 2.0f);
-    CHECK(rolls.condition == cart_condition::on_right_side);
-    CHECK(rolls.velocity == glm::vec2(0.0f));
+    const cart_motion rolls = drive_for(cart_motion{}, cart_controls{}, gripping_ground(rolls_at + 1.0f), 2.0f);
+    CHECK(rolls.condition == cart_condition::tipped);
+    CHECK(rolls.roll_rate < 0.0f);
+    CHECK(near(std::abs(rolls.roll_rate), cart_tip_roll_rate(cart), 0.0001f));
+    // Stopped, it lies still.
+    CHECK(step_cart(rolls, cart_controls{}, gripping_ground(rolls_at + 1.0f), cart, cart_step_seconds).velocity == glm::vec2(0.0f));
     // Only once its wheels have been up for tip_seconds.
-    const cart_motion lifting = drive_for(cart_motion{}, cart_controls{}, ground_of(cart_surfaces().path, 0.0f, rolls_at + 1.0f),
+    const cart_motion lifting = drive_for(cart_motion{}, cart_controls{}, gripping_ground(rolls_at + 1.0f),
                                           0.5f * cart.tip_seconds);
     CHECK(lifting.condition == cart_condition::upright);
     CHECK(lifting.lift_seconds > 0.0f);
 }
 
-TEST_CASE("a hard turn at speed tips a cart on a side slope, never on flat grass, where it slides wide past its grip") {
+TEST_CASE("a hard turn at speed tips a cart on a side slope only if its tyres grip, never on flat grass, where it slides wide past its grip") {
     const cart_controls hard_left{1.0f, 1.0f};
     const cart_motion at_speed = drive_for(cart_motion{}, full_throttle, ground_of(cart_surfaces().fairway), 8.0f);
     REQUIRE(near(cart_forward_speed(at_speed), shipped_cart().top_speed_mps, 0.01f));
@@ -191,9 +205,13 @@ TEST_CASE("a hard turn at speed tips a cart on a side slope, never on flat grass
     // Turning left with the ground falling away to its right: over onto its right side.
     cart_motion sloped = at_speed;
     for (int i = 0; i < 240 && sloped.condition == cart_condition::upright; ++i) {
-        sloped = step_cart(sloped, hard_left, ground_of(cart_surfaces().fairway, 0.0f, 15.0f), shipped_cart(), cart_step_seconds);
+        sloped = step_cart(sloped, hard_left, gripping_ground(15.0f), shipped_cart(), cart_step_seconds);
     }
-    CHECK(sloped.condition == cart_condition::on_right_side);
+    CHECK(sloped.condition == cart_condition::tipped);
+    CHECK(sloped.roll_rate < 0.0f);
+    // On grass the same turn and slope slide it wide: the ground cannot push harder than it grips.
+    const cart_motion slides = drive_for(at_speed, hard_left, ground_of(cart_surfaces().fairway, 0.0f, 15.0f), 4.0f);
+    CHECK(slides.condition == cart_condition::upright);
     // Driving straight across the same slope it stays up.
     const cart_motion across = drive_for(at_speed, full_throttle, ground_of(cart_surfaces().fairway, 0.0f, 15.0f), 2.0f);
     CHECK(across.condition == cart_condition::upright);
@@ -206,6 +224,76 @@ TEST_CASE("full lock at top speed on any flat dry ground slides the cart wide an
         motion = drive_for(motion, cart_controls{1.0f, 1.0f}, ground_of(*surface), 3.0f);
         CHECK(!cart_tipped(motion.condition));
     }
+}
+
+TEST_CASE("a cart on any shipped ground never tips from a turn, a steady slope below its tilt angle, or a curb's step") {
+    const cart_spec& cart = shipped_cart();
+    const float tilt = glm::degrees(std::atan(cart_stability(cart)));
+    for (const cart_surface_tuning* surface : {&cart_surfaces().path, &cart_surfaces().fairway, &cart_surfaces().rough,
+                                               &cart_surfaces().heavy_rough, &cart_surfaces().bunker}) {
+        const cart_motion at_speed = drive_for(cart_motion{}, full_throttle, ground_of(*surface), 8.0f);
+        // Full lock at top speed on the flat, either way.
+        for (const float steer : {1.0f, -1.0f}) {
+            CHECK(!cart_tipped(drive_for(at_speed, cart_controls{1.0f, steer}, ground_of(*surface), 4.0f).condition));
+        }
+        // Steady across a slope just under its tilt angle, or under the angle the tyres hold on
+        // (past it the cart slides, and sliding into soft ground trips it), either side, straight, and turning
+        // where it cannot dig in (a turn on a slope uses the grip the slope needs).
+        const float holds = std::min(tilt, glm::degrees(std::atan(surface->grip))) - 1.0f;
+        for (const float side : {holds, -holds}) {
+            for (const float steer : {0.0f, 1.0f, -1.0f}) {
+                if (steer != 0.0f && surface->digs_in) {
+                    continue;
+                }
+                CHECK(!cart_tipped(drive_for(at_speed, cart_controls{1.0f, steer}, ground_of(*surface, 0.0f, side), 4.0f).condition));
+            }
+        }
+    }
+    // A 0.15 m curb under one side's wheels leans it by the rise over its track for the moment
+    // they are up: with tyres that grip, in a hard turn, still under tip_seconds.
+    const float curb_lean = glm::degrees(std::atan(0.15f / cart.track_m));
+    cart_motion over = drive_for(cart_motion{}, full_throttle, gripping_ground(0.0f), 8.0f);
+    over = drive_for(over, cart_controls{1.0f, 1.0f}, gripping_ground(curb_lean), 0.5f * cart.tip_seconds);
+    CHECK(over.lift_seconds > 0.0f);
+    CHECK(!cart_tipped(drive_for(over, full_throttle, gripping_ground(0.0f), 1.0f).condition));
+}
+
+TEST_CASE("a cart sliding sideways faster than its critical sliding speed trips into soft ground or a solid, slower or onto firm ground it does not") {
+    const cart_spec& cart = shipped_cart();
+    // Reference: NHTSA's critical sliding velocity, about 9 km/h for a cart (a car's is about 20).
+    const float csv = cart_critical_sliding_speed(cart);
+    CHECK(csv > 2.0f);
+    CHECK(csv < 3.2f);
+    const glm::vec2 left(1.0f, 0.0f);  // yaw 0 faces +Z, its left is +X
+    const auto sliding_left = [&](const float share) {
+        cart_motion motion;
+        motion.velocity = left * (share * csv);
+        return motion;
+    };
+    const auto after_one_step = [&](const cart_motion& motion, const cart_surface_tuning& surface) {
+        return step_cart(motion, cart_controls{}, ground_of(surface), cart, cart_step_seconds);
+    };
+    const auto tipped_left = [](const cart_motion& motion) { return cart_tipped(motion.condition) && motion.roll_rate > 0.0f; };
+    const auto tipped_right = [](const cart_motion& motion) { return cart_tipped(motion.condition) && motion.roll_rate < 0.0f; };
+    // Onto rough or sand it digs in and goes over toward the side it slid; slower it slides on.
+    CHECK(tipped_left(after_one_step(sliding_left(1.2f), cart_surfaces().rough)));
+    CHECK(tipped_left(after_one_step(sliding_left(1.2f), cart_surfaces().bunker)));
+    cart_motion sliding_right = sliding_left(1.2f);
+    sliding_right.velocity = -sliding_right.velocity;
+    CHECK(tipped_right(after_one_step(sliding_right, cart_surfaces().heavy_rough)));
+    CHECK(after_one_step(sliding_left(0.8f), cart_surfaces().rough).condition == cart_condition::upright);
+    // Fairway, green and path slide it on.
+    CHECK(after_one_step(sliding_left(1.2f), cart_surfaces().fairway).condition == cart_condition::upright);
+    CHECK(after_one_step(sliding_left(1.2f), cart_surfaces().path).condition == cart_condition::upright);
+    // Stopped dead by a solid: the sideways speed the contact takes off decides.
+    cart_motion stopped_by_wall = cart_motion{};
+    CHECK(tipped_left(cart_contact_trip(stopped_by_wall, left * (1.2f * csv), cart)));
+    CHECK(cart_contact_trip(stopped_by_wall, left * (0.8f * csv), cart).condition == cart_condition::upright);
+    CHECK(tipped_right(cart_contact_trip(stopped_by_wall, -left * (1.2f * csv), cart)));
+    // Driving straight into it at full speed is no slide.
+    cart_motion head_on;
+    head_on.velocity = glm::vec2(0.5f, -2.0f);
+    CHECK(cart_contact_trip(head_on, glm::vec2(0.0f, cart.top_speed_mps), cart).condition == cart_condition::upright);
 }
 
 TEST_CASE("water deeper than its wade depth sinks a cart; shallower it drives through") {

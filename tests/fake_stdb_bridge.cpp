@@ -231,8 +231,12 @@ void stdb_leave_cart(stdb_client*, uint64_t) {
     record("stdb_leave_cart");
 }
 
-void stdb_right_cart(stdb_client*, uint64_t, const uint64_t owner) {
-    record("stdb_right_cart", {}, static_cast<std::int64_t>(owner));
+void stdb_hold_cart(stdb_client*, uint64_t, const uint64_t owner) {
+    record("stdb_hold_cart", {}, static_cast<std::int64_t>(owner));
+}
+
+void stdb_release_cart(stdb_client*, uint64_t) {
+    record("stdb_release_cart");
 }
 
 void stdb_take_shot(stdb_client*, uint64_t, const stdb_shot* shot) {
@@ -242,9 +246,9 @@ void stdb_take_shot(stdb_client*, uint64_t, const stdb_shot* shot) {
     fake_bridge().calls.back().flags_out.assign(shot->flags_out, shot->flags_out + shot->flags_out_count);
 }
 
-void stdb_set_flag(stdb_client*, uint64_t, const int32_t hole, const bool out) {
-    record("stdb_set_flag", {}, hole);
-    fake_bridge().calls.back().flag = out;
+void stdb_handle_flag(stdb_client*, uint64_t, const uint8_t action, const int32_t hole, float) {
+    record("stdb_handle_flag", {}, hole);
+    fake_bridge().calls.back().flag = action != 0;
 }
 
 void stdb_god_strike(stdb_client*, uint64_t, const bool knock_out) {

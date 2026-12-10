@@ -45,8 +45,9 @@ std::vector<snapshot_entry> spares_in_snapshot(const std::vector<spare_ball>& sp
 }
 
 std::string play_spare_error(const std::optional<ball_in_play_state>& playing, const bool on_foot, const glm::vec3& accepted,
-    const spare_ball& spare, const game_tuning& tuning) {
+    const spare_ball& spare, const bool spare_resting, const game_tuning& tuning) {
     if (spare.in_cup) { return error_ball_in_cup; }
+    if (!spare_resting) { return error_too_soon; }
     if (!practice_pickup_in_reach(ball_kind::practice, true, on_foot, accepted, spare.position, tuning)) { return error_too_far; }
     if (playing && (playing->kind != ball_kind::practice || !playing->resting)) { return error_ball_in_play; }
     return {};

@@ -5,8 +5,9 @@
 // carts_in_world), mine too while I sit in it and look round inside it, a
 // sunk one on its pond's bed. It
 // tilts with the ground under its wheels and stands a little clear of it
-// (cart_on_ground); going over it turns about its wheels on that side onto
-// its side, its lowest point always on the ground (cart_rolled). Its body
+// (cart_on_ground); going over or lying, it is drawn in the orientation the
+// fall gives it (physics/cart_fall.h), its lowest point always on the ground
+// (cart_rolled). Its body
 // wears its owner's paint (game/gear_paint.h). Its wheels and steering
 // wheel turn, at its model's points. My radio's face lights its display's
 // dots on the cart it plays from. GL-free.
@@ -17,6 +18,7 @@
 #include "renderer/bag_club.h"
 #include "renderer/prop_batch.h"
 
+#include <array>
 #include <cstddef>
 #include <functional>
 #include <map>
@@ -25,6 +27,7 @@
 #include <string>
 #include <vector>
 
+#include <glm/gtc/quaternion.hpp>
 #include <glm/mat4x4.hpp>
 #include <glm/vec3.hpp>
 
@@ -70,13 +73,16 @@ glm::mat4 cart_frame(const render_cart& cart);
 render_cart cart_on_ground(const glm::vec3& position, float yaw, const prop_model& model,
                            const std::function<float(const glm::vec3&)>& ground_height);
 
-// The cart of `model` standing at `position` facing `yaw` (as
-// cart_on_ground), turned `angle` (radians, physics/cart_rollover.h) about
-// the line its left (`on_left_side`) or right wheels stand on, towards that
-// side: a quarter turn lies it on that side. Then raised or lowered until
-// the lowest of its body's corners and its tyres' edges is on the ground.
-render_cart cart_rolled(const glm::vec3& position, float yaw, bool on_left_side, float angle, const prop_model& model,
+// The cart of `model` with its frame at `position` turned as `orientation`
+// (x towards its left, y its roof, z its front: physics/cart_fall.h), then
+// raised or lowered until the lowest of everything drawn of it is on the
+// ground (its canopy and body stand out beyond the physics box).
+render_cart cart_rolled(const glm::vec3& position, const glm::quat& orientation, const prop_model& model,
                         const std::function<float(const glm::vec3&)>& ground_height);
+
+// Where the driver holds `cart`'s steering wheel, in the world: the left
+// hand at ten o'clock and the right at two, on the rim as it is turned.
+std::array<glm::vec3, 2> cart_wheel_grips(const render_cart& cart, const prop_model& model);
 
 // How many dot columns `model`'s radio display holds at `rows` dots tall,
 // with a dot's margin all round.

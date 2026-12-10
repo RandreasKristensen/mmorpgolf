@@ -91,6 +91,7 @@ set(MMORPGOLF_SHARED_SOURCES
   src/physics/terrain.cpp
   src/physics/body_collision.cpp
   src/physics/cart_dynamics.cpp
+  src/physics/cart_fall.cpp
   src/physics/solid.cpp
   src/physics/wind.cpp
   src/game/bag_place.cpp
@@ -101,6 +102,7 @@ set(MMORPGOLF_SHARED_SOURCES
   src/game/prop_loader.cpp
   src/game/model_kinds.cpp
   src/game/cart_seats.cpp
+  src/game/cart_toppling.cpp
   src/game/content_hash.cpp
   src/game/course_loader.cpp
   src/game/course_world_loader.cpp
@@ -129,6 +131,8 @@ set(MMORPGOLF_SHARED_SOURCES
   src/game/json_util.cpp
   src/game/pixel_font_data.cpp
   src/game/area_solids.cpp
+  src/game/green_flags.cpp
+  src/game/flight_flags.cpp
   src/game/area_surface.cpp
   src/game/play_area.cpp
   src/game/tree_season.cpp

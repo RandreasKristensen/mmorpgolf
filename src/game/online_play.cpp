@@ -4,6 +4,7 @@
 #include "game/course_session.h"
 #include "game/hub_flow.h"
 #include "game/golf_bag.h"
+#include "game/loose_shots.h"
 #include "game/address_play.h"
 #include "game/bag_sync.h"
 #include "game/motion_sync.h"
@@ -46,6 +47,14 @@ void adopt_ball_row(game_state& state) {
         state.ball->strokes = server->stroke_count;
         complete_current_hole(state);
         return;
+    }
+    // My ball still moving is a spare now (a drop, a bay): its shot plays on.
+    if (state.shot && state.shot->source) {
+        const std::int64_t shot_at = state.shot->source->record.setup.shot_at;
+        const bool put_away = std::any_of(state.online.spare_balls.begin(), state.online.spare_balls.end(), [&](const auto& entry) {
+            return entry.second.account == state.online.account_id && entry.second.shot_at == shot_at;
+        });
+        if (put_away) { loosen_my_shot(state, 0); }
     }
     state.shot.reset();
     state.ball_correction.reset();
@@ -128,7 +137,8 @@ void take_refusals(game_state& state) {
         if (refusal.reducer == reducer_update_motion) {
             refuse_motion(state);
         }
-        if (refusal.reducer == reducer_right_cart) {
+        if (refusal.reducer == reducer_hold_cart || refusal.reducer == reducer_release_cart) {
+            state.righting.reset();
             adopt_server_cart(state);
         }
         const bool ball_refused = refusal.reducer == reducer_take_shot || refusal.reducer == reducer_tee_up ||
@@ -195,15 +205,19 @@ void take_room_events(game_state& state) {
     // Contacts settled on shots, in order, once their shot has played here;
     // one arriving after my shot has ended moves my ball to the server's.
     for (const room_contact& met : state.online.contacts) {
-        if (!meet_room_contact(state, met) && met.account_id == state.online.account_id && !state.shot && ball_in_play(state) &&
-            met.stroke == state.ball->strokes) {
+        if (!meet_room_contact(state, met) && met.account_id == state.online.account_id && !state.shot && ball_in_play(state)) {
             const room_ball* server = my_server_ball(state);
-            if (server != nullptr && !server->in_cup && glm::length(server->position - state.ball->position) > 0.0f) {
+            if (server != nullptr && server->last_shot_at == met.shot_at && !server->in_cup &&
+                glm::length(server->position - state.ball->position) > 0.0f) {
                 state.ball_correction = ball_blend{state.ball->position, server->position, 0.0f};
             }
         }
     }
     state.online.contacts.clear();
+    for (const room_flag_change& made : state.online.flag_changes) {
+        meet_room_flag_change(state, made);
+    }
+    state.online.flag_changes.clear();
     for (const room_strike& strike : state.online.strikes) {
         state.strike_points.push_back(strike.position);
     }
@@ -246,12 +260,7 @@ void follow_server_hole(game_state& state) {
 
 // Each green's flag as the room's rows have it.
 void follow_server_flags(game_state& state) {
-    std::fill(state.flags_in.begin(), state.flags_in.end(), true);
-    for (const int out : state.online.flags_out) {
-        if (out >= 0 && static_cast<std::size_t>(out) < state.flags_in.size()) {
-            state.flags_in[static_cast<std::size_t>(out)] = false;
-        }
-    }
+    state.flags_out = state.online.flags_out;
 }
 
 bool preparation_ready(const game_state& state) {

@@ -2,6 +2,7 @@
 
 #include "game/address_play.h"
 #include "game/course_session.h"
+#include "game/flag_play.h"
 #include "game/interactables.h"
 #include "game/mode_dispatch.h"
 #include "game/motion_sync.h"
@@ -42,7 +43,8 @@ void update_ball_hold(game_state& state, const game_input& input, const float dt
         if (lifted || !near) { return; }
         if (near->kind == interactable_kind::ball) {
             step_up_to_ball(state);
-        } else if (near->kind == interactable_kind::spare_ball && play_spare_ball(state, near->index) && !is_online(state)) {
+        } else if (near->kind == interactable_kind::spare_ball && !carrying_flag(state) &&
+                   play_spare_ball(state, near->index) && !is_online(state)) {
             step_up_to_ball(state);
         }
         return;
@@ -55,12 +57,13 @@ void update_ball_hold(game_state& state, const game_input& input, const float dt
     if (hold.seconds < state.tuning.player.ball_pickup_hold_seconds) { return; }
     // Each lift is a bend down of its own: holding on lifts the next ball in
     // reach after another hold time, so a cluster is cleared one by one.
-    // With no ball to lift, the hold takes the flag out or puts it back, once.
+    // With no ball to lift, the hold does what it does with a flag, once
+    // (game/flag_play.h).
     if (lift_my_ball(state)) {
         hold.lifted = true;
         hold.seconds = 0.0f;
-    } else if (!hold.lifted && flag_to_hold(state)) {
-        toggle_flag_in_reach(state);
+    } else if (!hold.lifted && my_flag_action(state)) {
+        handle_flag_here(state);
         hold.lifted = true;
     }
 }

@@ -9,6 +9,7 @@
 #include "renderer/gl_loader.h"
 #include "renderer/hud_overlay.h"
 #include "renderer/menu_overlay.h"
+#include "renderer/mouse_cursor_overlay.h"
 #include "renderer/menu_backdrop.h"
 #include "renderer/online_overlay.h"
 #include "renderer/primitive_mesh.h"
@@ -81,7 +82,6 @@ bool renderer::init(SDL_Window* window, const std::string& asset_root, const pic
         tv_pass_.init(path("crt.vert"), path("crt.frag"), screen_vao_, picture.tv) &&
         tree_renderer_.init(path("tree.vert"), path("tree.frag"), palette.trees, palette.tree_impostor) &&
         world_marker_renderer_.init(path("world_marker.vert"), path("lit_flat.frag"), true) &&
-        tee_box_renderer_.init(path("tee_box.vert"), path("tee_box.frag")) &&
         cup_renderer_.init(path("world_marker.vert"), path("lit_flat.frag")) &&
         prop_renderer_.init(path("prop.vert"), path("prop.frag")) &&
         blob_shadow_renderer_.init(path("blob_shadow.vert"), path("blob_shadow.frag")) &&
@@ -90,6 +90,7 @@ bool renderer::init(SDL_Window* window, const std::string& asset_root, const pic
         sun_shaft_pass_.init(path(""), screen_vao_, palette.shafts, shadow_map_unit, lamp_map_unit) &&
         hole_sign_renderer_.init(path("hole_sign.vert"), path("hole_sign.frag")) &&
         watch_display_.init(path("hole_sign.vert"), path("hole_sign.frag")) &&
+        club_stamps_.init(path("hole_sign.vert"), path("hole_sign.frag")) &&
         fence_renderer_.init(path("fence.vert"), path("fence.frag"),
                              (std::filesystem::path(asset_root) / fence_net_texture_path).string()) &&
         floodlight_renderer_.init(path("floodlight.vert"), path("floodlight.frag")) &&
@@ -133,7 +134,6 @@ void renderer::shutdown() {
     lighting_uniforms_.shutdown();
     tree_renderer_.shutdown();
     world_marker_renderer_.shutdown();
-    tee_box_renderer_.shutdown();
     cup_renderer_.shutdown();
     prop_renderer_.shutdown();
     blob_shadow_renderer_.shutdown();
@@ -142,6 +142,7 @@ void renderer::shutdown() {
     lamp_shadow_pass_.shutdown();
     hole_sign_renderer_.shutdown();
     watch_display_.shutdown();
+    club_stamps_.shutdown();
     fence_renderer_.shutdown();
     floodlight_renderer_.shutdown();
     water_renderer_.shutdown();
@@ -199,6 +200,7 @@ void renderer::render(const render_data& data, const text_assets& text) {
     const bool new_course = refresh_static_geometry(data, profile);
     advance_bus_doors(data, new_course);
     const bool menu = data.startup_menu.screen != startup_menu_screen::none;
+    menu_sky_block_ = std::max(1, startup_menu_block(ui_grid(), text, data.startup_menu) * picture_.unit);
     if (!menu) { watch_display_.prepare(data, text, props_); }
     const glm::mat4 proj = scene_projection(data.camera_fov_degrees, data.area_extent);
     const glm::mat4 view = menu ? menu_backdrop_view(data)
@@ -211,6 +213,7 @@ void renderer::render(const render_data& data, const text_assets& text) {
             tree_renderer_.set_seasons(data.tree_species, profile);
             tree_renderer_.set_motion(data.clock_seconds, glm::vec2(data.weather.surface_wind.x, data.weather.surface_wind.z));
             stage_frame_geometry(data, profile);
+            club_stamps_.prepare(prop_frame_.batch(), text, data.camera_position, data.camera_target);
             grass_renderer_.fetch_ahead(data.grass, data.camera_position, grass_style_);
             const prop_caster_source casting{prop_renderer_.static_buffer(), prop_renderer_.static_opaque_runs(),
                                              prop_renderer_.frame_buffer(), prop_frame_.ranges(prop_view::sun_shadow, false),
@@ -510,6 +513,7 @@ void renderer::render_overlay(const glm::mat4& view_proj, const render_data& dat
     if (data.show_fps) {
         render_debug_overlay(data, text, profile);
     }
+    if (data.mouse_cursor) { draw_mouse_cursor(overlay_pass_.batch(), *data.mouse_cursor); }
 
     overlay_pass_.flush();
     glDisable(GL_BLEND);

@@ -41,6 +41,7 @@ void live_check::tick(const std::chrono::milliseconds pause) {
         // Recorded here; update_game then reacts to them as the game would.
         p.failures.insert(p.failures.end(), s.online.refusals.begin(), s.online.refusals.end());
         p.shots.insert(p.shots.end(), s.online.shots.begin(), s.online.shots.end());
+        p.contacts.insert(p.contacts.end(), s.online.contacts.begin(), s.online.contacts.end());
         if (!s.online.room_ready || !s.online.room) { s.online.refusals.clear(); p.adopted_room = 0; continue; }
         if (p.adopted_room != s.online.room->room_id || !s.hub_flow.travel_course.empty()) {
             if ((!s.hub_flow.travel_course.empty() && s.hub_flow.travel_course != s.online.room->course_id) ||
@@ -63,7 +64,7 @@ bool live_check::connect(const online_config& config) {
         auto client = net_client::create(config, "", "", content_.content_hash);
         if (!require("actual C++/Rust ABI agrees", client.has_value())) { return false; }
         auto s = make_game_state(content_, save_data{}); s.play = play_mode::online;
-        peers_.push_back(std::make_unique<check_peer>(check_peer{std::move(*client), std::move(s), {}, {}, {}}));
+        peers_.push_back(std::make_unique<check_peer>(check_peer{std::move(*client), std::move(s), {}, {}, {}, {}}));
         peers_.back()->client.begin_login();
     }
     if (!require("six anonymous protocol/content/account handshakes", until([&] {

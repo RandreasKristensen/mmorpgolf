@@ -1,0 +1,20 @@
+{
+  "about": "Dusk: the last light over the land, the first stars.",
+  "ai_generated": true,
+  "rows": [
+    "s........",
+    ".....s...",
+    ".........",
+    ".........",
+    "..ggggg..",
+    "ggggggggg",
+    "hhhhhhhhh",
+    "hhhhhhhhh",
+    "........."
+  ],
+  "colors": {
+    "s": [0.86, 0.88, 0.96],
+    "g": [0.56, 0.3, 0.48],
+    "h": [0.16, 0.24, 0.14]
+  }
+}

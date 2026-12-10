@@ -678,6 +678,7 @@ void app::present_frame(render_data& data, frame_profile* profile) {
         data.lighting.fade = tape_tracking_.fade;
         show_look_tuning(data, look_tuning_, lighting_, text_);
     }
+    show_mouse_cursor(data);
 
     renderer_.render(data, text_);
     if (god_.enabled && input_.key_f9.pressed) { capture_scene(data); }

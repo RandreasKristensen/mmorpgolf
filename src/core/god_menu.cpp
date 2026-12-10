@@ -294,7 +294,7 @@ std::vector<world_segment> god_solid_outlines(const god_menu_state& menu, const 
     for (const std::uint32_t index : solids_near(area.solids_grid, eye - reach, eye + reach, 0.0f)) {
         add(area.solids[index]);
     }
-    for (const solid& stick : flagstick_solids(area.cups, game.flags_in, game.tuning)) {
+    for (const solid& stick : flagstick_solids(area.cups, game.flags_out, game.tuning)) {
         if (horizontal_distance(stick.base, eye) <= god_solids_reach) {
             add(stick);
         }

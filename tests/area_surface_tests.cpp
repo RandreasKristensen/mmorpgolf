@@ -69,7 +69,11 @@ TEST_CASE("the ball, walking and driving play the surface the maps show") {
 TEST_CASE("a zone belongs to the hole it was placed with") {
     const play_area area = two_holes();
     REQUIRE(area.zone_holes.size() == area.zones.size());
-    REQUIRE(area.zones.size() == 5U);
+    REQUIRE(area.zones.size() == 7U);
+    CHECK(area.zone_holes[5] == 0U);
+    CHECK(area.zone_holes[6] == 1U);
+    CHECK(area.zones[5].type == material_zone_type::fairway);
+    CHECK(area.zones[6].type == material_zone_type::fairway);
     CHECK((area.zone_holes[0] == 0U && area.zone_holes[1] == 0U));
     CHECK((area.zone_holes[2] == 1U && area.zone_holes[3] == 1U && area.zone_holes[4] == 1U));
 }

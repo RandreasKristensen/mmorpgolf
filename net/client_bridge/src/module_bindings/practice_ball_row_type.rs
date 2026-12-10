@@ -15,6 +15,8 @@ pub struct PracticeBallRow {
     pub z: f32,
     pub in_cup: bool,
     pub placed_at: i64,
+    pub shot_at: i64,
+    pub rests_at: __sdk::Timestamp,
 }
 
 impl __sdk::InModule for PracticeBallRow {
@@ -33,6 +35,8 @@ pub struct PracticeBallRowCols {
     pub z: __sdk::__query_builder::Col<PracticeBallRow, f32>,
     pub in_cup: __sdk::__query_builder::Col<PracticeBallRow, bool>,
     pub placed_at: __sdk::__query_builder::Col<PracticeBallRow, i64>,
+    pub shot_at: __sdk::__query_builder::Col<PracticeBallRow, i64>,
+    pub rests_at: __sdk::__query_builder::Col<PracticeBallRow, __sdk::Timestamp>,
 }
 
 impl __sdk::__query_builder::HasCols for PracticeBallRow {
@@ -47,6 +51,8 @@ impl __sdk::__query_builder::HasCols for PracticeBallRow {
             z: __sdk::__query_builder::Col::new(table_name, "z"),
             in_cup: __sdk::__query_builder::Col::new(table_name, "in_cup"),
             placed_at: __sdk::__query_builder::Col::new(table_name, "placed_at"),
+            shot_at: __sdk::__query_builder::Col::new(table_name, "shot_at"),
+            rests_at: __sdk::__query_builder::Col::new(table_name, "rests_at"),
         }
     }
 }

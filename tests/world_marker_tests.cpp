@@ -146,26 +146,6 @@ std::size_t check_piece(const world_marker_batch& batch,
     return first + local.size();
 }
 
-// A 12 x 8 m tee box topped at `center`.
-tee_box make_tee_box(const glm::vec3& center, const glm::vec3& down_hole) {
-    tee_box box;
-    box.center = center;
-    box.down_hole = down_hole;
-    box.half_width = 6.0f;
-    box.half_length = 4.0f;
-    return box;
-}
-
-std::vector<world_marker_vertex> tee_box_vertices(const tee_box& box) {
-    world_marker_batch batch;
-    append_tee_box(batch, box, test_scene_colors().markers);
-    return batch.vertices();
-}
-
-std::size_t tee_box_vertex_count() {
-    return tee_box_vertices(make_tee_box(glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, 1.0f))).size();
-}
-
 void check_run(const world_marker_run& run, const bool depth_write, const std::size_t first, const std::size_t count) {
     CHECK(run.depth_write == depth_write);
     CHECK(run.first == first);
@@ -466,43 +446,6 @@ TEST_CASE("looking down at a cup, its far wall and bottom face me inside the ope
     }
 }
 
-TEST_CASE("a tee box is a flat top of grey tiles under a green mat, flush with the ground") {
-    const glm::vec3 down_hole(0.6f, 0.0f, 0.8f);
-    const glm::vec3 across(-0.8f, 0.0f, 0.6f);
-    const tee_box box = make_tee_box(glm::vec3(10.0f, 2.0f, -5.0f), down_hole);
-    const std::vector<world_marker_vertex> vertices = tee_box_vertices(box);
-    // Top, 8 x 5 whole tiles of about 1.5 m, the mat.
-    REQUIRE(vertices.size() == (1U + 40U + 1U) * quad_vertex_count);
-
-    for (const world_marker_vertex& vertex : vertices) {
-        const glm::vec3 offset = vertex.position - box.center;
-        // Never past the box's footprint.
-        CHECK(std::abs(glm::dot(offset, down_hole)) <= box.half_length + 1e-4f);
-        CHECK(std::abs(glm::dot(offset, across)) <= box.half_width + 1e-4f);
-        // Nothing under its top: no sides, nothing buried.
-        CHECK(vertex.position.y >= box.center.y - 1e-5f);
-        const glm::vec3 color = vertex.color;
-        const bool grey = std::abs(color.r - color.g) < 0.05f && std::abs(color.g - color.b) < 0.05f;
-        const bool green = color.g > color.r && color.g > color.b;
-        CHECK((grey || green));
-    }
-    // The top and the tiles are flat at the box's height; the mat is the last
-    // quad, green, just over them.
-    const std::size_t top_end = quad_vertex_count;
-    const std::size_t mat_first = vertices.size() - quad_vertex_count;
-    for (std::size_t i = 0; i < quad_vertex_count; ++i) {
-        CHECK(std::abs(vertices[i].position.y - box.center.y) < 1e-5f);
-    }
-    for (std::size_t i = top_end; i < mat_first; ++i) {
-        CHECK(std::abs(vertices[i].position.y - box.center.y) < 0.015f);
-        CHECK(vertices[i].position.y < vertices[mat_first].position.y);
-    }
-    for (std::size_t i = mat_first; i < vertices.size(); ++i) {
-        const glm::vec3 color = vertices[i].color;
-        CHECK((color.g > color.r && color.g > color.b));
-    }
-}
-
 TEST_CASE("the flagstick is one fixed cylinder at its real width, under every projection") {
     const glm::vec3 pin(10,2,-5);
     world_marker_batch batch;
@@ -544,50 +487,6 @@ TEST_CASE("a flag streams downwind, straight out in a strong wind and waving acr
     const glm::vec3 waving = fly_end(flag_pose{south * 12.0f, 1.0f, 1.0f, 0.1f});
     CHECK(std::abs(waving.x) > 0.01f);
     CHECK(near(waving.z, 0.72f));
-}
-
-TEST_CASE("the tee box batch holds every tee box's grout, then every box's tiles, then every mat, each layer nearer the eye") {
-    const std::vector<tee_box> boxes = {make_tee_box(glm::vec3(2.0f, 0.6f, 3.0f), glm::vec3(0.0f, 0.0f, 1.0f)),
-                                        make_tee_box(glm::vec3(42.0f, 1.1f, 13.0f), glm::vec3(0.6f, 0.0f, 0.8f))};
-    world_marker_batch batch;
-    build_tee_box_batch(batch, &boxes, test_scene_colors().markers);
-    CHECK(batch.vertices().size() == 2 * tee_box_vertex_count());
-    // A box's top, its tiles, its mat.
-    const std::size_t grout = 2 * quad_vertex_count;
-    const std::size_t mat = 2 * quad_vertex_count;
-    const std::size_t tiles = batch.vertices().size() - grout - mat;
-    REQUIRE(batch.runs().size() == 3U);
-    check_run(batch.runs()[0], true, 0, grout);
-    check_run(batch.runs()[1], true, grout, tiles);
-    check_run(batch.runs()[2], true, grout + tiles, mat);
-    const marker_colors& colors = test_scene_colors().markers;
-    const std::array<glm::vec3, 3> layer_colors{colors.tee_grout, colors.tee_tile, colors.tee_mat};
-    for (std::size_t layer = 0; layer < batch.runs().size(); ++layer) {
-        const world_marker_run& run = batch.runs()[layer];
-        CHECK(run.layer == static_cast<int>(tee_box_layer::grout) + static_cast<int>(layer));
-        for (std::size_t i = run.first; i < run.first + run.count; ++i) {
-            CHECK(batch.vertices()[i].color == layer_colors[layer]);
-        }
-    }
-    // Each box's own vertices, layer by layer.
-    std::vector<world_marker_vertex> expected;
-    for (const tee_box_layer layer : {tee_box_layer::grout, tee_box_layer::tiles, tee_box_layer::mat}) {
-        for (const tee_box& box : boxes) {
-            world_marker_batch one;
-            append_tee_box(one, box, colors);
-            const world_marker_run& run =
-                one.runs()[static_cast<std::size_t>(static_cast<int>(layer) - static_cast<int>(tee_box_layer::grout))];
-            expected.insert(expected.end(), one.vertices().begin() + static_cast<std::ptrdiff_t>(run.first),
-                            one.vertices().begin() + static_cast<std::ptrdiff_t>(run.first + run.count));
-        }
-    }
-    REQUIRE(expected.size() == batch.vertices().size());
-    for (std::size_t i = 0; i < expected.size(); ++i) {
-        CHECK(batch.vertices()[i].position == expected[i].position);
-    }
-
-    build_tee_box_batch(batch, nullptr, test_scene_colors().markers);
-    CHECK(batch.empty());
 }
 
 TEST_CASE("world marker batch groups a hub into four runs in submission order") {
@@ -766,7 +665,7 @@ TEST_CASE("world marker glow and appends extend runs only on equal state") {
 // rotation and colour.
 
 namespace {
-constexpr std::size_t cart_cylinder_vertex_count = 96;   // 8 segments * 12
+constexpr std::size_t cart_cylinder_vertex_count = 144;  // 12 segments * 12
 constexpr std::size_t cart_sphere_vertex_count = 576;    // 8 * 12 * 6
 
 void expected_mesh_vertex(std::vector<float>& vertices, const glm::vec3 position, const glm::vec3 normal) {
@@ -863,10 +762,10 @@ TEST_CASE("cart unit primitives are the same data the renderer uploads to its VB
     CHECK(sphere == mesh_positions_of(sphere_interleaved));
 
     // And the values match the independent generators above.
-    CHECK(primitive_cylinder_segments == 8);
+    CHECK(primitive_cylinder_segments == 12);
     CHECK(primitive_sphere_latitude_segments == 8);
     CHECK(primitive_sphere_longitude_segments == 12);
-    CHECK(cylinder_interleaved == expected_cylinder_vertices(8));
+    CHECK(cylinder_interleaved == expected_cylinder_vertices(12));
     CHECK(sphere_interleaved == expected_sphere_vertices(8, 12));
 }
 
@@ -1203,5 +1102,52 @@ TEST_CASE("the club's head never cuts into the ball, however the face turns or l
                 CHECK(near(glm::dot(pose.ball_position - face, normal), radius, 0.0001f));
             }
         }
+    }
+}
+
+
+#include "renderer/pixel_floor.h"
+#include "renderer/tape_field.h"
+
+TEST_CASE("ball pixel floor preserves the ground and projects through every view") {
+    const auto mesh = make_sphere_positions(primitive_sphere_latitude_segments, primitive_sphere_longitude_segments);
+    for (float distance : {5.0f, 30.0f, 100.0f, 250.0f}) {
+        for (float zoom : {1.0f, 4.0f}) {
+            const glm::vec3 eye(0.0f, 0.05f, 0.0f), ball(0.0f, 0.05f, -distance);
+            auto projection = glm::perspective(glm::radians(60.0f), 1.0f, 0.1f, 1000.0f);
+            projection[0][0] *= zoom;
+            projection[1][1] *= zoom;
+            const float footprint = 2.0f / (360.0f * projection[1][1]);
+            const float radius = ball_draw_radius(0.05f, ball, eye, footprint);
+            const auto center = ball_draw_center(ball, 0.05f, radius);
+            CHECK(near(center.y - radius, 0.0f));
+            glm::vec2 low(10000.0f), high(-10000.0f);
+            for (const auto& vertex : mesh) {
+                const auto clip = projection * glm::vec4(center + vertex * radius - eye, 1.0f);
+                const auto screen = glm::vec2(clip) / clip.w * 180.0f;
+                low = glm::min(low, screen); high = glm::max(high, screen);
+            }
+            CHECK(high.x - low.x >= 1.0f);
+            CHECK(high.y - low.y >= 1.0f);
+            CHECK((low.y + high.y) * 0.5f >= -0.001f);
+            if (distance == 5.0f) { CHECK(near(radius, 0.05f)); }
+            if (distance == 250.0f) {
+                CHECK(near(radius, ball_draw_radius(0.05f, ball, eye, footprint / 2.0f) * 2.0f));
+            }
+        }
+    }
+}
+TEST_CASE("tape field avoids stationary parity at low frame rates") {
+    for (int fps : {30, 60, 144}) {
+        tape_field field;
+        int changes = 0, previous = 0;
+        for (int frame = 1; frame <= fps * 2; ++frame) {
+            const int parity = field.advance(static_cast<float>(frame) / fps, 60.0f);
+            changes += parity != previous ? 1 : 0;
+            if (fps <= 60) { CHECK(parity != previous); }
+            previous = parity;
+        }
+        CHECK(changes >= std::min(fps, 60) * 2 - 1);
+        CHECK(field.advance(2.0f, 60.0f) == previous);
     }
 }

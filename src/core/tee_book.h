@@ -49,18 +49,31 @@ std::string tee_time_text(std::int64_t micros, const game_state& game, const tex
 // The part of the day's text key for the sun `sun_elevation_deg` up, before
 // or after its noon, and this many hours from it.
 const char* part_of_day_key(float sun_elevation_deg, bool before_noon, float solar_hours_from_noon);
-// The time on `course`'s own clock at `unix_ms` (its clock_shift_hours and
-// date) and the part of its day, so a player can choose a sunrise: "6:12 AM
-// SUNRISE".
+// `course` at `unix_ms`: the game's day on its own clock (its
+// clock_shift_hours and date), how high the sun stands there and the part
+// of its day's text key.
+struct course_moment {
+    double day = 0.0;
+    float sun_elevation_deg = 0.0f;
+    const char* part_key = nullptr;
+};
+course_moment course_moment_at(const course_definition& course, const game_state& game, std::int64_t unix_ms);
+// The time on `course`'s own clock at `unix_ms` and the part of its day, so
+// a player can choose a sunrise: "6:12 AM SUNRISE".
 std::string course_time_text(const course_definition& course, const game_state& game, const text_assets& text,
                              std::int64_t unix_ms);
+// A course card's badges at `unix_ms`: the time there (its icon the part of
+// the day), the weather there and its wind (game/condition_icons.h). Only
+// ever now: the tee times never forecast the weather.
+std::vector<render_tile_badge> course_condition_badges(const course_definition& course, const game_state& game,
+                                                       const text_assets& text, std::int64_t unix_ms);
 // The hub's clock, and a catalog's course by id (nullptr when it has none).
 hub_clock tee_book_clock(const game_state& game);
 const course_definition* catalog_course(const startup_catalog& catalog, const std::string& id);
-// A course card's figures (holes, par, length) and its detail line (the time there, the season, carts).
+// A course card's figures (holes, par, length) and its remarks after the
+// badges (the season there, carry only).
 std::string course_figures_text(const startup_course_option& option, const text_assets& text);
-std::string course_detail_text(const startup_course_option& option, const game_state& game, const text_assets& text,
-                               std::int64_t unix_ms);
+std::string course_detail_text(const startup_course_option& option, const game_state& game, const text_assets& text);
 // A number with a comma between its thousands: 5912 reads "5,912".
 std::string with_thousands(int value);
 std::string course_name(const startup_catalog& catalog, const std::string& id);

@@ -375,9 +375,8 @@ inline constexpr share_field<map_inks> map_share_fields[] = {
 
 inline constexpr color_field<marker_colors> marker_fields[] = {
     {"ball", &marker_colors::ball},
-    {"tee_grout", &marker_colors::tee_grout},
-    {"tee_tile", &marker_colors::tee_tile},
     {"tee_mat", &marker_colors::tee_mat},
+    {"tee_backing", &marker_colors::tee_backing},
     {"cup", &marker_colors::cup},
     {"pin_pole", &marker_colors::pin_pole},
     {"flag", &marker_colors::flag},

@@ -37,6 +37,9 @@ std::optional<prop_shape> parse_shape(const std::string& name) {
     if (name == "box") {
         return prop_shape::box;
     }
+    if (name == "dome") {
+        return prop_shape::dome;
+    }
     if (name == "panel") {
         return prop_shape::panel;
     }
@@ -80,11 +83,24 @@ std::optional<prop_part> parse_part(const json& object, const std::map<std::stri
     case prop_shape::sphere: {
         const std::optional<glm::vec3> at = json_vec3(object, "at");
         const std::optional<float> radius = json_float(object, "radius");
-        if (!at || !radius || !(*radius > 0.0f)) {
+        const std::optional<glm::vec3> radii = json_vec3(object, "radii");
+        if (!at || radius.has_value() == radii.has_value() || (radius && !(*radius > 0.0f)) ||
+            (radii && glm::any(glm::lessThanEqual(*radii, glm::vec3(0.0f))))) {
             return std::nullopt;
         }
         part.at = *at;
-        part.radius = *radius;
+        part.radius = radius.value_or(0.0f);
+        part.size = radii.value_or(glm::vec3(0.0f));
+        return part;
+    }
+    case prop_shape::dome: {
+        const std::optional<glm::vec3> at = json_vec3(object, "at");
+        const std::optional<glm::vec3> radii = json_vec3(object, "radii");
+        if (!at || !radii || glm::any(glm::lessThanEqual(*radii, glm::vec3(0.0f)))) {
+            return std::nullopt;
+        }
+        part.at = *at;
+        part.size = *radii;
         return part;
     }
     case prop_shape::box: {
@@ -209,6 +225,17 @@ std::optional<prop_model> parse_prop(const json& root) {
         !has_all(kind->mounts, model.mounts) || !has_tags) {
         return std::nullopt;
     }
+    if (root.contains("stamp")) {
+        const std::optional<std::string> stamp = json_string(root, "stamp");
+        if (!stamp || stamp->empty() || model.kind != "club" ||
+            !has_all({"stamp_center", "stamp_right", "stamp_normal", "stamp_size"}, model.points) ||
+            !has_all({"sole", "stamp"}, model.colors) || model.point("stamp_size").x <= 0.0f ||
+            model.point("stamp_size").y <= 0.0f || std::abs(glm::dot(glm::normalize(model.point("stamp_right")),
+                                                                     glm::normalize(model.point("stamp_normal")))) > 0.01f) {
+            return std::nullopt;
+        }
+        model.stamp = *stamp;
+    }
     if ((model.kind == "hub_book" || model.kind == "hub_bus") &&
         (glm::any(glm::greaterThanEqual(model.point("body_min"), model.point("body_max"))) ||
          glm::length(model.point("board_normal")) < .5f)) {
@@ -221,7 +248,9 @@ std::optional<prop_model> parse_prop(const json& root) {
     }
     if (model.kind == "wristwatch" && (model.numbers.count("first_person_magnification") == 0 ||
         model.number("first_person_magnification") <= 0.0f || model.point("board_size").x <= 0.0f ||
-        model.point("board_size").y <= 0.0f || glm::length(model.point("board_normal")) < 0.5f)) {
+        model.point("board_size").y <= 0.0f || glm::length(model.point("board_normal")) < 0.5f ||
+        model.point("lug_end").y <= 0.0f || model.numbers.count("strap_width") == 0 || model.numbers.count("strap_thickness") == 0 ||
+        model.number("strap_width") <= 0.0f || model.number("strap_thickness") <= 0.0f)) {
         return std::nullopt;
     }
     return model;

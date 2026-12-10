@@ -19,9 +19,12 @@
 enum class prop_mesh {
     cylinder,  // unit cylinder, y in [0, 1]
     sphere,    // unit sphere
-    quad       // unit quad, [-1, 1] in XY
+    quad,      // unit quad, [-1, 1] in XY
+    dome       // unit half sphere behind z = 0, closed by a flat face there facing +z
 };
-inline constexpr std::size_t prop_mesh_count = 3;
+inline constexpr std::size_t prop_mesh_count = 4;
+inline constexpr std::array<prop_mesh, prop_mesh_count> all_prop_meshes{prop_mesh::cylinder, prop_mesh::sphere, prop_mesh::quad,
+                                                                         prop_mesh::dome};
 
 // Uploaded straight into a GL buffer: the matrix's columns (its bottom row
 // is 0, 0, 0, 1), then colour and alpha, then the glow floor (a prop's slot

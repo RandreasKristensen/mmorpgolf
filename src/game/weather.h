@@ -68,6 +68,7 @@ struct weather_state {
 
 // "clear", "cloudy", "light_fog", "fog", "light_rain", "rain", "heavy_rain",
 // "thunderstorm" or "sun_shower".
+const char* weather_kind_name(weather_kind kind);
 std::optional<weather_kind> weather_kind_from_name(const std::string& name);
 
 // A course's own weather: a hash of its id.

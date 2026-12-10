@@ -6,7 +6,9 @@
 // signs are rebuilt; one draw per sign.
 
 #include "renderer/gl_storage.h"
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -27,11 +29,13 @@ public:
     bool init(const std::string& vertex_path, const std::string& fragment_path);
     void shutdown();
 
-    // Draws nothing for null or no signs. Leaves no VAO bound on return.
+    // Draws nothing for null or no signs; with `only`, that sign alone.
+    // Leaves no VAO bound on return.
     void draw(const render_hole_signs* signs,
               const glm::mat4& view_proj,
               frame_profile* profile,
-              const glm::mat4& model = glm::mat4(1.0f));
+              const glm::mat4& model = glm::mat4(1.0f),
+              std::optional<std::size_t> only = std::nullopt);
 
 private:
     gl_storage storage_;

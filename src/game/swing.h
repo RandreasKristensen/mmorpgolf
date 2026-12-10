@@ -15,17 +15,22 @@ struct swing_tempo {
     float down_seconds = 0.0f;
     float follow_seconds = 0.0f;  // impact to the finish
     float hold_seconds = 0.0f;    // the finish held
-    float finish_share = 0.0f;    // of the backswing, past address the other way
+    // A full swing's finish by backswing (swing_tuning::finish_by_backswing);
+    // empty for a putt, whose through-stroke mirrors its backswing.
+    tuning_curve finish;
 };
 
 swing_tempo swing_tempo_for(const club_definition& club, const swing_tuning& tuning);
+// A full swing's, whatever the club.
+swing_tempo full_swing_tempo(const swing_tuning& tuning);
 
 // Seconds from the swing's start to impact.
 float swing_impact_seconds(const swing_tempo& tempo);
 
 // How far the club is raised `elapsed` seconds into a swing back to
 // `backswing`: none at address, `backswing` at the top, none again at impact,
-// then through, negative, to the finish (-finish_share of `backswing`), held.
+// then through, negative, to the finish, held: a full swing's share of the
+// full finish (-1, the club over the head), a putt's backswing mirrored.
 float swing_club_raise(float elapsed, float backswing, const swing_tempo& tempo);
 
 // How far the meter has risen `elapsed` seconds after the swipe

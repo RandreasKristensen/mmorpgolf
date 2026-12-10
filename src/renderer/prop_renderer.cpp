@@ -13,7 +13,7 @@ constexpr std::size_t initial_instance_capacity = 1024;
 // The runs that take every instance of each mesh's list of `batch`.
 prop_ranges whole_lists(const prop_batch& batch, const bool blended) {
     prop_ranges ranges;
-    for (const prop_mesh mesh : {prop_mesh::cylinder, prop_mesh::sphere, prop_mesh::quad}) {
+    for (const prop_mesh mesh : all_prop_meshes) {
         const std::size_t count = batch.instances(blended, mesh).size();
         if (count > 0) {
             prop_runs& runs = ranges[static_cast<std::size_t>(mesh)];
@@ -26,7 +26,7 @@ prop_ranges whole_lists(const prop_batch& batch, const bool blended) {
 
 std::array<std::size_t, prop_mesh_count> list_bases(const prop_batch& batch, const bool blended) {
     std::array<std::size_t, prop_mesh_count> bases{};
-    for (const prop_mesh mesh : {prop_mesh::cylinder, prop_mesh::sphere, prop_mesh::quad}) {
+    for (const prop_mesh mesh : all_prop_meshes) {
         bases[static_cast<std::size_t>(mesh)] = batch.joined_first(blended, mesh);
     }
     return bases;
@@ -111,7 +111,7 @@ void prop_renderer::draw_ranges(const unsigned int buffer, const std::array<std:
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(GL_FALSE);
     }
-    for (const prop_mesh mesh : {prop_mesh::cylinder, prop_mesh::sphere, prop_mesh::quad}) {
+    for (const prop_mesh mesh : all_prop_meshes) {
         const std::size_t m = static_cast<std::size_t>(mesh);
         for (int i = 0; i < ranges[m].count; ++i) {
             const prop_range& run = ranges[m].run[static_cast<std::size_t>(i)];

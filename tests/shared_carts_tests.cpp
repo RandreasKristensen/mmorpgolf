@@ -9,7 +9,7 @@
 #include "game/interactables.h"
 #include "game/ride_sync.h"
 #include "game/text_ids.h"
-#include "physics/cart_rollover.h"
+#include "physics/cart_fall.h"
 #include "renderer/cart_batch.h"
 
 #include "test_support.h"
@@ -61,31 +61,10 @@ game_input pressing(bool game_input::*key) {
 }
 }
 
-TEST_CASE("a cart going over rolls past its tipping point, lands on its side, bounces a little and lies still") {
-    const cart_spec& spec = *shipped_content().items.find("golf_cart")->cart;
-    cart_fall fall = start_cart_fall(spec);
-    CHECK(fall.angle == 0.0f);
-    CHECK(fall.rate > 0.0f);
-    float most = 0.0f;
-    bool bounced = false;
-    float seconds = 0.0f;
-    for (; seconds < 5.0f && !fall.resting; seconds += cart_fall_step_seconds) {
-        fall = step_cart_fall(fall, spec, 0.2f, cart_fall_step_seconds);
-        most = std::max(most, fall.angle);
-        bounced = bounced || fall.rate < 0.0f;
-        CHECK(fall.angle <= cart_lying_angle);
-    }
-    CHECK(fall.resting);
-    CHECK(bounced);
-    CHECK(near(fall.angle, cart_lying_angle, 0.0001f));
-    CHECK(near(most, cart_lying_angle, 0.0001f));
-    // Over in about a second, as a real cart topples.
-    CHECK(seconds > 0.3f);
-    CHECK(seconds < 2.5f);
-}
-
 TEST_CASE("a cart going over is drawn lying on the ground, never through it nor in the air, on flat ground and on a slope") {
     const prop_model& model = test_props().at("golf_cart");
+    const cart_spec& spec = *shipped_content().items.find("golf_cart")->cart;
+    const game_tuning& tuning = shipped_content().tuning;
     const auto lowest_over = [&](const render_cart& cart, const auto& ground) {
         prop_batch batch;
         append_cart_model(batch, cart, model, test_scene_colors());
@@ -96,37 +75,114 @@ TEST_CASE("a cart going over is drawn lying on the ground, never through it nor 
         return lowest;
     };
     const auto flat = [](const glm::vec3&) { return 2.0f; };
-    const auto slope = [](const glm::vec3& point) { return 2.0f + 0.35f * point.x; };
-    for (const bool left : {true, false}) {
-        for (const float angle : {0.4f, 1.0f, cart_lying_angle}) {
-            for (const int ground : {0, 1}) {
-                const render_cart cart = ground == 0 ? cart_rolled(glm::vec3(0.0f), 0.3f, left, angle, model, flat)
-                                                     : cart_rolled(glm::vec3(0.0f), 0.3f, left, angle, model, slope);
-                const float lowest = ground == 0 ? lowest_over(cart, flat) : lowest_over(cart, slope);
-                // Its lowest point just on the ground: a hair over it at most.
-                CHECK(lowest > -0.06f);
-                CHECK(lowest < 0.12f);
-            }
+    const auto slope = [](const glm::vec3& point) { return 2.0f + 0.3f * point.z; };
+    for (const float roll : {cart_tip_roll_rate(spec), -cart_tip_roll_rate(spec)}) {
+        for (const int ground : {0, 1}) {
+            const ground_height_at under = [&](const float x, const float z) {
+                return ground == 0 ? flat(glm::vec3(x, 0.0f, z)) : slope(glm::vec3(x, 0.0f, z));
+            };
+            const cart_rest rest = cart_fall_rest(
+                cart_fall_start{glm::vec3(0.0f, under(0.0f, 0.0f), 0.0f), 0.3f, glm::vec2(0.0f), 0.0f, roll},
+                cart_fall_shape_of(spec, tuning.cart.body_front, tuning.cart.body_back), tuning.cart.fall, under);
+            const render_cart cart = cart_rolled(rest.frame.origin, rest.frame.orientation, model,
+                                                 [&](const glm::vec3& at) { return under(at.x, at.z); });
+            const float lowest = ground == 0 ? lowest_over(cart, flat) : lowest_over(cart, slope);
+            // Its lowest point just on the ground: a hair over it at most.
+            CHECK(lowest > -0.06f);
+            CHECK(lowest < 0.02f);
+            // Lying, its roof points to the side it went over to (+x is its left).
+            const glm::vec3 left = yaw_left(yaw_direction(0.3f));
+            CHECK(glm::dot(cart.up, left) * roll > 0.0f);
         }
-        // Lying, its roof points to the side it went over to.
-        const render_cart lying = cart_rolled(glm::vec3(0.0f), 0.0f, left, cart_lying_angle, model, flat);
-        const glm::vec3 side = yaw_left(yaw_direction(0.0f)) * (left ? 1.0f : -1.0f);
-        CHECK(glm::dot(lying.up, side) > 0.95f);
     }
 }
 
-TEST_CASE("my cart going over is seen falling onto its side from upright") {
+TEST_CASE("my cart going over is seen falling from upright and ends in the pose it lies in") {
     game_state state = started_game(fixture_hub_course());
     update_game(state, game_input{}, 0.02f);
-    state.cart.motion.condition = cart_condition::on_left_side;
+    const cart_pose standing = state.cart.pose;
+    tip_my_cart(state, my_tip_roll_rate(state), glm::vec2(1.0f, 0.0f));
+    const cart_pose lying = state.cart.pose;
     update_game(state, game_input{}, 0.02f);
-    const float early = carts_in_world(state).front().fall_angle;
-    CHECK(early < 0.5f);
-    for (int i = 0; i < 150; ++i) {
+    const cart_in_world early = carts_in_world(state).front();
+    // The truth is where it lies; what is drawn is on its way there, still near upright.
+    CHECK(near(early.pose.position, lying.position));
+    REQUIRE(early.falling.has_value());
+    CHECK(early.falling->lying.has_value());
+    CHECK(glm::dot(glm::mat3_cast(*early.falling->lying)[1], world_up) > 0.8f);
+    CHECK(horizontal_distance(early.falling->position, standing.position) < 1.0f);
+    for (int i = 0; i < 300; ++i) {
         update_game(state, game_input{}, 0.02f);
     }
-    CHECK(near(carts_in_world(state).front().fall_angle, cart_lying_angle, 0.0001f));
-    CHECK(state.cart_falls.at(0).fall.resting);
+    const cart_in_world after = carts_in_world(state).front();
+    CHECK(!after.falling.has_value());
+    CHECK(near(after.pose.position, lying.position));
+    CHECK(state.cart_falls.at(0).falling.has_value() == false);
+}
+
+TEST_CASE("offline a cart settling back on its wheels finishes its fall then can be driven again") {
+    game_state state = started_game(fixture_hub_course());
+    const cart_spec spec = my_cart_spec(state);
+    tip_my_cart(state, cart_trip_roll_rate(spec, 0.5f * cart_critical_sliding_speed(spec)));
+    const toppling_world world{state.area, state.tuning, spec};
+    REQUIRE(cart_on_wheels(state.cart.pose, world));
+    const cart_pose landed = state.cart.pose;
+    update_game(state, game_input{}, 0.02f);
+    CHECK(cart_tipped(state.cart.motion.condition));
+    REQUIRE(carts_in_world(state).front().falling.has_value());
+    for (int i = 0; i < 500 && cart_tipped(state.cart.motion.condition); ++i) {
+        update_game(state, game_input{}, 0.02f);
+    }
+    REQUIRE(state.cart.motion.condition == cart_condition::upright);
+    CHECK(!state.cart.pose.lying.has_value());
+    CHECK(!state.cart.toppling.has_value());
+    CHECK(horizontal_distance(state.cart.pose.position, landed.position) < 0.1f);
+    update_game(state, game_input{}, 0.02f);
+    CHECK(!state.cart_falls.at(0).turning.has_value());
+    stand_at_door(state, state.cart.pose, cart_seat::driver);
+    REQUIRE(seat_door_at(state).has_value());
+    sit_in_cart(state);
+    REQUIRE(driving_cart(state));
+    const glm::vec3 from = state.cart.pose.position;
+    game_input pedal;
+    pedal.forward_held = true;
+    for (int i = 0; i < 60; ++i) { update_game(state, pedal, 0.02f); }
+    CHECK(horizontal_distance(from, state.cart.pose.position) > 0.2f);
+}
+
+TEST_CASE("another's cart seen going over plays the same fall from its row and ends lying where the row has it") {
+    game_state state = online_with_other_cart(glm::vec3(20.0f, 0.0f, 0.0f));
+    const cart_spec& spec = cart_spec_of(state, state.default_loadout.cart);
+    room_cart& row = state.online.carts[other];
+    row.position = anchor_on_terrain(state.area, row.position);
+    const cart_fall_start start{row.position, 0.4f, glm::vec2(1.0f, 1.0f), 0.0f, cart_tip_roll_rate(spec)};
+    const cart_pose lying = lying_pose(start, toppling_world{state.area, state.tuning, spec, nullptr});
+    row.condition = cart_condition::tipped;
+    row.position = lying.position;
+    row.yaw = lying.yaw;
+    row.lying = *lying.lying;
+    row.toppling = cart_toppling{start, shot_unix_ms(state)};
+    const auto theirs = [&state]() {
+        for (const cart_in_world& cart : carts_in_world(state)) {
+            if (cart.owner == other) {
+                return cart;
+            }
+        }
+        return cart_in_world{};
+    };
+    update_game(state, game_input{}, 0.02f);
+    REQUIRE(theirs().falling.has_value());
+    CHECK(near(theirs().pose.position, lying.position));
+    for (int i = 0; i < 300; ++i) {
+        update_game(state, game_input{}, 0.02f);
+    }
+    CHECK(!theirs().falling.has_value());
+    CHECK(near(theirs().pose.position, lying.position));
+    // Seen first long after, it is just lying.
+    row.toppling.began_ms -= 60000;
+    state.cart_falls.clear();
+    update_game(state, game_input{}, 0.02f);
+    CHECK(!theirs().falling.has_value());
 }
 
 TEST_CASE("bags and carts wear their owner's favourite colour, else one picked by account") {
@@ -202,18 +258,19 @@ TEST_CASE("B at a spot where another's bag is strapped says there is no room") {
     CHECK(state.world_words.front().text_key == text_hud_taken);
 }
 
-TEST_CASE("my cart crashed onto its side, F at it takes my bag off onto my back and I walk on") {
+TEST_CASE("my cart crashed onto its side, B at its bag takes it off onto my back and I walk on; F there stands the cart up") {
     game_state state = started_game(fixture_hub_course());
-    state.cart.motion.condition = cart_condition::on_left_side;
+    tip_my_cart(state, my_tip_roll_rate(state));
     update_game(state, game_input{}, 0.02f);
     REQUIRE(state.bag.where == bag_where::on_cart);
     CHECK(!bag_in_reach(state).has_value());
-    state.player.position = anchor_on_terrain(state.area, bag_spot(state.cart.pose, cart_seat::driver, state.tuning.cart) -
-                                                              yaw_direction(state.cart.pose.yaw) * 0.6f);
+    // The bag strapped where the cart now lies, in reach.
+    state.player.position = anchor_on_terrain(state.area, bag_spot(state.cart.pose, cart_seat::driver, state.tuning.cart));
+    CHECK(bag_on_fallen_cart_in_reach(state).has_value());
     const std::optional<interactable> near_me = nearest_interactable(state);
     REQUIRE(near_me.has_value());
-    CHECK(near_me->kind == interactable_kind::fallen_bag);
-    update_game(state, interact_input(), 0.02f);
+    CHECK(near_me->kind == interactable_kind::tipped_cart);
+    update_game(state, pressing(&game_input::move_bag), 0.02f);
     CHECK(bag_on_back(state));
     finish_handling(state);
     // Away from the cart, B sets it down to play on.

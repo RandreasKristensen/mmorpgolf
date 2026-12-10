@@ -45,6 +45,8 @@ inline constexpr int way_sign_face_height = 24;
 
 // A prop board's face is this many texels high, and as wide as its aspect.
 inline constexpr int prop_board_face_height = 24;
+// Empty texels round a prop board's label, inside its face.
+inline constexpr int prop_board_margin = 3;
 
 struct hole_sign_labels {
     std::string number;  // "HOLE 3"
@@ -102,12 +104,15 @@ text_layout layout_way_sign_label(const text_assets& text, const std::string& la
 // painted panel and `label` (way_sign_label).
 void draw_way_sign_face(overlay_batch& batch, const text_assets& text, const std::string& label, int width);
 
-// Sets `batch`'s grid to `width` x prop_board_face_height texels and appends
-// `label` in dark ink, painted straight onto the board's own colour.
+// Sets `batch`'s grid to `width` x `rows` texels and appends `label` in dark
+// ink within `margin` texels of the edge, painted straight onto the board's
+// own colour; `bold` draws each stroke a texel wider and taller, so small
+// digits read chunky.
 void draw_prop_board_face(overlay_batch& batch, const text_assets& text, const std::string& label, int width,
-    const std::optional<glm::vec3>& ink = std::nullopt);
-// The face's width in texels for a board of this half size (its aspect).
-int prop_board_face_width(const glm::vec2& board_half_size);
+    const std::optional<glm::vec3>& ink = std::nullopt, bool bold = false, int rows = prop_board_face_height,
+    int margin = prop_board_margin);
+// The face's width in texels for a board of this half size (its aspect), `rows` high.
+int prop_board_face_width(const glm::vec2& board_half_size, int rows = prop_board_face_height);
 // Whether `label` fits a board face `width` texels wide whole, at the smallest
 // text scale: what draw_prop_board_face would not cut off with an ellipsis.
 bool prop_board_label_fits(const text_assets& text, const std::string& label, int width);

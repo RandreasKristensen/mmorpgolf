@@ -1,5 +1,6 @@
 {
   "kind": "club",
+  "ai_generated": true,
   "colors": {
     "grip": [0.14, 0.03, 0.03],
     "shaft": [0.8, 0.8, 0.78],
@@ -8,7 +9,7 @@
   },
   "parts": [
     {"shape": "cylinder", "from": [0, -0.25, 0], "to": [0, 0, 0], "radius": 0.018, "color": "grip"},
-    {"shape": "cylinder", "from": [0, -0.86, 0], "to": [0, -0.25, 0], "radius": 0.010, "color": "shaft"},
+    {"shape": "cylinder", "from": [0, -0.8468, 0], "to": [0, -0.25, 0], "radius": 0.010, "color": "shaft"},
     {"shape": "box", "at": [-0.0612, -0.8673, -0.01], "size": [0.12, 0.028, 0.035], "turn": [0, 0, 20], "color": "head", "tag": "club_head"},
     {"shape": "panel", "at": [-0.0612, -0.8673, 0.008], "size": [0.116, 0.024], "turn": [0, 0, 20], "color": "face", "tag": "club_head"}
   ],

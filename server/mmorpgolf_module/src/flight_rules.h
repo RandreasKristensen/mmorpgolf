@@ -66,6 +66,15 @@ live_flight begin_flight(const shot_record& record, const golfer_profile& golfer
 live_flight flight_after_movement(live_flight live, mover_path path, bool gone, const std::vector<known_mover>& others,
                                   const flight_env& env);
 
+// The flag change `change` (green_flags.h, its step not yet set) made at
+// `at_ms` on the shared clock, played into `live` from the step that starts
+// then (never before a contact already applied or an earlier change): what
+// came before kept, the rest flown with the flags as changed. A pending
+// contact at or after it goes, and every mover (standing) is searched again.
+// Unchanged when its ball had rested by then.
+live_flight flight_after_flag_change(live_flight live, flag_change change, std::int64_t at_ms,
+                                     const std::vector<known_mover>& movers, const flight_env& env);
+
 // A contact applied to a flight: its index among the flight's contacts and
 // the outcome rolled for the mover it met (none for a cart, for a mover
 // already rolled and for a ball too slow to matter).

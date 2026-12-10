@@ -260,6 +260,7 @@ impl StdbClient {
         watch_keyed!(ride_motion, RideMotion);
         watch_events!(shot_event, ShotEvent);
         watch_events!(ball_contact_event, BallContactEvent);
+        watch_events!(flag_change_event, FlagChangeEvent);
         watch_events!(lightning_strike_event, LightningStrikeEvent);
         watch!(my_account, MyAccount);
         watch!(my_golfer_progress, MyGolferProgress);

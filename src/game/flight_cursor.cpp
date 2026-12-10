@@ -124,8 +124,29 @@ flight_advance advance_flight(const flight_cursor& cursor, const shot_course& co
 }
 
 flight_stepper::flight_stepper(const shot_course& course, const game_tuning& tuning,
-                               const std::vector<flight_contact>& contacts)
-    : course_(course), tuning_(tuning), contacts_(contacts) {}
+                               const std::vector<flight_contact>& contacts, std::vector<flag_change> changes)
+    : course_(course), tuning_(tuning), contacts_(contacts), changes_(std::move(changes)) {}
+
+std::size_t flight_stepper::changes_made(const int steps) const {
+    std::size_t made = 0;
+    while (made < changes_.size() && changes_[made].step <= steps) {
+        ++made;
+    }
+    return made;
+}
+
+const flagged_course& flight_stepper::flagged(const std::size_t made) {
+    if (flagged_for_ != made) {
+        flagged_.emplace(course_after_flag_changes(course_, changes_, made, tuning_));
+        flagged_for_ = made;
+    }
+    return *flagged_;
+}
+
+const shot_course& flight_stepper::course_at(const int steps) {
+    const std::size_t made = changes_made(steps);
+    return made == 0 ? course_ : flagged(made).course;
+}
 
 flight_advance flight_stepper::advance(const flight_cursor& cursor) {
     std::optional<std::size_t> index = cursor.in_contact;
@@ -134,21 +155,31 @@ flight_advance flight_stepper::advance(const flight_cursor& cursor) {
             index = i;
         }
     }
+    const std::size_t made = changes_made(cursor.steps);
+    const shot_course& base = course_at(cursor.steps);
+    flight_advance out;
     if (!index) {
-        return advance_flight(cursor, course_, tuning_);
+        out = advance_flight(cursor, base, tuning_);
+    } else {
+        if (built_for_ != index || built_made_ != made) {
+            with_mover_.emplace(base);
+            with_mover_->dynamic.push_back(contact_solid(contacts_[*index], tuning_));
+            with_mover_->shooter = contacts_[*index].mover.shooter ? std::optional<std::size_t>(with_mover_->dynamic.size() - 1)
+                                                                   : std::nullopt;
+            built_for_ = index;
+            built_made_ = made;
+        }
+        out = advance_flight(cursor, *with_mover_, tuning_);
+        const bool met = out.hit_dynamic && *out.hit_dynamic == base.dynamic.size();
+        out.after.in_contact = met ? index : std::nullopt;
+        if (met && out.hit) {
+            out.hit->entry = *index;
+        }
     }
-    if (built_for_ != index) {
-        with_mover_.emplace(course_);
-        with_mover_->dynamic.push_back(contact_solid(contacts_[*index], tuning_));
-        with_mover_->shooter = contacts_[*index].mover.shooter ? std::optional<std::size_t>(with_mover_->dynamic.size() - 1)
-                                                               : std::nullopt;
-        built_for_ = index;
-    }
-    flight_advance out = advance_flight(cursor, *with_mover_, tuning_);
-    const bool met = out.hit_dynamic && *out.hit_dynamic == course_.dynamic.size();
-    out.after.in_contact = met ? index : std::nullopt;
-    if (met && out.hit) {
-        out.hit->entry = *index;
+    if (made > 0 && out.hit_dynamic && !cursor.deflected) {
+        if (const std::optional<std::size_t> by = adding_change(flagged(made), *out.hit_dynamic)) {
+            out.after.deflected = flag_deflection{changes_[*by].actor, *by};
+        }
     }
     return out;
 }
@@ -163,8 +194,8 @@ flight_run start_run(const ball_state& launched, const shot_course& course, cons
 }
 
 flight_run continue_run(flight_run run, const shot_course& course, const game_tuning& tuning,
-                        const std::vector<flight_contact>& contacts) {
-    flight_stepper stepper(course, tuning, contacts);
+                        const std::vector<flight_contact>& contacts, const std::vector<flag_change>& changes) {
+    flight_stepper stepper(course, tuning, contacts, changes);
     while (!run.cursor.finished && run.cursor.steps < shot_max_steps) {
         if (run.recording && run.cursor.steps % flight_checkpoint_steps == 0) {
             run.checkpoints.push_back(flight_checkpoint{run.cursor, static_cast<std::uint32_t>(run.result.events.size()),
@@ -212,6 +243,8 @@ shot_result finish_run(const flight_run& run, const shot_course& course, const g
     result.holed = end.resting_cup && (course.practice || *end.resting_cup == course.hole.index);
     result.rest_position = end.lost ? run.launch_position : end.ball.position;
     result.penalty_strokes = (end.lost ? 1 : 0) + (end.hit_ball_on_green ? 2 : 0);
+    result.deflected = end.deflected;
+    result.replayed = false;
     if (end.resting_cup && !result.holed) {
         // Lifted out of another green's cup and dropped beside it.
         const cup& other = course.area.cups[*end.resting_cup];

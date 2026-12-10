@@ -24,6 +24,7 @@ bool tape_pass::init(const std::string& vertex_path, const std::string& fragment
                      const tape_style& style) {
     screen_vao_ = screen_vao;
     style_ = style;
+    field_ = {};
     if (!shader_.load_from_files(vertex_path, fragment_path)) {
         return false;
     }
@@ -56,6 +57,8 @@ void tape_pass::draw(const unsigned int picture_texture, const float seconds, co
     shader_.use();
     shader_.set_float("u_seconds", seconds);
     shader_.set_float("u_tracking", tracking);
+    shader_.set_float("u_twitter", style_.twitter);
+    shader_.set_int("u_field_parity", field_.advance(seconds, style_.fields_per_second));
     shader_.set_vec4("u_blur", glm::vec4(blur_sigma(look.luma_lines, height), blur_sigma(look.chroma_lines, height),
                                          look.chroma_delay * height, look.peaking));
     shader_.set_vec4("u_tone", glm::vec4(look.black_lift, look.highlight_knee, look.saturation, style_.fields_per_second));

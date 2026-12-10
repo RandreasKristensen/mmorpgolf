@@ -29,19 +29,34 @@ shot_course room_shot_course(const game_state& state, const room_shot& shot);
 // A shot the server played, simulated here from its event as the server
 // simulated it: its record (setup, dice and snapshot), the golfer as the
 // server played them, in that course, bit for bit.
-shot_result room_shot_result(const game_state& state, const room_shot& shot, const std::vector<flight_contact>& contacts = {});
+shot_result room_shot_result(const game_state& state, const room_shot& shot, const std::vector<flight_contact>& contacts = {},
+                             const std::vector<flag_change>& flag_changes = {});
 
 // A contact the server has settled on a shot playing here (mine or another's):
 // the shot is replayed with it (replay_contacts) and the ball blends to its
 // new path over net.shot_correction_seconds. False when no such shot plays.
 bool meet_room_contact(game_state& state, const room_contact& met);
+// The flag changes a shot playing here is shown with: the server's rows and
+// my own prediction after them (game/flag_shots.h).
+std::vector<flag_change> shown_flag_changes(const std::vector<flag_change>& rows, const std::optional<flag_change>& predicted);
+// A shot playing here rebuilt from its rows (and prediction), the ball
+// blending from `drawn` to its new path.
+void replay_from_rows(const game_state& state, shot_playback& playing, const glm::vec3& drawn);
+void replay_from_rows(const game_state& state, remote_shot& playing, const glm::vec3& drawn);
+// A flag handled while a shot playing here moved (a flag_change_event row):
+// the same, with the change. False when no such shot plays.
+bool meet_room_flag_change(game_state& state, const room_flag_change& made);
 
 // Plays another player's shot from the server's event, ending where the
 // server says it rests: their club comes down from the top of its
 // backswing and the ball leaves at impact, as theirs left when the server's
-// answer reached them. Replaces their shot still playing, if any. Its
-// strike and its events are heard from where they happen.
+// answer reached them. Their shot still playing, if any, plays on as a loose
+// shot (game/loose_shots.h): that ball is a spare now. Its strike and its
+// events are heard from where they happen.
 void start_remote_shot(game_state& state, const room_shot& shot);
+// One frame of a remote or loose shot: the strike, its events and its trail.
+// False once its trail has faded (the shot is done with).
+bool play_remote_shot(game_state& state, remote_shot& shot, float dt);
 
 // Another player addressing their ball (motion_mode::address or swing), as
 // shown: the setup they stand to (their ball, the club in their hand, their
@@ -61,7 +76,8 @@ std::optional<remote_address> remote_address_pose(const game_state& state, std::
 glm::vec3 remote_shot_position(const remote_shot& shot);
 bool remote_shot_playing(const remote_shot& shot);
 
-// Others' balls: where their shot is while it plays, else where it rests.
+// Others' balls: where their shot is while it plays, else where it rests;
+// everyone's spares at rest (loose shots are drawn from game/loose_shots.h).
 struct shown_ball {
     std::uint64_t account_id = 0;
     glm::vec3 position{0.0f};

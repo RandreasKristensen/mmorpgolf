@@ -5,6 +5,8 @@
 
 #include "game/motion_sync.h"
 #include "game/content_files.h"
+#include "game/flag_play.h"
+#include "game/flag_shots.h"
 #include "game/hub_flow.h"
 #include "game/hole_sign.h"
 
@@ -213,25 +215,28 @@ void record_shot(game_state& state, const shot_setup& setup) {
     command.type = net_command_type::take_shot;
     command.shot = setup;
     command.stroke = state.ball ? state.ball->strokes + 1 : 0;
-    for (std::size_t hole = 0; hole < state.flags_in.size(); ++hole) {
-        if (!state.flags_in[hole]) {
-            command.flags_out.push_back(static_cast<int>(hole));
-        }
-    }
+    command.flags_out = holes_out(state.flags_out);
     push_command(state, std::move(command));
 }
 
-void record_flag(game_state& state, const std::size_t hole, const bool out) {
+void record_flag_action(game_state& state, const flag_action& action) {
+    const std::uint64_t me = my_flag_account(state);
+    const std::optional<std::vector<flag_out>> after = apply_flag_action(
+        state.flags_out, state.area, action, me, state.player.position, state.player.yaw, state.tuning.player.flag_reach, state.tuning);
+    // Balls moving meet it (game/flag_shots.h): offline for good, online until the server's word.
+    if (after) {
+        flag_changed_during_shots(state, change_of(action, me, state.flags_out, *after));
+    }
     if (!is_online(state)) {
-        if (hole < state.flags_in.size()) {
-            state.flags_in[hole] = !out;
+        if (after) {
+            state.flags_out = *after;
         }
         return;
     }
     net_command command;
-    command.type = net_command_type::set_flag;
-    command.hole_index = hole;
-    command.flag_out = out;
+    command.type = net_command_type::handle_flag;
+    command.flag = action;
+    command.yaw = state.player.yaw;
     push_command(state, std::move(command));
 }
 
@@ -398,14 +403,18 @@ void record_cart_left(game_state& state) {
     push_online_command(state, net_command_type::leave_cart);
 }
 
-void record_cart_righted(game_state& state, const std::uint64_t owner) {
+void record_cart_held(game_state& state, const std::uint64_t owner) {
     if (!is_online(state)) {
         return;
     }
     net_command command;
-    command.type = net_command_type::right_cart;
+    command.type = net_command_type::hold_cart;
     command.cart_owner = owner != 0 ? owner : state.online.account_id;
     push_command(state, std::move(command));
+}
+
+void record_cart_released(game_state& state) {
+    push_online_command(state, net_command_type::release_cart);
 }
 
 void request_leave_group(game_state& state) {

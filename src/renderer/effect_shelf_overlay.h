@@ -32,11 +32,11 @@ struct effect_tooltip {
 // `square` placed by `cursor`: down and right of it, below the hovered
 // square's box so it never covers it, and inside the screen.
 effect_tooltip layout_effect_tooltip(const text_assets& text, const render_effect_square& square, const ui_rect& hovered,
-                                     glm::vec2 cursor, const overlay_grid& grid);
+                                     glm::vec2 cursor, const overlay_grid& grid, const std::optional<ui_rect>& cursor_box = std::nullopt);
 
 // Drawn last, over the rest of the HUD; nothing without the cursor over a square.
 void draw_effect_tooltip(overlay_batch& batch, const text_assets& text, const std::vector<render_effect_square>& squares,
-                         const std::optional<glm::vec2>& cursor, const std::size_t club_count);
+                         const std::optional<glm::vec2>& cursor, const std::size_t club_count, const std::optional<ui_rect>& cursor_box = std::nullopt);
 // `square`'s tooltip for `hovered` pointed at by `cursor`; the book's too.
 void draw_tooltip(overlay_batch& batch, const text_assets& text, const render_effect_square& square, const ui_rect& hovered,
-                  glm::vec2 cursor);
+                  glm::vec2 cursor, const std::optional<ui_rect>& cursor_box = std::nullopt);

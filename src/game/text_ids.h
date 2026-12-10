@@ -141,6 +141,7 @@ inline constexpr const char* text_controls_key_escape = "controls.key_escape";
 inline constexpr const char* text_hud_fps = "hud.fps";
 // The bag's club picker; why my ball cannot be addressed.
 inline constexpr const char* text_hud_bag_on_back = "hud.bag_on_back";
+inline constexpr const char* text_hud_flag_in_hand = "hud.flag_in_hand";
 // The swing clock's hours: the backswing from address (6) to the top (12).
 inline constexpr const char* text_hud_swing_six = "hud.swing.six";
 inline constexpr const char* text_hud_swing_nine = "hud.swing.nine";
@@ -178,6 +179,8 @@ inline constexpr const char* text_hud_paces = "hud.paces";
 // A shot lost in water, as the ball goes back
 inline constexpr const char* text_hud_water_penalty = "hud.water_penalty";
 inline constexpr const char* text_hud_ball_hit_penalty = "hud.ball_hit_penalty";
+inline constexpr const char* text_hud_flag_penalty = "hud.flag_penalty";
+inline constexpr const char* text_hud_stroke_replayed = "hud.stroke_replayed";
 inline constexpr const char* text_hud_early = "hud.early";
 inline constexpr const char* text_hud_late = "hud.late";
 inline constexpr const char* text_hud_taken = "hud.taken";
@@ -214,6 +217,8 @@ inline constexpr const char* text_prompt_play_spare = "prompt.play_spare";
 inline constexpr const char* text_prompt_cup_ball = "prompt.cup_ball";
 inline constexpr const char* text_prompt_flag_out = "prompt.flag_out";
 inline constexpr const char* text_prompt_flag_in = "prompt.flag_in";
+inline constexpr const char* text_prompt_flag_pick_up = "prompt.flag_pick_up";
+inline constexpr const char* text_prompt_flag_lay_down = "prompt.flag_lay_down";
 inline constexpr const char* text_prompt_collectible = "prompt.collectible";
 inline constexpr const char* text_prompt_bag = "prompt.bag";
 inline constexpr const char* text_prompt_fallen_bag = "prompt.fallen_bag";
@@ -503,7 +508,7 @@ inline constexpr const char* text_hub_book_tomorrow = "hub.book_tomorrow";
 
 
 inline constexpr const char* text_hub_course_figures = "hub.course_figures";
-inline constexpr const char* text_hub_course_detail = "hub.course_detail";
+inline constexpr const char* text_hub_course_wind = "hub.course_wind";
 inline constexpr const char* text_hub_course_detail_carry_only = "hub.course_detail_carry_only";
 inline constexpr const char* text_hub_course_time = "hub.course_time";
 inline constexpr const char* text_hub_slot_there = "hub.slot_there";

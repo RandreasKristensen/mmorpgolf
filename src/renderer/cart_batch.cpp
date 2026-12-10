@@ -2,6 +2,7 @@
 
 #include <glm/common.hpp>
 #include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/quaternion.hpp>
 #include <glm/geometric.hpp>
 #include <glm/gtc/constants.hpp>
 #include <glm/trigonometric.hpp>
@@ -55,6 +56,33 @@ constexpr float wheel_hub_radius = 0.035f;
 constexpr float wheel_column_length = 0.42f;
 constexpr float wheel_column_radius = 0.024f;
 constexpr float wheel_full_turn_degrees = 110.0f;
+// The driver's hands on the rim at ten and two, as the wheel's angle from
+// the cart's left (its nine o'clock) towards the top.
+constexpr std::array<float, 2> wheel_grip_degrees{30.0f, 150.0f};
+
+// A point of the steering wheel's rim in the cart's frame, `angle` round from
+// its left as held straight, the wheel turned as `steer` has it; and the
+// direction its column runs, from the dash to the driver.
+glm::vec3 wheel_towards_driver() {
+    const float lean = glm::radians(wheel_lean_degrees);
+    return glm::vec3(0.0f, std::sin(lean), -std::cos(lean));
+}
+glm::vec3 wheel_rim_point(const prop_model& model, const float steer, const float angle) {
+    const float lean = glm::radians(wheel_lean_degrees);
+    const glm::vec3 side(1.0f, 0.0f, 0.0f);
+    const glm::vec3 rise(0.0f, std::cos(lean), std::sin(lean));
+    const float turn = -glm::clamp(steer, -1.0f, 1.0f) * glm::radians(wheel_full_turn_degrees);
+    return model.point("steering_wheel") + (side * std::cos(angle + turn) + rise * std::sin(angle + turn)) * wheel_radius;
+}
+}
+
+std::array<glm::vec3, 2> cart_wheel_grips(const render_cart& cart, const prop_model& model) {
+    const glm::mat4 frame = cart_frame(cart);
+    std::array<glm::vec3, 2> grips;
+    for (std::size_t i = 0; i < grips.size(); ++i) {
+        grips[i] = glm::vec3(frame * glm::vec4(wheel_rim_point(model, cart.steer, glm::radians(wheel_grip_degrees[i])), 1.0f));
+    }
+    return grips;
 }
 
 std::size_t cart_vertex_count(const prop_model& model) {
@@ -138,28 +166,18 @@ render_cart cart_on_ground(const glm::vec3& position, const float yaw, const pro
     return cart;
 }
 
-render_cart cart_rolled(const glm::vec3& position, const float yaw, const bool on_left_side, const float angle,
-                        const prop_model& model, const std::function<float(const glm::vec3&)>& ground_height) {
-    const render_cart standing = cart_on_ground(position, yaw, model, ground_height);
-    const glm::mat4 frame = cart_frame(standing);
-    // About the line under its outer tyres on that side, along its length:
-    // turning its roof towards that side (its +x is its left).
-    const float half_track = std::abs(model.point(wheel_points[1]).x) + 0.5f * tyre_width;
-    const float side = on_left_side ? 1.0f : -1.0f;
-    const glm::vec3 pivot(side * half_track, 0.0f, 0.0f);
-    const glm::mat4 turn = glm::translate(glm::mat4(1.0f), pivot) *
-        glm::rotate(glm::mat4(1.0f), -side * angle, glm::vec3(0.0f, 0.0f, 1.0f)) * glm::translate(glm::mat4(1.0f), -pivot);
-    const glm::mat4 rolled = frame * turn;
-
+render_cart cart_rolled(const glm::vec3& position, const glm::quat& orientation, const prop_model& model,
+                        const std::function<float(const glm::vec3&)>& ground_height) {
+    const glm::mat3 turn = glm::mat3_cast(orientation);
     render_cart cart;
-    cart.yaw = yaw;
-    cart.up = glm::vec3(rolled[1]);
-    cart.forward = glm::vec3(rolled[2]);
-    cart.position = glm::vec3(rolled[3]);
-    // Its lowest point, of everything drawn of it, onto the ground.
+    cart.position = position;
+    cart.up = turn[1];
+    cart.forward = turn[2];
+    cart.yaw = det_atan2(turn[2].x, turn[2].z);
+    // Raised until none of what is drawn of it is in the ground.
     prop_batch drawn;
     append_cart_model(drawn, cart, model, scene_colors{});
-    float lift = -std::numeric_limits<float>::max();
+    float lift = 0.0f;
     for (const prop_vertex& vertex : drawn.opaque_vertices()) {
         lift = std::max(lift, ground_height(vertex.position) + tyre_least_clearance - vertex.position.y);
     }
@@ -202,17 +220,10 @@ void append_cart_model(prop_batch& batch, const render_cart& cart, const prop_mo
     }
 
     // The steering wheel faces the driver's chest on a column down into the
-    // dash; across its face run `side` (the cart's left) and `rise` (up it).
-    const float lean = glm::radians(wheel_lean_degrees);
+    // dash, turned as the cart steers.
     const glm::vec3 hub = model.point("steering_wheel");
-    const glm::vec3 towards_driver(0.0f, std::sin(lean), -std::cos(lean));
-    const glm::vec3 side(1.0f, 0.0f, 0.0f);
-    const glm::vec3 rise(0.0f, std::cos(lean), std::sin(lean));
-    rod(hub - towards_driver * wheel_column_length, hub, wheel_column_radius, trim);
-    const float turn = -glm::clamp(cart.steer, -1.0f, 1.0f) * glm::radians(wheel_full_turn_degrees);
-    const auto rim_point = [&](const float angle) {
-        return hub + (side * std::cos(angle + turn) + rise * std::sin(angle + turn)) * wheel_radius;
-    };
+    rod(hub - wheel_towards_driver() * wheel_column_length, hub, wheel_column_radius, trim);
+    const auto rim_point = [&](const float angle) { return wheel_rim_point(model, cart.steer, angle); };
     const float pi = glm::pi<float>();
     const float rim_step = 2.0f * pi / static_cast<float>(wheel_rim_segments);
     for (std::size_t i = 0; i < wheel_rim_segments; ++i) {

@@ -54,6 +54,11 @@ glm::vec2 pixels_per_clip(overlay_grid grid);
 // `fallback`) fitted to the paper inside a small margin, with world distances
 // equal on screen along both axes of `grid`.
 course_map_layout make_course_map_layout(const std::vector<glm::vec3>& outline, const glm::vec3& fallback, overlay_grid grid);
+// `layout` (its center and half_size kept) with `outline` turned and fitted to
+// `drawable` pixels round its center: the course map's paper, or a course
+// card's small map.
+course_map_layout fit_course_map(course_map_layout layout, const std::vector<glm::vec3>& outline, const glm::vec3& fallback,
+                                 glm::vec2 drawable, overlay_grid grid);
 
 // World position -> overlay clip space. Unturned, the paper map reads from
 // the player's perspective: world +X maps left and +Z up.

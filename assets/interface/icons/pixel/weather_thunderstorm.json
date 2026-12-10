@@ -1,0 +1,21 @@
+{
+  "about": "A thunderstorm: a dark cloud, rain and lightning.",
+  "ai_generated": true,
+  "rows": [
+    "...kkk...",
+    ".kkkkkkk.",
+    "kkkkkkkkk",
+    ".ddddddd.",
+    "b...yy..b",
+    "...yy....",
+    ".b.yyyy.b",
+    "....yy...",
+    "b...y...b"
+  ],
+  "colors": {
+    "k": [0.46, 0.48, 0.52],
+    "d": [0.58, 0.6, 0.6],
+    "b": [0.46, 0.66, 0.94],
+    "y": [1.0, 0.9, 0.32]
+  }
+}

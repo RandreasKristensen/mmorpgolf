@@ -95,7 +95,8 @@ void enter_course(ReducerContext& ctx, const std::uint64_t account, const server
     if (course.course.carts && takes_cart) {
         const cart_pose cart = free_parking(ctx, joined.room_id, course);
         golf_cart_row row{account, joined.room_id, cart.position.x, cart.position.y, cart.position.z,
-            cart.yaw, 0, static_cast<std::uint8_t>(cart_condition::upright), 0, 0.0, 0, 0, {}};
+            cart.yaw, 0, static_cast<std::uint8_t>(cart_condition::upright), 0, 0.0,
+            0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0, 0, {}};
         index_motion(row);
         ctx.db[golf_cart].insert(row);
         bag = bag_where::on_cart;

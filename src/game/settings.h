@@ -34,6 +34,9 @@ inline constexpr const char* setting_favourite_colour = "favourite_colour";
 inline constexpr const char* setting_height = "height";
 // My shots' tracer: an index into flight_path.colors (game/game_tuning.h).
 inline constexpr const char* setting_tracer_colour = "tracer_colour";
+// The drawn mouse cursor: indices into game/cursor_art.h's sizes and colours.
+inline constexpr const char* setting_cursor_size = "cursor_size";
+inline constexpr const char* setting_cursor_colour = "cursor_colour";
 // A golfer setting: game/golfer.h natural_shape by its index.
 inline constexpr const char* setting_natural_shape = "natural_shape";
 // A golfer setting: the title worn, 0 none, else the n-th earned title

@@ -28,10 +28,10 @@
     "watch": {
       "raise_seconds": 0.35,
       "lower_seconds": 0.25,
-      "ahead_meters": 0.42,
+      "ahead_meters": 0.36,
       "below_eye_meters": 0.18,
       "side_meters": 0.1,
-      "elbow_out_meters": 0.08,
+      "from_wrist_meters": 0.035,
       "view_tilt_radians": 0.08,
       "fist_curl_degrees": 80.0
     },

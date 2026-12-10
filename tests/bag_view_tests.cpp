@@ -147,7 +147,7 @@ TEST_CASE("a club laid down elsewhere is not in my bag and cannot be chosen") {
     CHECK(state.bag_view->highlighted == next + 1);
 }
 
-TEST_CASE("the view eases down into my bag; the highlighted club is lifted, and the cursor over its head picks it") {
+TEST_CASE("the view eases down into my bag and the highlighted club is lifted") {
     game_state state = looking_into_bag();
     update_game(state, steps(-2, 0), 0.016f);
     for (int i = 0; i < 40; ++i) { update_game(state, game_input{}, 0.02f); }
@@ -164,21 +164,55 @@ TEST_CASE("the view eases down into my bag; the highlighted club is lifted, and 
         const glm::mat4 view_proj = glm::perspective(glm::radians(data.camera_fov_degrees), aspect, 0.1f, 1000.0f) *
             glm::lookAt(data.camera_position, data.camera_target, glm::vec3(0.0f, 1.0f, 0.0f));
         for (const auto& [slot, head] : data.bag_heads) {
+            (void)slot;
             const glm::vec4 clip = view_proj * glm::vec4(head, 1.0f);
             REQUIRE(clip.w > 0.0f);
             const glm::vec2 seen = glm::vec2(clip) / clip.w;
             // Looking down into it: every head is in the picture, near its middle.
             CHECK(std::abs(seen.x) < 0.8f);
             CHECK(std::abs(seen.y) < 0.8f);
-            CHECK(bag_club_at(view_proj, data.bag_heads, seen, aspect) == std::optional<std::size_t>(slot));
         }
-        // The lifted head stands higher than its row's neighbours.
-        const auto lifted = std::find_if(data.bag_heads.begin(), data.bag_heads.end(),
-                                         [&](const auto& head) { return head.first == highlighted; });
-        const auto beside = std::find_if(data.bag_heads.begin(), data.bag_heads.end(),
-                                         [&](const auto& head) { return head.first == highlighted + 1; });
-        REQUIRE(lifted != data.bag_heads.end());
-        REQUIRE(beside != data.bag_heads.end());
-        CHECK(lifted->second.y > beside->second.y + 0.5f * state.tuning.player.bag_view.lift);
+    }
+    // The highlighted club is drawn lifted; the heads the cursor picks from stay at rest.
+    const std::vector<render_bag_club> drawn = bag_clubs_of(state, 0);
+    const auto lifted = std::find_if(drawn.begin(), drawn.end(), [&](const render_bag_club& club) { return club.slot == highlighted; });
+    REQUIRE(lifted != drawn.end());
+    CHECK(std::abs(lifted->lift - state.tuning.player.bag_view.lift) < 1e-5f);
+    game_state moved = state;
+    update_game(moved, steps(-1, 0), 0.016f);
+    for (int i = 0; i < 10; ++i) { update_game(moved, game_input{}, 0.02f); }
+    REQUIRE(moved.bag_view->highlighted != highlighted);
+    CHECK(frame_of(moved).bag_heads == data.bag_heads);
+}
+
+TEST_CASE("the cursor picks a club by its head's zone: every head its own, a held one kept across a border, none off the bag") {
+    game_state state = looking_into_bag();
+    for (int i = 0; i < 40; ++i) { update_game(state, game_input{}, 0.02f); }
+    const render_data data = frame_of(state);
+    REQUIRE(data.bag_heads.size() >= 2U);
+    for (const float aspect : {4.0f / 3.0f, 16.0f / 9.0f, 21.0f / 9.0f}) {
+        const glm::mat4 view_proj = glm::perspective(glm::radians(data.camera_fov_degrees), aspect, 0.1f, 1000.0f) *
+            glm::lookAt(data.camera_position, data.camera_target, glm::vec3(0.0f, 1.0f, 0.0f));
+        const auto seen = [&](const glm::vec3& head) {
+            const glm::vec4 clip = view_proj * glm::vec4(head, 1.0f);
+            return glm::vec2(clip) / clip.w;
+        };
+        for (const auto& [slot, head] : data.bag_heads) {
+            CHECK(bag_club_at(view_proj, data.bag_heads, seen(head), aspect, std::nullopt) == std::optional<std::size_t>(slot));
+        }
+        // Just past the border between two heads the held club keeps it; well past, the other takes it.
+        const auto& [a, a_head] = data.bag_heads[0];
+        const auto& [b, b_head] = data.bag_heads[1];
+        const glm::vec2 from = seen(a_head);
+        const glm::vec2 to = seen(b_head);
+        const auto chooses = [&](const float share, const std::optional<std::size_t> held) {
+            std::vector<std::pair<std::size_t, glm::vec3>> two{data.bag_heads[0], data.bag_heads[1]};
+            return bag_club_at(view_proj, two, glm::mix(from, to, share), aspect, held);
+        };
+        CHECK(chooses(0.53f, std::nullopt) == std::optional<std::size_t>(b));
+        CHECK(chooses(0.53f, a) == std::optional<std::size_t>(a));
+        CHECK(chooses(0.9f, a) == std::optional<std::size_t>(b));
+        CHECK(!bag_club_at(view_proj, data.bag_heads, glm::vec2(0.99f, -0.99f), aspect, std::nullopt).has_value());
     }
 }
+

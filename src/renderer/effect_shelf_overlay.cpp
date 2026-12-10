@@ -119,7 +119,7 @@ void draw_effect_shelf(overlay_batch& batch, const text_assets& text, const std:
 }
 
 effect_tooltip layout_effect_tooltip(const text_assets& text, const render_effect_square& square, const ui_rect& hovered,
-                                     const glm::vec2 cursor, const overlay_grid& grid) {
+                                     const glm::vec2 cursor, const overlay_grid& grid, const std::optional<ui_rect>& cursor_box) {
     const text_style name_style = whole_width(find_text_style(text, style_heading));
     const text_style description_style = whole_width(find_text_style(text, style_tile_label_small));
     const text_style change_style = whole_width(find_text_style(text, style_card_detail));
@@ -145,7 +145,11 @@ effect_tooltip layout_effect_tooltip(const text_assets& text, const render_effec
     const float below_square = (1.0f - rect_bottom(hovered)) * 0.5f * grid_h + tooltip_section_gap;
     const float left =
         std::clamp(cursor_x + tooltip_offset_x, tooltip_screen_margin, std::max(tooltip_screen_margin, grid_w - tooltip_screen_margin - width));
-    const float top = std::min(std::max(cursor_y + tooltip_offset_y, below_square), std::max(below_square, grid_h - tooltip_screen_margin - height));
+    const float below_cursor = cursor_box
+        ? (1.0f - rect_bottom(*cursor_box)) * 0.5f * grid_h + tooltip_section_gap
+        : cursor_y + tooltip_offset_y;
+    const float top = std::min(std::max(below_cursor, below_square),
+                               std::max(below_square, grid_h - tooltip_screen_margin - height));
 
     effect_tooltip tooltip;
     tooltip.panel = pixel_box(grid, left, top, width, height);
@@ -171,18 +175,18 @@ effect_tooltip layout_effect_tooltip(const text_assets& text, const render_effec
 }
 
 void draw_effect_tooltip(overlay_batch& batch, const text_assets& text, const std::vector<render_effect_square>& squares,
-                         const std::optional<glm::vec2>& cursor, const std::size_t club_count) {
+                         const std::optional<glm::vec2>& cursor, const std::size_t club_count, const std::optional<ui_rect>& cursor_box) {
     const effect_shelf_layout layout = layout_effect_shelf(squares.size(), batch.grid, club_count);
     const std::optional<std::size_t> hovered = hovered_square(layout, cursor);
     if (!hovered) {
         return;
     }
-    draw_tooltip(batch, text, squares[*hovered], layout.squares[*hovered], *cursor);
+    draw_tooltip(batch, text, squares[*hovered], layout.squares[*hovered], *cursor, cursor_box);
 }
 
 void draw_tooltip(overlay_batch& batch, const text_assets& text, const render_effect_square& square, const ui_rect& hovered,
-                  const glm::vec2 cursor) {
-    const effect_tooltip tooltip = layout_effect_tooltip(text, square, hovered, cursor, batch.grid);
+                  const glm::vec2 cursor, const std::optional<ui_rect>& cursor_box) {
+    const effect_tooltip tooltip = layout_effect_tooltip(text, square, hovered, cursor, batch.grid, cursor_box);
     draw_overlay_quad(batch, tooltip.panel.center, tooltip.panel.half_size, hud_panel_color, tooltip_alpha);
     draw_hud_panel(batch, tooltip.panel);
     draw_text_layout(batch, text.font, tooltip.name, find_text_style(text, style_heading).color);

@@ -7,6 +7,10 @@
 
 namespace {
 constexpr float book_open_seconds = 0.4f;
+
+int last_spread_of(const book_contents& book) {
+    return std::max(0, (static_cast<int>(book.pages.size()) - 1) / 2);
+}
 }
 
 bool update_book(book_view& view, const input_state& input, const std::optional<glm::vec2>& cursor, game_state& game,
@@ -19,7 +23,7 @@ bool update_book(book_view& view, const input_state& input, const std::optional<
         view.open = false;
     }
     const int was = view.spread;
-    const int last_spread = std::max(0, (static_cast<int>(book.pages.size()) - 1) / 2);
+    const int last_spread = last_spread_of(book);
     if (view.open) {
         view.spread += (input.key_e.pressed ? 1 : 0) - (input.key_q.pressed ? 1 : 0);
         if (cursor && input.mouse_left.pressed && view.openness >= 1.0f) {
@@ -39,6 +43,18 @@ bool update_book(book_view& view, const input_state& input, const std::optional<
         request_round_history(game, false);
     }
     return view.open && view.spread != was;
+}
+
+bool book_clickable_at(const book_view& view, const book_contents& book, const glm::vec2 point) {
+    if (!view.open || view.openness < 1.0f) {
+        return false;
+    }
+    const book_layout layout = layout_book(view.openness, book.marks.size(), book_chapter_at(book, view.spread));
+    if (book_mark_at(layout, point)) {
+        return true;
+    }
+    const int turned = view.spread + book_turn_at(layout, point);
+    return turned != view.spread && turned >= 0 && turned <= last_spread_of(book);
 }
 
 int book_chapter_at(const book_contents& book, const int spread) {

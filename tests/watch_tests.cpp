@@ -8,6 +8,7 @@
 #include "core/vcr_frame.h"
 #include "renderer/prop_frame.h"
 #include "renderer/hole_sign_batch.h"
+#include "renderer/hole_sign_face.h"
 #include "physics/vector_math.h"
 #include "renderer/camera_local.h"
 #include "renderer/hud_overlay.h"
@@ -19,7 +20,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 namespace {
-const watch_tuning timing{.35f, .25f, .42f, .18f, .10f, .08f, .08f};
+const watch_tuning timing{.35f, .25f, .36f, .18f, .10f, .035f, .08f};
 }
 
 TEST_CASE("watch timeline reverses from its current raise and resumes a late snapshot") {
@@ -192,4 +193,95 @@ TEST_CASE("watch digits are a green font texture on the glass, using the place c
         if (pixels[i+1] > 100 && pixels[i+1] > pixels[i]*2 && pixels[i+1] > pixels[i+2]*2) { ++green; }
     }
     CHECK(green > 10);
+
+    // The widest clocks fill most of the glass's width, whole.
+    const prop_board& watch = board.front();
+    const int width = prop_board_face_width(watch.half_size, watch.rows);
+    for (const char* widest : {"PM 12:00", "AM 10:00"}) {
+        overlay_batch digits;
+        draw_prop_board_face(digits, text, widest, width, watch.ink, true, watch.rows, watch.margin);
+        CHECK(digits.truncated_text_count == 0U);
+        float left = 1.0f;
+        float right = -1.0f;
+        for (const overlay_vertex& vertex : digits.vertices) {
+            left = std::min(left, vertex.position.x);
+            right = std::max(right, vertex.position.x);
+        }
+        CHECK((right - left) * .5f > .85f);
+    }
+}
+
+TEST_CASE("the watch is worn up the forearm from the hand, square to it, on the skin, its strap round that arm") {
+    const game_state game = started_hole();
+    const auto& tuning = game.tuning;
+    const float height = tuning.camera.walking_eye_height;
+    const prop_model& model = test_props().at("wristwatch");
+    const glm::vec3 feet(3, 0, 2);
+    for (const bool left_handed : {false, true}) {
+        for (const float raised : {0.0f, 0.5f, 1.0f}) {
+            const glm::vec3 forward = yaw_direction(0.8f);
+            const eye_view eye{feet + world_up * height, glm::normalize(forward - world_up * 0.5f)};
+            const watch_pose pose = watch_pose_at(feet, 0.8f, height, eye, left_handed, raised,
+                tuning.scale.meters_per_world_unit, timing, golfer_hand_size(tuning));
+            const glm::vec3 to_hand = glm::normalize(pose.hand.wrist - pose.hand.elbow);
+            const glm::vec3 origin(pose.frame[3]);
+            const glm::vec3 face = glm::normalize(glm::vec3(pose.frame[2]));
+            // Its strap's axis runs along the forearm, the face square to it.
+            CHECK(std::abs(glm::dot(glm::normalize(glm::vec3(pose.frame[0])), to_hand)) > .99f);
+            CHECK(std::abs(glm::dot(face, to_hand)) < .01f);
+            // The case back on the skin: the forearm's middle line under it.
+            const glm::vec3 axis = origin - face * pose.wrist_radius;
+            const glm::vec3 off_line = (axis - pose.hand.wrist) - to_hand * glm::dot(axis - pose.hand.wrist, to_hand);
+            CHECK(glm::length(off_line) < .001f);
+            // Up the forearm from the hand by from_wrist_meters, the case clear of the hand.
+            const float up_arm = glm::dot(pose.hand.wrist - axis, to_hand);
+            CHECK(near(up_arm, timing.from_wrist_meters / tuning.scale.meters_per_world_unit, .001f));
+            CHECK(up_arm > .5f * 0.041f);
+            // Every strap link round the arm, never in it nor far off it.
+            prop_batch batch;
+            append_watch_strap(batch, model, pose.frame, pose.wrist_radius);
+            const auto& links = batch.instances(false, prop_mesh::quad);
+            REQUIRE(links.size() == watch_strap_vertex_count() / prop_mesh_vertex_count(prop_mesh::quad));
+            for (const mesh_instance& link : links) {
+                const glm::vec3 from_axis = link.origin - axis;
+                const float round = glm::length(from_axis - to_hand * glm::dot(from_axis, to_hand));
+                CHECK(round > pose.wrist_radius - .001f);
+                CHECK(round < pose.wrist_radius + .02f);
+            }
+        }
+    }
+}
+
+TEST_CASE("read up close, my watch's strap still looks my arm's thickness, and its digits are bold") {
+    const game_state game = started_hole();
+    const auto& tuning = game.tuning;
+    const prop_model& model = test_props().at("wristwatch");
+    const float magnification = model.number("first_person_magnification");
+    const glm::vec3 feet(3, 0, 2);
+    const eye_view eye{feet + world_up * tuning.camera.walking_eye_height, glm::normalize(yaw_direction(0.8f) - world_up * 0.5f)};
+    const watch_pose pose = watch_pose_at(feet, 0.8f, tuning.camera.walking_eye_height, eye, false, 1.0f,
+        tuning.scale.meters_per_world_unit, timing, golfer_hand_size(tuning));
+    const float size = read_watch_size(pose, magnification);
+    CHECK(near(size, magnification));
+    prop_batch batch;
+    append_watch_strap(batch, model, pose.frame, pose.wrist_radius);
+    // Every link stays around the physical arm, including its hidden underside.
+    const glm::vec3 face = glm::normalize(glm::vec3(pose.frame[2]));
+    const glm::vec3 axis = glm::vec3(pose.frame[3]) - face * pose.wrist_radius;
+    const glm::vec3 to_hand = glm::normalize(pose.hand.wrist - pose.hand.elbow);
+    for (const mesh_instance& link : batch.instances(false, prop_mesh::quad)) {
+        const glm::vec3 seen = link.origin;
+        const glm::vec3 from_axis = seen - axis;
+        const float round = glm::length(from_axis - to_hand * glm::dot(from_axis, to_hand));
+        CHECK(round > pose.wrist_radius - .001f);
+        CHECK(round < pose.wrist_radius + .02f);
+    }
+
+    overlay_batch plain;
+    overlay_batch bold;
+    draw_prop_board_face(plain, shipped_text_assets(), "12:34", 60);
+    draw_prop_board_face(bold, shipped_text_assets(), "12:34", 60, std::nullopt, true);
+    CHECK(plain.truncated_text_count == 0U);
+    CHECK(bold.truncated_text_count == 0U);
+    CHECK(overlay_batch_quad_count(bold) == 4U * overlay_batch_quad_count(plain));
 }

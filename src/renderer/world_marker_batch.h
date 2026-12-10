@@ -181,9 +181,6 @@ private:
     int layer_ = 0;
 };
 
-// A rectangle lying flat at `center`: local x across the hole, local y along
-// `down_hole` (horizontal), scaled by `half_size`.
-glm::mat4 ground_rect_model(const glm::vec3& center, const glm::vec3& down_hole, const glm::vec2& half_size);
 glm::mat4 panel_model(const glm::vec3& center, float yaw_degrees, const glm::vec3& scale);
 glm::mat4 world_panel_model(const glm::vec3& center,
                             const glm::vec3& axis_x,
@@ -223,6 +220,9 @@ struct world_marker_scene {
     // Cups without their flag, and the flagsticks lying beside them.
     const std::vector<glm::vec3>* flags_out = nullptr;
     const std::vector<std::pair<glm::vec3, glm::vec3>>* lying_flags = nullptr;
+    // Each flagstick held upright in someone's hand: its foot and its
+    // height in metres.
+    const std::vector<std::pair<glm::vec3, float>>* carried_flags = nullptr;
 
     float cup_radius_meters = 0.0f;
     float cup_depth_meters = 0.0f;
@@ -255,14 +255,6 @@ struct world_marker_scene {
 // ball's white, now and then in one of the collectible paints.
 void append_collectible(world_marker_batch& batch, const render_collectible& collectible, float radius,
                         const marker_colors& colors, float glow);
-// The layers of a tee box's top, bottom up (world_marker_run::layer). Its
-// grout lies on the ground, so it is drawn nearer than the ground and the
-// zone shapes on it (terrain_renderer.cpp's overlay offset).
-enum class tee_box_layer : int { grout = 3, tiles, mat };
-
-// A tee box: grey tiles over its whole top, flush with the ground, and a
-// turf mat on the tiles, each in its tee_box_layer.
-void append_tee_box(world_marker_batch& batch, const tee_box& box, const marker_colors& colors);
 // A hole `radius` across and `depth` deep cut into the ground at each of
 // `centres` (on the green, the middle of the hole): first every cup's
 // cylinder marking its opening, then every one's inside in the cup's colour.
@@ -277,8 +269,8 @@ void append_pin_pole(world_marker_batch& batch, const glm::vec3& position, float
                      const marker_colors& colors, const glow_floors& glow, float radius_meters);
 void append_pin_flag(world_marker_batch& batch, const glm::vec3& position, float pin_visual_height_meters,
                      const marker_colors& colors, const glow_floors& glow, const flag_pose& flag);
-// Every flagstick standing in `scene`: the hole's, then the course's, less those with the flag out, each
-// as tall as it is drawn.
+// Every flagstick standing in `scene`: the hole's, then the course's, less those with the flag out,
+// then those held in hands, each as tall as it is drawn.
 std::vector<shadow_flagstick> standing_flagsticks(const world_marker_scene& scene);
 // The radius a standing flagstick is drawn at in a view whose pixels are
 // `pixel_per_meter` wide a metre from the camera: its real one, or where that
@@ -288,16 +280,10 @@ std::vector<shadow_flagstick> standing_flagsticks(const world_marker_scene& scen
 // poles, zoom_poles), so a zoomed view never magnifies the main view's width.
 float flagstick_draw_radius(const world_marker_scene& scene, const glm::vec3& position, float height_meters,
                             float pixel_per_meter);
-// A flagstick taken out, lying on the green from `foot` to `tip`, its flag
-// flat on the ground at the tip end.
+// A flagstick taken out and laid down, from `foot` to `tip`, its flag flat on
+// the ground at the tip end.
 void append_lying_flagstick(world_marker_batch& batch, const glm::vec3& foot, const glm::vec3& tip,
                             const marker_colors& colors, const glow_floors& glow);
-// Clears `batch` and fills it with every tee box of the area (`boxes` may be
-// null), in a pass of their own that the shadow map falls on
-// (assets/picture/shaders/tee_box.frag): every box's grout, then
-// every box's tiles, then every mat, one run each.
-void build_tee_box_batch(world_marker_batch& batch, const std::vector<tee_box>* boxes, const marker_colors& colors);
-
 // Clears `batch` and fills it for one frame: hole and course markers, aim
 // dots, and other players and their balls. All other
 // holes' cups come before all their flagsticks: cups never write depth and sit

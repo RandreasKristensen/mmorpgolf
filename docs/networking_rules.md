@@ -99,7 +99,11 @@ solid, with the server's vertical state, spending the time it takes. The
 server puts a player out of a seat itself (leaving the wheel or a passenger
 seat, a cart going over). When the server's steps disagree with the
 prediction, the server wins and later steps
-replay on top; motions are not refused for drifting. Movement XP comes from
+replay on top; motions are not refused for drifting. What stops a predicted
+cart is what stops the server's: other people on foot at their last rows'
+positions (`cart_obstacles`), never where they are drawn (extrapolated), and a
+walker pushing into a solid reports the speed it actually moves at, so others
+do not carry it on through the solid. A cart at rest is never pushed. Movement XP comes from
 the server's steps, for at most `server.walk_xp_meters_per_hour` and
 `server.cart_xp_meters_per_hour`.
 
@@ -113,6 +117,30 @@ closes an unaccepted connection and drops its late events, keeping the
 credential; a failed protocol, content, account, self or room subscription
 ends the session (keeping its failure, disconnecting, retryable), while a
 retired subscription's failure is ignored.
+
+**A tipped cart's row holds where it lies and how it went over.** The server's
+steps run the fall (`step_cart_mover` when its step tips the cart) and write the
+cart's resting pose into its row (`position`, `yaw`, `lying_*`) with how it went
+over (`fall_*`) and when (`fell_at_ms`, the shared clock). Everyone who sees
+the row turn tipped plays the same fall from that start, caught up to the clock,
+and ends on the row's pose (`update_fall` in `golf_cart.cpp`); a cart already
+lying when first seen is drawn lying. Wheels-down landings schedule `cart_settle` for the simulated fall duration; `settle_cart` restores the upright row only for the matching `fell_at_ms`, after the fall has finished. Leaving cancels it. Clients never restore an online cart themselves. A tipped cart stays down only while its
+owner is in the room: leaving deletes the row.
+
+**Standing a tipped cart up is held on the avatar rows and timed by the
+server.** `hold_cart(expected_room, owner)` and `release_cart(expected_room)`
+set and clear the golfer's avatar row `righting_owner` (also in `net_motion`;
+clients never send it, `update_motion` keeps it only while they stay on foot
+within reach of that cart and clears it otherwise). Everyone reads the strain
+pose from those rows. Whenever the holders change, `refresh_righting` asks
+`righting_holds` (`src/game/cart_righting.h`) of the holders' Strength levels,
+read from their own progress rows, never a client's claim: the first time it
+holds it schedules `finish_righting` (private `cart_right` table) at the
+cart's `right_seconds`, and when it stops holding it cancels it. On firing the
+reducer rechecks the rows and, if still held, writes the righted pose
+(`right_cart_rule`) and clears the holders; a stale or cancelled schedule
+changes nothing. A refused hold restores my cart's whole row and lets go
+locally; online the client never completes a righting itself.
 
 **Every replicated thing has one truth: its server row.** Predict only the
 local action in progress; outside it, read the row. Online carts do not
@@ -135,7 +163,7 @@ bag row is reconciled whole (`game/bag_sync.h`). Every frame bounds prediction b
 breach restores rows, logs both poses, the ack and refusal in the executable,
 and increments the profiler overlay's sync counter. Native sync scenarios
 assert that no unexpected breach occurs. Server cart decisions live in
-`cart_rules.h`: confirmed seats, righting and towing; driving, tipping and
+`cart_rules.h`: confirmed seats, the reach to hold a cart up, righting and towing; driving, tipping and
 sinking are the server's steps. Removing a cart cancels its pending tow.
 
 A seat, bag-slot or tee race restores its affected rows as above and shows a
@@ -267,8 +295,13 @@ bus and return bus go through mode_dispatch in both modes.
   before starting cancels the reservation and leaves any ball as warmup.
 
 **My balls.** `ball` is the ball in play; `practice_ball` (id, account, room,
-x, y, z, in_cup, placed_at; indexed by account and room) holds a golfer's spares,
-`rules.balls_out` in all. Drop (`place_practice_ball`), tee at a bay (`tee_up`),
+x, y, z, in_cup, placed_at, shot_at, rests_at; indexed by account and room) holds a
+golfer's spares, `rules.balls_out` in all. A ball put away while its shot moves keeps
+that shot's `shot_at` and `rests_at`: its flight goes on, and its contacts and landing
+update the spare as they would the ball row (`spare_finishing`); it is in snapshots,
+swaps and lifts only once `rests_at` has passed. Clients play the shot on from the rows
+(`game/loose_shots.h`): mine when the rows name my moving shot a spare, another's when
+their next `shot_event` arrives while it plays. Drop (`place_practice_ball`), tee at a bay (`tee_up`),
 swap (`play_ball(spare_id)`) and lift (`pick_up_ball(ball_id)`, 0 the ball in
 play) each change the rows in one transaction, so no reader sees two balls in
 play; the oldest spares past the cap go inside it (`game/my_balls_rules.cpp`,
@@ -328,7 +361,7 @@ there), and the earliest contact found is pending. A pending contact is applied 
 settled: every mover near the flight has stepped past it, never later than the rewind
 window after it (a scheduled `settle_flight_due` covers silent movers). Applying plays
 the flight on from it (`replay_after_contact`), writes a Public room-scoped
-`ball_contact_event` row (the shot's account, hole and stroke, the contact's index,
+`ball_contact_event` row (the shot's account and `shot_at`, the contact's index,
 step, what was met where, time, speed, height), updates the ball row and rolls the hit
 outcome only for a golfer's first contact of the flight (`ball_hit_rules.h`, the shot's
 seed): dazed starts `dazed` (`hit_effect_rules.h`: the account's earlier `dazed` rows
@@ -342,7 +375,23 @@ row goes. Anything that needs the ball final (`take_shot`, `tee_up`, `give_up_ho
 flight whose ball has rested first, and leaving the room lands it. Clients replay a
 shot's `shot_event`, then each `ball_contact_event` of it in index order
 (`replay_contacts`, `meet_room_contact`), blending to the new path over
-`net.shot_correction_seconds`. Offline keeps the whole flight at the swing.
+`net.shot_correction_seconds`. Offline replays contacts and flag changes directly, without server rows.
+
+**Flags handled while balls move** (`handle_flag`, `flights_after_flag_change`
+in `flight_reducers.h`, `flight_after_flag_change` in `flight_rules.h`; the pure
+part is `game/flight_flags.h`). The change is timed at the handler's last played
+step (no earlier than the rewind window) and every flight in the room still
+moving then is flown on with it from that step, never before a contact already
+applied; a pending contact at or after it is searched again. A Public
+room-scoped `flag_change_event` row (the shot's account and `shot_at`, the
+change's index, step, kind, hole, a lying flag's foot and yaw, whose hands)
+lets clients replay the shot with its contacts and flag changes
+(`meet_room_flag_change`). The handler's own client shows the change at once
+(`game/flag_shots.h`): the row replaces it, and one not answered within
+`net.contact_prediction_hold_seconds` is taken back. When the flight is final
+a stroke replayed from the green leaves the ball where it was struck and the
+stroke uncounted, and the deflector's two strokes go on their scored ball in
+play (on the shot it is still finishing, if any).
 
 **The struck golfer's own game shows its hit at once** (`contact_prediction.h`,
 `contact_play.h`). Each fixed step logs where I stand (feet, or my cart's pose when I

@@ -168,9 +168,9 @@ TEST_CASE("sync: a tow and another player's righting use their complete authorit
     link.cart = *tow.cart;
     link.publish(); link.run(0.4f);
     CHECK(link.agrees());
-    link.cart.condition = cart_condition::on_left_side;
+    link.cart.condition = cart_condition::tipped;
     link.publish(); link.run(0.2f);
-    const cart_decision right = right_cart_rule(link.cart, link.cart.position, link.client.tuning);
+    const cart_decision right = right_cart_rule(link.cart, link.client.tuning, link.client.area, {});
     REQUIRE(right.cart);
     link.cart = *right.cart;
     link.publish(); link.run(0.2f);
@@ -724,4 +724,94 @@ TEST_CASE("sync: seeded soak of crossings under jitter, loss and reordering has 
             CHECK(!run.server.has_value());
         }
     }
+}
+
+namespace {
+struct boarding_result {
+    float cart_shown_drift = 0.0f;  // the most my shown cart strays from where it stands
+    float me_drift = 0.0f;          // the most I stray from where I sit
+    float server_drift = 0.0f;      // the most the server's cart row strays
+    bool seated = false;
+    std::size_t refusals = 0;
+    std::uint32_t breaches = 0;
+};
+
+struct boarding {
+    float latency = 0.04f;
+    float jitter = 0.0f;
+    bool run = false;
+    bool own_cart = false;
+};
+
+// I sit still at my wheel while another player walks into my passenger door.
+boarding_result board_my_cart(const boarding& scenario) {
+    sync_harness link;
+    link.latency = scenario.latency;
+    link.jitter = scenario.jitter;
+    link.enter();
+    CHECK(driving_cart(link.client));
+    const glm::vec3 cart_at = link.cart.position;
+    const glm::vec3 me_at = link.client.player.position;
+    std::optional<cart_pose> own;
+    if (scenario.own_cart) {
+        own = cart_pose{link.parking.position + seat_side_direction(link.parking, cart_seat::passenger) * 3.0f, link.parking.yaw};
+    }
+    link.add_rider(own ? 1.3f : 3.0f, own);
+    link.rider_input.forward_held = true;
+    link.rider_input.run_held = scenario.run;
+    boarding_result result;
+    for (int i = 0; i < 200; ++i) {
+        link.tick();
+        result.cart_shown_drift = std::max(result.cart_shown_drift, horizontal_distance(shown_cart(link.client, 0)->position, cart_at));
+        result.me_drift = std::max(result.me_drift, horizontal_distance(link.client.player.position, me_at));
+        result.server_drift = std::max(result.server_drift, horizontal_distance(link.cart.position, cart_at));
+    }
+    result.seated = link.cart.passenger == sync_harness::rider_account && link.rider.ride && link.rider.ride->confirmed;
+    result.refusals = link.refusals.size() + link.rider_refusals.size();
+    result.breaches = link.client.motion_sync.breaches;
+    return result;
+}
+
+void check_smooth_boarding(const boarding& scenario) {
+    const boarding_result result = board_my_cart(scenario);
+    const float tolerance = 0.03f;
+    CHECK(result.cart_shown_drift <= tolerance);
+    CHECK(result.me_drift <= tolerance);
+    CHECK(result.server_drift <= 0.0001f);
+    CHECK(result.refusals == 0U);
+    CHECK(result.breaches == 0U);
+    CHECK(result.seated);
+}
+}
+
+TEST_CASE("sync: someone walking into my door never moves me or my cart while I sit still") {
+    check_smooth_boarding(boarding{0.04f, 0.0f, false, false});
+    check_smooth_boarding(boarding{0.04f, 0.0f, true, false});
+    check_smooth_boarding(boarding{0.08f, 0.1f, false, false});
+    check_smooth_boarding(boarding{0.08f, 0.1f, true, false});
+    check_smooth_boarding(boarding{0.25f, 0.05f, false, false});
+    check_smooth_boarding(boarding{0.25f, 0.05f, true, false});
+}
+
+TEST_CASE("sync: boarding past his own parked cart never moves me or my cart either") {
+    check_smooth_boarding(boarding{0.04f, 0.0f, false, true});
+    check_smooth_boarding(boarding{0.08f, 0.1f, true, true});
+    check_smooth_boarding(boarding{0.25f, 0.05f, false, true});
+}
+
+TEST_CASE("sync: a person standing where my parked cart is leaves it where it stands") {
+    sync_harness link;
+    link.enter();
+    const glm::vec3 cart_at = link.cart.position;
+    link.add_rider(3.0f);
+    link.rider_avatar.position = cart_at + seat_side_direction(link.parking, cart_seat::passenger) * 0.5f;
+    link.rider_avatar.mode = motion_mode::idle;
+    link.publish();
+    float drift = 0.0f;
+    for (int i = 0; i < 60; ++i) {
+        link.tick();
+        drift = std::max(drift, horizontal_distance(link.cart.position, cart_at));
+        drift = std::max(drift, horizontal_distance(shown_cart(link.client, 0)->position, cart_at));
+    }
+    CHECK(drift <= 0.0001f);
 }

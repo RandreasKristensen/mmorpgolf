@@ -1,0 +1,31 @@
+{
+  "kind": "club",
+  "colors": {
+    "grip": [0.08, 0.08, 0.075],
+    "shaft": [0.18, 0.18, 0.2],
+    "ferrule": [0.04, 0.04, 0.04],
+    "head": [0.1, 0.1, 0.11],
+    "face": [0.3, 0.29, 0.27],
+    "sole": [0.1, 0.1, 0.11],
+    "stamp": [0.86, 0.84, 0.76]
+  },
+  "parts": [
+    {"shape": "cylinder", "from": [0, -0.27, 0], "to": [0, 0, 0], "radius": 0.016, "color": "grip"},
+    {"shape": "cylinder", "from": [0, -0.5181, 0], "to": [0, -0.27, 0], "radius": 0.011, "color": "shaft"},
+    {"shape": "cylinder", "from": [0, -0.942, 0], "to": [0, -0.5181, 0], "radius": 0.0095, "color": "shaft"},
+    {"shape": "cylinder", "from": [0.0, -0.942, 0.0], "to": [0, -0.93, 0], "radius": 0.0105, "color": "ferrule"},
+    {"shape": "cylinder", "from": [0.0, -0.982, 0.0], "to": [0.0, -0.942, 0.0], "radius": 0.0115, "color": "head"},
+    {"shape": "cylinder", "from": [0.0, -0.982, 0.0], "to": [-0.0105, -0.9998, -0.0012], "radius": 0.0115, "color": "head"},
+    {"shape": "dome", "at": [-0.0358, -1.0217, 0.0108], "radii": [0.047, 0.02, 0.06], "color": "head", "turn": [0, 0, 30.5], "tag": "club_head"},
+    {"shape": "panel", "at": [-0.0358, -1.0217, 0.0112], "size": [0.0677, 0.0264], "color": "face", "turn": [0, 0, 30.5], "tag": "club_head"}
+  ],
+  "points": {
+    "grip": [0, 0, 0],
+    "heel": [0.0, -0.982, 0.0],
+    "face": [-0.0358, -1.0217, 0.0112],
+    "stamp_center": [-0.0266, -1.0374, -0.0163],
+    "stamp_right": [0.8616, 0.5075, 0],
+    "stamp_normal": [0.5005, -0.8497, -0.1656],
+    "stamp_size": [0.0376, 0.0168, 0]
+  }
+}

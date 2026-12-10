@@ -21,6 +21,10 @@ std::vector<float> make_cylinder_vertices(int segments);
 // Unit sphere: radius 1, poles on +/-y.
 std::vector<float> make_sphere_vertices(int latitude_segments, int longitude_segments);
 
+// Unit half sphere behind z = 0 (z in [-1, 0]), closed by a flat disc at
+// z = 0 facing +Z: a rounded body with one flat face.
+std::vector<float> make_dome_vertices(int latitude_segments, int longitude_segments);
+
 // Two triangles covering [-1, 1] in XY at z = 0, facing +Z.
 std::vector<float> make_xy_quad_vertices();
 // Two triangles covering [-1, 1] in XZ at y = 0, facing +Y.
@@ -35,6 +39,9 @@ std::vector<glm::vec3> mesh_positions_of(const std::vector<float>& interleaved);
 
 // Tessellation shared by the GPU buffers and the CPU world marker batch so the
 // two never differ.
-inline constexpr int primitive_cylinder_segments = 8;
+inline constexpr int primitive_cylinder_segments = 12;
 inline constexpr int primitive_sphere_latitude_segments = 8;
 inline constexpr int primitive_sphere_longitude_segments = 12;
+// Finer: a dome is a large curved body seen up close (a wood's head).
+inline constexpr int primitive_dome_latitude_segments = 6;
+inline constexpr int primitive_dome_longitude_segments = 20;

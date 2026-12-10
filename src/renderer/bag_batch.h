@@ -29,8 +29,9 @@ glm::mat4 lying_club_frame(const render_lying_club& club, const prop_model& mode
 // A club stood head up in the bag whose frame is `bag_frame`, its grip down
 // in the bag, its head just out of `bag`'s mouth.
 glm::mat4 club_in_bag_frame(const glm::mat4& bag_frame, const prop_model& bag, const prop_model& club);
-// The same in its own slot of the mouth (rows from the back, longest first),
-// lifted `club.lift` out.
+// The same in its own opening (the bag's slot_N point for club N of its
+// order: where it stands and how high its row stands), leant out of the
+// bag's middle with its toe pointing that way, lifted `club.lift` out.
 glm::mat4 bag_club_frame(const glm::mat4& bag_frame, const prop_model& bag, const prop_model& model, const render_bag_club& club);
 // Every club standing in the bag whose frame is `bag_frame`.
 void append_bag_clubs(prop_batch& batch, const glm::mat4& bag_frame, const prop_model& bag,

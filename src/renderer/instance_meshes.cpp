@@ -36,7 +36,7 @@ bool instance_meshes::init() {
     shutdown();
     const canonical_meshes meshes;
     std::vector<float> joined;
-    for (const prop_mesh mesh : {prop_mesh::cylinder, prop_mesh::sphere, prop_mesh::quad}) {
+    for (const prop_mesh mesh : all_prop_meshes) {
         const std::size_t m = static_cast<std::size_t>(mesh);
         first_vertex_[m] = static_cast<int>(joined.size() / canonical_meshes::floats_per_vertex);
         vertex_count_[m] = static_cast<int>(meshes.vertex_count(mesh));

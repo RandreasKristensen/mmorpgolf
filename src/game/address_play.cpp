@@ -3,7 +3,9 @@
 
 #include "game/address_view.h"
 #include "game/ball_hit_rules.h"
+#include "game/flag_play.h"
 #include "game/golf_bag.h"
+#include "game/green_flags.h"
 #include "game/carried_clubs.h"
 #include "game/golf_cart.h"
 #include "game/hub_flow.h"
@@ -134,17 +136,21 @@ void stand_to_setup(game_state& state, frame_profile* profile) {
 }
 
 // Offline what moves that my shot may meet: me, stood at the ball, my cart
-// where it stands (not sunk), my spares at rest and the bodies lying.
+// where it stands (not sunk), my spares at rest (my_spare_balls), the bodies
+// and the flags lying.
 std::vector<snapshot_entry> offline_snapshot(const game_state& state, const glm::vec3& struck_from) {
     std::vector<snapshot_entry> entries{snapshot_entry{snapshot_kind::person, state.player.position, 0.0f, true}};
     if (own_cart(state) && state.cart.motion.condition != cart_condition::sunk) {
-        entries.push_back(snapshot_entry{snapshot_kind::cart, state.cart.pose.position, state.cart.pose.yaw, false});
+        const cart_pose standing = upright_over(state.cart.pose, state.tuning.cart);
+        entries.push_back(snapshot_entry{snapshot_kind::cart, standing.position, standing.yaw, false});
     }
-    const std::vector<snapshot_entry> spares = spares_in_snapshot(state.spare_balls, struck_from, state.tuning);
+    const std::vector<snapshot_entry> spares = spares_in_snapshot(my_spare_balls(state), struck_from, state.tuning);
     entries.insert(entries.end(), spares.begin(), spares.end());
     for (const fallen_body& body : bodies_in_world(state)) {
         entries.push_back(body_snapshot_entry(body));
     }
+    const std::vector<snapshot_entry> flags = lying_flag_entries(state.flags_out, state.area.cups, state.tuning);
+    entries.insert(entries.end(), flags.begin(), flags.end());
     return entries;
 }
 
@@ -158,6 +164,7 @@ void launch_shot(game_state& state) {
     my_ball& ball = *state.ball;
     const shot_setup& setup = state.address.setup;
     shot_result result;
+    shot_record offline_record;
     std::optional<shot_number> number;
     const ball_lie lie = lie_at(state.area, setup.ball_start);
     if (state.address.answer) {
@@ -168,6 +175,7 @@ void launch_shot(game_state& state) {
         shot_course course = current_shot_course(state);
         course.weather = course_weather_at(state, setup.shot_at);
         const shot_record record{setup, next_shot_seed(state), offline_snapshot(state, setup.ball_start)};
+        offline_record = record;
         ++state.shots_hit;
         result = simulate_struck_shot(record, my_golfer(state), course, state.tuning, state.clubs);
         if (const event_effect_definition* dazed = state.event_effects.find(dazed_effect_id)) {
@@ -184,6 +192,11 @@ void launch_shot(game_state& state) {
     play_shot(state, result);
     if (state.address.answer) {
         state.shot->source = *state.address.answer;
+    } else {
+        // Kept so a flag handled while it moves plays into it (game/flag_shots.h).
+        const int hole = static_cast<int>(ball.hole.value_or(state.area.cups.size()));
+        state.shot->source = room_shot{0, hole, ball.strokes + 1, offline_record, my_golfer(state), holes_out(state.flags_out),
+                                       result.rest_position, result.holed};
     }
     // Where the server says it rests wins, should this client's sum differ.
     if (state.address.answer) {
@@ -226,6 +239,11 @@ void step_up_to_ball(game_state& state) {
     }
     if (bag_on_back(state)) {
         push_world_word(state, text_hud_bag_on_back, state.ball->position);
+        return;
+    }
+    // Owner, 2026-12-09: a golfer holding a flag lays it down before addressing.
+    if (carrying_flag(state)) {
+        push_world_word(state, text_hud_flag_in_hand, state.ball->position);
         return;
     }
     if (state.ball->kind == ball_kind::warmup) { select_putter(state); club = club_in_hand(state); }

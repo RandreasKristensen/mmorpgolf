@@ -1,0 +1,37 @@
+{
+  "kind": "club",
+  "colors": {
+    "grip": [0.08, 0.08, 0.075],
+    "shaft": [0.8, 0.8, 0.78],
+    "ferrule": [0.04, 0.04, 0.04],
+    "head": [0.62, 0.62, 0.6],
+    "face": [0.54, 0.54, 0.52],
+    "sole": [0.62, 0.62, 0.6],
+    "stamp": [0.08, 0.08, 0.09]
+  },
+  "parts": [
+    {"shape": "cylinder", "from": [0, -0.27, 0], "to": [0, 0, 0], "radius": 0.016, "color": "grip"},
+    {"shape": "cylinder", "from": [0, -0.4378, 0], "to": [0, -0.27, 0], "radius": 0.011, "color": "shaft"},
+    {"shape": "cylinder", "from": [0, -0.796, 0], "to": [0, -0.4378, 0], "radius": 0.0095, "color": "shaft"},
+    {"shape": "cylinder", "from": [0.0, -0.796, 0.0], "to": [0, -0.784, 0], "radius": 0.0105, "color": "ferrule"},
+    {"shape": "cylinder", "from": [0.0, -0.846, 0.0], "to": [0.0, -0.796, 0.0], "radius": 0.0105, "color": "head"},
+    {"shape": "cylinder", "from": [0.0, -0.846, 0.0], "to": [-0.0037, -0.8658, 0.0], "radius": 0.0085, "color": "head"},
+    {"shape": "box", "at": [-0.0302, -0.9028, 0.0], "size": [0.088, 0.0324, 0.013], "color": "head", "turn": [0, 0, 26.0], "tag": "club_head"},
+    {"shape": "box", "at": [-0.0633, -0.9125, 0.0], "size": [0.036, 0.028, 0.013], "color": "head", "turn": [0, 0, 26.0], "tag": "club_head"},
+    {"shape": "cylinder", "from": [-0.0661, -0.9294, 0.0065], "to": [-0.0661, -0.9294, -0.0065], "radius": 0.008, "color": "head", "tag": "club_head"},
+    {"shape": "box", "at": [-0.0355, -0.8706, 0.0], "size": [0.0626, 0.0324, 0.013], "color": "head", "turn": [0, 0, 9.3008], "tag": "club_head"},
+    {"shape": "cylinder", "from": [-0.0532, -0.892, 0.0065], "to": [-0.0532, -0.892, -0.0065], "radius": 0.036, "color": "head", "tag": "club_head"},
+    {"shape": "cylinder", "from": [-0.0436, -0.9118, -0.0065], "to": [0.005, -0.8881, -0.0065], "radius": 0.014, "color": "head", "tag": "club_head"},
+    {"shape": "box", "at": [-0.0162, -0.9062, -0.0135], "size": [0.054, 0.014, 0.014], "color": "head", "turn": [0, 0, 26.0], "tag": "club_head"},
+    {"shape": "panel", "at": [-0.0376, -0.8944, 0.007], "size": [0.09, 0.054], "color": "face", "turn": [0, 0, 26.0], "tag": "club_head"}
+  ],
+  "points": {
+    "grip": [0, 0, 0],
+    "heel": [0.0, -0.846, 0.0],
+    "face": [-0.0277, -0.8896, 0.007],
+    "stamp_center": [-0.0301, -0.9212, -0.007],
+    "stamp_right": [0.8988, 0.4384, 0],
+    "stamp_normal": [0.4384, -0.8988, 0],
+    "stamp_size": [0.0528, 0.027, 0]
+  }
+}

@@ -50,6 +50,7 @@ constexpr float_field<tape_look> look_fields[] = {
 };
 
 constexpr float_field<tape_style> tape_fields[] = {
+    {"twitter", &tape_style::twitter, 0.0f, 0.3f},
     {"fields_per_second", &tape_style::fields_per_second, 1.0f, 240.0f},
     {"grain_width", &tape_style::grain_width, 0.0f, 0.2f},
     {"chroma_noise_size", &tape_style::chroma_noise_size, 0.001f, 1.0f},

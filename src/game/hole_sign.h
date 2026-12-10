@@ -48,7 +48,7 @@ float polyline_length(const std::vector<glm::vec3>& points);
 glm::vec3 point_along(const std::vector<glm::vec3>& points, float distance);
 
 // The sign for `hole` (already placed in `area`'s coordinates, its tee box
-// already in `area.tee_boxes[area_hole]`), standing on the box's tiles just
+// already in `area.tee_boxes[area_hole]`), standing at a natural tee's edge or beside a mat,
 // inside its right edge, or as little further in (across the box at most)
 // as keeps it `path_clearance` clear of `area`'s cart paths.
 hole_sign place_hole_sign(const play_area& area, const hole_data& hole, std::size_t area_hole, const hole_sign_tuning& tuning,

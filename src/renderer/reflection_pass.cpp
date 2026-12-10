@@ -29,24 +29,33 @@ bool reflection_pass::draw(const glm::mat4& view, const glm::mat4& projection, c
         const int width=std::max(1,parent.width/reflection_resolution_divisor);
         const int height=std::max(1,parent.height/reflection_resolution_divisor);
         if ((target.width() != width || target.height() != height) &&
-            !target.init(width, height, {framebuffer_color::hdr, framebuffer_depth::drawn, true, false})) {
+            !target.init(width, height, {framebuffer_color::hdr, framebuffer_depth::none, true, false})) {
+            ok = false; break;
+        }
+        if ((capture_.width() != width * 2 || capture_.height() != height * 2) &&
+            !capture_.init(width * 2, height * 2, {framebuffer_color::hdr, framebuffer_depth::drawn, true, false})) {
             ok = false; break;
         }
         const reflection_crop crop = snap_reflection_crop(candidate.coverage, width, height);
         auto reflected = reflect_water_view(view, projection, eye, level, reflection_crop_matrix(crop));
         reflected.crop = crop;
-        reflected.target = draw_target{target.id(), crop.width, crop.height, false};
-        target.bind();
-        glViewport(0, 0, crop.width, crop.height);
+        reflected.target = draw_target{capture_.id(), crop.width * 2, crop.height * 2, false};
+        capture_.bind();
+        glViewport(0, 0, crop.width * 2, crop.height * 2);
         if (candidate.query != 0) { glBeginConditionalRender(candidate.query, GL_QUERY_NO_WAIT); }
         glClearColor(0, 0, 0, 1);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
         glFrontFace(GL_CW);
         if (profile) {
             ++profile->work.reflection_captures;
-            profile->work.reflection_pixels += static_cast<std::uint64_t>(crop.width) * crop.height;
+            profile->work.reflection_pixels += static_cast<std::uint64_t>(crop.width) * crop.height * 4;
         }
         draw_scene_frame(reflected);
+        // Four source samples per quarter-resolution texel, before lookup filtering.
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, capture_.id());
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, target.id());
+        glBlitFramebuffer(0, 0, crop.width * 2, crop.height * 2,
+                          0, 0, crop.width, crop.height, GL_COLOR_BUFFER_BIT, GL_LINEAR);
         if (candidate.query != 0) { glEndConditionalRender(); }
         surfaces_.push_back({level, target.color_texture(),
                              reflection_texture_matrix(crop) * reflected.projection * reflected.view,
@@ -72,6 +81,7 @@ void reflection_pass::trim_pool() {
 }
 
 void reflection_pass::shutdown() {
+    capture_.shutdown();
     for (auto& target : targets_) { target.shutdown(); }
     targets_.clear();
     surfaces_.clear();

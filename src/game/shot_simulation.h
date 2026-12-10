@@ -74,7 +74,8 @@ struct shot_course {
 };
 
 // The course a shot towards hole `hole` plays on: `area`, `course`'s air and
-// greens, `weather`, and each green's flag in or out by `flags_in`.
+// greens, `weather`, and each green's flag standing in its cup by `flags_in`
+// (flags lying out of their cups are in the shot's snapshot).
 shot_course make_shot_course(const play_area& area, std::size_t hole, const weather_state& weather,
                              const place_definition& course, const std::vector<bool>& flags_in,
                              const game_tuning& tuning);
@@ -118,6 +119,11 @@ struct person_hit {
     float contact_height_m = 0.0f;  // of the ball's centre above the person's feet, within their height
 };
 
+struct flag_deflection {
+    std::uint64_t actor = 0;   // who laid or put back the flag: an account online, 0 offline
+    std::size_t change = 0;    // its index among the flight's flag changes
+};
+
 struct shot_result {
     // In the cup when holed; where it was hit from when lost in water.
     glm::vec3 rest_position{0.0f};
@@ -137,6 +143,12 @@ struct shot_result {
     // Added to the stroke: 1 for a lost ball, 2 when a shot from a putting
     // green hits another's ball at rest on one (Rule 11.1a).
     int penalty_strokes = 0;
+    // It struck a flag put in its way while it moved (game/flight_flags.h):
+    // whose hands (2 strokes to them), and which of the flight's flag changes.
+    std::optional<flag_deflection> deflected;
+    // Played from a putting green and deflected: the stroke does not count and
+    // is played again from where it was (Rule 11.2c(2)); rests there.
+    bool replayed = false;
 };
 
 // One fixed step of a moving ball, and what happened during it.

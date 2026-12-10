@@ -14,6 +14,9 @@ inline constexpr float default_cart_road_width = 4.0f;
 // Refused, naming the field, unless the world has exactly one valid hole
 // start per hole of `course`. hole_starts come back sorted by hole_index.
 parsed<course_world_definition> parse_course_world_from_text(const std::string& text, const course_definition& course);
+// The same world's hole starts alone, the rest of it (its land) never parsed.
+parsed<std::vector<course_world_hole_start>> parse_hole_starts_from_text(const std::string& text,
+                                                                         const course_definition& course);
 
 // Shared land/props/path loader. Hubs supply no course or hole starts.
 // Omitted optional arrays and fields are none or their defaults; anything

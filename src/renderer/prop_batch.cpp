@@ -32,6 +32,7 @@ void prop_batch::clear() {
     for (auto& list : lists_) {
         for (std::vector<mesh_instance>& instances : list) { instances.clear(); }
     }
+    stamps_.clear();
 }
 
 void prop_batch::append(const prop_mesh mesh, const glm::mat4& model, const glm::vec3& color, const float glow,
@@ -60,7 +61,7 @@ void prop_batch::join(std::vector<mesh_instance>& out) const {
 
 std::vector<prop_vertex> prop_batch::placed_vertices(const bool blended) const {
     std::vector<prop_vertex> vertices;
-    for (const prop_mesh mesh : {prop_mesh::cylinder, prop_mesh::sphere, prop_mesh::quad}) {
+    for (const prop_mesh mesh : all_prop_meshes) {
         for (const mesh_instance& instance : instances(blended, mesh)) {
             for (std::size_t i = 0; i < meshes_.vertex_count(mesh); ++i) {
                 prop_vertex vertex;
@@ -82,7 +83,7 @@ std::size_t prop_mesh_vertex_count(const prop_mesh mesh) {
 
 std::size_t prop_model_vertex_count(const prop_model& model) {
     std::size_t count = 0;
-    for (const prop_mesh mesh : {prop_mesh::cylinder, prop_mesh::sphere, prop_mesh::quad}) {
+    for (const prop_mesh mesh : all_prop_meshes) {
         count += prop_piece_count(model, mesh) * prop_mesh_vertex_count(mesh);
     }
     return count;

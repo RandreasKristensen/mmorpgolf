@@ -19,6 +19,7 @@ struct check_peer {
     game_input input;
     std::vector<reducer_failure> failures;
     std::vector<room_shot> shots;
+    std::vector<room_contact> contacts;
     std::uint64_t adopted_room = 0;
 };
 class live_check {

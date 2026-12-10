@@ -14,6 +14,7 @@ pub struct SnapshotRowEntry {
     pub yaw: f32,
     pub shooter: bool,
     pub account: u64,
+    pub length: f32,
 }
 
 impl __sdk::InModule for SnapshotRowEntry {

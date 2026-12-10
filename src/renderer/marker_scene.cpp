@@ -14,6 +14,7 @@ world_marker_scene marker_scene_for(const render_data& data, const int scene_hei
     markers.pin_marker_heights = &data.pin_marker_heights;
     markers.flags_out = &data.flags_out;
     markers.lying_flags = &data.lying_flags;
+    markers.carried_flags = &data.carried_flags;
     markers.collectibles = &data.collectibles;
     markers.cup_radius_meters = data.cup_radius_meters;
     markers.cup_depth_meters = data.cup_depth_meters;

@@ -35,7 +35,7 @@ void draw_vcr_title(overlay_batch& batch, const text_assets& text, const render_
 }
 
 ui_rect prompt_box() {
-    return rect_from_edges(-0.60f, -0.97f, 0.60f, -0.78f);
+    return rect_from_edges(-0.92f, -0.97f, 0.92f, -0.78f);
 }
 
 void draw_prompts(overlay_batch& batch, const text_assets& text, const std::vector<std::string>& lines) {

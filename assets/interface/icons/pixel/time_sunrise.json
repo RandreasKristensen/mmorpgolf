@@ -1,0 +1,20 @@
+{
+  "about": "Sunrise: half the sun over the land.",
+  "ai_generated": true,
+  "rows": [
+    "....r....",
+    ".r.....r.",
+    ".........",
+    "...ooo...",
+    "..ooooo..",
+    ".ooooooo.",
+    "hhhhhhhhh",
+    "hhhhhhhhh",
+    "........."
+  ],
+  "colors": {
+    "o": [1.0, 0.64, 0.24],
+    "r": [0.98, 0.52, 0.2],
+    "h": [0.32, 0.5, 0.24]
+  }
+}

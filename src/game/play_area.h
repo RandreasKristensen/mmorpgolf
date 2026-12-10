@@ -72,8 +72,7 @@ struct play_area {
     std::vector<float> water_levels;
     terrain_mesh ground;            // the one surface (physics/ground_mesh.h)
     terrain_mesh material_overlay;  // render-only zone shapes draped over the ground
-    // A flat tee box at each hole's tee that has one (hole_data::tee_box),
-    // flush with the ground levelled under it.
+    // A natural tee patch or raised mat at each hole tee or hub practice bay.
     std::vector<tee_box> tee_boxes;
     // The course world's cart paths, laid on the ground.
     std::vector<cart_path> cart_paths;
@@ -99,6 +98,9 @@ struct play_area {
 // ribbon and the greens, fairways and bunkers among `zones`: the course
 // itself, without the land around it.
 std::vector<glm::vec3> course_outline(const std::vector<terrain_mesh>& holes, const std::vector<material_zone>& zones);
+// The same outline before any mesh is built: round placed holes' tees, pins,
+// lines and their zones (place_hole).
+std::vector<glm::vec3> placed_holes_outline(const std::vector<hole_data>& holes);
 
 // Hole-space position -> course position for a hole placed at `start`
 // (its tee lands on start.position, rotated around the tee).
@@ -150,6 +152,9 @@ bool on_cart_road(const std::vector<course_world_cart_road>& roads, const glm::v
 // when lower) are, in metres (none on a path: it crosses water by its bridge).
 cart_ground cart_ground_at(const play_area& area, const game_tuning& tuning, float wetness, const glm::vec3& position,
                            frame_profile* profile = nullptr);
+// The same from `sample`, which is `sample_area` at `position`.
+cart_ground cart_ground_of(const play_area& area, const game_tuning& tuning, float wetness, const glm::vec3& position,
+                           const terrain_sample& sample);
 
 // The area's trees standing on its terrain, as shots hit them.
 std::vector<tree_body> standing_trees(const play_area& area, frame_profile* profile = nullptr);

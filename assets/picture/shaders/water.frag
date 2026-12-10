@@ -13,7 +13,7 @@
 // smear the real planar reflection. Mirrors renderer/water_light.h.
 // From below the surface it is Snell's window; the underwater pass owns
 // the water between the eye and the surface.
-#define SMEAR_SAMPLES 4
+#define SMEAR_SAMPLES 32
 
 in vec3 v_world;
 in float v_fetch;
@@ -109,17 +109,21 @@ vec3 ripple_normal(vec3 world, float eye_meters, float rough, out float smear) {
         vec2 way = vec2(wind_way.x * c - wind_way.y * s, wind_way.x * s + wind_way.y * c);
         float k = tau / (u_ripples.y * waves[i].y);
         float phase = k * (dot(way, world.xz) - u_ripples.z * sqrt(waves[i].y) * u_time) + 1.7 * float(i);
-        float fade = 1.0 - smoothstep(0.0, u_ripples.w * waves[i].y, eye_meters);
+        float phase_pixels = max(abs(dFdx(phase)), abs(dFdy(phase)));
+        float fade = (1.0 - smoothstep(0.0, u_ripples.w * waves[i].y, eye_meters)) *
+                     (1.0 - smoothstep(1.0, 3.14159265, phase_pixels));
         slope += way * (cos(phase) * waves[i].z * fade);
         lost += waves[i].z * (1.0 - fade);
     }
-    float fine_fade = 1.0 - smoothstep(0.0, 0.15 * u_ripples.w, eye_meters);
+    float footprint = max(length(dFdx(world.xz)), length(dFdy(world.xz)));
+    float fine_fade = (1.0 - smoothstep(0.0, 0.15 * u_ripples.w, eye_meters)) *
+                      (1.0 - smoothstep(fine_cell_meters * 0.25, fine_cell_meters, footprint));
     vec2 fine = fine_slope_at((world.xz - 0.3 * u_wind * u_time) / fine_cell_meters);
     slope = rough * (slope * u_ripples.x + fine * (u_wind_rough.w * fine_fade));
     smear = rough * (u_wind_rough.w * (1.0 - fine_fade) + u_ripples.x * lost);
     // Rings too small to draw far off roughen the surface as a whole.
     smear += 0.5 * u_rain * u_gusts.z * (1.0 - fine_fade);
-    slope += rain_slope(world, 1.0 - smoothstep(0.0, u_ripples.w, eye_meters));
+    slope += rain_slope(world, fine_fade);
     return normalize(vec3(-slope.x, 1.0, -slope.y));
 }
 
@@ -165,7 +169,15 @@ vec3 reflected_color(vec3 world, vec3 normal, float smear, float rough, vec3 air
     vec3 color = vec3(0);
     for (int i = 0; i < SMEAR_SAMPLES; ++i) {
         vec2 offset = spread * (float(i) / float(SMEAR_SAMPLES - 1) - 0.5);
-        color += texture(u_reflection, clamp(uv + distortion + offset, u_reflection_range.xy, u_reflection_range.zw)).rgb;
+        // Integrate the screen footprint as well as the unresolved wave faces.
+        vec2 centre = uv + distortion + offset;
+        vec2 texel_size = 1.0 / vec2(textureSize(u_reflection, 0));
+        vec2 dx = clamp(dFdx(uv + distortion) * 0.25, -0.5 * texel_size, 0.5 * texel_size);
+        vec2 dy = clamp(dFdy(uv + distortion) * 0.25, -0.5 * texel_size, 0.5 * texel_size);
+        for (int j = 0; j < 4; ++j) {
+            vec2 tap = centre + (j < 2 ? -dx : dx) + ((j % 2) == 0 ? -dy : dy);
+            color += texture(u_reflection, clamp(tap, u_reflection_range.xy, u_reflection_range.zw)).rgb * 0.25;
+        }
     }
     // The mirrored scene already carries the light along the reflected ray.
     return max(color / float(SMEAR_SAMPLES) - air, vec3(0)) / max(clear, 0.05);
@@ -235,9 +247,11 @@ void main() {
         pow(max(dot(reflect(-sun_direction.xyz, normal), view), 0.0), glint_power);
     // Shallow water and the wet bank show the water's own light, so the
     // mirrored bank fades out before it meets the real one at the waterline.
-    float shore = 1.0 - smoothstep(0.0, u_shore_soft, v_shore);
+    float shore_footprint = max(length(dFdx(v_world.xz)), length(dFdy(v_world.xz)));
+    float shore = 1.0 - smoothstep(u_shore_soft + shore_footprint,
+                                  2.0 * u_shore_soft + 2.0 * shore_footprint, v_shore);
     float own = max(masked, shore);
-    vec3 reflected = own < 1.0 ? reflected_color(v_world, normal, smear, rough, air, clear) : scatter;
+    vec3 reflected = reflected_color(v_world, normal, smear, rough, air, clear);
     vec3 surface = mix(scatter, mix(reflected, scatter, own), fresnel) + glint;
     frag_color = vec4(surface * clear + air + (1.0 - fresnel) * through, 1.0);
 }

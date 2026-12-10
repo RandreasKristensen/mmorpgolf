@@ -72,6 +72,8 @@ void app::update_radio(render_data& data, const float dt) {
         }
     }
 
+    data.mouse_on_clickable = data.mouse_on_clickable || control.has_value();
+
     const auto skip = [&radio](const radio_control skipped) {
         if (skipped == radio_control::next) {
             radio.next();

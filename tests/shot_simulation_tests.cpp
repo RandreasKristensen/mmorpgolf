@@ -3,8 +3,11 @@
 #include "game/mode_dispatch.h"
 #include "physics/turf_contact.h"
 #include "game/area_solids.h"
+#include "game/ball_contact.h"
 #include "game/content_files.h"
 #include "game/course_session.h"
+#include "game/flag_play.h"
+#include "game/remote_players.h"
 #include "game/game_state.h"
 #include "game/json_util.h"
 #include "game/reward_rules.h"
@@ -842,7 +845,7 @@ TEST_CASE("a putt drops below Penner's capture speeds, centred or off centre, an
     play_flat_green(state);
     REQUIRE(near(target_cup(state).radius, 0.054f, 1.0e-4f));
     // Holmes's cup has no flagstick in it.
-    state.flags_in[*state.ball->hole] = false;
+    state.flags_out = {flag_out{*state.ball->hole, std::uint64_t{0}}};
     for (const float share : {0.0f, 0.2f, 0.4f, 0.6f, 0.8f}) {
         const float limit = *most * (1.0f - share * share);
         const float offset = share * target_cup(state).radius;
@@ -852,7 +855,7 @@ TEST_CASE("a putt drops below Penner's capture speeds, centred or off centre, an
     // A bigger cup (cup_leniency) takes a firmer putt.
     game_state lenient = started_hole();
     play_flat_green(lenient);
-    lenient.flags_in[*lenient.ball->hole] = false;
+    lenient.flags_out = {flag_out{*lenient.ball->hole, std::uint64_t{0}}};
     CHECK(lenient.tuning.cup.leniency > 1.0f);
     CHECK(roll_at_cup(lenient, 1.8f, 0.0f).holed);
 }
@@ -948,16 +951,16 @@ TEST_CASE("the cup's lip is flush with the green, flat or sloped: no ridge round
 TEST_CASE("centred putts too firm for the cup mostly drop off the flagstick; with the flag out they run over") {
     game_state state = started_hole();
     play_flat_green(state);
-    REQUIRE(state.flags_in[*state.ball->hole]);
+    REQUIRE(state.flags_out.empty());
     int firm = 0;
     int dropped = 0;
     for (float speed = 3.0f; speed <= 4.4f; speed += 0.1f) {
-        state.flags_in[*state.ball->hole] = false;
+        state.flags_out = {flag_out{*state.ball->hole, std::uint64_t{0}}};
         if (roll_at_cup(state, speed, 0.0f).holed) {
             continue;
         }
         ++firm;
-        state.flags_in[*state.ball->hole] = true;
+        state.flags_out.clear();
         const shot_result in = roll_at_cup(state, speed, 0.0f);
         CHECK(has_event(in, shot_event_kind::flag_hit));
         dropped += in.holed ? 1 : 0;
@@ -1062,24 +1065,143 @@ TEST_CASE("flagstick reference: its energy loss saves a direct putt too firm for
     const shot_result in = roll_at_cup(state, 2.4f, 0.0f);
     REQUIRE(in.holed);
     CHECK(has_event(in, shot_event_kind::flag_hit));
-    state.flags_in[*state.ball->hole] = false;
+    state.flags_out = {flag_out{*state.ball->hole, std::uint64_t{0}}};
     CHECK(!roll_at_cup(state, 2.4f, 0.0f).holed);
 }
 
 TEST_CASE("a putt into the flagstick lying on the green bounces off it, with no penalty") {
     game_state state = started_hole();
     play_flat_green(state);
-    state.flags_in[*state.ball->hole] = false;
-    const std::vector<solid> sticks = flagstick_solids(state.area.cups, state.flags_in, state.tuning);
+    const std::size_t hole = *state.ball->hole;
+    // Laid down beside the cup, pointing across the putt.
+    state.flags_out = {laid_flag(hole, state.area, target_cup(state).centre + glm::vec3(0.5f, 0.0f, 0.0f), glm::half_pi<float>(),
+                                 state.tuning)};
+    const std::vector<solid> sticks = flagstick_solids(state.area.cups, state.flags_out, state.tuning);
     const auto lying = std::find_if(sticks.begin(), sticks.end(), [](const solid& stick) { return stick.shape == solid_shape::wall; });
     REQUIRE(lying != sticks.end());
+    // A shot meets it as its snapshot holds it.
+    shot_course course = current_shot_course(state);
+    const std::vector<solid> held = snapshot_solids(lying_flag_entries(state.flags_out, state.area.cups, state.tuning), state.tuning);
+    REQUIRE(held.size() == 1U);
+    CHECK(near(held.front().end, lying->end, 1e-5f));
+    course.dynamic.insert(course.dynamic.end(), held.begin(), held.end());
     // Across its middle, from a metre to one side.
     const glm::vec3 middle = 0.5f * (lying->base + lying->end);
     const ball_state ball = rolling_ball(state, middle + glm::vec3(0.0f, 0.0f, -1.0f), glm::vec3(0.0f, 0.0f, 2.0f));
-    const shot_result result = simulate_ball(ball, current_shot_course(state), state.tuning);
+    const shot_result result = simulate_ball(ball, course, state.tuning);
     CHECK(has_event(result, shot_event_kind::flag_hit));
     CHECK(result.penalty_strokes == 0);
     CHECK(result.rest_position.z < middle.z);
+}
+
+TEST_CASE("a flag taken out while a putt rolls at it lets the ball go where it would have with the flag out") {
+    game_state state = started_hole();
+    state.tuning.cup.leniency = 1.0f;
+    play_flat_green(state);
+    const cup& hole = target_cup(state);
+    const ball_state ball = rolling_ball(state, hole.centre + glm::vec3(0.0f, 0.0f, -(hole.radius + 0.03f)), glm::vec3(0.0f, 0.0f, 2.4f));
+    const shot_course course = current_shot_course(state);
+    const ball_flight with_flag = fly_ball(ball, 1000, course, state.tuning);
+    REQUIRE(with_flag.result.holed);  // the flagstick saves it
+    flag_change pulled;
+    pulled.step = 2;
+    pulled.hole = *state.ball->hole;
+    const ball_flight changed = replay_after_flag_change(with_flag, pulled, course, state.tuning);
+    state.flags_out = {flag_out{*state.ball->hole, std::uint64_t{0}}};
+    const ball_flight flag_out_from_start = fly_ball(ball, 1000, current_shot_course(state), state.tuning);
+    CHECK(!changed.result.holed);
+    CHECK(!has_event(changed.result, shot_event_kind::flag_hit));
+    CHECK(!changed.result.deflected);
+    CHECK(changed.result.rest_position == flag_out_from_start.result.rest_position);
+    // The same in one pass, as a client rebuilds it.
+    const ball_flight one_pass = fly_ball(ball, 1000, course, state.tuning, {}, {pulled});
+    CHECK(one_pass.result.rest_position == changed.result.rest_position);
+    CHECK(one_pass.steps == changed.steps);
+}
+
+TEST_CASE("Rule 11.2 (owner: meant or not): a flag laid in a moving putt's way stops it, and the putt is played again") {
+    game_state state = started_hole();
+    play_flat_green(state);
+    const cup& hole = target_cup(state);
+    const glm::vec3 from = hole.centre + glm::vec3(0.0f, 0.0f, -3.0f);
+    const ball_state ball = rolling_ball(state, from, glm::vec3(0.0f, 0.0f, 2.0f));
+    const shot_course course = current_shot_course(state);
+    const ball_flight putt = fly_ball(ball, 1000, course, state.tuning);
+    flag_change laid;
+    laid.step = 2;
+    laid.kind = flag_action_kind::lay_down;
+    laid.hole = *state.ball->hole;
+    laid.foot = resting_on_terrain(state, from + glm::vec3(-1.0f, 0.0f, 1.0f));
+    laid.yaw = yaw_towards(laid.foot, laid.foot + glm::vec3(1.0f, 0.0f, 0.0f));
+    laid.actor = 42;
+    const ball_flight blocked = replay_after_flag_change(putt, laid, course, state.tuning);
+    CHECK(has_event(blocked.result, shot_event_kind::flag_hit));
+    REQUIRE(blocked.result.deflected);
+    CHECK(blocked.result.deflected->actor == 42U);
+    CHECK(blocked.result.replayed);
+    CHECK(!blocked.result.holed);
+    CHECK(blocked.result.rest_position == ball.position);
+    CHECK(blocked.result.trajectory.back().z < from.z + 1.0f);  // it was stopped there
+}
+
+TEST_CASE("Rule 11.2: a flag laid in the way of a ball played from off the green rests it where it would have gone") {
+    game_state state = started_hole();
+    still_air(state);
+    const glm::vec3 ahead = yaw_direction(state.player.yaw);
+    const glm::vec3 from = resting_on_terrain(state, state.ball->position + ahead * 2.0f);
+    REQUIRE(sample_area(state.area, from).material != terrain_material::green);
+    const ball_state ball = rolling_ball(state, from, ahead * 6.0f);
+    const shot_course course = current_shot_course(state);
+    const ball_flight free = fly_ball(ball, 1000, course, state.tuning);
+    flag_change laid;
+    laid.step = 2;
+    laid.kind = flag_action_kind::lay_down;
+    laid.foot = resting_on_terrain(state, from + ahead * 1.5f - yaw_left(ahead) * 1.0f);
+    laid.yaw = yaw_towards(laid.foot, laid.foot + yaw_left(ahead));
+    laid.actor = 42;
+    const ball_flight blocked = replay_after_flag_change(free, laid, course, state.tuning);
+    CHECK(has_event(blocked.result, shot_event_kind::flag_hit));
+    REQUIRE(blocked.result.deflected);
+    CHECK(!blocked.result.replayed);
+    CHECK(blocked.result.rest_position == free.result.rest_position);
+    CHECK(horizontal_distance(blocked.result.trajectory.back(), from) < horizontal_distance(free.result.rest_position, from));
+}
+
+TEST_CASE("offline, a flag I lay in my rolling putt's way stops it: the putt is played again and I take two strokes") {
+    game_state state = started_hole();
+    play_flat_green(state);
+    const std::size_t hole = *state.ball->hole;
+    const glm::vec3 cup_at = target_cup(state).centre;
+    state.ball->position = resting_on_terrain(state, cup_at + glm::vec3(0.0f, 0.0f, -6.0f));
+    state.player.yaw = yaw_towards(state.ball->position, cup_at);
+    const shot_setup setup = tee_shot(state, "putter", 0.5f);
+    const shot_record record{setup, 7, {}};
+    const room_shot struck{0, static_cast<int>(hole), 1, record, golfer_profile{}, {}, glm::vec3(0.0f), false};
+    const shot_result rolled = room_shot_result(state, struck);
+    REQUIRE(rolled.duration > 1.0f);
+    REQUIRE(horizontal_distance(rolled.rest_position, setup.ball_start) > 2.5f);
+    play_shot(state, rolled);
+    state.shot->source = struck;
+    state.ball->strokes = 1;
+    state.mode = game_mode::walking;
+    update_game(state, game_input{}, 0.1f);
+    // Beside the line a metre and a half on, facing across it, the flag in my hands.
+    const glm::vec3 along = yaw_direction(state.player.yaw);
+    state.player.position = resting_on_terrain(state, setup.ball_start + along * 1.5f + yaw_left(along) * 0.8f);
+    state.player.yaw = yaw_towards(state.player.position, setup.ball_start + along * 1.5f);
+    state.flags_out = {flag_out{hole, std::uint64_t{0}}};
+    REQUIRE(my_flag_action(state)->kind == flag_action_kind::lay_down);
+    record_flag_action(state, *my_flag_action(state));
+    REQUIRE(state.shot.has_value());
+    REQUIRE(state.shot->flag_changes.size() == 1U);
+    CHECK(state.shot->result.deflected);
+    CHECK(state.shot->result.replayed);
+    for (int i = 0; i < 400 && state.shot; ++i) {
+        update_game(state, game_input{}, 0.05f);
+    }
+    REQUIRE(!state.shot);
+    CHECK(near(state.ball->position, setup.ball_start, 1e-4f));
+    CHECK(state.ball->strokes == 2);  // the putt does not count; the flag costs me two
 }
 
 TEST_CASE("a steep ball landing in the cup dunks; a fast low one skips over") {
@@ -1095,7 +1217,7 @@ TEST_CASE("a steep ball landing in the cup dunks; a fast low one skips over") {
         return simulate_ball(ball, current_shot_course(state), state.tuning);
     };
     CHECK(fall_in(3.0f, 5.0f).holed);
-    state.flags_in[*state.ball->hole] = false;  // nothing to stop it
+    state.flags_out = {flag_out{*state.ball->hole, std::uint64_t{0}}};  // nothing to stop it
     CHECK(!fall_in(10.0f, 0.5f).holed);
 }
 
@@ -1184,7 +1306,7 @@ TEST_CASE("a well-paced putt drops, a hard one stays out and a short one stops a
         hole_data hole = straight_hole(glm::vec3(0.0f), pin, 20.0f);
         hole.material_zones.push_back(circle_zone(material_zone_type::green, pin, 12.0f));
         play_hole(state, hole);
-        state.flags_in[*state.ball->hole] = false;
+        state.flags_out = {flag_out{*state.ball->hole, std::uint64_t{0}}};
         const float radius = state.area.cups[0].radius;
         for (const float distance : {1.0f, 2.0f, 3.0f, 5.0f, 8.0f}) {
             // The softest putt that holes, and how many steps of the meter hole.

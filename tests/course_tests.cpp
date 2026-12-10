@@ -236,7 +236,7 @@ TEST_CASE("the land's relief is scaled about its mean, greens flatter, and what 
     for (const glm::vec2& point : pond.outline) {
         rim = std::min(rim, scaled(point));
     }
-    REQUIRE(course.water_levels.size() == 2);
+    REQUIRE(course.water_levels.size() == course.zones.size());
     const float most_freeboard = tuning.terrain.zones.water_edge_slope * tuning.terrain.zone_cell_size * 1.41421356f;
     CHECK(course.water_levels[1] < rim - 0.5f * most_freeboard + 0.02f);
     CHECK(course.water_levels[1] > rim - most_freeboard - 0.02f);

@@ -666,6 +666,30 @@ TEST_CASE("every shipped item looks like a model of its kind, plays a sound ther
     }
 }
 
+TEST_CASE("every club but the putter is stamped on its sole and is shorter than the club before it in the bag") {
+    const game_content& content = shipped_content();
+    const prop_catalog& props = test_props();
+    const text_assets& text = shipped_text_assets();
+    float longer = std::numeric_limits<float>::max();
+    std::set<std::pair<float, float>> face_sizes;
+    for (const club_definition& club : content.clubs) {
+        const prop_model& model = props.at(club.model);
+        if (club.club_class == "putter") {
+            continue;
+        }
+        REQUIRE(!model.stamp.empty());
+        CHECK(prop_board_label_fits(text, model.stamp, prop_board_face_width(glm::vec2(model.point("stamp_size")) * 0.5f)));
+        const float length = model.point("grip").y - model.point("face").y;
+        CHECK(length <= longer);
+        longer = length;
+        for (const prop_part& part : model.parts) {
+            if (part.shape == prop_shape::panel && part.tag == "club_head") { face_sizes.insert({part.size.x, part.size.y}); }
+        }
+    }
+    // The driver, fairway woods, hybrid, irons and wedges each have their own head.
+    CHECK(face_sizes.size() == 5U);
+}
+
 TEST_CASE("holes default what they omit and refuse what is malformed, naming it") {
     const std::optional<hole_data> hole = parse_hole_from_text(R"({
       "id": "tree_hole", "par": 4,

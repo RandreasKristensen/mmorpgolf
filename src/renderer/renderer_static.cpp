@@ -1,6 +1,7 @@
 #include "renderer/renderer.h"
 
 #include "renderer/fence_batch.h"
+#include "renderer/tee_mat_batch.h"
 #include "renderer/marker_scene.h"
 #include "renderer/hole_sign_batch.h"
 #include "renderer/prop_glow.h"
@@ -53,10 +54,12 @@ std::uint64_t cups_key_of(const world_marker_scene& scene) {
 
 bool renderer::refresh_static_geometry(const render_data& data, frame_profile* profile) {
     const bool new_course = !bus_door_seeded_ || world_props_revision_ != data.trees_revision;
-    if (new_course) {
+    if (new_course || mat_looks_revision_ != looks_revision_) {
         prop_batch placed;
         if (data.world_props) { append_world_props(placed, *data.world_props, props_, glow_floor_slots()); }
-        prop_renderer_.set_static(placed, data.trees_revision, profile);
+        append_tee_mats(placed, data.tee_boxes, colors_.markers);
+        prop_renderer_.set_static(placed, data.trees_revision * 1000003ULL + looks_revision_, profile);
+        mat_looks_revision_ = looks_revision_;
         world_props_revision_ = data.trees_revision;
     }
     const std::uint64_t key = static_casters_key(data);
@@ -64,13 +67,7 @@ bool renderer::refresh_static_geometry(const render_data& data, frame_profile* p
         shadow_map_pass_.set_static_casters(static_caster_corners(data.hole_signs, data.fences), profile);
         static_casters_key_ = key;
     }
-    // The tee boxes' tiles take the markers' colours, so a new look builds them again.
     const std::uint64_t tee_key = data.trees_revision * 1000003ULL + looks_revision_;
-    if (new_course || tee_key != tee_boxes_key_ || tee_box_batch_.empty()) {
-        build_tee_box_batch(tee_box_batch_, data.tee_boxes, colors_.markers);
-        tee_box_renderer_.stage(tee_box_batch_, profile, upload_kind::cached);
-        tee_boxes_key_ = tee_key;
-    }
     // The cups' openings: kept while the pins stand where they did, with the glow floors as slots.
     const world_marker_scene scene = marker_scene_for(data, picture_.height);
     const std::uint64_t cups_key = cups_key_of(scene) * 1000003ULL + tee_key;

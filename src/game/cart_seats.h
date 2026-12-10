@@ -9,8 +9,10 @@
 #include "physics/solid.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 
+#include <glm/gtc/quaternion.hpp>
 #include <glm/vec3.hpp>
 
 // The driver's seat is on the cart's left, the passenger's on its right.
@@ -28,6 +30,18 @@ inline std::optional<cart_seat> cart_seat_from_index(const int index) {
 struct cart_pose {
     glm::vec3 position{0.0f};  // the ground under the middle of its seat
     float yaw = 0.0f;          // see yaw_direction in physics/vector_math.h
+    // Tipped over and lying (physics/cart_fall.h): its frame's orientation
+    // (x towards its left, y its roof, z its front), `position` where the
+    // frame's origin is, `yaw` where its front points seen from above.
+    std::optional<glm::quat> lying = std::nullopt;
+};
+
+// How a cart went over, to play its fall again (physics/cart_fall.h), and
+// when it began on the shared clock (unix milliseconds): what everyone who
+// sees it tipped replays, ending on the pose it lies in.
+struct cart_toppling {
+    cart_fall_start start;
+    std::int64_t began_ms = 0;
 };
 
 // The top speed a cart of `spec` drives at in the game: its real governed
@@ -40,11 +54,20 @@ glm::vec3 seat_position(const cart_pose& cart, cart_seat seat, const cart_tuning
 glm::vec3 step_out_position(const cart_pose& cart, cart_seat seat, const cart_tuning& tuning);
 // The cart someone sat in `seat` at `feet`, facing `yaw`, sits in.
 cart_pose cart_around_seat(const glm::vec3& feet, float yaw, cart_seat seat, const cart_tuning& tuning);
-// Where a bag strapped behind `seat` stands, on the ground under it.
+// Where a bag strapped behind `seat` is (on the ground under it, on a cart
+// on its wheels).
 glm::vec3 bag_spot(const cart_pose& cart, cart_seat seat, const cart_tuning& tuning);
 // A cart at `pose` as a solid: its body's rectangle (cart.body_*), `height`
-// tall, stopping people and carts.
+// tall, stopping people and carts. Lying, the upright box its body makes
+// turned as it lies, enclosed by one standing on the ground along its yaw.
 solid cart_solid(const cart_pose& pose, const cart_tuning& tuning, float height);
+// The horizontal distance from `from` to the cart's footprint (cart_solid's),
+// and the nearest point of it.
+float cart_reach_distance(const cart_pose& cart, const glm::vec3& from, const cart_tuning& tuning);
+glm::vec3 nearest_footprint_point(const cart_pose& cart, const glm::vec3& from, const cart_tuning& tuning);
+// The cart standing on its wheels over where it lies (its footprint's middle,
+// the same yaw); its height is as `cart`'s. An upright cart is itself.
+cart_pose upright_over(const cart_pose& cart, const cart_tuning& tuning);
 // Close enough (XZ) to `seat` to step into it.
 bool in_seat_reach(const cart_pose& cart, cart_seat seat, const glm::vec3& position, const cart_tuning& tuning);
 // Outwards from the cart on `seat`'s side.

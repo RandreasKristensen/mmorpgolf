@@ -36,6 +36,7 @@
 #include "renderer/lamp_shadow_pass.h"
 #include "renderer/hole_sign_renderer.h"
 #include "renderer/watch_display.h"
+#include "renderer/club_stamp_display.h"
 #include "renderer/lighting_uniforms.h"
 #include "renderer/water_renderer.h"
 #include "renderer/reflection_pass.h"
@@ -171,6 +172,7 @@ private:
     tree_renderer tree_renderer_{storage_};
     hole_sign_renderer hole_sign_renderer_{storage_};
     watch_display watch_display_{storage_};
+    club_stamp_display club_stamps_{storage_};
     fence_renderer fence_renderer_{storage_};
     floodlight_renderer floodlight_renderer_{storage_};
     water_renderer water_renderer_{storage_};
@@ -178,7 +180,6 @@ private:
     weather_renderer weather_renderer_{storage_};
     world_bolt_renderer world_bolt_renderer_{storage_};
     world_marker_renderer world_marker_renderer_{storage_};
-    world_marker_renderer tee_box_renderer_{storage_};
     world_marker_renderer cup_renderer_{storage_};
     prop_renderer prop_renderer_{storage_};
     blob_shadow_renderer blob_shadow_renderer_{storage_};
@@ -187,12 +188,11 @@ private:
     sun_shaft_pass sun_shaft_pass_{storage_};
     // Rebuilt every frame; members so their vectors keep their capacity.
     world_marker_batch world_marker_batch_;
-    world_marker_batch tee_box_batch_;
     world_marker_batch cup_batch_;
     prop_frame prop_frame_;
     std::uint64_t world_props_revision_ = 0;
     std::uint64_t static_casters_key_ = 0;
-    std::uint64_t tee_boxes_key_ = 0;
+    std::uint64_t mat_looks_revision_ = 0;
     std::uint64_t cups_key_ = 0;
     std::uint64_t looks_revision_ = 0;
     // How far the bus's doors have swung: presentation only, from the state
@@ -221,5 +221,6 @@ private:
     terrain_lod_style terrain_lod_style_;
     scene_colors colors_;  // its glow floors this frame's (render_data::glow)
     picture_size picture_;  // the scene target's, for the window's current size
+    int menu_sky_block_ = 1;  // this frame's menu sky block, in scene pixels: the title's shading block
     overlay_grid ui_grid() const { return overlay_grid{picture_.ui_width, picture_.ui_height}; }
 };

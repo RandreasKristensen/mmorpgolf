@@ -2,6 +2,7 @@
 
 #include "core/render_online.h"
 #include "game/bag_handling.h"
+#include "game/body_shape.h"
 #include "game/gear_paint.h"
 #include "game/golf_bag.h"
 #include "game/golf_cart.h"
@@ -11,11 +12,15 @@
 #include "physics/vector_math.h"
 #include "renderer/bag_batch.h"
 #include "renderer/cart_batch.h"
+#include "renderer/figure_shape.h"
+#include "renderer/prop_pieces.h"
+#include "renderer/swing_club.h"
 
 #include <algorithm>
 #include <cmath>
 #include <optional>
 
+#include <glm/common.hpp>
 #include <glm/gtc/constants.hpp>
 #include <glm/vec4.hpp>
 
@@ -54,19 +59,18 @@ render_cart drawn_cart(const game_state& game, const cart_in_world& cart, const 
     const auto found = std::find_if(fits.entries.begin(), fits.entries.end(),
                                     [&cart](const cart_fit_memo::entry& held) { return held.owner == cart.owner; });
     cart_fit_memo::entry& held = found != fits.entries.end() ? *found : fits.entries.emplace_back();
-    if (found == fits.entries.end() || held.position != cart.pose.position || held.yaw != cart.pose.yaw ||
-        held.condition != cart.condition || held.fall_angle != cart.fall_angle || held.model != model_name) {
+    const cart_pose& shown = cart.falling.value_or(cart.pose);
+    if (found == fits.entries.end() || held.position != shown.position || held.yaw != shown.yaw ||
+        held.condition != cart.condition || held.lying != shown.lying || held.model != model_name) {
         const auto ground = [&game](const glm::vec3& point) { return terrain_height(game.area, point); };
         held.owner = cart.owner;
-        held.position = cart.pose.position;
-        held.yaw = cart.pose.yaw;
+        held.position = shown.position;
+        held.yaw = shown.yaw;
         held.condition = cart.condition;
-        held.fall_angle = cart.fall_angle;
+        held.lying = shown.lying;
         held.model = model_name;
-        held.fit = cart_tipped(cart.condition)
-            ? cart_rolled(cart.pose.position, cart.pose.yaw, cart.condition == cart_condition::on_left_side, cart.fall_angle,
-                          model, ground)
-            : cart_on_ground(cart.pose.position, cart.pose.yaw, model, ground);
+        held.fit = shown.lying ? cart_rolled(shown.position, *shown.lying, model, ground)
+                               : cart_on_ground(shown.position, shown.yaw, model, ground);
     }
     render_cart drawn = held.fit;
     drawn.driven = cart.driven;
@@ -108,6 +112,19 @@ std::optional<glm::mat4> bag_frame_at(const game_state& game, const bag_place& p
     return std::nullopt;
 }
 
+// The middle of `club`'s head as drawn in `frame`: of its head's pieces.
+glm::vec3 head_middle(const prop_model& club, const glm::mat4& frame, const float loft_degrees) {
+    glm::vec3 sum(0.0f);
+    float count = 0.0f;
+    for (const prop_piece& piece : prop_pieces(club, frame, club_head_pose(club, loft_degrees))) {
+        if (piece.part->tag == "club_head") {
+            sum += glm::vec3(piece.model[3]);
+            count += 1.0f;
+        }
+    }
+    return count > 0.0f ? sum / count : glm::vec3(frame * glm::vec4(club.point("face"), 1.0f));
+}
+
 // Whether `account`'s bag is on its way somewhere, drawn as handled instead.
 bool bag_moving(const game_state& game, const std::uint64_t account) {
     if (is_me(game, account)) {
@@ -129,22 +146,31 @@ std::string bag_model_of(const game_state& game, const std::uint64_t account) {
 }
 
 std::optional<std::size_t> bag_club_at(const glm::mat4& view_proj, const std::vector<std::pair<std::size_t, glm::vec3>>& heads,
-                                       const glm::vec2& cursor, const float aspect) {
-    // A head is under the cursor within this much of the picture's half height.
-    constexpr float pick_reach = 0.08f;
+                                       const glm::vec2& cursor, const float aspect, const std::optional<std::size_t> held) {
+    // A head's zone reaches this far round it, in shares of the picture's
+    // half height; the held club keeps the cursor until another head is
+    // nearer than this share of the held one's distance.
+    constexpr float pick_reach = 0.3f;
+    constexpr float pick_hold = 0.8f;
     std::optional<std::size_t> nearest;
     float best = pick_reach;
+    std::optional<float> held_distance;
     for (const auto& [slot, head] : heads) {
         const glm::vec4 clip = view_proj * glm::vec4(head, 1.0f);
         if (clip.w <= 0.0f) {
             continue;
         }
         const glm::vec2 off = glm::vec2(clip) / clip.w - cursor;
-        const float distance = glm::length(glm::vec2(off.x * aspect, off.y));
+        // Square zones: the larger of the distances across and up.
+        const float distance = std::max(std::abs(off.x) * aspect, std::abs(off.y));
+        if (held == slot) { held_distance = distance; }
         if (distance < best) {
             best = distance;
             nearest = slot;
         }
+    }
+    if (held_distance && *held_distance < pick_reach && nearest && best >= *held_distance * pick_hold) {
+        return held;
     }
     return nearest;
 }
@@ -186,7 +212,8 @@ void add_handling(render_data& data, render_remote_avatar& figure, const game_st
         if (!from || !to) {
             return;
         }
-        const render_handled_prop moving{bag_model, gear_paint_of(game, owner), *from, *to, eased(t), bag_arc_height};
+        const render_handled_prop moving{bag_model, gear_paint_of(game, owner), *from, *to, eased(t), bag_arc_height, 0.0f,
+                                         bag_clubs_of(game, owner)};
         data.handled_props.push_back(moving);
         figure.bag_model.clear();
         figure.reach = glm::vec3(handled_prop_frame(moving) * glm::vec4(model.point("mouth"), 1.0f));
@@ -211,7 +238,7 @@ void add_handling(render_data& data, render_remote_avatar& figure, const game_st
     const float part = !both ? t : putting_back ? t * 2.0f : (t - 0.5f) * 2.0f;
     const handled_club_pose pose = handling_club_pose(figure, eye_height, *at, model, club_prop->second, part, !putting_back);
     data.handled_props.push_back(render_handled_prop{club->model, std::nullopt, pose.frame, pose.frame, 0.0f, 0.0f,
-                                                    club->spec.static_loft_degrees});
+                                                    club->spec.static_loft_degrees, {}});
     figure.carried_club_model.clear();
     figure.reach = pose.hand;
 }
@@ -253,7 +280,7 @@ void add_carts_and_bags(render_data& data, const game_state& game, const prop_ca
         data.ground_bags.push_back(
             render_ground_bag{bag_model_of(game, 0), game.bag.position, game.bag.yaw, gear_paint_of(game, 0), bag_clubs_of(game, 0)});
     }
-    // Looking into my bag: where each club's head is, for the cursor to pick.
+    // Looking into my bag: where each club's head is, which the view frames.
     const auto bag = props.find(bag_model_of(game, 0));
     if (game.bag_view && bag != props.end()) {
         render_remote_avatar standing;
@@ -262,10 +289,11 @@ void add_carts_and_bags(render_data& data, const game_state& game, const prop_ca
         if (const std::optional<glm::mat4> frame = bag_frame_at(game, game.bag, 0, me != nullptr ? *me : standing, bag->second, props, fits)) {
             data.bag_mouth = glm::vec3(*frame * glm::vec4(bag->second.point("mouth"), 1.0f));
             data.bag_strap_side = -glm::normalize(glm::vec3((*frame)[2]));
-            for (const render_bag_club& club : bag_clubs_of(game, 0)) {
+            for (render_bag_club club : bag_clubs_of(game, 0)) {
+                club.lift = 0.0f;
                 if (const auto model = props.find(club.model); model != props.end()) {
                     const glm::mat4 at = bag_club_frame(*frame, bag->second, model->second, club);
-                    data.bag_heads.emplace_back(club.slot, glm::vec3(at * glm::vec4(model->second.point("face"), 1.0f)));
+                    data.bag_heads.emplace_back(club.slot, head_middle(model->second, at, club.loft_degrees));
                 }
             }
         }
@@ -283,4 +311,23 @@ void add_carts_and_bags(render_data& data, const game_state& game, const prop_ca
         standing.left_handed = game.hand == handedness::left;
         add_handling(data, me != nullptr ? *me : standing, game, *game.handling, 0, bag_model_of(game, 0), props, fits);
     }
+}
+
+void hold_wheels(render_data& data, const prop_catalog& props, const float eye_height) {
+    const auto hold = [&](render_remote_avatar& figure, const std::uint64_t owner) {
+        if (!figure.at_wheel) { return; }
+        const auto cart = std::find_if(data.carts.begin(), data.carts.end(), [owner](const render_cart& drawn) { return drawn.owner == owner; });
+        const auto model = cart != data.carts.end() ? props.find(cart->model) : props.end();
+        if (model == props.end()) { return; }
+        std::array<glm::vec3, 2> hands = cart_wheel_grips(*cart, model->second);
+        // The right hand off the wheel towards my lap, clear of the radio.
+        const float h = eye_height * figure.scale * figure_height_scale;
+        const glm::vec3 front = yaw_direction(figure.yaw);
+        const glm::vec3 lap = figure.position +
+            (-yaw_left(front) * figure_lap_hand.x + world_up * figure_lap_hand.y + front * figure_lap_hand.z) * h;
+        hands[1] = glm::mix(hands[1], lap, clamp01(figure.hand_off_wheel));
+        figure.wheel_hands = hands;
+    };
+    if (data.my_figure) { hold(*data.my_figure, 0); }
+    for (render_remote_avatar& figure : data.remote_avatars) { hold(figure, figure.player_id); }
 }

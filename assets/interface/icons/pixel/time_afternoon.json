@@ -1,0 +1,20 @@
+{
+  "about": "The afternoon: the sun part way up, sinking.",
+  "ai_generated": true,
+  "rows": [
+    ".........",
+    ".....r...",
+    "...r...r.",
+    "....ooo..",
+    "..r.ooo.r",
+    "....ooo..",
+    "...r...r.",
+    ".....r...",
+    "hhhhhhhhh"
+  ],
+  "colors": {
+    "o": [1.0, 0.86, 0.3],
+    "r": [0.98, 0.72, 0.22],
+    "h": [0.32, 0.5, 0.24]
+  }
+}

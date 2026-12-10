@@ -1,0 +1,19 @@
+{
+  "about": "The night: a crescent moon among stars.",
+  "ai_generated": true,
+  "rows": [
+    "..mmm..s.",
+    ".mm......",
+    "mm.......",
+    "mm....s..",
+    "mm.......",
+    "mm.......",
+    ".mm.....s",
+    "..mmm....",
+    "........."
+  ],
+  "colors": {
+    "m": [0.94, 0.92, 0.78],
+    "s": [0.86, 0.88, 0.96]
+  }
+}

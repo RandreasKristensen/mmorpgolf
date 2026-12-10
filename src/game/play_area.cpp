@@ -120,6 +120,17 @@ play_area with_ground(play_area area, const std::vector<hole_data>& holes, const
         }
         boxes.push_back(place_tee_box(holes[i], down_hole_at_tee(holes[i], tuning.hole_sign.look_ahead), tuning.tee_box));
         boxes.back().hole = i;
+        boxes.back().grass = holes.size() != 9;
+        if (!boxes.back().grass) { size_tee_mat(boxes.back(), tuning.tee_box); }
+        if (boxes.back().grass) {
+            const auto& box = boxes.back();
+            const glm::vec2 along(box.down_hole.x * box.half_length, box.down_hole.z * box.half_length);
+            const glm::vec2 across(-box.down_hole.z * box.half_width, box.down_hole.x * box.half_width);
+            const glm::vec2 center(box.center.x, box.center.z);
+            area.zones.push_back(make_material_zone(material_zone_type::fairway,
+                {center - along - across, center + along - across, center + along + across, center - along + across}));
+            area.zone_holes.push_back(i);
+        }
         pads.push_back(tee_box_pad(boxes.back()));
     }
     if (arrival_pad) { pads.push_back(*arrival_pad); }
@@ -233,13 +244,9 @@ terrain_mesh lift_over_land(terrain_mesh hole, const float tee_height, const flo
 }
 }
 
-std::vector<glm::vec3> course_outline(const std::vector<terrain_mesh>& holes, const std::vector<material_zone>& zones) {
-    std::vector<glm::vec2> hole_points;
-    for (const terrain_mesh& hole : holes) {
-        for (const terrain_vertex& vertex : hole.vertices) {
-            hole_points.emplace_back(vertex.position.x, vertex.position.z);
-        }
-    }
+namespace {
+// The convex outline round `hole_points` and the course's own zones among `zones`.
+std::vector<glm::vec3> outline_round(std::vector<glm::vec2> hole_points, const std::vector<material_zone>& zones) {
     for (const material_zone& zone : zones) {
         // Water and heavy rough can be the land round the course (a lake, a
         // meadow), not the course.
@@ -256,6 +263,31 @@ std::vector<glm::vec3> course_outline(const std::vector<terrain_mesh>& holes, co
         outline.emplace_back(point.x, 0.0f, point.y);
     }
     return outline;
+}
+}
+
+std::vector<glm::vec3> course_outline(const std::vector<terrain_mesh>& holes, const std::vector<material_zone>& zones) {
+    std::vector<glm::vec2> hole_points;
+    for (const terrain_mesh& hole : holes) {
+        for (const terrain_vertex& vertex : hole.vertices) {
+            hole_points.emplace_back(vertex.position.x, vertex.position.z);
+        }
+    }
+    return outline_round(std::move(hole_points), zones);
+}
+
+std::vector<glm::vec3> placed_holes_outline(const std::vector<hole_data>& holes) {
+    std::vector<glm::vec2> hole_points;
+    std::vector<material_zone> zones;
+    for (const hole_data& hole : holes) {
+        hole_points.emplace_back(hole.tee_position.x, hole.tee_position.z);
+        hole_points.emplace_back(hole.pin_position.x, hole.pin_position.z);
+        for (const glm::vec3& point : hole.spline.control_points) {
+            hole_points.emplace_back(point.x, point.z);
+        }
+        zones.insert(zones.end(), hole.material_zones.begin(), hole.material_zones.end());
+    }
+    return outline_round(std::move(hole_points), zones);
 }
 
 glm::vec3 place_hole_point(const hole_data& hole, const course_world_hole_start& start, const glm::vec3& point) {
@@ -357,15 +389,23 @@ play_area build_hub_area(const hub_definition& hub, const course_world_definitio
     for (std::size_t i = 0; i < hub.tee_strips.size(); ++i) {
         const auto& strip = hub.tee_strips[i];
         const auto along = safe_normalize(horizontal(strip.aim - strip.position), glm::vec3(0,0,1));
-        area.tee_boxes.push_back({i, strip.position, along, strip.half_width, strip.half_length});
-        pads.push_back(tee_box_pad(area.tee_boxes.back()));
+        pads.push_back(ground_pad{strip.position, along, strip.half_width, strip.half_length});
     }
     if (arrival_pad) { pads.push_back(*arrival_pad); }
     auto ground = build_ground({}, area.zones, pads, &world.ground, ground_settings_for(0, tuning));
-    for (std::size_t i = 0; i < area.tee_boxes.size(); ++i) { area.tee_boxes[i].center.y = ground.pad_levels[i]; }
     area.ground = std::move(ground.mesh); area.water_levels = std::move(ground.water_levels);
     area.material_overlay = build_material_overlay_mesh(area.ground, area.zones);
     area.surface = build_surface_index(area.holes, area.zones);
+    for (std::size_t i = 0; i < hub.tee_mats.size(); ++i) {
+        const auto& bay = hub.tee_mats[i];
+        if (!bay.raised) { continue; }
+        tee_box mat;
+        mat.hole = i;
+        mat.center = anchor_on_terrain(area, bay.position);
+        mat.down_hole = safe_normalize(horizontal(bay.aim - bay.position), glm::vec3(0,0,1));
+        size_tee_mat(mat, tuning.tee_box);
+        area.tee_boxes.push_back(mat);
+    }
     area = with_bounds(std::move(area));
     area = with_fences(with_cart_paths(std::move(area), world.cart_roads, tuning), world.fences, tuning);
     set_tree_seasons(area.trees, tuning.trees, world.day_of_year);
@@ -426,6 +466,9 @@ terrain_sample sample_area(const play_area& area, const glm::vec3& position, fra
             sample.normal = top->normal;
             sample.top_solid = static_cast<int>(top->solid);
         }
+    }
+    if (sample.top_solid >= 0 && area.solids[static_cast<std::size_t>(sample.top_solid)].kind == solid_kind::mat) {
+        sample.material = terrain_material::fairway;
     }
     record_terrain_sample(profile, sample.triangles_tested);
     return sample;
@@ -496,7 +539,11 @@ bool on_cart_road(const std::vector<course_world_cart_road>& roads, const glm::v
 
 cart_ground cart_ground_at(const play_area& area, const game_tuning& tuning, const float wetness, const glm::vec3& position,
                            frame_profile* profile) {
-    const terrain_sample sample = sample_area(area, position, profile);
+    return cart_ground_of(area, tuning, wetness, position, sample_area(area, position, profile));
+}
+
+cart_ground cart_ground_of(const play_area& area, const game_tuning& tuning, const float wetness, const glm::vec3& position,
+                           const terrain_sample& sample) {
     const cart_surfaces_tuning& surfaces = tuning.surfaces.cart;
     const bool on_road =
         sample.top_solid >= 0 && area.solids[static_cast<std::size_t>(sample.top_solid)].kind == solid_kind::path;
@@ -506,6 +553,8 @@ cart_ground cart_ground_at(const play_area& area, const game_tuning& tuning, con
     ground.normal = sample.normal;
     ground.rolling_resistance = surface.rolling_resistance * glm::mix(1.0f, surface.wet_rolling_resistance_scale, wet);
     ground.grip = surface.grip * glm::mix(1.0f, surface.wet_grip_scale, wet);
+    ground.digs_in_left = surface.digs_in;
+    ground.digs_in_right = surface.digs_in;
     // A cart path over water is its bridge. Over a pond, how deep its wheels
     // are in it as they are now: in the air over it, maybe not at all.
     if (sample.material == terrain_material::water && !on_road) {

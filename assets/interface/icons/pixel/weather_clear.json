@@ -1,0 +1,19 @@
+{
+  "about": "Clear weather: the sun.",
+  "ai_generated": true,
+  "rows": [
+    "....r....",
+    ".r..r..r.",
+    "..ooooo..",
+    "..ooooo..",
+    "rrooooorr",
+    "..ooooo..",
+    "..ooooo..",
+    ".r..r..r.",
+    "....r...."
+  ],
+  "colors": {
+    "o": [1.0, 0.86, 0.3],
+    "r": [0.98, 0.72, 0.22]
+  }
+}

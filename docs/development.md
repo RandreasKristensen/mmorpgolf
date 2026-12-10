@@ -148,7 +148,8 @@ Python for releases, GitHub Actions for the macOS and Linux releases, and the
 pinned SDL3, SDL3_mixer and GLM sources in `tooling/release/build_deps.sh`
 (every release, built without iconv so no libiconv ships), MSYS2's
 `mingw-w64-x86_64-sdl3` and `-sdl3-mixer` (Windows development builds and
-tests only), and numpy, scipy and Pillow for import processing (tooling only).
+tests only), MSYS2's `mingw-w64-x86_64-lld` (the faster linker, used when
+present: owner, 2026-12-09), and numpy, scipy and Pillow for import processing (tooling only).
 For the global course pipeline, the owner also approved Rasterio/GDAL and
 pyosmium (tooling only), and PicoSHA2 (MIT) for shared native/WASM SHA-256
 verification. The implementation plan specifies version locking and licence

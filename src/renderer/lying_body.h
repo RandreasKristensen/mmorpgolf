@@ -33,7 +33,10 @@ struct render_lying_body {
     std::string bag_model;
     gear_paint bag_paint;
     std::optional<glm::mat4> watch;
+    float watch_wrist_radius = 0.0f;  // its arm's, world units (lying_wrist_radius)
 };
 
 void append_lying_body(world_marker_batch& batch, const render_lying_body& body, const scene_colors& colors);
+// The watch on its wrist, the arm along the body: face up, its strap round the arm.
 glm::mat4 lying_wristwatch_frame(const render_lying_body& body, bool left_handed, float meters_per_unit);
+float lying_wrist_radius(const render_lying_body& body);

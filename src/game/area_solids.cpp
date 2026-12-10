@@ -34,9 +34,6 @@ solid stopping_bodies(solid thing) {
     return thing;
 }
 
-// A flag taken out lies this far off the cup's edge.
-constexpr float flag_clearance_meters = 0.15f;
-
 solid wall(const solid_kind kind, const glm::vec3& a, const glm::vec3& b, const float half_thickness, const float height) {
     solid thing = upright(kind, a, half_thickness, height);
     thing.shape = solid_shape::wall;
@@ -51,6 +48,22 @@ std::vector<solid> standing_solids(const play_area& area, const game_tuning& tun
     // Each tree's trunk, then its leaves, which only the ball meets; a bush
     // is leaves from the ground, tangled thick; a crown out of leaf is
     // twigs, thinner (game/tree_season.h).
+    for (const tee_box& tee : area.tee_boxes) {
+        if (tee.grass) { continue; }
+        solid mat;
+        mat.kind = solid_kind::mat;
+        mat.shape = solid_shape::box;
+        mat.base = tee.center;
+        mat.along = tee.down_hole;
+        mat.half_width = tee.half_width;
+        mat.half_length = tee.half_length;
+        mat.height = tee.backing + tee.pile;
+        mat.walkable = true;
+        mat.stops_ball = true;
+        mat.restitution = tuning.surfaces.fairway.dry.restitution.value_or(contacts.path.restitution);
+        mat.friction = tuning.surfaces.fairway.dry.friction;
+        solids.push_back(mat);
+    }
     for (const tree_body& tree : standing_trees(area)) {
         if (tree.shape.trunk_height > 0.0f) {
             solids.push_back(stopping_all(upright(solid_kind::trunk, tree.base, tree.shape.trunk_radius, tree.shape.trunk_height),
@@ -140,35 +153,33 @@ std::vector<solid> standing_solids(const play_area& area, const game_tuning& tun
     return solids;
 }
 
-std::vector<solid> flagstick_solids(const std::vector<cup>& cups, const std::vector<bool>& flags_in,
-                                    const game_tuning& tuning) {
+std::vector<solid> standing_flagstick_solids(const std::vector<cup>& cups, const std::vector<bool>& flags_in,
+                                             const game_tuning& tuning) {
     const world_scale_tuning& scale = tuning.scale;
     const float unit = scale.meters_per_world_unit;
     const float thickness = tuning.cup.flagstick_radius_meters / unit;
     std::vector<solid> solids;
     for (std::size_t i = 0; i < cups.size(); ++i) {
+        if (i < flags_in.size() && !flags_in[i]) { continue; }
         const cup& hole = cups[i];
-        const float length = (hole.flag_height_meters > 0.0f ? hole.flag_height_meters : scale.pin_visual_height_meters) / unit;
-        const bool in = i >= flags_in.size() || flags_in[i];
-        if (in) {
-            const glm::vec3 foot = hole.centre - glm::vec3(0.0f, hole.depth, 0.0f);
-            solid stick = upright(solid_kind::flagstick, foot, thickness, hole.depth + length);
-            stick.stops_ball = true;
-            stick.restitution = tuning.solids.flagstick.restitution;
-            stick.friction = tuning.solids.flagstick.friction;
-            solids.push_back(stick);
-            solids.push_back(stopping_bodies(upright(solid_kind::flagstick, hole.centre, scale.flagstick_radius_meters / unit,
-                                                     length)));
-        } else {
-            // Laid down on the green beside the cup, pointing away from it.
-            const glm::vec3 away(1.0f, 0.0f, 0.0f);
-            const glm::vec3 near_end = hole.centre + away * (hole.radius + thickness + flag_clearance_meters / unit);
-            solid stick = wall(solid_kind::flagstick, near_end, near_end + away * length, thickness, 2.0f * thickness);
-            stick.stops_ball = true;
-            stick.restitution = tuning.solids.flagstick.restitution;
-            stick.friction = tuning.solids.flagstick.friction;
-            solids.push_back(stick);
-        }
+        const float length = flagstick_length(cups, i, tuning);
+        const glm::vec3 foot = hole.centre - glm::vec3(0.0f, hole.depth, 0.0f);
+        solid stick = upright(solid_kind::flagstick, foot, thickness, hole.depth + length);
+        stick.stops_ball = true;
+        stick.restitution = tuning.solids.flagstick.restitution;
+        stick.friction = tuning.solids.flagstick.friction;
+        solids.push_back(stick);
+        solids.push_back(stopping_bodies(upright(solid_kind::flagstick, hole.centre, scale.flagstick_radius_meters / unit,
+                                                 length)));
+    }
+    return solids;
+}
+
+std::vector<solid> flagstick_solids(const std::vector<cup>& cups, const std::vector<flag_out>& flags,
+                                    const game_tuning& tuning) {
+    std::vector<solid> solids = standing_flagstick_solids(cups, flags_in_of(flags, cups.size()), tuning);
+    for (const flag_out& flag : flags) {
+        if (!flag.carrier) { solids.push_back(lying_flag_solid(flag.foot, flag.yaw, flagstick_length(cups, flag.hole, tuning), tuning)); }
     }
     return solids;
 }

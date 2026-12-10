@@ -99,9 +99,13 @@ glm::vec2 course_map_drawable(const overlay_grid grid) {
 
 course_map_layout make_course_map_layout(const std::vector<glm::vec3>& outline, const glm::vec3& fallback, const overlay_grid grid) {
     course_map_layout layout;
+    layout.half_size = paper_half_size(pixels_per_clip(grid));
+    return fit_course_map(layout, outline, fallback, course_map_drawable(grid), grid);
+}
+
+course_map_layout fit_course_map(course_map_layout layout, const std::vector<glm::vec3>& outline, const glm::vec3& fallback,
+                                 const glm::vec2 drawable, const overlay_grid grid) {
     const glm::vec2 per_clip = pixels_per_clip(grid);
-    layout.half_size = paper_half_size(per_clip);
-    const glm::vec2 drawable = course_map_drawable(grid);
     if (outline.size() >= 2) {
         const double radians = course_map_turn_degrees(outline, drawable) * pi / 180.0;
         layout.turn = glm::vec2(static_cast<float>(std::cos(radians)), static_cast<float>(std::sin(radians)));

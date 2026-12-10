@@ -1,4 +1,5 @@
 #include "renderer/renderer.h"
+#include "renderer/pixel_floor.h"
 #include "renderer/gl_loader.h"
 #include "renderer/prop_glow.h"
 #include <algorithm>
@@ -24,7 +25,7 @@ void renderer::render_scene(const glm::mat4& view, const glm::mat4& proj, const 
     if (data.startup_menu.screen != startup_menu_screen::none) {
         cull_stats_ = {};
         gpu_timers_.begin(gpu_profile_stage::sky);
-        backdrop_pass_.draw(view, proj, data.clock_seconds, data.weather.lightning, false);
+        backdrop_pass_.draw(view, proj, data.clock_seconds, data.weather.lightning, false, menu_sky_block_, target.height);
         gpu_timers_.end();
         gpu_timers_.begin(gpu_profile_stage::weather);
         weather_renderer_.draw(data.weather, view_proj, profile);
@@ -62,11 +63,7 @@ void renderer::render_scene(const glm::mat4& view, const glm::mat4& proj, const 
         terrain_renderer_.draw(terrain_shader_, data.terrain_mesh, data.material_overlay_mesh, view_proj, frustum,
                                overlay_depth::pulled_forward, ground_lod, profile);
     cull_stats_ = renderer_cull_stats{terrain_stats.terrain, terrain_stats.material_overlay, false};
-    // Under the blobs, which lie on them as on the ground.
-    tee_box_renderer_.shader().use();
-    shadow_map_pass_.bind(tee_box_renderer_.shader(), shadow_map_unit);
     const std::array<glm::vec4, 2> glow = glow_floor_table(colors_.glow);
-    tee_box_renderer_.draw(tee_box_batch_, marker_view::scene, view_proj, glow, profile);
     gpu_timers_.end();
     gpu_timers_.begin(gpu_profile_stage::shadows);
     blob_shadow_renderer_.draw(data.tree_shadows, data.tree_shadows_revision, data.blob_shadows, view_proj, profile);
@@ -86,13 +83,15 @@ void renderer::render_scene(const glm::mat4& view, const glm::mat4& proj, const 
                                      !lighting_uniforms_.lights().empty()});
     hole_sign_renderer_.draw(data.hole_signs, view_proj, profile);
     watch_display_.draw(view_proj, reflected, profile);
+    club_stamps_.draw(view_proj, profile);
     fence_renderer_.draw_posts(data.fences, view_proj, profile);
     floodlight_renderer_.draw(data.floodlights, view_proj, profile);
     gpu_timers_.end();
 
     cup_renderer_.draw(cup_batch_, marker_view::scene, view_proj, glow, profile);
     const marker_view markers = reflected ? marker_view::mirror : zoomed ? marker_view::zoom : marker_view::scene;
-    world_marker_renderer_.draw(world_marker_batch_, markers, view_proj, glow, profile);
+    world_marker_renderer_.draw(world_marker_batch_, markers, view_proj, glow, profile,
+                                glm::vec4(data.camera_position, 2.0f / (proj[1][1] * target.height)));
 
     // Behind everything solid, before anything blends over it.
     gpu_timers_.begin(gpu_profile_stage::sky);
@@ -101,8 +100,10 @@ void renderer::render_scene(const glm::mat4& view, const glm::mat4& proj, const 
 
     draw_scene_props(reflected, view_proj, false, profile);
     if (data.show_ball) {
-        const glm::mat4 ball_model = glm::scale(glm::translate(glm::mat4(1.0f), data.ball_position),
-                                                glm::vec3(data.ball_visual_radius_meters));
+        const float radius = ball_draw_radius(data.ball_visual_radius_meters, data.ball_position, data.camera_position,
+                                               2.0f / (proj[1][1] * target.height));
+        const glm::mat4 ball_model = glm::scale(glm::translate(glm::mat4(1.0f),
+            ball_draw_center(data.ball_position, data.ball_visual_radius_meters, radius)), glm::vec3(radius));
         ball_shader_.use();
         ball_shader_.set_mat4("u_mvp", view_proj * ball_model);
         ball_shader_.set_mat4("u_model", ball_model);

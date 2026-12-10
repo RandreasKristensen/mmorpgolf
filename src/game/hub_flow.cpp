@@ -1,4 +1,5 @@
 #include "game/hub_flow.h"
+#include "game/address_play.h"
 #include "game/carried_clubs.h"
 #include "game/left_clubs.h"
 #include "game/left_club_play.h"
@@ -33,7 +34,7 @@ void request_ball_preparation(game_state& state, const net_command_type type, co
         if (type == net_command_type::start_booked_round) {
             state.offline_preparing = false;
             state.ball.reset();
-            tee_up(state, 0, false);
+            if (tee_up(state, 0, false)) { step_up_to_ball(state); }
             return;
         }
         const auto station = warmup_position(state.area, hole, state.tuning);
@@ -44,6 +45,7 @@ void request_ball_preparation(game_state& state, const net_command_type type, co
         state.player.position = tee_stance_position(state.area, state.ball->position, state.area.cups[hole].centre,
             state.tuning.player.ball_stand_off_distance);
         select_putter(state);
+        step_up_to_ball(state);
         return;
     }
     if (state.hub_flow.ball_request || !state.online.room_ready) { return; }
@@ -67,6 +69,7 @@ void clear_online_presentation(game_state& state) {
     state.ball.reset(); state.shot.reset(); state.address = address_state{};
     state.mode = game_mode::walking; state.ball_correction.reset();
     state.my_flight_line = flight_line{}; state.remote_avatars.clear(); state.remote_shots.clear();
+    state.loose_shots.clear();
     state.bag_view.reset(); state.handling.reset();
     state.bag_row_seen.reset(); state.bag_expected.reset();
     state.pacing.reset(); state.ride.reset(); state.ride_shown.reset(); state.cart_falls.clear();

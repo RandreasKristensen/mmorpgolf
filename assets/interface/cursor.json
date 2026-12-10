@@ -1,0 +1,145 @@
+{
+  "about": "The mouse cursor drawn on the picture while the mouse is free: a chunky arrow, and a gloved pointing hand over anything a click works. '#' is the outline and 'o' the fill, both from the cursor colour setting.",
+  "ai_generated": true,
+  "accents": {
+    "t": [0.80, 0.64, 0.42]
+  },
+  "colours": [
+    {"fill": [0.96, 0.95, 0.90], "outline": [0.06, 0.06, 0.07]},
+    {"fill": [0.98, 0.86, 0.25], "outline": [0.06, 0.06, 0.07]},
+    {"fill": [0.30, 0.82, 0.80], "outline": [0.06, 0.06, 0.07]},
+    {"fill": [0.80, 0.58, 0.96], "outline": [0.06, 0.06, 0.07]},
+    {"fill": [0.98, 0.60, 0.22], "outline": [0.06, 0.06, 0.07]},
+    {"fill": [0.06, 0.06, 0.07], "outline": [0.96, 0.95, 0.90]}
+  ],
+  "art": {
+    "small": {
+      "pointer": {
+        "hotspot": [0, 0],
+        "rows": [
+          "#......",
+          "##.....",
+          "#o#....",
+          "#oo#...",
+          "#ooo#..",
+          "#oooo#.",
+          "#oo####",
+          "#o#oo#.",
+          "##.#oo#",
+          "....##."
+        ]
+      },
+      "hand": {
+        "hotspot": [4, 0],
+        "rows": [
+          "....#.....",
+          "...#o#....",
+          "...#o#....",
+          "...#o#####",
+          "##.#o#o#o#",
+          "#o##ooooo#",
+          "#oooooooo#",
+          ".#ooooooo#",
+          "..#ttttt#.",
+          "..#######."
+        ]
+      }
+    },
+    "medium": {
+      "pointer": {
+        "hotspot": [0, 0],
+        "rows": [
+          "#........",
+          "##.......",
+          "#o#......",
+          "#oo#.....",
+          "#ooo#....",
+          "#oooo#...",
+          "#ooooo#..",
+          "#oooooo#.",
+          "#oooo####",
+          "#oo#oo#..",
+          "#o#.#oo#.",
+          "##..#oo#.",
+          ".....#oo#",
+          "......##."
+        ]
+      },
+      "hand": {
+        "hotspot": [5, 0],
+        "rows": [
+          ".....##......",
+          "....#oo#.....",
+          "....#oo#.....",
+          "....#oo#.....",
+          "....#oo###...",
+          "....#oo#oo##.",
+          "###.#oo#oo#o#",
+          "#oo#oooooooo#",
+          "#ooooooooooo#",
+          ".#oooooooooo#",
+          "..#ooooooooo#",
+          "...#ooooooo#.",
+          "...#ttttttt#.",
+          "...#########."
+        ]
+      }
+    },
+    "large": {
+      "pointer": {
+        "hotspot": [0, 0],
+        "rows": [
+          "#...........",
+          "##..........",
+          "#o#.........",
+          "#oo#........",
+          "#ooo#.......",
+          "#oooo#......",
+          "#ooooo#.....",
+          "#oooooo#....",
+          "#ooooooo#...",
+          "#oooooooo#..",
+          "#ooooooooo#.",
+          "#oooooo#####",
+          "#ooo#ooo#...",
+          "#oo#.#ooo#..",
+          "#o#..#ooo#..",
+          "##....#ooo#.",
+          "......#ooo#.",
+          ".......#ooo#",
+          "........###."
+        ]
+      },
+      "hand": {
+        "hotspot": [6, 0],
+        "rows": [
+          "......##.........",
+          ".....#oo#........",
+          ".....#oo#........",
+          ".....#oo#........",
+          ".....#oo#........",
+          ".....#oo###......",
+          ".....#oo#oo###...",
+          ".....#oo#oo#oo##.",
+          "###..#oo#oo#oo#o#",
+          "#oo#.#oooooooooo#",
+          "#ooo##oooooooooo#",
+          ".#oooooooooooooo#",
+          ".#oooooooooooooo#",
+          "..#ooooooooooooo#",
+          "..#oooooooooooo#.",
+          "...#ooooooooooo#.",
+          "...#tttttttttt#..",
+          "...#tttttttttt#..",
+          "...############.."
+        ]
+      }
+    }
+  },
+  "sizes": [
+    {"art": "small", "scale": 1},
+    {"art": "medium", "scale": 1},
+    {"art": "large", "scale": 1},
+    {"art": "medium", "scale": 2}
+  ]
+}

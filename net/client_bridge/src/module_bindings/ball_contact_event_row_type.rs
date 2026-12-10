@@ -9,8 +9,7 @@ use spacetimedb_sdk::__codegen::{self as __sdk, __lib, __sats, __ws};
 pub struct BallContactEventRow {
     pub room_id: u64,
     pub account_id: u64,
-    pub hole: i32,
-    pub stroke: i32,
+    pub shot_at: i64,
     pub index: i32,
     pub step: i32,
     pub kind: u8,
@@ -35,8 +34,7 @@ impl __sdk::InModule for BallContactEventRow {
 pub struct BallContactEventRowCols {
     pub room_id: __sdk::__query_builder::Col<BallContactEventRow, u64>,
     pub account_id: __sdk::__query_builder::Col<BallContactEventRow, u64>,
-    pub hole: __sdk::__query_builder::Col<BallContactEventRow, i32>,
-    pub stroke: __sdk::__query_builder::Col<BallContactEventRow, i32>,
+    pub shot_at: __sdk::__query_builder::Col<BallContactEventRow, i64>,
     pub index: __sdk::__query_builder::Col<BallContactEventRow, i32>,
     pub step: __sdk::__query_builder::Col<BallContactEventRow, i32>,
     pub kind: __sdk::__query_builder::Col<BallContactEventRow, u8>,
@@ -57,8 +55,7 @@ impl __sdk::__query_builder::HasCols for BallContactEventRow {
         BallContactEventRowCols {
             room_id: __sdk::__query_builder::Col::new(table_name, "room_id"),
             account_id: __sdk::__query_builder::Col::new(table_name, "account_id"),
-            hole: __sdk::__query_builder::Col::new(table_name, "hole"),
-            stroke: __sdk::__query_builder::Col::new(table_name, "stroke"),
+            shot_at: __sdk::__query_builder::Col::new(table_name, "shot_at"),
             index: __sdk::__query_builder::Col::new(table_name, "index"),
             step: __sdk::__query_builder::Col::new(table_name, "step"),
             kind: __sdk::__query_builder::Col::new(table_name, "kind"),

@@ -42,9 +42,5 @@ struct interactable {
 // Every interactable in reach, in no particular order.
 std::vector<interactable> interactables_in_reach(const game_state& state);
 
-// The flag F held takes out or puts back (index: its cup), on foot and with
-// no shot playing. Never a tap's: a tap at the cup is the ball's.
-std::optional<std::size_t> flag_to_hold(const game_state& state);
-
 // The one F acts on, or nullopt when nothing is in reach.
 std::optional<interactable> nearest_interactable(const game_state& state);

@@ -7,9 +7,14 @@
 // under its wheels, and a governor holds it to its top speed either way
 // (motor braking downhill). Its steering turns it as far as the tyres' grip
 // allows; past it the cart slides on along its velocity. Its uphill wheels
-// lift when the turn's pull outward and the side slope's together beat its
-// static stability factor (SSF = track / (2 cg height), NHTSA), and held
-// lifted for tip_seconds it rolls onto its side. Its wheels deeper than
+// lift when the side force the ground gives (the turn's pull outward and the
+// side slope's, at most the tyres' grip) beats its static stability factor
+// (SSF = track / (2 cg height), NHTSA), so on ground gripping less than its
+// SSF it slides rather than tips; held lifted for tip_seconds it rolls onto
+// its side. Real carts mostly go over tripped: sliding sideways faster than
+// its critical sliding speed (cart_fall.h) onto ground its wheels dig
+// into, or into something solid that stops the slide, it tips toward the side
+// it slid; cart_fall.h plays the fall itself. Its wheels deeper than
 // wade_depth_m under water, it sinks. Metres and seconds, seen from above. Pure.
 
 #include <cstdint>
@@ -36,16 +41,15 @@ struct cart_spec {
     float tow_seconds = 0.0f;        // a sunk cart is back at its parking spot after this
 };
 
-// Upright on its wheels, lying on one side, or sunk.
+// Upright on its wheels, tipped over (lying where it fell), or sunk.
 enum class cart_condition : std::uint8_t {
     upright,
-    on_left_side,
-    on_right_side,
+    tipped,
     sunk
 };
 
 inline bool cart_tipped(const cart_condition condition) {
-    return condition == cart_condition::on_left_side || condition == cart_condition::on_right_side;
+    return condition == cart_condition::tipped;
 }
 
 // What the wheels are on, under the cart's middle.
@@ -55,6 +59,10 @@ struct cart_ground {
     float grip = 0.0f;                // the tyres' friction coefficient
     float immersion = 0.0f;           // metres its wheels are under the water's surface
     bool on_ground = true;            // false: in the air off an edge
+    // Soft ground under the wheels on its left (right): sliding sideways onto it
+    // they dig in and stop the slide at once.
+    bool digs_in_left = false;
+    bool digs_in_right = false;
 };
 
 // The driver: the pedal (forward positive, backwards negative; against the
@@ -73,6 +81,11 @@ struct cart_motion {
     float lift_seconds = 0.0f;  // how long its uphill wheels have been off the ground
     cart_condition condition = cart_condition::upright;
     float load = 0.0f;  // the share of max_drive_force_n the motor drives with
+    // The step it tips: how it goes over, for cart_fall.h. Its velocity and
+    // yaw_rate stay as it went over with, and `roll_rate` (rad/s, positive
+    // towards its left side) is how fast it turns about the wheels on the
+    // side it tips to. Zero in every other step.
+    float roll_rate = 0.0f;
 };
 
 // Its speed along its heading, negative backing up.
@@ -81,7 +94,14 @@ float cart_forward_speed(const cart_motion& motion);
 // Its static stability factor: the side pull, in g, that lifts its wheels on the flat.
 float cart_stability(const cart_spec& spec);
 
+// `after` a contact that changed its velocity from `velocity_before`: tipped
+// toward the side it was sliding when the contact took off more of that
+// sideways speed than its critical sliding speed (tripped), else unchanged.
+// A tipped cart keeps `after`'s velocity, as the speed it went over with.
+cart_motion cart_contact_trip(const cart_motion& after, const glm::vec2& velocity_before, const cart_spec& spec);
+
 // `in` one step of `dt` on `ground` as the driver has it. Tipped or sunk it
-// stays where it is.
+// stays where it is (stopped; the step it tips keeps its velocity, see
+// cart_motion::roll_rate).
 cart_motion step_cart(const cart_motion& in, const cart_controls& controls, const cart_ground& ground, const cart_spec& spec,
                       float dt);

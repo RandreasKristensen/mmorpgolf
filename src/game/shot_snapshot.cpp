@@ -2,6 +2,7 @@
 
 #include "game/cart_seats.h"
 #include "game/fallen_body.h"
+#include "game/green_flags.h"
 
 namespace {
 solid stopping_ball(solid thing, const solid_contact_tuning& contact) {
@@ -33,6 +34,8 @@ solid snapshot_solid(const snapshot_entry& entry, const game_tuning& tuning) {
         lying.yaw = entry.yaw;
         return body_solid(lying, tuning);
     }
+    case snapshot_kind::flag:
+        return lying_flag_solid(entry.position, entry.yaw, entry.length, tuning);
     case snapshot_kind::person:
         break;
     }

@@ -148,7 +148,7 @@ glm::mat4 reflection_texture_matrix(const reflection_crop& crop) {
 glm::vec4 reflection_lookup_range(const reflection_crop& crop) {
     const float full_width = static_cast<float>(crop.full_width);
     const float full_height = static_cast<float>(crop.full_height);
-    return {(0.5f - static_cast<float>(crop.x)) / full_width, (0.5f - static_cast<float>(crop.y)) / full_height,
-            (full_width - 0.5f - static_cast<float>(crop.x)) / full_width,
-            (full_height - 0.5f - static_cast<float>(crop.y)) / full_height};
+    return {0.5f / full_width, 0.5f / full_height,
+            (static_cast<float>(crop.width) - 0.5f) / full_width,
+            (static_cast<float>(crop.height) - 0.5f) / full_height};
 }

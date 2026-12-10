@@ -1,11 +1,15 @@
 #include "doctest.h"
 
 #include "audio/audio_manifest.h"
+#include "game/body_contact.h"
+#include "game/cart_righting.h"
 #include "game/cart_seats.h"
 #include "game/course_session.h"
 #include "game/game_state.h"
 #include "game/golf_cart.h"
 #include "game/interactables.h"
+#include "game/prompts.h"
+#include "game/text_ids.h"
 #include "physics/vector_math.h"
 
 #include "test_support.h"
@@ -14,12 +18,16 @@
 #include <string>
 
 #include <glm/geometric.hpp>
+#include <glm/gtc/quaternion.hpp>
 #include <glm/trigonometric.hpp>
 
 namespace {
-// Stood beside my cart's wheel, where stepping out of it leaves me.
+// Stood beside my cart's wheel, where stepping out of it leaves me (where it
+// began going over, when it has).
 void stand_beside_my_cart(game_state& state) {
-    state.player.position = anchor_on_terrain(state.area, step_out_position(state.cart.pose, cart_seat::driver, state.tuning.cart));
+    const cart_pose beside = state.cart.toppling ? cart_pose{state.cart.toppling->start.origin, state.cart.toppling->start.yaw}
+                                                 : state.cart.pose;
+    state.player.position = anchor_on_terrain(state.area, step_out_position(beside, cart_seat::driver, state.tuning.cart));
 }
 
 void play_step(game_state& state) {
@@ -517,16 +525,20 @@ TEST_CASE("on foot I stop at a cart, and my cart stops at someone on foot") {
     CHECK(glm::dot(state.player.position - state.cart.pose.position, side) >=
           state.tuning.cart.body_half_width + state.tuning.player.body_radius - 0.01f);
     CHECK(has_audio(state, audio_event_type::player_bump));
+    // Pushing into the cart is no walking: others see the speed I make along it.
+    CHECK(std::abs(state.player.speed) < 0.5f * state.tuning.player.walk_speed);
 
     // Someone standing in front of my cart as I drive.
     game_state driving = started_game(fixture_hub_course());
     set_solids(driving.area, {});
     sit_in_cart(driving);
     const glm::vec3 ahead = yaw_direction(driving.cart.pose.yaw);
-    remote_avatar someone;
+    net_motion someone;
     someone.position = driving.cart.pose.position + ahead * 8.0f;
     someone.mode = motion_mode::idle;
-    driving.remote_avatars[7] = someone;
+    room_player row;
+    row.motion = someone;
+    driving.online.players[7] = row;
     for (int i = 0; i < 60; ++i) {
         update_game(driving, forward, 0.02f);
     }
@@ -562,6 +574,11 @@ game_input held(const bool forward, const bool right) {
 
 TEST_CASE("a hard turn at speed across a steep slope tips my cart over, and I tumble out beside it") {
     game_state state = on_a_slope(std::tan(glm::radians(22.0f)));
+    // Tyres that never slip (as a tilt table's): on grass the cart slides before it tips.
+    for (cart_surface_tuning* surface : {&state.tuning.surfaces.cart.fairway, &state.tuning.surfaces.cart.rough,
+                                         &state.tuning.surfaces.cart.heavy_rough}) {
+        surface->grip = 1.5f;
+    }
     // Across the slope, rising to my right: turning right swings it out downhill.
     sit_at(state, glm::vec3(-35.0f, 0.0f, 100.0f), glm::radians(90.0f));
     // Already at its top speed, straight on.
@@ -577,10 +594,13 @@ TEST_CASE("a hard turn at speed across a steep slope tips my cart over, and I tu
     for (int i = 0; i < 60 && driving_cart(state); ++i) {
         update_game(state, held(true, true), 0.05f);
     }
-    CHECK(state.cart.motion.condition == cart_condition::on_left_side);
+    CHECK(state.cart.motion.condition == cart_condition::tipped);
+    REQUIRE(state.cart.pose.lying.has_value());
+    REQUIRE(state.cart.toppling.has_value());
     CHECK(on_foot(state));
     CHECK(has_audio(state, audio_event_type::cart_tip));
-    CHECK(horizontal_distance(state.player.position, state.cart.pose.position) < 2.0f * state.tuning.cart.board_reach);
+    // I land beside where it began going over.
+    CHECK(horizontal_distance(state.player.position, state.cart.toppling->start.origin) < 2.0f * state.tuning.cart.board_reach);
     // It lies still, and has no seat to step into.
     const cart_pose lying = state.cart.pose;
     for (int i = 0; i < 20; ++i) {
@@ -591,41 +611,184 @@ TEST_CASE("a hard turn at speed across a steep slope tips my cart over, and I tu
     CHECK(!seat_door_at(state).has_value());
 }
 
-TEST_CASE("F beside a tipped cart stands it back up over its right_seconds, unless I walk away") {
+TEST_CASE("offline a golfer with the Strength to lift alone holds F at a tipped cart to stand it up, unless they let go or walk away") {
     game_state state = started_game(fixture_hub_course());
-    state.cart.motion.condition = cart_condition::on_right_side;
+    tip_my_cart(state, -my_tip_roll_rate(state));
+    set_skill_level(state, skill_strength, state.tuning.cart.lone_right_strength_level);
     const float right_seconds = my_cart_spec(state).right_seconds;
-    // My bag on my back: nothing strapped on it nearer than it.
-    state.bag = bag_place{};
+    // My bag is strapped behind the driver's seat, in reach too: F still stands the cart up.
+    REQUIRE(state.bag.where == bag_where::on_cart);
     stand_beside_my_cart(state);
     const std::optional<interactable> near_me = nearest_interactable(state);
     REQUIRE(near_me.has_value());
     CHECK(near_me->kind == interactable_kind::tipped_cart);
+    CHECK(can_stand_cart_up(state));
 
     game_state walked_off = state;
-    update_game(walked_off, interact_input(), 0.02f);
+    update_game(walked_off, held_f_input(true), 0.02f);
     REQUIRE(walked_off.righting.has_value());
     walked_off.player.position += yaw_left(yaw_direction(walked_off.cart.pose.yaw)) * (3.0f * walked_off.tuning.cart.board_reach);
     for (int i = 0; i < static_cast<int>(right_seconds / 0.05f) + 5; ++i) {
-        update_game(walked_off, game_input{}, 0.05f);
+        update_game(walked_off, held_f_input(), 0.05f);
     }
-    CHECK(walked_off.cart.motion.condition == cart_condition::on_right_side);
+    CHECK(walked_off.cart.motion.condition == cart_condition::tipped);
     CHECK(!walked_off.righting.has_value());
 
-    update_game(state, interact_input(), 0.02f);
+    // Letting go early lets go of the cart; holding again starts over.
+    game_state let_go = state;
+    update_game(let_go, held_f_input(true), 0.02f);
+    for (int i = 0; i < static_cast<int>(0.75f * right_seconds / 0.05f); ++i) {
+        update_game(let_go, held_f_input(), 0.05f);
+    }
+    update_game(let_go, game_input{}, 0.05f);
+    CHECK(!let_go.righting.has_value());
+    update_game(let_go, held_f_input(true), 0.05f);
+    for (int i = 0; i < static_cast<int>(0.5f * right_seconds / 0.05f); ++i) {
+        update_game(let_go, held_f_input(), 0.05f);
+    }
+    CHECK(let_go.cart.motion.condition == cart_condition::tipped);
+
+    update_game(state, held_f_input(true), 0.02f);
     REQUIRE(state.righting.has_value());
     const int frames = static_cast<int>(right_seconds / 0.05f);
     for (int i = 0; i < frames - 2; ++i) {
-        update_game(state, game_input{}, 0.05f);
+        update_game(state, held_f_input(), 0.05f);
     }
-    CHECK(state.cart.motion.condition == cart_condition::on_right_side);
+    CHECK(state.cart.motion.condition == cart_condition::tipped);
     for (int i = 0; i < 4; ++i) {
-        update_game(state, game_input{}, 0.05f);
+        update_game(state, held_f_input(), 0.05f);
     }
     CHECK(state.cart.motion.condition == cart_condition::upright);
+    update_game(state, game_input{}, 0.02f);
     CHECK(has_audio(state, audio_event_type::cart_righted));
     stand_at_door(state, state.cart.pose, cart_seat::driver);
     CHECK(seat_door_at(state).has_value());
+}
+
+TEST_CASE("offline one level short of the Strength to lift alone, F at a tipped cart does nothing and it stays down") {
+    game_state state = started_game(fixture_hub_course());
+    tip_my_cart(state, -my_tip_roll_rate(state));
+    set_skill_level(state, skill_strength, state.tuning.cart.lone_right_strength_level - 1);
+    stand_beside_my_cart(state);
+    CHECK(!can_stand_cart_up(state));
+    const cart_pose lying = state.cart.pose;
+    update_game(state, held_f_input(true), 0.02f);
+    CHECK(!state.righting.has_value());
+    for (int i = 0; i < static_cast<int>(2.0f * my_cart_spec(state).right_seconds / 0.05f); ++i) {
+        update_game(state, held_f_input(), 0.05f);
+    }
+    CHECK(state.cart.motion.condition == cart_condition::tipped);
+    CHECK(near(state.cart.pose.position, lying.position));
+    CHECK(!has_audio(state, audio_event_type::cart_righted));
+    // No prompt promises what F cannot do.
+    for (const prompt_line& line : prompts_here(state)) {
+        CHECK(std::string(line.action) != text_prompt_tipped_cart);
+    }
+}
+
+TEST_CASE("a cart stood up turns back upright over cart.right_turn_seconds, from lying to its wheels") {
+    game_state state = started_game(fixture_hub_course());
+    tip_my_cart(state, my_tip_roll_rate(state), glm::vec2(2.5f, 1.0f));
+    set_skill_level(state, skill_strength, state.tuning.cart.lone_right_strength_level);
+    const cart_pose lying = state.cart.pose;
+    REQUIRE(lying.lying.has_value());
+    stand_beside_my_cart(state);
+    update_game(state, held_f_input(true), 0.02f);
+    for (int i = 0; i < 1000 && state.cart.motion.condition == cart_condition::tipped; ++i) {
+        update_game(state, held_f_input(), 0.05f);
+    }
+    REQUIRE(state.cart.motion.condition == cart_condition::upright);
+    const auto roof_up = [](const cart_pose& pose) { return pose.lying ? glm::mat3_cast(*pose.lying)[1].y : 1.0f; };
+    const float lying_up = roof_up(lying);
+    update_game(state, game_input{}, 0.05f);
+    const std::vector<cart_in_world> started = carts_in_world(state);
+    REQUIRE(started.size() == 1U);
+    REQUIRE(started.front().falling.has_value());
+    CHECK(near(roof_up(*started.front().falling), lying_up, 0.15f));
+    float last = roof_up(*started.front().falling);
+    const float turn = state.tuning.cart.right_turn_seconds;
+    for (int i = 0; i < static_cast<int>(0.6f * turn / 0.05f); ++i) {
+        update_game(state, game_input{}, 0.05f);
+        const std::optional<cart_pose>& turning = carts_in_world(state).front().falling;
+        REQUIRE(turning.has_value());
+        CHECK(roof_up(*turning) >= last);
+        last = roof_up(*turning);
+    }
+    CHECK(last > lying_up + 0.1f);
+    CHECK(last < 1.0f);
+    for (int i = 0; i < static_cast<int>(turn / 0.05f) + 2; ++i) {
+        update_game(state, game_input{}, 0.05f);
+    }
+    CHECK(!carts_in_world(state).front().falling.has_value());
+    CHECK(has_audio(state, audio_event_type::cart_righted));
+}
+
+TEST_CASE("a tipped cart lies where it fell: its solid and F's reach are there, and nothing stops me where it began") {
+    game_state state = started_game(fixture_hub_course());
+    set_solids(state.area, {});
+    const cart_tuning& tuning = state.tuning.cart;
+    // Going fast over onto its left side, it slides clear of where it began.
+    tip_my_cart(state, my_tip_roll_rate(state), glm::vec2(4.0f, 0.0f));
+    const glm::vec3 began = state.cart.toppling->start.origin;
+    REQUIRE(state.cart.pose.lying.has_value());
+    REQUIRE(cart_reach_distance(state.cart.pose, began, tuning) > tuning.body_half_width);
+
+    const std::vector<solid> walls = walking_obstacles(state);
+    const ground_body me = circle_body(state.tuning.player.body_radius, 0.0f, state.tuning.player.step_up);
+    CHECK(!move_among(walls, solid_mover::walker, me, began, began).touched);
+    const solid lying = cart_solid(state.cart.pose, tuning, state.tuning.rangefinder.cart_height);
+    CHECK(move_among(walls, solid_mover::walker, me, lying.base, lying.base).touched);
+
+    // F's reach is to where it lies: in it beside it, out of it further than board_reach from it.
+    const glm::vec3 edge = nearest_footprint_point(state.cart.pose, lying.base + glm::vec3(100.0f, 0.0f, 0.0f), tuning);
+    state.player.position = anchor_on_terrain(state.area, edge + glm::vec3(tuning.board_reach + 0.3f, 0.0f, 0.0f));
+    CHECK(!nearest_tipped_cart(state).has_value());
+    state.player.position = anchor_on_terrain(state.area, edge + glm::vec3(tuning.board_reach - 0.5f, 0.0f, 0.0f));
+    const std::optional<reachable_tipped_cart> reachable = nearest_tipped_cart(state);
+    REQUIRE(reachable.has_value());
+    CHECK(reachable->distance <= tuning.board_reach);
+}
+
+TEST_CASE("thrown out of a tipped cart I stand beside it, F there offers standing it up though my bag is strapped near") {
+    game_state state = started_game(fixture_hub_course());
+    REQUIRE(state.bag.where == bag_where::on_cart);
+    sit_in_cart(state);
+    tip_my_cart(state, -my_tip_roll_rate(state), glm::vec2(2.0f, 0.0f));
+    leave_cart_at_once(state);
+    REQUIRE(on_foot(state));
+    const std::optional<interactable> offered = nearest_interactable(state);
+    REQUIRE(offered.has_value());
+    CHECK(offered->kind == interactable_kind::tipped_cart);
+    // Not inside the cart where it lies.
+    const solid lying = cart_solid(state.cart.pose, state.tuning.cart, state.tuning.rangefinder.cart_height);
+    CHECK(!move_among({lying}, solid_mover::walker, circle_body(state.tuning.player.body_radius, 0.0f, state.tuning.player.step_up),
+                      state.player.position, state.player.position).touched);
+}
+
+TEST_CASE("a cart stood back up stands on the ground where it lay, facing as it did, clear of what is there") {
+    game_state state = started_game(fixture_hub_course());
+    tip_my_cart(state, my_tip_roll_rate(state), glm::vec2(2.5f, 1.0f));
+    const cart_pose lying = state.cart.pose;
+    const glm::vec3 centre = cart_solid(lying, state.tuning.cart, 0.0f).base;
+    // A tree where it would stand.
+    set_solids(state.area, {test_post(anchor_on_terrain(state.area, centre), 0.4f, 3.0f)});
+    stand_beside_my_cart(state);
+    state.player.position = anchor_on_terrain(state.area, nearest_footprint_point(lying, centre, state.tuning.cart) + glm::vec3(1.5f, 0.0f, 0.0f));
+    set_skill_level(state, skill_strength, state.tuning.cart.lone_right_strength_level);
+    update_game(state, held_f_input(true), 0.02f);
+    REQUIRE(state.righting.has_value());
+    for (int i = 0; i < static_cast<int>(my_cart_spec(state).right_seconds / 0.05f) + 5; ++i) {
+        update_game(state, held_f_input(), 0.05f);
+    }
+    REQUIRE(state.cart.motion.condition == cart_condition::upright);
+    CHECK(!state.cart.pose.lying.has_value());
+    CHECK(near(state.cart.pose.position.y, terrain_height(state.area, state.cart.pose.position), 0.001f));
+    CHECK(horizontal_distance(state.cart.pose.position, centre) < 3.0f);
+    const solid standing = cart_solid(state.cart.pose, state.tuning.cart, state.tuning.rangefinder.cart_height);
+    CHECK(!move_among(state.area.solids, solid_mover::cart, cart_body(state.cart.pose, state.tuning.cart),
+                      state.cart.pose.position, state.cart.pose.position).touched);
+    CHECK(near(wrap_angle(state.cart.pose.yaw - lying.yaw), 0.0f, 0.001f));
+    CHECK(standing.height > 0.0f);
 }
 
 TEST_CASE("driven into a pond deeper than its wade depth my cart sinks, I wade out, and it is towed back to its spot") {

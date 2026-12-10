@@ -74,6 +74,9 @@ uniform float u_lightning_glow_radius;
 // light, the glow inside it and the darkening between the two.
 uniform vec4 u_rainbow;
 uniform vec4 u_rainbow_look;
+// Blocks the sky is drawn in: their size and the picture's height, in
+// target pixels, counted from its top-left; one pixel draws it smooth.
+uniform vec2 u_block;
 
 // The pictures wrap once around the horizon and span these elevations from
 // their bottom row to their top row; land never shows less than this through
@@ -326,12 +329,22 @@ vec3 add_stars(vec3 sky, vec3 direction, float elevation, float pixel, float cle
     return sky + tint * (core * magnitude * twinkle * u_star_brightness * shown);
 }
 
+vec3 look_at(vec2 ndc) {
+    vec4 far_point = u_inverse_view_proj * vec4(ndc, 1.0, 1.0);
+    return normalize(far_point.xyz / far_point.w);
+}
+
 void main() {
-
-    vec4 far_point = u_inverse_view_proj * vec4(v_ndc, 1.0, 1.0);
-    vec3 direction = normalize(far_point.xyz / far_point.w);
-
+    vec3 direction = look_at(v_ndc);
     float pixel = max(length(fwidth(direction)), 0.00001);
+    if (u_block.x > 1.0) {
+        // Each block looks where its middle does.
+        vec2 from_top = vec2(gl_FragCoord.x, u_block.y - gl_FragCoord.y);
+        vec2 middle = (floor(from_top / u_block.x) + 0.5) * u_block.x;
+        vec2 ndc_per_pixel = vec2(dFdx(v_ndc.x), dFdy(v_ndc.y));
+        direction = look_at(v_ndc + (vec2(middle.x, u_block.y - middle.y) - gl_FragCoord.xy) * ndc_per_pixel);
+        pixel *= u_block.x;
+    }
     float elevation = asin(clamp(direction.y, -1.0, 1.0));
     float u = atan(direction.x, -direction.z) / full_turn + 0.5;
     float v = (elevation - bottom_elevation) / (top_elevation - bottom_elevation);

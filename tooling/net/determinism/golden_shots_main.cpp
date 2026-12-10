@@ -24,7 +24,7 @@
 #include "game/shot_simulation.h"
 #include "game/step_timeline.h"
 #include "physics/cart_dynamics.h"
-#include "physics/cart_rollover.h"
+#include "physics/cart_fall.h"
 #include "physics/vector_math.h"
 #include "server_content.h"
 
@@ -60,10 +60,28 @@ void print_bits(const float value) {
     std::printf(" 0x%08lx", static_cast<unsigned long>(bits));
 }
 
+// The ground rising `along_x` per metre in x and `along_z` in z.
+ground_height_at plane_ground(const float along_x, const float along_z) {
+    return [along_x, along_z](const float x, const float z) { return along_x * x + along_z * z; };
+}
+
 void print_bits(const glm::vec3& value) {
     print_bits(value.x);
     print_bits(value.y);
     print_bits(value.z);
+}
+
+// Where a fall from `start` comes to rest, its frame and how long it took.
+void print_fall(const cart_fall_start& start, const cart_fall_shape& shape, const cart_fall_tuning& tuning,
+                const ground_height_at& ground) {
+    const cart_rest rest = cart_fall_rest(start, shape, tuning, ground);
+    std::printf(" rest");
+    print_bits(rest.frame.origin);
+    print_bits(rest.frame.orientation.x);
+    print_bits(rest.frame.orientation.y);
+    print_bits(rest.frame.orientation.z);
+    print_bits(rest.frame.orientation.w);
+    print_bits(rest.seconds);
 }
 
 // Every field of `result`, as rows "<what> <i> ...".
@@ -206,8 +224,23 @@ bool print_contact_flight(const std::size_t i, const shot_record& record, const 
         driving.until_ms = driving.samples.back().time_ms + 9;
         flight = play_path(flight, driving, flown, tuning, contacts);
     }
+    // A quarter second into the putt, a flag laid across its way (game/flight_flags.h).
+    if (flight.steps > 31 && !area.cups.empty()) {
+        const int quarter = 30;
+        const flight_cursor there = cursor_at(flight, quarter, flown, tuning);
+        const glm::vec3 going = safe_normalize(horizontal(there.ball.velocity), heading);
+        flag_change laid;
+        laid.step = quarter;
+        laid.kind = flag_action_kind::lay_down;
+        laid.foot = anchor_on_terrain(area, there.ball.position + going * (0.3f / unit) + yaw_left(going) * (1.0f / unit));
+        laid.yaw = yaw_towards(laid.foot, laid.foot - yaw_left(going));
+        laid.actor = 3;
+        flight = replay_after_flag_change(flight, laid, flown, tuning);
+    }
 
     print_shot("flight", i, flight.result);
+    std::printf("flight %zu flag changes %zu deflected %d replayed %d\n", i, flight.flag_changes.size(),
+                flight.result.deflected ? 1 : 0, flight.result.replayed ? 1 : 0);
     std::printf("flight %zu steps %d open %d contacts %zu checkpoints %zu boxes %zu\n", i, flight.steps, flight.open_from_step,
                 flight.contacts.size(), flight.checkpoints.size(), flight.boxes.size());
     for (std::size_t j = 0; j < contacts.size(); ++j) {
@@ -245,7 +278,7 @@ bool print_contact_flight(const std::size_t i, const shot_record& record, const 
         print_bits(flight.boxes[j].high);
         std::printf("\n");
     }
-    const ball_flight rebuilt = replay_contacts(bare, golfer_profile{}, course, tuning, content.clubs, contacts);
+    const ball_flight rebuilt = replay_contacts(bare, golfer_profile{}, course, tuning, content.clubs, contacts, flight.flag_changes);
     print_shot("rebuilt", i, rebuilt.result);
     return same_shot(rebuilt.result, flight.result);
 }
@@ -364,6 +397,7 @@ int main(int argc, char** argv) {
     }
 
     const cart_spec& spec = *content.items.find(content.default_loadout.cart)->cart;
+    const cart_fall_shape fall_shape = cart_fall_shape_of(spec, content.tuning.cart.body_front, content.tuning.cart.body_back);
     const std::vector<golden_drive> drives = golden_drives(content.tuning.surfaces.cart);
     for (std::size_t i = 0; i < drives.size(); ++i) {
         const golden_drive& drive = drives[i];
@@ -378,18 +412,16 @@ int main(int argc, char** argv) {
         motion.yaw = 0.3f;
         glm::vec2 position(0.0f);
         cart_controls controls = drive.controls;
-        for (int step = 0; step < steps; ++step) {
+        std::optional<cart_fall_start> went_over;
+        for (int step = 0; step < steps && !went_over; ++step) {
             if (swing > 0 && step > 0 && step % swing == 0) {
                 controls.steer = -controls.steer;
             }
             motion = step_cart(motion, controls, ground, spec, cart_step_seconds);
             position += motion.velocity * cart_step_seconds;
-        }
-        cart_fall fall;
-        if (cart_tipped(motion.condition)) {
-            fall = start_cart_fall(spec);
-            while (!fall.resting) {
-                fall = step_cart_fall(fall, spec, content.tuning.cart.fall_restitution, cart_fall_step_seconds);
+            if (cart_tipped(motion.condition)) {
+                went_over = cart_fall_start{glm::vec3(position.x, plane_ground(drive.side_rise, drive.grade)(position.x, position.y), position.y), motion.yaw, motion.velocity, motion.yaw_rate,
+                                            motion.roll_rate};
             }
         }
         std::printf("cart %zu at", i);
@@ -399,8 +431,18 @@ int main(int argc, char** argv) {
         print_bits(motion.yaw);
         std::printf(" condition %d speed", static_cast<int>(motion.condition));
         print_bits(cart_forward_speed(motion));
-        std::printf(" fall");
-        print_bits(fall.angle);
+        if (went_over) {
+            print_fall(*went_over, fall_shape, content.tuning.cart.fall, plane_ground(drive.side_rise, drive.grade));
+        }
+        std::printf("\n");
+    }
+
+    // Falls from fixed starts: the same push off its wheels on flat ground, across a slope and down a steep one.
+    for (const float slope : {0.0f, 0.3f, 0.9f}) {
+        const cart_fall_start start{glm::vec3(2.0f, plane_ground(slope, 0.0f)(2.0f, 3.0f), 3.0f), 0.7f, glm::vec2(1.5f, 0.5f), 0.2f, cart_tip_roll_rate(spec)};
+        std::printf("fall slope");
+        print_bits(slope);
+        print_fall(start, fall_shape, content.tuning.cart.fall, plane_ground(slope, 0.0f));
         std::printf("\n");
     }
 

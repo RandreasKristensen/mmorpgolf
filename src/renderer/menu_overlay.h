@@ -5,6 +5,7 @@
 // shared with the menu flow's mouse hit test (core/startup_flow) so the two
 // can't drift apart.
 
+#include <array>
 #include <optional>
 #include <string>
 #include <utility>
@@ -37,12 +38,28 @@ enum class startup_menu_screen {
     confirm  // laid out like main
 };
 
-struct render_hole_preview {
-    glm::vec3 tee_position = glm::vec3(0.0f);
-    glm::vec3 pin_position = glm::vec3(0.0f);
-    std::vector<glm::vec3> control_points;
-    float fairway_width = 0.0f;
-    std::vector<material_zone> material_zones;
+// A course's holes as placed on it (world XZ), simplified for a course card's
+// small map: built once with the catalog.
+struct render_course_preview {
+    struct ribbon {
+        std::vector<glm::vec3> points;
+        float width = 0.0f;
+    };
+    struct patch {
+        material_zone_type type = material_zone_type::unknown;
+        std::array<glm::vec2, 3> corners{};
+    };
+    std::vector<ribbon> fairways;  // the holes whose ribbon is fairway
+    std::vector<patch> patches;    // the zones' triangles, fairways first
+    std::vector<glm::vec3> pins;
+    std::vector<glm::vec3> tees;   // hole 1's first
+    std::vector<glm::vec3> outline;  // what the map turns and fits (placed_holes_outline)
+};
+
+// A course card's figure on line two: an icon and its words.
+struct render_tile_badge {
+    pixel_icon icon;
+    std::string label;
 };
 
 struct render_startup_tile {
@@ -51,10 +68,11 @@ struct render_startup_tile {
     bool selected = false;
     // A day's heading, drawn without a tile and never selected.
     bool heading = false;
-    // With a preview on a course_book card: line one's right side (the title
-    // is its left) over the subtitle, line two.
+    // A course_book card: its map at the left, line one the title and the
+    // figures at its right, line two the badges and then the subtitle.
     std::string figures;
-    std::optional<render_hole_preview> preview;
+    std::optional<render_course_preview> course_map;
+    std::vector<render_tile_badge> badges;
     std::optional<pixel_icon> icon = std::nullopt;
 };
 
@@ -100,8 +118,14 @@ ui_rect startup_tab_box(int index, int count);
 int startup_tab_at(int count, glm::vec2 point);
 // Index of the tile under `point` (overlay clip space), or -1.
 int startup_tile_at(startup_menu_screen screen, int count, glm::vec2 point);
+// Whether a click at `point` lands on one of `menu`'s tiles (not a heading) or tabs.
+bool startup_menu_clickable_at(const render_startup_menu& menu, glm::vec2 point);
 
-// Hole thumbnails are drawn in the `ground` colours.
+// The main menu's font pixel in UI pixels, which its ground, logo and sky
+// are shaded in; 0 on every other screen.
+int startup_menu_block(const overlay_grid& grid, const text_assets& text, const render_startup_menu& menu);
+
+// Course cards' maps are drawn in the `ground` colours.
 void draw_startup_menu(overlay_batch& batch, const text_assets& text, const render_startup_menu& menu,
                        const ground_colors& ground);
 // The title card shown while the game loads, before there is a course to draw.

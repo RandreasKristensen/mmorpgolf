@@ -5,6 +5,7 @@
 #include "audio/sound_ids.h"
 #include "core/event_loop.h"
 #include "core/key_bindings.h"
+#include "core/mouse_cursor.h"
 #include "core/play_screen.h"
 #include "core/render_gear.h"
 #include "game/settings.h"
@@ -12,8 +13,10 @@
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <chrono>
-
+#include <glm/common.hpp>
+#include <glm/geometric.hpp>
 #include <glm/gtc/matrix_transform.hpp>
+
 
 std::int64_t app::unix_now_ms() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
@@ -34,17 +37,32 @@ void app::update_round(const float dt, frame_profile* profile) {
     game_.height_cm = setting_value(menu_.settings, *find_setting(content_.settings, setting_height));
     game_.tracer_colour = static_cast<std::uint8_t>(
         setting_value(menu_.settings, *find_setting(content_.settings, setting_tracer_colour)));
-    // Two fingers on a touchpad are the right button held and dragged.
-    const input_state keys = with_touchpad_drag(input_, touchpad_, game_.tuning.setup, dt);
+    // Two fingers on a touchpad are the right button held and dragged: in my bag they step it, and where
+    // the right button frees the cursor they move it.
+    const touchpad_use touch = game_.bag_view ? touchpad_use::bag
+        : wants_effect_cursor(game_, true, book_.open) ? touchpad_use::pointer : touchpad_use::drag;
+    input_state keys = with_touchpad_drag(input_, touchpad_, game_.tuning.setup, touch, dt);
     // A screen toggled open (the book, my bag) frees the cursor, as right held on foot or in a seat does over the
     // effect shelf and the radio; its counts never turn the look.
     effect_cursor_ = next_effect_cursor(effect_cursor_, wants_effect_cursor(game_, keys.mouse_right.is_down, book_.open));
     std::optional<glm::vec2> cursor;
+    float aspect = 1.0f;
     if (effect_cursor_.freed) {
         int width = 1;
         int height = 1;
         SDL_GetWindowSize(window_.sdl_window(), &width, &height);
+        // Once the capture has let the cursor go.
+        if (touch == touchpad_use::pointer && input_.touchpad_travel != glm::vec2(0.0f) &&
+            !SDL_GetWindowRelativeMouseMode(window_.sdl_window())) {
+            const glm::vec2 to = glm::clamp(glm::vec2(input_.mouse_x, input_.mouse_y) +
+                                                touchpad_counts(input_.touchpad_travel, game_.tuning.setup),
+                                            glm::vec2(0.0f), glm::vec2(width - 1, height - 1));
+            SDL_WarpMouseInWindow(window_.sdl_window(), to.x, to.y);
+            input_.mouse_x = keys.mouse_x = static_cast<int>(to.x);
+            input_.mouse_y = keys.mouse_y = static_cast<int>(to.y);
+        }
         cursor = mouse_clip_position(keys, width, height);
+        aspect = static_cast<float>(width) / static_cast<float>(std::max(1, height));
     }
     book_contents book;
     if (book_.open || book_.openness > 0.0f || keys.key_v.pressed) {
@@ -61,10 +79,18 @@ void app::update_round(const float dt, frame_profile* profile) {
     }
     game_input input = game_input_from_keys(played, look_blocked(effect_cursor_) ? 0.0f : mouse_look_radians(),
                                           game_.tuning.setup, game_.bag_view.has_value());
-    // Looking into my bag, the club head under the freed cursor, as last drawn.
+    input.pointing = effect_cursor_.freed;
+    // Looking into my bag, the club under the freed cursor, as last drawn: only
+    // as the cursor moves or clicks, so a still one never fights the keys or
+    // the view easing down. A click off every club takes none.
     if (game_.bag_view && cursor) {
-        input.bag_pointed = bag_club_at(bag_view_proj_, bag_heads_, *cursor, bag_aspect_);
+        const bool moved = bag_cursor_ && glm::length(*cursor - *bag_cursor_) > 0.001f;
+        if (moved || keys.mouse_left.pressed) {
+            input.bag_pointed = bag_club_at(bag_view_proj_, bag_heads_, *cursor, aspect, game_.bag_view->highlighted);
+        }
+        if (keys.mouse_left.pressed && !input.bag_pointed) { input.take_club = false; }
     }
+    bag_cursor_ = game_.bag_view ? cursor : std::nullopt;
     advance_game(input, dt, profile);
     set_mouse_captured(window_.sdl_window(), !benchmark_ && !effect_cursor_.freed);
     set_text_input_enabled(window_.sdl_window(), false);
@@ -84,15 +110,34 @@ void app::update_round(const float dt, frame_profile* profile) {
         int width = 1;
         int height = 1;
         SDL_GetWindowSize(window_.sdl_window(), &width, &height);
-        bag_aspect_ = static_cast<float>(width) / static_cast<float>(std::max(1, height));
-        bag_view_proj_ = glm::perspective(glm::radians(std::max(1.0f, data.camera_fov_degrees)), bag_aspect_, 0.1f, 1000.0f) *
+        bag_view_proj_ = glm::perspective(glm::radians(std::max(1.0f, data.camera_fov_degrees)),
+                                          static_cast<float>(width) / static_cast<float>(std::max(1, height)), 0.1f, 1000.0f) *
             glm::lookAt(data.camera_position, data.camera_target, glm::vec3(0.0f, 1.0f, 0.0f));
     }
     data.book = book_render(book_, book, cursor);
+    data.mouse_on_clickable = cursor && (book_clickable_at(book_, book, *cursor) ||
+                                         (game_.bag_view && bag_club_at(bag_view_proj_, bag_heads_, *cursor, aspect, std::nullopt)));
     data.effect_cursor = cursor;
     update_radio(data, dt);
     play_game_audio();
     present_frame(data, profile);
+}
+
+void app::show_mouse_cursor(render_data& data) const {
+    SDL_Window* window = window_.sdl_window();
+    std::optional<glm::vec2> mouse;
+    if (!benchmark_ && screenshot_path_.empty() && !SDL_GetWindowRelativeMouseMode(window) && SDL_GetMouseFocus() == window) {
+        int width = 1;
+        int height = 1;
+        SDL_GetWindowSize(window, &width, &height);
+        mouse = mouse_clip_position(input_, width, height);
+    }
+    data.mouse_cursor = mouse_cursor_for(content_.cursor, menu_.settings, content_.settings, data, mouse);
+    if (data.mouse_cursor) {
+        SDL_HideCursor();
+    } else {
+        SDL_ShowCursor();
+    }
 }
 
 void app::run(const frame_profile_sink& sink) {

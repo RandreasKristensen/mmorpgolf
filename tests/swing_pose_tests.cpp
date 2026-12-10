@@ -8,8 +8,11 @@
 #include "renderer/remote_avatar_batch.h"
 #include "renderer/swing_pose.h"
 #include "game/address_play.h"
+#include "game/area_solids.h"
 #include "game/carried_clubs.h"
 #include "game/shot_simulation.h"
+#include "game/swing.h"
+#include "physics/vector_math.h"
 
 #include <algorithm>
 #include <array>
@@ -271,4 +274,127 @@ TEST_CASE("from my own eyes my figure is forearms, and over the ball my shoes: n
     append_remote_avatar(whole, addressing, state.tuning.camera.walking_eye_height,
         state.tuning.scale.ball_visual_radius_meters, test_scene_colors());
     CHECK(highest(whole) > stance.position.y + 0.7f * h);
+}
+
+TEST_CASE("a full swing goes through to a finish with the club over the head; a chip's is short and a putt's mirrors it") {
+    const game_state tuned = started_hole();
+    const club_definition& full_club = *std::find_if(tuned.clubs.begin(), tuned.clubs.end(),
+        [](const club_definition& club) { return club.club_class != "putter"; });
+    const club_definition& putter = *std::find_if(tuned.clubs.begin(), tuned.clubs.end(),
+        [](const club_definition& club) { return club.club_class == "putter"; });
+    const swing_tempo full = swing_tempo_for(full_club, tuned.tuning.swing);
+    const swing_tempo putt = swing_tempo_for(putter, tuned.tuning.swing);
+    const auto finished = [](const swing_tempo& tempo, const float backswing) {
+        return swing_club_raise(swing_impact_seconds(tempo) + tempo.follow_seconds + tempo.hold_seconds * 0.5f, backswing, tempo);
+    };
+    CHECK(near(finished(full, 1.0f), -1.0f, 0.0001f));
+    CHECK(near(finished(full, 0.75f), -1.0f, 0.0001f));
+    CHECK(finished(full, 0.2f) < 0.0f);
+    CHECK(finished(full, 0.2f) > -0.5f);
+    CHECK(near(finished(putt, 0.4f), -0.4f, 0.0001f));
+    float deepest = 0.0f;
+    for (float backswing = 0.0f; backswing <= 1.1f; backswing += 0.05f) {
+        CHECK(finished(full, backswing) <= deepest + 0.0001f);
+        deepest = finished(full, backswing);
+    }
+
+    for (const handedness hand : {handedness::right, handedness::left}) {
+        for (std::size_t c = 0; c < tuned.clubs.size(); ++c) {
+            if (tuned.clubs[c].club_class == "putter") { continue; }
+            game_state state = started_hole();
+            state.hand = hand;
+            state.selected_club = c;
+            enter_addressing(state);
+            const float radius = state.tuning.scale.ball_visual_radius_meters;
+            const address_stance stance = stance_at_address(state.area, state.address.setup, my_address_club(state), my_golfer_scale(state), state.tuning);
+            const eye_view eye = my_address_eye(state);
+            const glm::vec3 target = yaw_direction(state.address.setup.aim_angle);
+            const prop_model& model = test_props().at(state.clubs[c].model);
+            const auto head_of = [&](const render_club_pose& pose) {
+                return glm::vec3(swing_club_frame(pose, radius, model) * glm::vec4(model.point("face"), 1.0f));
+            };
+            const auto club = club_pose_at(state, state.address.setup, -1.0f, 1.0f, state.clubs[c].model, test_props());
+            REQUIRE(club);
+            const glm::vec3 grip = swing_club_grip(*club, radius);
+            const glm::vec3 head = head_of(*club);
+            const auto arms = swing_arms_at(stance.position, stance.facing, *club, state.tuning.camera.walking_eye_height, radius);
+            // The hands high on the target side, above the shoulders; the
+            // head over the eyes, down behind them away from the target.
+            CHECK(grip.y > std::max(arms[0].shoulder.y, arms[1].shoulder.y));
+            CHECK(glm::dot(grip - stance.position, target) > 0.0f);
+            CHECK(head.y > eye.position.y);
+            CHECK(glm::dot(head - grip, target) < -0.3f);
+
+            // Face on, from beyond the ball: on the screen, the head is above
+            // my eyes and on the side away from the target.
+            const glm::vec3 golfer_to_ball = horizontal(state.ball->position - stance.position);
+            const glm::vec3 camera = stance.position + safe_normalize(golfer_to_ball, target) * 6.0f + world_up * 1.2f;
+            const glm::mat4 vp = glm::perspective(glm::radians(60.0f), 16.0f / 9.0f, 0.05f, 100.0f) *
+                glm::lookAt(camera, stance.position + world_up * 1.2f, world_up);
+            const auto seen_head = project_to_screen(vp, head);
+            const auto seen_eye = project_to_screen(vp, eye.position);
+            const auto seen_target = project_to_screen(vp, stance.position + target);
+            const auto seen_feet = project_to_screen(vp, stance.position);
+            REQUIRE(seen_head); REQUIRE(seen_eye); REQUIRE(seen_target); REQUIRE(seen_feet);
+            CHECK(seen_head->y > seen_eye->y);
+            CHECK((seen_head->x - seen_eye->x) * (seen_target->x - seen_feet->x) < 0.0f);
+
+            // Seen from my own eyes the club never comes through them, back or through.
+            for (float raise = -1.0f; raise <= 1.1f; raise += 0.05f) {
+                const auto swung = club_pose_at(state, state.address.setup, raise, 1.0f, state.clubs[c].model, test_props());
+                REQUIRE(swung);
+                const glm::vec3 from = swing_club_grip(*swung, radius);
+                const glm::vec3 to = head_of(*swung);
+                const float along = std::clamp(glm::dot(eye.position - from, to - from) / glm::dot(to - from, to - from), 0.0f, 1.0f);
+                CHECK(glm::length(eye.position - (from + (to - from) * along)) > 0.12f);
+            }
+        }
+    }
+}
+
+TEST_CASE("club heads and hands share raised mat clearance through the whole swing") {
+    auto state = started_hole();
+    auto& mat = state.area.tee_boxes.front();
+    size_tee_mat(mat, state.tuning.tee_box);
+    state.area.solids = standing_solids(state.area, state.tuning);
+    state.area.solids_grid = build_solid_grid(state.area.solids, solid_grid_cell_size);
+    enter_addressing(state);
+    state.address.setup.ball_start = resting_ball_position(state.area, mat.center, state.tuning.scale.ball_physics_radius_meters);
+    const float top = mat.center.y + mat.backing + mat.pile;
+    for (const handedness hand : {handedness::right, handedness::left}) {
+        state.address.setup.hand = hand;
+        for (const float height : {0.8f, 1.0f, 1.2f}) {
+            for (const auto& club : state.clubs) {
+                state.address.setup.club_id = club.id;
+                const auto& model = test_props().at(club.model);
+                for (const float raise : {-0.3f, -0.02f, 0.0f, 0.02f, 0.3f, 1.0f}) {
+                    const auto pose = club_pose_at(state, state.address.setup, raise, height, club.model, test_props());
+                    REQUIRE(pose);
+                    const auto frame = swing_club_frame(*pose, state.tuning.scale.ball_visual_radius_meters, model);
+                    for (const auto& corner : pose->fit.head_corners) {
+                        const glm::vec3 at = glm::vec3(frame * glm::vec4(corner + model.point("grip"),1));
+                        if (on_tee_box(mat, at)) { CHECK(at.y >= top - 1e-4f); }
+                    }
+                    prop_batch drawn_club;
+                    append_club_model(drawn_club, model, frame, pose->loft_degrees, test_scene_colors().glow);
+                    float minimum = top;
+                    for (const auto& vertex : drawn_club.opaque_vertices()) {
+                        if (on_tee_box(mat, vertex.position)) { minimum = std::min(minimum, vertex.position.y); }
+                    }
+                    if (minimum < top - 1e-4f) {
+                        std::cerr << club.id << " hand " << static_cast<int>(hand) << " height " << height << " raise " << raise
+                                  << " minimum " << minimum << " top " << top << "\n";
+                    }
+                    CHECK(minimum >= top - 1e-4f);
+                    const auto grip = glm::vec3(frame * glm::vec4(model.point("grip"),1));
+                    CHECK(near(grip, swing_club_grip(*pose, state.tuning.scale.ball_visual_radius_meters), 1e-4f));
+                    const auto eye = mat.center + glm::vec3(0,0.5f,-2);
+                    const auto vp = glm::perspective(glm::radians(60.0f), 1.0f, 0.01f, 100.0f) * glm::lookAt(eye, mat.center, world_up);
+                    const auto drawn = vp * glm::vec4(grip,1);
+                    const auto held = vp * glm::vec4(swing_club_grip(*pose, state.tuning.scale.ball_visual_radius_meters),1);
+                    CHECK(near(drawn.y/drawn.w, held.y/held.w, 1e-4f));
+                }
+            }
+        }
+    }
 }

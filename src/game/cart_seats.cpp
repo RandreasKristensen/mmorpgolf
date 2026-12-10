@@ -2,9 +2,11 @@
 
 #include "physics/vector_math.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include <glm/geometric.hpp>
+#include <glm/mat3x3.hpp>
 #include <glm/vec2.hpp>
 
 namespace {
@@ -33,10 +35,52 @@ cart_pose cart_around_seat(const glm::vec3& feet, const float yaw, const cart_se
 }
 
 glm::vec3 bag_spot(const cart_pose& cart, const cart_seat seat, const cart_tuning& tuning) {
+    if (cart.lying) {
+        const float side = seat == cart_seat::driver ? tuning.seat_offset : -tuning.seat_offset;
+        return cart.position + glm::mat3_cast(*cart.lying) * glm::vec3(side, 0.0f, -tuning.bag_behind_seat);
+    }
     return seat_position(cart, seat, tuning) - yaw_direction(cart.yaw) * tuning.bag_behind_seat;
 }
 
+namespace {
+// The footprint of the body box lying as `pose`: its corners along and across
+// its yaw, and its lowest and highest.
+solid lying_solid(const cart_pose& pose, const cart_tuning& tuning, const float height) {
+    const glm::vec3 forward = yaw_direction(pose.yaw);
+    const glm::vec3 left(forward.z, 0.0f, -forward.x);
+    const glm::mat3 turn = glm::mat3_cast(*pose.lying);
+    glm::vec3 low(1.0e9f);
+    glm::vec3 high(-1.0e9f);
+    for (const float side : {-tuning.body_half_width, tuning.body_half_width}) {
+        for (const float up : {0.0f, height}) {
+            for (const float along : {-tuning.body_back, tuning.body_front}) {
+                const glm::vec3 offset = turn * glm::vec3(side, up, along);
+                const glm::vec3 corner(glm::dot(offset, forward), offset.y, glm::dot(offset, left));
+                low = glm::min(low, corner);
+                high = glm::max(high, corner);
+            }
+        }
+    }
+    const float middle_along = 0.5f * (low.x + high.x);
+    const float middle_across = 0.5f * (low.z + high.z);
+    solid cart;
+    cart.shape = solid_shape::box;
+    cart.kind = solid_kind::cart;
+    cart.base = pose.position + forward * middle_along + left * middle_across + glm::vec3(0.0f, low.y, 0.0f);
+    cart.along = forward;
+    cart.half_length = 0.5f * (high.x - low.x);
+    cart.half_width = 0.5f * (high.z - low.z);
+    cart.height = high.y - low.y;
+    cart.stops_walker = true;
+    cart.stops_cart = true;
+    return cart;
+}
+}
+
 solid cart_solid(const cart_pose& pose, const cart_tuning& tuning, const float height) {
+    if (pose.lying) {
+        return lying_solid(pose, tuning, height);
+    }
     const glm::vec3 forward = yaw_direction(pose.yaw);
     solid cart;
     cart.shape = solid_shape::box;
@@ -49,6 +93,28 @@ solid cart_solid(const cart_pose& pose, const cart_tuning& tuning, const float h
     cart.stops_walker = true;
     cart.stops_cart = true;
     return cart;
+}
+
+glm::vec3 nearest_footprint_point(const cart_pose& cart, const glm::vec3& from, const cart_tuning& tuning) {
+    const solid body = cart_solid(cart, tuning, 0.0f);
+    const glm::vec3 left(body.along.z, 0.0f, -body.along.x);
+    const glm::vec3 offset = from - body.base;
+    const float along = std::clamp(glm::dot(offset, body.along), -body.half_length, body.half_length);
+    const float across = std::clamp(glm::dot(offset, left), -body.half_width, body.half_width);
+    return glm::vec3(body.base.x, from.y, body.base.z) + body.along * along + left * across;
+}
+
+float cart_reach_distance(const cart_pose& cart, const glm::vec3& from, const cart_tuning& tuning) {
+    return horizontal_distance(nearest_footprint_point(cart, from, tuning), from);
+}
+
+cart_pose upright_over(const cart_pose& cart, const cart_tuning& tuning) {
+    if (!cart.lying) {
+        return cart;
+    }
+    const solid body = cart_solid(cart, tuning, 0.0f);
+    const glm::vec3 middle = body.along * (0.5f * (tuning.body_front - tuning.body_back));
+    return cart_pose{body.base - middle, cart.yaw, std::nullopt};
 }
 
 glm::vec3 seat_side_direction(const cart_pose& cart, const cart_seat seat) {

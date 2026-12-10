@@ -1,0 +1,20 @@
+{
+  "about": "Dawn: the sky lightening over the land before the sun is up.",
+  "ai_generated": true,
+  "rows": [
+    "........s",
+    "...s.....",
+    ".........",
+    ".........",
+    "..ggggg..",
+    "ggggggggg",
+    "hhhhhhhhh",
+    "hhhhhhhhh",
+    "........."
+  ],
+  "colors": {
+    "s": [0.86, 0.88, 0.96],
+    "g": [0.66, 0.46, 0.58],
+    "h": [0.16, 0.24, 0.14]
+  }
+}

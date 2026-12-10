@@ -104,20 +104,19 @@ std::vector<interactable> interactables_in_reach(const game_state& state) {
     if (const std::optional<float> bag = bag_in_reach(state)) {
         found.push_back(interactable{interactable_kind::bag, 0, *bag, {}});
     }
-    if (const std::optional<float> bag = bag_on_fallen_cart_in_reach(state)) {
+    // F at a tipped cart stands it up: its bag, strapped on it in reach too,
+    // is taken with B (move_bag), not offered over it.
+    const std::optional<reachable_tipped_cart> tipped = nearest_tipped_cart(state);
+    if (const std::optional<float> bag = bag_on_fallen_cart_in_reach(state); bag && !tipped && !state.righting) {
         found.push_back(interactable{interactable_kind::fallen_bag, 0, *bag, {}});
     }
     if (const std::optional<float> clubs = left_clubs_in_reach(state)) {
         found.push_back(interactable{interactable_kind::left_clubs, 0, *clubs, {}});
     }
-    if (const std::optional<reachable_tipped_cart> tipped = nearest_tipped_cart(state)) {
+    if (tipped) {
         found.push_back(interactable{interactable_kind::tipped_cart, 0, tipped->distance, *tipped});
     }
     return found;
-}
-
-std::optional<std::size_t> flag_to_hold(const game_state& state) {
-    return on_foot(state) && !shot_playing(state) ? flag_in_reach(state) : std::nullopt;
 }
 
 std::optional<interactable> nearest_interactable(const game_state& state) {

@@ -180,11 +180,11 @@ TEST_CASE("the putting green's flags are short and the targets' full height, in 
     CHECK(short_flag < full);
     for (std::size_t i = 0; i < state.area.cups.size(); ++i) { CHECK(near(pin_height_meters(state, i), short_flag, 1e-6f)); }
     CHECK(near(pin_height_meters(state, state.area.cups.size()), full, 1e-6f));  // the first target
-    const auto sticks = flagstick_solids(state.area.cups, state.flags_in, state.tuning);
+    const auto sticks = flagstick_solids(state.area.cups, state.flags_out, state.tuning);
     for (const auto& stick : sticks) { if (stick.kind == solid_kind::flagstick) { CHECK(stick.height <= short_flag + state.area.cups[0].depth + .001f); } }
 }
 
-TEST_CASE("the hub's floodlights stand behind the tee line and light the range; its tee line is one levelled strip") {
+TEST_CASE("the hub's floodlights stand behind the tee line and light the range; each practice bay has a raised mat on the levelled strip") {
     const auto state = shipped_hub();
     REQUIRE(state.area.floodlights.size() == 6);
     for (const auto& light : state.area.floodlights) {
@@ -192,14 +192,18 @@ TEST_CASE("the hub's floodlights stand behind the tee line and light the range; 
         CHECK(light.aim.z < -0.1f);                     // aimed down the range
         CHECK(light.lamp.y > light.foot.y + 5.0f);
     }
-    REQUIRE(state.area.tee_boxes.size() == 2);
+    REQUIRE(state.area.tee_boxes.size() == static_cast<std::size_t>(
+        std::count_if(state.hub->tee_mats.begin(), state.hub->tee_mats.end(), [](const auto& mat) { return mat.raised; })));
     for (const auto& mat : state.hub->tee_mats) {
         if (!mat.raised) { continue; }
         int on = 0;
         for (const auto& box : state.area.tee_boxes) { on += on_tee_box(box, mat.position); }
         CHECK(on == 1);
+        const auto surface = sample_area(state.area, mat.position);
+        CHECK(surface.top_solid >= 0);
+        CHECK(surface.material == terrain_material::fairway);
     }
-    CHECK(state.area.tee_boxes[0].half_width > 35.0f);
+    CHECK(state.area.tee_boxes[0].half_width * 2.0f == state.tuning.tee_box.mat_width);
 }
 
 TEST_CASE("the car park's parked cars are solid: a ball hit along the row stops on the first, one down the aisle passes") {
@@ -497,7 +501,7 @@ TEST_CASE("the departure board lists the next groups: in-game time, course, name
     state.tuning.sky_clock = sky_timeline{0, 0.0, 6.0, 1989};
     state.hub_sky.utc_offset_hours = 2.0f;
     startup_catalog catalog;
-    for (const auto& course : shipped_content().courses) { catalog.courses.push_back({course, 0, std::nullopt}); }
+    for (const auto& course : shipped_content().courses) { catalog.courses.push_back({course, 0, {}}); }
     REQUIRE(catalog.courses.size() >= 4);
     for (int i = 0; i < 4; ++i) {
         departure_info departure; departure.slot_id = static_cast<std::uint64_t>(i + 1);

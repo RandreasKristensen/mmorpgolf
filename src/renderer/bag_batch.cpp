@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
@@ -36,14 +37,10 @@ constexpr float carried_fan_degrees = 12.0f;
 // Leave room under the grip and above the mouth for the club's head.
 constexpr float bag_bottom_clearance = 0.04f;
 constexpr float bag_head_clearance = 0.08f;
-// Clubs stand in the bag's mouth in this many rows, this far apart (world
-// units, the bag's frame), the outer ones of a row this far from its middle;
-// each row nearer the back stands this much higher, as a divider top's tiers
-// do, so every head shows.
-constexpr std::size_t bag_club_rows = 4;
-constexpr float bag_row_spacing = 0.075f;
-constexpr float bag_club_spread = 0.12f;
-constexpr float bag_row_tier = 0.05f;
+// Clubs lean out of the bag's middle, as packed clubs do, this far for one
+// standing this far out (world units): their heads spread apart.
+constexpr float bag_fan_degrees = 14.0f;
+constexpr float bag_fan_reach = 0.12f;
 // A club lying on the ground: its head this high, resting on the grass.
 constexpr float lying_club_lift = 0.03f;
 
@@ -131,29 +128,38 @@ void append_carts_and_bags(prop_batch& batch, const render_data& data, const pro
         if (const prop_model* model = find_model(props, prop.model)) {
             const std::optional<glm::vec3> paint =
                 prop.paint ? std::optional<glm::vec3>(bag_paint_color(colors.figures, *prop.paint)) : std::nullopt;
+            const glm::mat4 frame = handled_prop_frame(prop);
             if (model->kind == "club") {
-                append_club_model(batch, *model, handled_prop_frame(prop), prop.club_loft_degrees, glow);
+                append_club_model(batch, *model, frame, prop.club_loft_degrees, glow);
             } else {
-                append_prop_model(batch, *model, handled_prop_frame(prop), glow, std::nullopt, paint);
+                append_prop_model(batch, *model, frame, glow, std::nullopt, paint);
+                append_bag_clubs(batch, frame, *model, prop.bag_clubs, props, glow);
             }
         }
     }
 }
 
+glm::vec3 bag_slot(const prop_model& bag, const std::size_t slot) {
+    std::size_t last = 1;
+    while (bag.points.count("slot_" + std::to_string(last + 1)) != 0) { ++last; }
+    return bag.point("slot_" + std::to_string(std::min(slot + 1, last)));
+}
+
 glm::mat4 bag_club_frame(const glm::mat4& bag_frame, const prop_model& bag, const prop_model& model, const render_bag_club& club) {
-    const std::size_t slots = std::max<std::size_t>(club.slots, 1);
-    const std::size_t per_row = (slots + bag_club_rows - 1) / bag_club_rows;
-    const std::size_t row = std::min(club.slot / per_row, bag_club_rows - 1);
-    const std::size_t in_row = std::min(per_row, slots - row * per_row);
-    const float column = static_cast<float>(club.slot - row * per_row) - 0.5f * static_cast<float>(in_row - 1);
-    // Rows run from the pocket side (+z), the longest clubs there, highest,
-    // to the strap side: looked into from the strap, as a bag on a cart is,
-    // the short clubs stand lowest and nearest.
-    const float across = 2.0f * bag_club_spread / std::max(1.0f, static_cast<float>(per_row - 1));
-    const float tier = static_cast<float>(bag_club_rows - 1 - row) * bag_row_tier;
-    const glm::vec3 offset(column * across, club.lift + tier,
-                           (0.5f * static_cast<float>(bag_club_rows - 1) - static_cast<float>(row)) * bag_row_spacing);
-    return glm::translate(bag_frame, offset) * club_in_bag_frame(glm::mat4(1.0f), bag, model);
+    const glm::vec3 at = bag_slot(bag, club.slot) - bag.point("mouth");
+    const glm::vec3 out(at.x, 0.0f, at.z);
+    const float lean = glm::radians(bag_fan_degrees) * std::min(1.0f, glm::length(out) / bag_fan_reach);
+    // Leant about the opening it stands through, at the mouth.
+    const glm::mat4 fanned = glm::length(out) > 0.0f ? glm::rotate(glm::mat4(1.0f), lean, glm::normalize(glm::cross(world_up, out)))
+                                                     : glm::mat4(1.0f);
+    const glm::vec3 opening = bag.point("mouth") + glm::vec3(at.x, 0.0f, at.z);
+    // Turned about its shaft so its toe (+x, head up) points out of the bag's
+    // middle, the strap side's for one standing there: the heads spread like
+    // a bunch of flowers, each sole and its stamp up to the eye.
+    const glm::vec3 toe = glm::length(out) > 0.0f ? glm::normalize(out) : glm::vec3(0.0f, 0.0f, -1.0f);
+    const glm::mat4 turned = glm::rotate(glm::mat4(1.0f), std::atan2(-toe.z, toe.x), world_up);
+    return glm::translate(bag_frame, glm::vec3(0.0f, at.y, 0.0f) + world_up * club.lift) * glm::translate(glm::mat4(1.0f), opening) *
+        fanned * turned * glm::translate(glm::mat4(1.0f), -bag.point("mouth")) * club_in_bag_frame(glm::mat4(1.0f), bag, model);
 }
 
 void append_bag_clubs(prop_batch& batch, const glm::mat4& bag_frame, const prop_model& bag,
@@ -176,8 +182,7 @@ glm::mat4 club_in_bag_frame(const glm::mat4& bag_frame, const prop_model& bag, c
     const float depth = std::min(bag.point("mouth").y - bag.point("hang").y - bag_bottom_clearance,
                                  club.point("grip").y - club.point("face").y - bag_head_clearance);
     return bag_frame * glm::translate(glm::mat4(1.0f), bag.point("mouth") - world_up * depth) *
-        glm::scale(glm::mat4(1.0f), glm::vec3(-1.0f, -1.0f, 1.0f)) *
-        glm::translate(glm::mat4(1.0f), -club.point("grip"));
+        glm::scale(glm::mat4(1.0f), glm::vec3(-1.0f, -1.0f, 1.0f)) * glm::translate(glm::mat4(1.0f), -club.point("grip"));
 }
 
 handled_club_pose handling_club_pose(const render_remote_avatar& figure, const float eye_height,
@@ -200,7 +205,7 @@ handled_club_pose handling_club_pose(const render_remote_avatar& figure, const f
     const glm::mat4 to = drawing ? (turning ? carried : clear) : (turning ? clear : seated);
     const glm::vec3 pivot = drawing && turning ? head : grip;
     const glm::mat4 at_pivot = glm::translate(glm::mat4(1.0f), pivot);
-    const render_handled_prop moving{std::string(), std::nullopt, from * at_pivot, to * at_pivot, eased, 0.0f};
+    const render_handled_prop moving{std::string(), std::nullopt, from * at_pivot, to * at_pivot, eased, 0.0f, 0.0f, {}};
     const glm::mat4 frame = handled_prop_frame(moving) * glm::translate(glm::mat4(1.0f), -pivot);
     // Change holds while turning; the head is held above the rim throughout
     // insertion and withdrawal, so the hand never follows the grip into the bag.

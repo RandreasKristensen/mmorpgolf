@@ -217,23 +217,24 @@ TEST_CASE("live world: waiting for my group my bag handling finishes") {
     CHECK(count_commands(state, net_command_type::place_bag) == 1U);
 }
 
-TEST_CASE("live world: waiting for my group my righting of a cart finishes") {
+TEST_CASE("live world: waiting for my group I hold another's tipped cart up until I let go") {
     game_state state = online_course();
     waiting_on_group(state);
     state.net_commands.clear();
 
     // Another's cart on its side beside me: F rights it.
     const cart_pose parked{state.player.position + glm::vec3(0.0f, 0.0f, 12.0f), 0.0f};
-    state.online.carts[other] = room_cart{parked.position, parked.yaw, 0, cart_condition::on_left_side};
+    state.online.carts[other] = room_cart{parked.position, parked.yaw, 0, cart_condition::tipped};
     stand_at_door(state, parked, cart_seat::passenger);
     const std::optional<interactable> near_me = nearest_interactable(state);
     REQUIRE(near_me.has_value());
     REQUIRE(near_me->kind == interactable_kind::tipped_cart);
-    update_game(state, interact_input(), 0.02f);
+    update_game(state, held_f_input(true), 0.02f);
     REQUIRE(state.righting.has_value());
-    run(state, cart_spec_of(state, state.default_loadout.cart).right_seconds + 0.1f);
+    CHECK(count_commands(state, net_command_type::hold_cart) == 1U);
+    update_game(state, game_input{}, 0.02f);
     CHECK(!state.righting.has_value());
-    CHECK(count_commands(state, net_command_type::right_cart) == 1U);
+    CHECK(count_commands(state, net_command_type::release_cart) == 1U);
 }
 
 TEST_CASE("live world: waiting for my group I ride on in my driver's passenger seat") {

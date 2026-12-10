@@ -4,10 +4,13 @@
 #include "game/address_play.h"
 #include "game/contact_play.h"
 #include "game/course_session.h"
+#include "game/flag_play.h"
+#include "game/flag_shots.h"
 #include "game/group_round.h"
 #include "game/game_state.h"
 #include "game/golf_cart.h"
 #include "game/interactables.h"
+#include "game/loose_shots.h"
 #include "core/god_menu.h"
 #include "game/golf_bag.h"
 #include "game/mode_dispatch.h"
@@ -725,7 +728,7 @@ TEST_CASE("another player addresses their ball as set up, waits at the top for t
     wait(state, tempo.follow_seconds);
     address = remote_address_pose(state, other);
     REQUIRE(address);
-    CHECK(near(address->club_raise, -input.backswing * tempo.finish_share, 0.001f));
+    CHECK(near(address->club_raise, -(tempo.finish.points.empty() ? input.backswing : tempo.finish.at(input.backswing)), 0.001f));
     player.motion->mode = motion_mode::walk;
     CHECK(!remote_address_pose(state, other));
     player.motion->mode = motion_mode::idle;
@@ -1231,7 +1234,7 @@ TEST_CASE("online my cart going over sends my steps up to it, and the server's r
     CHECK(state.cart.motion.condition == cart_condition::sunk);
 }
 
-TEST_CASE("online my cart stands up again where the server tows it, and another's tipped cart is righted through the server") {
+TEST_CASE("online my cart stands up again where the server tows it, and another's tipped cart is held up through the server") {
     game_state state = online_hub();
     state.online.carts[me] = room_cart{state.cart.pose.position, state.cart.pose.yaw, 0, cart_condition::sunk};
 
@@ -1246,7 +1249,7 @@ TEST_CASE("online my cart stands up again where the server tows it, and another'
 
     // Another's cart on its side: no seat, but F beside it rights it.
     park_other_cart(state, glm::vec3(30.0f, 0.0f, 0.0f));
-    state.online.carts[other].condition = cart_condition::on_left_side;
+    state.online.carts[other].condition = cart_condition::tipped;
     beside_other_seat(state);
     CHECK(!seat_door_at(state).has_value());
     const std::optional<interactable> near_me = nearest_interactable(state);
@@ -1254,14 +1257,57 @@ TEST_CASE("online my cart stands up again where the server tows it, and another'
     REQUIRE(near_me->kind == interactable_kind::tipped_cart);
     CHECK(near_me->tipped.owner == other);
     state.net_commands.clear();
-    update_game(state, interact_input(), 0.02f);
+    update_game(state, held_f_input(true), 0.02f);
     const float right_seconds = cart_spec_of(state, state.default_loadout.cart).right_seconds;
     for (int i = 0; i < static_cast<int>(right_seconds / 0.05f) + 2; ++i) {
-        update_game(state, game_input{}, 0.05f);
+        update_game(state, held_f_input(), 0.05f);
     }
-    const net_command* right = find_command(state, net_command_type::right_cart);
-    REQUIRE(right != nullptr);
-    CHECK(right->cart_owner == other);
+    // The server stands it up: I only hold, however long, until it says so.
+    const net_command* hold = find_command(state, net_command_type::hold_cart);
+    REQUIRE(hold != nullptr);
+    CHECK(hold->cart_owner == other);
+    CHECK(state.righting.has_value());
+    CHECK(find_command(state, net_command_type::release_cart) == nullptr);
+    CHECK(state.online.carts.at(other).condition == cart_condition::tipped);
+    state.online.carts[other].condition = cart_condition::upright;
+    update_game(state, held_f_input(), 0.05f);
+    CHECK(!state.righting.has_value());
+    CHECK(find_command(state, net_command_type::release_cart) == nullptr);
+}
+
+TEST_CASE("online a refused hold lets go of the cart and restores my cart's whole row") {
+    game_state state = online_hub();
+    park_other_cart(state, glm::vec3(30.0f, 0.0f, 0.0f));
+    state.online.carts[other].condition = cart_condition::tipped;
+    beside_other_seat(state);
+    update_game(state, held_f_input(true), 0.02f);
+    REQUIRE(state.righting.has_value());
+    state.cart.pose.position += glm::vec3(5.0f, 0.0f, 0.0f);
+    refuse(state, reducer_hold_cart, error_too_far);
+    CHECK(!state.righting.has_value());
+    CHECK(near(state.cart.pose.position, state.online.carts.at(me).position));
+}
+
+TEST_CASE("online another golfer holding a tipped cart strains against it, and so do I while I hold it, with no message") {
+    game_state state = online_hub();
+    park_other_cart(state, glm::vec3(30.0f, 0.0f, 0.0f));
+    state.online.carts[other].condition = cart_condition::tipped;
+    beside_other_seat(state);
+    // Another golfer, beside me, not yet holding.
+    add_other(state, glm::vec3(1.0f, 0.0f, 0.0f), 0);
+    const glm::vec3 beside = state.online.players[other].motion->position;
+    CHECK(!righting_point(state, other, beside).has_value());
+    CHECK(!righting_point(state, 0, state.player.position).has_value());
+    state.online.players[other].motion->righting_owner = other;
+    const std::optional<glm::vec3> theirs = righting_point(state, other, beside);
+    REQUIRE(theirs.has_value());
+    CHECK(cart_reach_distance(*shown_cart(state, other), *theirs, state.tuning.cart) < 0.01f);
+    update_game(state, held_f_input(true), 0.02f);
+    REQUIRE(state.righting.has_value());
+    const std::optional<glm::vec3> mine = righting_point(state, 0, state.player.position);
+    REQUIRE(mine.has_value());
+    CHECK(cart_reach_distance(*shown_cart(state, other), *mine, state.tuning.cart) < 0.01f);
+    CHECK(!state.notice.has_value());
 }
 
 TEST_CASE("online a refused driving motion restores the confirmed cart and seat") {
@@ -1297,17 +1343,23 @@ TEST_CASE("online every green's flag is the room's: F held at the pin asks the s
     on_hole(state);
     const glm::vec3 cup = state.area.cups[0].centre;
     state.player.position = resting_on_terrain(state, cup + glm::vec3(1.0f, 0.0f, 0.0f));
-    REQUIRE(flag_in_reach(state).has_value());
+    REQUIRE(my_flag_action(state).has_value());
     hold_f(state);
-    const net_command* asked = find_command(state, net_command_type::set_flag);
+    const net_command* asked = find_command(state, net_command_type::handle_flag);
     REQUIRE(asked != nullptr);
-    CHECK(asked->hole_index == 0U);
-    CHECK(asked->flag_out);
-    CHECK(state.flags_in[0]);  // not until the server says
+    CHECK(asked->flag.hole == 0U);
+    CHECK(asked->flag.kind == flag_action_kind::take_out);
+    CHECK(state.flags_out.empty());  // not until the server says
 
-    state.online.flags_out = {0};
+    state.online.flags_out = {flag_out{0, me}};
     update_game(state, game_input{}, 0.016f);
-    CHECK(!state.flags_in[0]);
+    CHECK(carrying_flag(state));
+    // Laid down by the rows, it lies where they say.
+    state.online.flags_out = {laid_flag(0, state.area, state.player.position, 0.0f, state.tuning)};
+    update_game(state, game_input{}, 0.016f);
+    CHECK(!carrying_flag(state));
+    REQUIRE(state.flags_out.size() == 1U);
+    CHECK(!state.flags_out.front().carrier);
     // And my next swing sends the flags as I have them.
     state.net_commands.clear();
     state.player.position = state.ball->position;
@@ -1502,8 +1554,8 @@ TEST_CASE("a contact settled on another's shot playing here rebuilds it from its
     }
     REQUIRE(state.remote_shots.at(other).elapsed > met.contact.time);
 
-    state.online.contacts.push_back(room_contact{other, met.shot.hole, 1, 0, met.contact});
-    state.online.contacts.push_back(room_contact{other, met.shot.hole, 1, 0, met.contact});  // heard twice: once
+    state.online.contacts.push_back(room_contact{other, met.shot.record.setup.shot_at, 0, met.contact});
+    state.online.contacts.push_back(room_contact{other, met.shot.record.setup.shot_at, 0, met.contact});  // heard twice: once
     update_game(state, game_input{}, 0.0f);
     const remote_shot& playing = state.remote_shots.at(other);
     REQUIRE(playing.contacts.size() == 1U);
@@ -1519,10 +1571,43 @@ TEST_CASE("a contact settled on another's shot playing here rebuilds it from its
     CHECK(glm::length(drawn - shot_position_at(playing.result, std::min(playing.elapsed, playing.result.duration))) >= 0.0f);
 }
 
+TEST_CASE("a flag I handle while another's shot plays shows in it at once; the server's row replaces it, or it is taken back") {
+    game_state state = online_hub();
+    const met_person met = shot_meeting_a_person(state, other, 1);
+    add_other(state, glm::vec3(5.0f, 0.0f, 0.0f), 0);
+    state.online.shots.push_back(met.shot);
+    update_game(state, game_input{}, 0.016f);
+    REQUIRE(state.remote_shots.count(other) == 1U);
+    for (int i = 0; i < 200 && state.remote_shots.at(other).elapsed < 0.2f; ++i) {
+        update_game(state, game_input{}, 0.02f);
+    }
+    remote_shot& playing = state.remote_shots.at(other);
+    REQUIRE(playing.elapsed < playing.result.duration);
+    flag_change pulled;
+    pulled.actor = me;
+    flag_changed_during_shots(state, pulled);
+    REQUIRE(playing.predicted_flag);
+    CHECK(playing.flag_changes.empty());
+    CHECK(playing.predicted_flag->step > 0);
+    flag_change row = *playing.predicted_flag;
+    row.step += 3;
+    state.online.flag_changes.push_back(room_flag_change{other, met.shot.record.setup.shot_at, 0, row});
+    update_game(state, game_input{}, 0.0f);
+    CHECK(!playing.predicted_flag);
+    REQUIRE(playing.flag_changes.size() == 1U);
+    CHECK(playing.flag_changes.front().step == row.step);
+    // One the server never answers is taken back.
+    flag_changed_during_shots(state, pulled);
+    REQUIRE(playing.predicted_flag);
+    wait(state, state.tuning.net.contact_prediction_hold_seconds + 0.1f);
+    CHECK(!playing.predicted_flag);
+    CHECK(playing.flag_changes.size() == 1U);
+}
+
 TEST_CASE("a contact settled on my own shot rebuilds it the same, and one before my shot plays changes nothing") {
     game_state state = online_hub();
     const met_person met = shot_meeting_a_person(state, me, 1);
-    state.online.contacts.push_back(room_contact{me, met.shot.hole, 1, 0, met.contact});
+    state.online.contacts.push_back(room_contact{me, met.shot.record.setup.shot_at, 0, met.contact});
     update_game(state, game_input{}, 0.016f);
     CHECK(!state.shot.has_value());
 
@@ -1546,7 +1631,7 @@ TEST_CASE("a contact settled on my own shot rebuilds it the same, and one before
     contact = *found;
     wait(state, contact.time + 0.1f);
     REQUIRE(shot_playing(state));
-    state.online.contacts.push_back(room_contact{me, answered.hole, answered.stroke, 0, contact});
+    state.online.contacts.push_back(room_contact{me, answered.record.setup.shot_at, 0, contact});
     update_game(state, game_input{}, 0.0f);
     REQUIRE(shot_playing(state));
     CHECK(state.shot->contacts.size() == 1U);
@@ -1611,7 +1696,7 @@ TEST_CASE("my own game shows my hit at once from my steps, agrees with the serve
     CHECK(person_hits_heard(state) == 1);
 
     // The server's row for the same contact replaces the prediction without a jump.
-    state.online.contacts.push_back(room_contact{other, made.met.shot.hole, 1, 0, made.met.contact});
+    state.online.contacts.push_back(room_contact{other, made.met.shot.record.setup.shot_at, 0, made.met.contact});
     update_game(state, game_input{}, 0.0f);
     CHECK(!playing.watch.predicted.has_value());
     REQUIRE(playing.contacts.size() == 1U);
@@ -1702,4 +1787,36 @@ TEST_CASE("online, the god menu's strike is the god_strike command, and nothing 
     CHECK(asked->knock_out);
     CHECK(state.strike_points.empty());
     CHECK(!state.knocked_out);
+}
+
+TEST_CASE("another's next shot while their ball still moves lets the first play on loose, and its contacts still find it") {
+    game_state state = online_hub();
+    const met_person met = shot_meeting_a_person(state, other, 1);
+    REQUIRE(met.contact.speed_mps > 0.0f);
+    add_other(state, glm::vec3(5.0f, 0.0f, 0.0f), 0);
+    state.online.shots.push_back(met.shot);
+    update_game(state, game_input{}, 0.016f);
+    REQUIRE(state.remote_shots.count(other) == 1U);
+    wait(state, 0.5f);
+    REQUIRE(remote_shot_playing(state.remote_shots.at(other)));
+
+    // They dropped a ball and hit it: the first is a spare of theirs, finishing its shot.
+    room_shot next = met.shot;
+    next.record.setup.shot_at += 5000;
+    state.online.spare_balls[40] = spare_ball{40, other, met.shot.rest, false, 1, met.shot.record.setup.shot_at};
+    state.online.shots.push_back(next);
+    update_game(state, game_input{}, 0.016f);
+    REQUIRE(state.loose_shots.size() == 1U);
+    CHECK(state.remote_shots.at(other).source->record.setup.shot_at == next.record.setup.shot_at);
+    CHECK(spare_in_flight(state, state.online.spare_balls.at(40)));
+
+    for (int i = 0; i < 400 && state.loose_shots.front().elapsed < met.contact.time + 0.2f; ++i) {
+        update_game(state, game_input{}, 0.02f);
+    }
+    state.online.contacts.push_back(room_contact{other, met.shot.record.setup.shot_at, 0, met.contact});
+    update_game(state, game_input{}, 0.0f);
+    REQUIRE(state.loose_shots.size() == 1U);
+    CHECK(state.loose_shots.front().contacts.size() == 1U);
+    CHECK(state.remote_shots.at(other).contacts.empty());
+    CHECK(state.loose_shots.front().result.trajectory == room_shot_result(state, met.shot, {met.contact}).trajectory);
 }

@@ -72,13 +72,14 @@ private:
     std::map<std::uint64_t, loadout> loadouts_;
     std::map<std::uint64_t, room_bag> bags_;
     std::map<std::uint64_t, room_item_use> item_uses_;  // others' item_in_use rows by id
-    std::map<std::uint64_t, int> flags_;  // green_flag rows by id: their hole
+    std::map<std::uint64_t, flag_out> flags_;  // green_flag rows by id
     std::map<std::uint64_t, int> group_sizes_;
     std::uint64_t room_id_ = 0;
     bool ready_ = false;
     std::optional<room_ride> ride_;
     std::vector<room_shot> shots_;
     std::vector<room_contact> contacts_;
+    std::vector<room_flag_change> flag_changes_;
     std::vector<room_strike> strikes_;
     bool changed_ = false;
 };

@@ -35,16 +35,20 @@ game_input game_input_from_keys(const input_state& keys, const float mouse_look_
     input.aim_at_view = (keys.mouse_right.released && !dragged) || keys.key_t.pressed;
 
     // The wheel away from me, like W and up, is more: a longer club in my
-    // bag, and at address a longer backswing.
-    input.backswing_steps = keys.wheel_steps;
+    // bag, and at address a longer backswing. A touchpad's two fingers up and
+    // down step the backswing and my bag's highlight, and sideways the swap
+    // mark, but never the carried club.
+    input.backswing_steps = keys.wheel_steps + keys.touchpad_steps.y;
     input.carried_steps = static_cast<int>(keys.key_e.pressed) - (bag_open ? 0 : keys.wheel_steps);
     // Looking into my bag A and D (or the arrows) move the swap mark along the
     // club display: Q stays the watch and E the next carried club.
     input.replacement_steps = static_cast<int>(keys.key_d.pressed) - static_cast<int>(keys.key_a.pressed) +
-        static_cast<int>(keys.right.pressed) - static_cast<int>(keys.left.pressed) - (input.run_held ? keys.wheel_steps : 0);
+        static_cast<int>(keys.right.pressed) - static_cast<int>(keys.left.pressed) - (input.run_held ? keys.wheel_steps : 0) +
+        keys.touchpad_steps.x;
     input.bag_steps = keys.wheel_steps + static_cast<int>(keys.key_w.pressed) - static_cast<int>(keys.key_s.pressed) +
         static_cast<int>(keys.up.pressed) - static_cast<int>(keys.down.pressed);
     if (input.run_held) { input.bag_steps -= keys.wheel_steps; }
+    input.bag_steps += keys.touchpad_steps.y;
     input.take_club = keys.mouse_left.pressed;
     input.move_bag = keys.key_b.pressed;
     input.reset_setup = keys.key_x.pressed || keys.mouse_middle.pressed;

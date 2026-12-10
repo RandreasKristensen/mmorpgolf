@@ -1,5 +1,6 @@
 #include "core/app.h"
 #include <chrono>
+#include <SDL3/SDL_mouse.h>
 #include "core/render_frame.h"
 #include "core/scene_signs.h"
 #include "core/vcr_frame.h"
@@ -9,7 +10,14 @@
 #include "renderer/sky_visibility.h"
 #include "renderer/terrain_render_mesh.h"
 
+void app::show_loading_screen() {
+    renderer_.render_loading_screen(text_);
+    window_.swap();
+    SDL_ShowCursor();
+}
+
 bool app::load_course(const course_definition& course) {
+    show_loading_screen();
     const auto start = std::chrono::steady_clock::now();
     const bool loaded = start_course(game_, course);
     if (loaded) { course_load_ms_ = elapsed_milliseconds(start); }

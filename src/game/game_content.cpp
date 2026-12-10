@@ -2,9 +2,11 @@
 
 #include "game/content_files.h"
 #include "game/course_loader.h"
+#include "game/condition_icons.h"
 #include "game/model_kinds.h"
 #include "game/tuning_loader.h"
 
+#include <cstddef>
 #include <filesystem>
 
 game_content_load_result load_game_content(const std::string& asset_root) {
@@ -56,6 +58,11 @@ game_content_load_result load_game_content(const std::string& asset_root) {
             return fail(skill.id + "'s icon " + skill.icon + " is not in " + pixel_icons_path);
         }
     }
+    for (const std::string& id : condition_icon_ids()) {
+        if (find_pixel_icon(content.icons, id) == nullptr) {
+            return fail("the course cards' icon " + id + " is not in " + pixel_icons_path);
+        }
+    }
 
     const std::optional<std::string> achievements_text = read_text_file(root / achievements_path);
     std::optional<achievement_catalog> achievements =
@@ -99,6 +106,16 @@ game_content_load_result load_game_content(const std::string& asset_root) {
         return fail(std::string("cannot load ") + setting_definitions_path);
     }
     content.settings = std::move(*settings);
+    const std::optional<std::string> cursor_text = read_text_file(root / cursor_art_path);
+    std::optional<cursor_art> cursor = cursor_text ? parse_cursor_art_from_text(*cursor_text) : std::nullopt;
+    const auto values = [&content](const char* id) {
+        const setting_definition& setting = *find_setting(content.settings, id);
+        return static_cast<std::size_t>((setting.max - setting.min) / setting.step + 1);
+    };
+    if (!cursor || cursor->sizes.size() != values(setting_cursor_size) || cursor->colours.size() != values(setting_cursor_colour)) {
+        return fail(std::string("cannot load ") + cursor_art_path + " with a size and colour per setting value");
+    }
+    content.cursor = std::move(*cursor);
 
     content.clubs = clubs_of(content.items);
     if (content.clubs.empty()) {

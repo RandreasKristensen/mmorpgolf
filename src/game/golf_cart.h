@@ -7,9 +7,11 @@
 // each step taking cart.step_seconds; through the other seat's door I scoot
 // across to mine. Sat at the wheel I drive it over the ground
 // (physics/cart_dynamics.h, by its item's spec). Turned too hard or across
-// too steep a slope it rolls over onto its side (physics/cart_rollover.h)
-// and I tumble out beside it; F beside it stands it back up over its
-// right_seconds. Driven into water deeper than its wade depth it sinks, I
+// too steep a slope it goes over (physics/cart_fall.h, cart_toppling.h) and
+// lies where it comes to rest, a solid there and not where it began going
+// over, and I tumble out beside it; held F within reach of where it lies
+// stands it back up there over its right_seconds (cart_righting.h: two
+// golfers, or one strong enough). Driven into water deeper than its wade depth it sinks, I
 // wade out, and it is towed back to its parking spot after its tow_seconds.
 // Online a cart exists only as its golf_cart row. Outside confirmed
 // driving the row owns its pose and condition; take_wheel confirms my
@@ -17,13 +19,13 @@
 // server checks the reach and that the seat is free (board_cart), and the
 // rider sits where the cart is shown here, carried by its driver's
 // ride_motion (game/ride_sync.h). Its driver tells the server when it tips
-// or sinks; anyone may right it.
+// or sinks; it is stood up when enough golfers hold it.
 
 #include "game/cart_seats.h"
 #include "game/game_input.h"
 #include "physics/body_collision.h"
 #include "physics/cart_dynamics.h"
-#include "physics/cart_rollover.h"
+#include "physics/cart_fall.h"
 #include "physics/solid.h"
 #include "profiling/profiling.h"
 
@@ -38,8 +40,10 @@ struct game_state;
 
 // My cart where it stands and how it moves; its motion's yaw is the pose's.
 struct cart_state {
-    cart_pose pose;
+    cart_pose pose;  // lying where it came to rest, tipped
     cart_motion motion;
+    // How it went over, tipped.
+    std::optional<cart_toppling> toppling = std::nullopt;
     // Up and down: on its wheels, or in the air off an edge.
     vertical_body vertical;
     // Its steering wheel's turn, following A and D at cart.steering_wheel_rate:
@@ -56,7 +60,9 @@ struct cart_state {
     float exit_correction_left = 0.0f;
 };
 
-// Standing `owner`'s tipped cart back up (0: mine), over its right_seconds.
+// Holding F at `owner`'s tipped cart (0: mine) to stand it up. Offline,
+// `elapsed` runs to the cart's right_seconds; online the server stands it up
+// and the row says so.
 struct cart_righting {
     std::uint64_t owner = 0;
     float elapsed = 0.0f;
@@ -80,6 +86,9 @@ struct cart_ride {
     std::optional<cart_step> step;
     // Online: the server has had me in this seat, including my wheel.
     bool confirmed = false;
+    // At the wheel, how far my right hand has let go of it for the radio:
+    // 0 on the rim, 1 in my lap (cart.hand_off_wheel_seconds).
+    float hand_off_wheel = 0.0f;
 };
 
 // A cart seat's door I stand at: whose cart, which side's door, and the
@@ -97,18 +106,27 @@ struct door_push {
     float seconds = 0.0f;
 };
 
+// A cart turning back upright from the pose it lay in, and for how long.
+struct cart_turning_up {
+    cart_pose from;
+    float elapsed = 0.0f;
+};
+
 // A cart as shown going over: the condition last seen (a fall starts when
-// it is seen tipping), and its fall onto its side.
+// it is seen tipping), and its fall while it plays, as far as it has; and
+// once stood up again, how it turns back (cart.right_turn_seconds).
 struct cart_fall_shown {
     cart_condition seen = cart_condition::upright;
-    cart_fall fall;
-    float unstepped = 0.0f;  // of the frames' time, not stepped yet
+    std::optional<cart_fall> falling;
+    float unstepped = 0.0f;  // of the fall's time, not stepped yet
+    std::optional<cart_pose> lying;  // where it lay, while tipped
+    std::optional<cart_turning_up> turning;
 };
 
 // A tipped cart I could stand back up from here.
 struct reachable_tipped_cart {
     std::uint64_t owner = 0;  // as cart_ride::owner
-    float distance = 0.0f;    // to its middle (XZ)
+    float distance = 0.0f;    // to its footprint where it lies (XZ)
 };
 
 // Whether I have a cart on this course (course_definition::carts): without
@@ -158,12 +176,24 @@ bool seat_door_taken(const game_state& state, const seat_door& door);
 // so with a notice instead.
 void walk_into_seat(game_state& state, const game_input& input, float dt);
 
-// The nearest tipped cart within cart.board_reach of its middle while I walk.
+// The nearest tipped cart within cart.board_reach of where it lies (its
+// footprint) while I walk.
 std::optional<reachable_tipped_cart> nearest_tipped_cart(const game_state& state);
-// Starts standing `cart` back up.
+// Whether F at a tipped cart can stand it up: online always (the server
+// judges who holds it), offline only for a golfer strong enough alone.
+bool can_stand_cart_up(const game_state& state);
+// F at a tipped cart: holds it, to stand it up (online, with the server
+// telling who holds it). Offline below the Strength a lone golfer needs, nothing.
 void start_righting(game_state& state, const reachable_tipped_cart& cart);
-// Every frame: righting goes on while I stay on foot beside the cart, a
-// cart seen going over falls onto its side (state.cart_falls), and offline
+// Every frame: righting goes on only while F is `held`; letting go lets go
+// of the cart (online, telling the server).
+void keep_righting(game_state& state, bool held);
+// Where `account` (0: me), standing at `from`, strains against a tipped cart
+// they hold: the nearest point of its footprint. Nothing when they hold none.
+std::optional<glm::vec3> righting_point(const game_state& state, std::uint64_t account, const glm::vec3& from);
+// Every frame: righting goes on while I stay on foot beside the cart (offline
+// it finishes once held for the cart's right_seconds), a cart seen going over
+// plays its fall and one stood up its turn upright (state.cart_falls), and offline
 // a sunk cart of mine is towed back once it has lain its tow_seconds, my
 // bag still strapped on it set down where it went in.
 void update_carts(game_state& state, float dt);
@@ -181,7 +211,7 @@ void leave_cart_at_once(game_state& state);
 // Online: adopts my row whenever I am not driving and confirms or removes
 // seats from the rows. Offline does nothing.
 void follow_server_carts(game_state& state);
-// Online, when the server refused my cart going over or being righted: it
+// Online, when the server refused my cart going over or my holding it up: it
 // stands as the server's row has it.
 void adopt_server_cart(game_state& state);
 
@@ -191,7 +221,9 @@ void step_predicted_cart(game_state& state, const cart_controls& controls, const
 
 // A cart drawn whole in the world: mine, and everyone else's in my room.
 // `driven`: someone sits at its wheel, and its headlights are on; `steer`
-// is its steering wheel's turn (as cart_state::steer).
+// is its steering wheel's turn (as cart_state::steer). `pose` is where it
+// is (tipped: where it lies); `falling` is where it is drawn while it still
+// goes over.
 struct cart_in_world {
     std::uint64_t owner = 0;  // 0: mine
     cart_pose pose;
@@ -200,6 +232,6 @@ struct cart_in_world {
     float steer = 0.0f;
     std::string item;  // its owner's cart item (game/loadout.h)
     float speed = 0.0f;  // along its heading as driven, world units a second
-    float fall_angle = 0.0f;  // tipped: how far over onto its side (physics/cart_rollover.h)
+    std::optional<cart_pose> falling;
 };
 std::vector<cart_in_world> carts_in_world(const game_state& state);

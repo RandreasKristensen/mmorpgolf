@@ -111,6 +111,7 @@ pub enum StdbTable {
     Body = 30,
     MyKnockoutNotice = 31,
     LeftClub = 40,
+    FlagChangeEvent = 41,
 }
 
 #[repr(C)]
@@ -293,6 +294,7 @@ pub struct StdbMotion {
     pub gaze_yaw: f32,
     pub gaze_pitch: f32,
     pub swing_started_at: i64,
+    pub righting_owner: u64,
 }
 
 /// A run of fixed steps with the same input (game/movement_step.h move_run).
@@ -372,6 +374,8 @@ pub struct StdbPracticeBall {
     pub in_cup: bool,
     /// Server microseconds.
     pub placed_at: i64,
+    /// UTC milliseconds: the shot it is finishing, 0 none.
+    pub shot_at: i64,
 }
 
 /// A knocked-out golfer lying in the room (the body table).
@@ -408,6 +412,22 @@ pub struct StdbGolfCart {
     pub condition: u8,
     pub driver: u64,
     pub motion_id: f64,
+    /// Tipped: the frame's orientation, a quaternion.
+    pub lying_x: f32,
+    pub lying_y: f32,
+    pub lying_z: f32,
+    pub lying_w: f32,
+    /// How it went over (physics/cart_fall.h cart_fall_start).
+    pub fall_x: f32,
+    pub fall_y: f32,
+    pub fall_z: f32,
+    pub fall_yaw: f32,
+    pub fall_vx: f32,
+    pub fall_vz: f32,
+    pub fall_yaw_rate: f32,
+    pub fall_roll_rate: f32,
+    /// Shared clock.
+    pub fell_at_ms: i64,
 }
 
 #[repr(C)]
@@ -439,6 +459,8 @@ pub struct StdbSnapshotEntry {
     pub shooter: bool,
     /// A person's account; 0 for anyone else.
     pub account: u64,
+    /// A flag's length.
+    pub length: f32,
 }
 
 #[repr(C)]
@@ -500,11 +522,27 @@ pub struct StdbDapOffer {
 
 #[repr(C)]
 #[derive(Clone, Copy)]
+pub struct StdbFlagChange {
+    pub room_id: u64,
+    pub account_id: u64,
+    pub shot_at: i64,
+    pub index: i32,
+    pub step: i32,
+    pub kind: u8,
+    pub hole: i32,
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
+    pub yaw: f32,
+    pub actor: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
 pub struct StdbBallContact {
     pub room_id: u64,
     pub account_id: u64,
-    pub hole: i32,
-    pub stroke: i32,
+    pub shot_at: i64,
     pub index: i32,
     pub step: i32,
     pub kind: u8,
@@ -611,6 +649,11 @@ pub struct StdbGreenFlag {
     pub id: u64,
     pub room_id: u64,
     pub hole: i32,
+    pub carrier: u64,
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
+    pub yaw: f32,
 }
 
 #[repr(C)]
@@ -736,6 +779,7 @@ pub union StdbRow {
     pub knockout_notice: StdbKnockoutNotice,
     pub shot_event: StdbShotEvent,
     pub ball_contact: StdbBallContact,
+    pub flag_change: StdbFlagChange,
     pub lightning_strike: StdbLightningStrike,
     pub item_in_use: StdbItemInUse,
     pub left_club: StdbLeftClub,
@@ -807,21 +851,22 @@ pub fn layout() -> Vec<usize> {
     describe!(out, StdbRoomMember, account_id, room_id, group_id, round_strokes, round_strokes_count, round_started);
     describe!(out, StdbGolfGroup, group_id, room_id, member_count);
     describe!(out, StdbSetup, aim, face_open, ball_position, backswing);
-    describe!(out, StdbMotion, mode, x, y, z, yaw, speed, turn_rate, client_time, setup, crouched, watch_held, watch_changed_at, watch_from, gaze_yaw, gaze_pitch, swing_started_at);
+    describe!(out, StdbMotion, mode, x, y, z, yaw, speed, turn_rate, client_time, setup, crouched, watch_held, watch_changed_at, watch_from, gaze_yaw, gaze_pitch, swing_started_at, righting_owner);
     describe!(out, StdbAvatarMotion, account_id, room_id, motion, server_time_micros);
     describe!(out, StdbRideMotion, rider, owner, motion, server_time_micros);
     describe!(out, StdbBall, account_id, room_id, hole, x, y, z, stroke_count, last_shot_at, in_cup, kind, tee_mat);
-    describe!(out, StdbPracticeBall, id, account_id, room_id, x, y, z, in_cup, placed_at);
-    describe!(out, StdbGolfCart, owner, room_id, x, y, z, yaw, passenger, condition, driver, motion_id);
+    describe!(out, StdbPracticeBall, id, account_id, room_id, x, y, z, in_cup, placed_at, shot_at);
+    describe!(out, StdbGolfCart, owner, room_id, x, y, z, yaw, passenger, condition, driver, motion_id, lying_x, lying_y, lying_z, lying_w, fall_x, fall_y, fall_z, fall_yaw, fall_vx, fall_vz, fall_yaw_rate, fall_roll_rate, fell_at_ms);
     describe!(out, StdbShot, stroke, aim_angle, face_open, ball_position, backswing, strike_timing, club_id, shot_at, flags_out, flags_out_count);
     describe!(out, StdbMoveRun, kind, steps, forward, side, run, jump, yaw, steer, paced, crouched);
     describe!(out, StdbSteps, first_step, first_time_ms, start_x, start_y, start_z, runs, run_count);
-    describe!(out, StdbSnapshotEntry, kind, x, y, z, yaw, shooter, account);
+    describe!(out, StdbSnapshotEntry, kind, x, y, z, yaw, shooter, account, length);
     describe!(out, StdbSkillLevel, skill_id, level);
     describe!(out, StdbShotEvent, room_id, account_id, hole, shot, hand, natural_shape, spread_scale, club_speed_scale, levels, levels_count, seed,
               snapshot, snapshot_count,
               start_x, start_y, start_z, rest_x, rest_y, rest_z, holed);
-    describe!(out, StdbBallContact, room_id, account_id, hole, stroke, index, step, kind, x, y, z, yaw, shooter, account, time, speed_mps, height_m);
+    describe!(out, StdbBallContact, room_id, account_id, shot_at, index, step, kind, x, y, z, yaw, shooter, account, time, speed_mps, height_m);
+    describe!(out, StdbFlagChange, room_id, account_id, shot_at, index, step, kind, hole, x, y, z, yaw, actor);
     describe!(out, StdbLightningStrike, room_id, account_id, x, y, z);
     describe!(out, StdbDap, id, room_id, first, second, started_at, first_x, first_y, first_z, second_x, second_y, second_z);
     describe!(out, StdbDapOffer, asker, room_id, target, expires_at);
@@ -831,7 +876,7 @@ pub fn layout() -> Vec<usize> {
     describe!(out, StdbPlayerLoadout, account_id, cart, cart_mounts, cart_mounts_count, smokable, drinkable, bag);
     describe!(out, StdbPlayerBag, account_id, room_id, place, seat, cart_owner, x, y, z, yaw, club_in_hand, carried_clubs, carried_club_count,
               handled_kind, handled_at, from_place, from_seat, from_cart_owner, from_x, from_y, from_z, from_yaw, club_out, club_in);
-    describe!(out, StdbGreenFlag, id, room_id, hole);
+    describe!(out, StdbGreenFlag, id, room_id, hole, carrier, x, y, z, yaw);
     describe!(out, StdbRunningEffect, id, account_id, source_kind, source_id, target, bucket, value, duration, seconds, started_at_ms, ends_at_ms);
     describe!(out, StdbLinkCode, code, expires_at_micros);
     describe!(out, StdbLinkStatus, result, at_micros);

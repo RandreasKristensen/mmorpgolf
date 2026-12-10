@@ -30,6 +30,9 @@ struct book_view {
 bool update_book(book_view& view, const input_state& input, const std::optional<glm::vec2>& cursor, game_state& game,
                  const book_contents& book, float dt);
 
+// Whether a click at `point` would open a chapter or turn the open book.
+bool book_clickable_at(const book_view& view, const book_contents& book, glm::vec2 point);
+
 // The chapter `spread` is in: the last bookmark at or before it.
 int book_chapter_at(const book_contents& book, int spread);
 

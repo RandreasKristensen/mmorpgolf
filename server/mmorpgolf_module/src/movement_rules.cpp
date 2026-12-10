@@ -2,6 +2,7 @@
 
 #include "game/address_view.h"
 #include "game/cart_seats.h"
+#include "game/cart_toppling.h"
 #include "game/play_area.h"
 #include "game/player_jump.h"
 #include "game/sent_setup.h"
@@ -73,11 +74,18 @@ std::optional<glm::vec3> address_position(const glm::vec3& at, const sent_setup&
     return stance_at_address(world.area, with_sent_setup(stood, sent), world.club->spec, world.scale, tuning).position;
 }
 
+// Out of my cart that went over under me: beside its driver's door where it
+// began going over, clear of where it came to lie.
+glm::vec3 tumbled_to(const cart_mover& body, const move_world& world) {
+    const cart_pose beside = body.fall ? cart_pose{body.fall->origin, body.fall->yaw} : body.pose;
+    const glm::vec3 spot = on_ground(world.area, step_out_position(beside, cart_seat::driver, world.tuning.cart));
+    return body.pose.lying ? clear_of_cart(spot, body.pose, world.area, world.tuning) : spot;
+}
+
 // Off my cart's wheel, standing out of its driver's door.
 void leave_wheel(mover_state& m, room_cart& cart, const move_world& world) {
     cart.driver = 0;
-    m = placed_mover(m, on_ground(world.area, step_out_position(cart_pose{cart.position, cart.yaw}, cart_seat::driver,
-                                                                world.tuning.cart)));
+    m = placed_mover(m, on_ground(world.area, step_out_position(pose_of(cart), cart_seat::driver, world.tuning.cart)));
 }
 }
 
@@ -144,7 +152,7 @@ move_outcome play_move(const mover_state& mover, const std::optional<room_cart>&
     bool driving = my_cart && my_cart->driver == account && account != 0;
     cart_mover body;
     if (my_cart) {
-        body.pose = cart_pose{my_cart->position, my_cart->yaw};
+        body.pose = pose_of(*my_cart);
         body.motion.yaw = my_cart->yaw;
         body.motion.velocity = m.cart_velocity;
         body.motion.yaw_rate = m.cart_yaw_rate;
@@ -157,9 +165,14 @@ move_outcome play_move(const mover_state& mover, const std::optional<room_cart>&
     const cart_world driving_world{world.area, tuning, world.spec, world.wetness, world.grip_scale,
                                    world.cart_obstacles, nullptr};
     // My cart's row and my mover as its steps so far leave them.
+    std::int64_t fell_at_ms = 0;
     const auto commit_cart = [&]() {
         my_cart->position = body.pose.position;
         my_cart->yaw = body.pose.yaw;
+        my_cart->lying = body.pose.lying.value_or(glm::quat(1.0f, 0.0f, 0.0f, 0.0f));
+        if (body.fall) {
+            my_cart->toppling = cart_toppling{*body.fall, fell_at_ms};
+        }
         my_cart->condition = body.motion.condition;
         my_cart->motion_id = asked.client_time;
         m.cart_velocity = body.motion.velocity;
@@ -234,7 +247,11 @@ move_outcome play_move(const mover_state& mover, const std::optional<room_cart>&
             const cart_move moved = step_cart_mover(body, cart_controls{static_cast<float>(input.forward), steer_of(input.steer)},
                                                     driving_world);
             body = moved.after;
-            note(out.cart_poses, number, body.pose.position, body.pose.yaw);
+            const cart_pose standing_over = upright_over(body.pose, tuning.cart);
+            note(out.cart_poses, number, standing_over.position, standing_over.yaw);
+            if (body.fall) {
+                fell_at_ms = timed ? step_time_ms(request.first_time_ms, number - request.first_step) : world.now_ms;
+            }
             const float meters = horizontal_distance(from, body.pose.position) * tuning.scale.meters_per_world_unit;
             out.driven_meters += meters;
             if (on_road) {
@@ -246,7 +263,7 @@ move_outcome play_move(const mover_state& mover, const std::optional<room_cart>&
                 commit_cart();
                 my_cart->driver = 0;
                 my_cart->passenger = 0;
-                m = placed_mover(m, on_ground(world.area, step_out_position(body.pose, cart_seat::driver, tuning.cart)));
+                m = placed_mover(m, tumbled_to(body, world));
                 driving = false;
                 out.cart = my_cart;
             }

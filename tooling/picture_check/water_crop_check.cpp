@@ -46,6 +46,13 @@ constexpr view_case cases[] = {
     {"turn_b", {0, 1.7f, 0}, 70, -8, 8, 0, false},
     {"turn_c", {0, 1.7f, 0}, 100, -8, 8, 0, false},
     {"turn_d", {0, 1.7f, 0}, 130, -8, 8, 0, false},
+    // Subpixel translations and turns with the wave clock frozen at 3 s.
+    {"motion_near_0", {0, 1.7f, 0}, 90, -8, 8, 0, false},
+    {"motion_near_1", {0.02f, 1.7f, 0}, 90.03f, -8, 8, 0, false},
+    {"motion_near_2", {0.04f, 1.7f, 0}, 90.06f, -8, 8, 0, false},
+    {"motion_far_0", {0, 1.7f, -80}, 90, -1, 8, 0, false},
+    {"motion_far_1", {0.02f, 1.7f, -80}, 90.03f, -1, 8, 0, false},
+    {"motion_far_2", {0.04f, 1.7f, -80}, 90.06f, -1, 8, 0, false},
     {"turn_e", {0, 1.7f, 0}, 160, -8, 8, 0, false},
 };
 
@@ -62,19 +69,19 @@ void paint_stripes(const reflection_crop& crop) {
     glEnable(GL_SCISSOR_TEST);
     const auto stripe = [](const int texel) { return (texel / 2) % 2 == 0 ? 0.1f : 1.0f; };
     glColorMask(GL_TRUE, GL_FALSE, GL_FALSE, GL_FALSE);
-    for (int column = 0; column < crop.width; ++column) {
-        glScissor(column, 0, 1, crop.height);
-        glClearColor(stripe(crop.x + column), 0, 0, 1);
+    for (int column = 0; column < crop.width * 2; ++column) {
+        glScissor(column, 0, 1, crop.height * 2);
+        glClearColor(stripe(crop.x + column / 2), 0, 0, 1);
         glClear(GL_COLOR_BUFFER_BIT);
     }
     glColorMask(GL_FALSE, GL_TRUE, GL_FALSE, GL_FALSE);
-    for (int row = 0; row < crop.height; ++row) {
-        glScissor(0, row, crop.width, 1);
-        glClearColor(0, stripe(crop.y + row), 0, 1);
+    for (int row = 0; row < crop.height * 2; ++row) {
+        glScissor(0, row, crop.width * 2, 1);
+        glClearColor(0, stripe(crop.y + row / 2), 0, 1);
         glClear(GL_COLOR_BUFFER_BIT);
     }
     glColorMask(GL_FALSE, GL_FALSE, GL_TRUE, GL_FALSE);
-    glScissor(0, 0, crop.width, crop.height);
+    glScissor(0, 0, crop.width * 2, crop.height * 2);
     glClearColor(0, 0, 0.5f, 1);
     glClear(GL_COLOR_BUFFER_BIT);
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
@@ -125,6 +132,7 @@ bool check_water_crops(const check_course& course, const lighting_palette& palet
     bool ok = true;
     std::uint64_t cropped_total = 0;
     std::uint64_t whole_total = 0;
+    std::vector<glm::vec4> previous[2];
     for (const bool striped : {false, true}) {
     for (const view_case& shown : cases) {
         const glm::mat4 view = view_of(shown);
@@ -137,9 +145,11 @@ bool check_water_crops(const check_course& course, const lighting_palette& palet
             style.fine_slope = 0.5f;
             style.rain_ring_slope = 1.0f;
         }
-        std::vector<glm::vec4> pictures[2];
+        const bool moving = std::string(shown.name).find("motion_") == 0 && !striped;
+        std::vector<glm::vec4> pictures[3];
         std::uint64_t pixels[2] = {};
-        for (const bool whole : {true, false}) {
+        for (int mode = 0; mode < (moving ? 3 : 2); ++mode) {
+            const bool whole = mode != 1;
             frame_profile profile;
             scene.bind();
             glViewport(0, 0, width, height);
@@ -155,7 +165,8 @@ bool check_water_crops(const check_course& course, const lighting_palette& palet
                 for (water_candidate& candidate : candidates) { candidate.coverage = glm::vec4(0, 0, 1, 1); }
             }
             const draw_target target{scene.id(), width, height, false};
-            reflections.draw(view, proj, shown.eye, target, candidates, [&](const water_reflection_view& mirror) {
+            const draw_target capture_target{scene.id(), width * (mode == 2 ? 2 : 1), height * (mode == 2 ? 2 : 1), false};
+            reflections.draw(view, proj, shown.eye, capture_target, candidates, [&](const water_reflection_view& mirror) {
                 scene_haze mirrored = backdrop.prepare(&course.game.place.backdrop, mirror.eye, course.game.area.extent, light.haze_tint);
                 mirrored.reflection_level = mirror.level;
                 lighting.upload(light, mirrored, {}, nullptr);
@@ -168,9 +179,27 @@ bool check_water_crops(const check_course& course, const lighting_palette& palet
                 tree.draw(view_proj, make_view_frustum(view_proj), 3, glm::vec2(0), &profile);
             }, &profile);
             lighting.upload(light, haze, {}, nullptr);
+            glViewport(0, 0, width, height);
             water.draw_surfaces(&ponds, candidates, proj * view, target, style, weather, reflections.surfaces(), 3, timers, &profile);
-            pictures[whole ? 0 : 1] = read_colors(scene, width, height);
-            pixels[whole ? 0 : 1] = profile.work.reflection_pixels;
+            pictures[mode] = read_colors(scene, width, height);
+            if (mode < 2) { pixels[mode] = profile.work.reflection_pixels; }
+        }
+        if (moving) {
+            const bool first = std::string(shown.name).find("_0") != std::string::npos;
+            double error = 0, motion = 0, reference_motion = 0;
+            for (std::size_t i = 0; i < pictures[0].size(); ++i) {
+                error += glm::length(glm::vec3(pictures[0][i] - pictures[2][i]));
+                if (!first && previous[0].size() == pictures[0].size()) {
+                    motion += glm::length(glm::vec3(pictures[0][i] - previous[0][i]));
+                    reference_motion += glm::length(glm::vec3(pictures[2][i] - previous[1][i]));
+                }
+            }
+            const double count = static_cast<double>(pictures[0].size());
+            const bool stable = error / count < 0.02 && motion / count <= 1.5 * reference_motion / count + 0.001;
+            std::printf("  water motion %s: reference error %.5f, motion %.5f reference %.5f %s\n",
+                        shown.name, error / count, motion / count, reference_motion / count, stable ? "ok" : "FAILED");
+            ok = ok && stable;
+            previous[0] = pictures[0]; previous[1] = pictures[2];
         }
         int different = 0;
         float peak = 0.0f;

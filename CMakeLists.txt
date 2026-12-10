@@ -28,6 +28,14 @@ set_property(GLOBAL PROPERTY JOB_POOLS mmorpgolf_compile=${MMORPGOLF_BUILD_JOBS}
 set(CMAKE_JOB_POOL_COMPILE mmorpgolf_compile)
 set(CMAKE_JOB_POOL_LINK mmorpgolf_link)
 
+# LLVM's lld links several times faster than GNU ld (the test executable's
+# link dominated incremental builds); toolchains without it keep their own.
+include(CheckLinkerFlag)
+check_linker_flag(CXX "-fuse-ld=lld" MMORPGOLF_HAS_LLD)
+if (MMORPGOLF_HAS_LLD)
+    add_link_options(-fuse-ld=lld)
+endif()
+
 # --- Third-party -------------------------------------------------------------
 
 # MSYS2's SDL3_mixer config looks up its codec libraries (opus, wavpack, ...)
@@ -120,7 +128,7 @@ mmorpgolf_library(mmorpgolf-physics
     src/physics/terrain.cpp
     src/physics/body_collision.cpp
     src/physics/cart_dynamics.cpp
-    src/physics/cart_rollover.cpp
+    src/physics/cart_fall.cpp
     src/physics/solid.cpp
     src/physics/wind.cpp
 )
@@ -136,6 +144,7 @@ mmorpgolf_library(mmorpgolf-game
     src/game/asset_resolver.cpp
     src/game/bag_place.cpp
     src/game/cart_seats.cpp
+    src/game/cart_toppling.cpp
     src/game/content_files.cpp
     src/game/content_hash.cpp
     src/game/course_loader.cpp
@@ -156,6 +165,7 @@ mmorpgolf_library(mmorpgolf-game
     src/game/social_dap.cpp
     src/game/place_entry.cpp
     src/game/my_balls.cpp
+    src/game/loose_shots.cpp
     src/game/hub_session.cpp
     src/game/boarding.cpp
     src/game/hub_flow.cpp
@@ -194,6 +204,8 @@ mmorpgolf_library(mmorpgolf-game
     src/game/motion_sync.cpp
     src/game/movement_step.cpp
     src/game/fallen_body.cpp
+    src/game/flag_play.cpp
+    src/game/flag_shots.cpp
     src/game/knockout.cpp
     src/game/lightning_play.cpp
     src/game/sent_setup.cpp
@@ -212,6 +224,8 @@ mmorpgolf_library(mmorpgolf-game
     src/game/achievements.cpp
     src/game/progression.cpp
     src/game/rangefinder.cpp
+    src/game/green_flags.cpp
+    src/game/flight_flags.cpp
     src/game/green_read.cpp
     src/game/pacing.cpp
     src/game/sight_line.cpp
@@ -221,6 +235,8 @@ mmorpgolf_library(mmorpgolf-game
     src/game/reward_rules.cpp
     src/game/skill_catalog.cpp
     src/game/pixel_icon.cpp
+    src/game/condition_icons.cpp
+    src/game/cursor_art.cpp
     src/game/round_state.cpp
     src/game/save_data.cpp
     src/game/save_manager.cpp
@@ -317,6 +333,7 @@ mmorpgolf_library(mmorpgolf-render-data
     src/renderer/hud_overlay.cpp
     src/renderer/book_overlay.cpp
     src/renderer/pixel_icon_draw.cpp
+    src/renderer/mouse_cursor_overlay.cpp
     src/renderer/shot_number_overlay.cpp
     src/renderer/osd_overlay.cpp
     src/renderer/swing_dial.cpp
@@ -325,6 +342,7 @@ mmorpgolf_library(mmorpgolf-render-data
     src/renderer/menu_logo.cpp
     src/renderer/menu_panel.cpp
     src/renderer/menu_overlay.cpp
+    src/renderer/menu_card.cpp
     src/renderer/menu_layout.cpp
     src/renderer/controls_map.cpp
     src/renderer/online_overlay.cpp
@@ -350,6 +368,7 @@ mmorpgolf_library(mmorpgolf-render-data
     src/renderer/marker_scene.cpp
     src/renderer/caster_index.cpp
     src/renderer/shadow_map_fit.cpp
+    src/renderer/tee_mat_batch.cpp
     src/renderer/swing_club.cpp
     src/renderer/swing_pose.cpp
     src/renderer/watch_pose.cpp
@@ -455,6 +474,7 @@ mmorpgolf_library(mmorpgolf-app-logic
     src/core/god_menu.cpp
     src/core/cart_radio.cpp
     src/core/effect_cursor.cpp
+    src/core/mouse_cursor.cpp
     src/core/effect_shelf_frame.cpp
     src/core/hud_frame.cpp
     src/core/input.cpp
@@ -470,6 +490,7 @@ mmorpgolf_library(mmorpgolf-app-logic
     src/core/tee_book_list.cpp
     src/core/tee_book_text.cpp
     src/core/departure_board.cpp
+    src/core/render_club.cpp
     src/core/render_frame.cpp
     src/core/render_bodies.cpp
     src/core/watch_frame.cpp
@@ -537,6 +558,7 @@ add_executable(mmorpgolf
     src/renderer/floodlight_renderer.cpp
     src/renderer/hole_sign_renderer.cpp
     src/renderer/watch_display.cpp
+    src/renderer/club_stamp_display.cpp
     src/renderer/course_map_renderer.cpp
     src/renderer/lighting_uniforms.cpp
     src/renderer/reflection_pass.cpp
@@ -643,6 +665,7 @@ target_link_libraries(mmorpgolf-preview-prop PRIVATE mmorpgolf-app-logic mmorpgo
 
 # Rendered checks of the picture through the same GL renderer (tooling/picture_check).
 add_executable(mmorpgolf-picture-check EXCLUDE_FROM_ALL
+    tooling/picture_check/pixel_ball_check.cpp
     tooling/picture_check/picture_check_main.cpp
     tooling/picture_check/check_support.cpp
     tooling/picture_check/grass_check.cpp
@@ -767,6 +790,8 @@ if (MMORPGOLF_BUILD_TESTS)
         tests/lying_body_tests.cpp
         tests/camera_transition_tests.cpp
         tests/cart_dynamics_tests.cpp
+        tests/cart_fall_tests.cpp
+        tests/cart_righting_tests.cpp
         tests/cart_path_tests.cpp
         tests/cart_path_mesh_tests.cpp
         tests/cart_tests.cpp
@@ -801,6 +826,8 @@ if (MMORPGOLF_BUILD_TESTS)
         tests/hole_sign_tests.cpp
         tests/effect_tests.cpp
         tests/effect_cursor_tests.cpp
+        tests/mouse_cursor_tests.cpp
+        tests/course_card_tests.cpp
         tests/effect_shelf_tests.cpp
         tests/effect_shelf_overlay_tests.cpp
         tests/xp_drop_layout_tests.cpp

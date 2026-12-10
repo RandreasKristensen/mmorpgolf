@@ -69,9 +69,10 @@ std::uint64_t next_shot_seed(const game_state& state);
 // the shot it played (its event), or refuses it.
 void record_shot(game_state& state, const shot_setup& setup);
 
-// I took green `hole`'s flag out (`out`) or put it back. Offline: at once.
-// Online: set_flag; the room's rows say when it is.
-void record_flag(game_state& state, std::size_t hole, bool out);
+// F held did `action` with a flag where I stand (game/flag_play.h).
+// Offline: at once. Online: handle_flag, from where the server has me; the
+// room's rows say when it is.
+void record_flag_action(game_state& state, const flag_action& action);
 
 // The god menu's strike on me, online: god_strike, which the server refuses
 // unless it allows god commands. (Offline: strike_me, game/lightning_play.h.)
@@ -145,11 +146,13 @@ void record_hole_given_up(game_state& state);
 void record_cart_boarded(game_state& state, std::uint64_t owner);
 void record_cart_left(game_state& state);
 
-// Someone's tipped cart (`owner`, 0 mine) was stood back up. Online:
-// right_cart, which the server checks where it has the cart. Offline the
-// game does it all: nothing. (A cart tipping or sinking under its driver
-// the server's own steps decide.)
-void record_cart_righted(game_state& state, std::uint64_t owner);
+// I hold F at someone's tipped cart (`owner`, 0 mine) to stand it up, and let
+// go. Online: hold_cart and release_cart, which the server checks where it
+// has the cart; it stands the cart up itself. Offline there is only my own
+// cart and the game does it all: nothing. (A cart tipping or sinking under
+// its driver the server's own steps decide.)
+void record_cart_held(game_state& state, std::uint64_t owner);
+void record_cart_released(game_state& state);
 
 // Leave the tee-time group from the menu, preserving play state.
 void request_leave_group(game_state& state);

@@ -95,6 +95,15 @@ define placement, collision and where the renderer writes board text (the bus's
 destination, TEE BOOK) with the sign text path; no letters are geometry. These
 models are simulation content because their bounds enter `play_area::solids`.
 
+`tooling/art/make_club_props.py` draws the club heads (driver, fairway wood,
+hybrid, iron, wedge; the putter is hand-written), one model per club naming its
+family as `base` and its `stamp`, and the golf bag with an opening (`slot_N`)
+per club; change the script, not its output. A model's parts are cylinders,
+spheres or ellipsoids (`radii`), boxes, panels and domes (half an ellipsoid with
+one flat face); a part that should read as one piece with its neighbours shares
+their colour and their surfaces. Photograph a club's head (`--club`) or the bag
+looked into with its pick zones (`--bag`) with the prop preview.
+
 Dap reach, duration, offer time, timeline (wind-up, contact, clasp, release),
 contact height, wind-up, elbow bend, the hand's block sizes and grip curl are
 the required `dap` section of `play/tuning/player.json` (the hand about 1.15
@@ -158,3 +167,10 @@ Hub path lamps are generated from walking routes at 20 m target spacing, offset 
 Menu icon art is code-drawn in `interface/icons/pixel/menu_*.json`, with
 AI authorship flagged there. `interface/licences.json` names the string-table
 pages shown under LICENCES; release tooling still collects full licences.
+
+Cursor art is `interface/cursor.json`: pointer and hand rows, explicit hotspot,
+fixed accents, size-to-art mappings and fill/outline colour pairs. Its size and
+colour counts must match the screen settings. The agent-drawn rows carry
+`ai_generated: true`.
+
+Course tees are level fairway turf patches. Nine-hole courses use raised turf mats instead (owner design); neither has paving. Hub tee strips level the land only; each raised practice bay has its own mat. Mat size and backing/pile thickness are `tee_box.mat_*` in course tuning, shared by visible props and walkable solids.

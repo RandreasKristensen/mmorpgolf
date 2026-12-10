@@ -425,9 +425,10 @@ inch of height from 5'9".
 
 A simple first version exists: `strength` is a skill (standard curve, generic
 icon) and every scored shot pays it exactly Golf Swing's XP (`shot_xp` in
-`rewards.json` lists both; see the gameplay rules). Lone righting at level 30
-is still to build (`docs/todo/cart_fixes.md` part 6). This section is the full plan that
-version is later reworked into.
+`rewards.json` lists both; see the gameplay rules). A golfer of Strength level 30
+(`cart.lone_right_strength_level`) already stands a tipped cart up alone, online
+and offline, and two golfers below it still can online (gameplay rules). This
+section is the full plan that version is later reworked into.
 
 - Strength levels from every shot but a putt, by swing length (section 4).
 - Strength gives distance; the club skill gives consistency and a little
@@ -440,9 +441,9 @@ version is later reworked into.
   spread times the shape's (on a shaped shot) times Strength's (owner).
   *Proposed*: Strength's spread rises from x1.00 at level 1 to x1.05 at
   99 (data), which the club skill more than makes up.
-- Standing a tipped cart back up takes two players (`docs/todo/cart_fixes.md`);
-  from Strength level 60 one golfer can do it alone, which is also the only
-  way to right a cart offline.
+- Standing a tipped cart back up takes two players; from Strength level 60 one
+  golfer can do it alone, which is also the only way to right a cart offline.
+  Built today at level 30 (the gameplay rules); this raises it to 60.
 
 ## 14. The refactor
 
@@ -470,7 +471,7 @@ shot replayed by a client, the award sum against `golfer_skill`.
 | `items.md` (exists) | Every item, what unlocks it and at which level | - |
 | `gear.md` (exists) | Bags, carry capacity, club tiers | `hub_shop.md` |
 | `course_care.md` | Divots, pitch marks, bunker raking | - |
-| `reputation.md` | Rep and course entry | `course_care.md`, `cart_fixes.md` |
+| `reputation.md` | Rep and course entry | `course_care.md` |
 | `handicap.md` | WHS, course rating and slope from the importer | `global_course_pipeline.md` |
 | `tournaments.md` (exists) | Tournaments, their entry and XP multipliers | `handicap.md`, `reputation.md` |
 | `caddying.md` | Signing up as a caddy, the caddy's actions, telling the player | `tournaments.md` for required caddies |

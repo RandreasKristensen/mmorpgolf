@@ -3,7 +3,7 @@
 // My bag looked into (F at it, game/golf_bag.h): one club head per club in bag
 // order, the highlighted one lifted a little out. The wheel, W and S or the
 // arrows move along them; with the cursor, free while it is open, the club
-// under it is highlighted; F or a left click takes it: added while my hands
+// whose head is under it is highlighted (core/render_gear.h bag_club_at); F or a left click takes it: added while my hands
 // have room, else in place of the carried club marked in the club display
 // (A and D, the left and right arrows, or Shift+wheel), and a club already
 // carried goes back. Q still checks the watch; E selects a carried club,

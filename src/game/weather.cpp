@@ -165,11 +165,15 @@ glm::vec3 wind_at(const wind_tuning& tuning, const std::uint32_t seed, const dou
 }
 }
 
+const char* weather_kind_name(const weather_kind kind) {
+    constexpr const char* names[weather_kind_count] = {"clear",      "cloudy", "light_fog",  "fog",         "light_rain",
+                                                       "rain",       "heavy_rain", "thunderstorm", "sun_shower"};
+    return names[static_cast<std::size_t>(kind)];
+}
+
 std::optional<weather_kind> weather_kind_from_name(const std::string& name) {
-    const char* const names[weather_kind_count] = {"clear",      "cloudy", "light_fog",  "fog",         "light_rain",
-                                                   "rain",       "heavy_rain", "thunderstorm", "sun_shower"};
     for (std::size_t i = 0; i < weather_kind_count; ++i) {
-        if (name == names[i]) {
+        if (name == weather_kind_name(static_cast<weather_kind>(i))) {
             return static_cast<weather_kind>(i);
         }
     }

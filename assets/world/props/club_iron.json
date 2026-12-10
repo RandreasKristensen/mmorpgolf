@@ -3,19 +3,35 @@
   "colors": {
     "grip": [0.08, 0.08, 0.075],
     "shaft": [0.8, 0.8, 0.78],
+    "ferrule": [0.04, 0.04, 0.04],
     "head": [0.62, 0.62, 0.6],
-    "face": [0.5, 0.5, 0.48]
+    "face": [0.54, 0.54, 0.52],
+    "sole": [0.62, 0.62, 0.6],
+    "stamp": [0.08, 0.08, 0.09]
   },
   "parts": [
     {"shape": "cylinder", "from": [0, -0.27, 0], "to": [0, 0, 0], "radius": 0.016, "color": "grip"},
-    {"shape": "cylinder", "from": [0, -0.87, 0], "to": [0, -0.27, 0], "radius": 0.011, "color": "shaft"},
-    {"shape": "cylinder", "from": [0, -0.895, 0], "to": [0, -0.87, 0], "radius": 0.013, "color": "head"},
-    {"shape": "box", "at": [-0.0564, -0.9056, 0], "size": [0.096, 0.06, 0.03], "turn": [0, 0, 27.5], "color": "head", "tag": "club_head"},
-    {"shape": "panel", "at": [-0.0564, -0.9056, 0.0153], "size": [0.09, 0.053], "turn": [0, 0, 27.5], "color": "face", "tag": "club_head"}
+    {"shape": "cylinder", "from": [0, -0.4708, 0], "to": [0, -0.27, 0], "radius": 0.011, "color": "shaft"},
+    {"shape": "cylinder", "from": [0, -0.856, 0], "to": [0, -0.4708, 0], "radius": 0.0095, "color": "shaft"},
+    {"shape": "cylinder", "from": [0.0, -0.856, 0.0], "to": [0, -0.844, 0], "radius": 0.0105, "color": "ferrule"},
+    {"shape": "cylinder", "from": [0.0, -0.906, 0.0], "to": [0.0, -0.856, 0.0], "radius": 0.0105, "color": "head"},
+    {"shape": "cylinder", "from": [0.0, -0.906, 0.0], "to": [-0.0045, -0.9232, 0.0], "radius": 0.0085, "color": "head"},
+    {"shape": "box", "at": [-0.0355, -0.9592, 0.0], "size": [0.096, 0.0264, 0.012], "color": "head", "turn": [0, 0, 27.5], "tag": "club_head"},
+    {"shape": "box", "at": [-0.0747, -0.9736, 0.0], "size": [0.029, 0.021, 0.012], "color": "head", "turn": [0, 0, 27.5], "tag": "club_head"},
+    {"shape": "cylinder", "from": [-0.0756, -0.986, 0.006], "to": [-0.0756, -0.986, -0.006], "radius": 0.008, "color": "head", "tag": "club_head"},
+    {"shape": "box", "at": [-0.0397, -0.9334, 0.0], "size": [0.0763, 0.0264, 0.012], "color": "head", "turn": [0, 0, 16.9265], "tag": "club_head"},
+    {"shape": "cylinder", "from": [-0.0667, -0.9576, 0.006], "to": [-0.0667, -0.9576, -0.006], "radius": 0.029, "color": "head", "tag": "club_head"},
+    {"shape": "cylinder", "from": [-0.0588, -0.9727, -0.006], "to": [0.0024, -0.9408, -0.006], "radius": 0.012, "color": "head", "tag": "club_head"},
+    {"shape": "box", "at": [-0.0255, -0.9621, -0.012], "size": [0.069, 0.012, 0.012], "color": "head", "turn": [0, 0, 27.5], "tag": "club_head"},
+    {"shape": "panel", "at": [-0.0422, -0.9528, 0.0065], "size": [0.098, 0.044], "color": "face", "turn": [0, 0, 27.5], "tag": "club_head"}
   ],
   "points": {
     "grip": [0, 0, 0],
-    "heel": [-0.0139, -0.8834, 0],
-    "face": [-0.0564, -0.9056, 0.0153]
+    "heel": [0.0, -0.906, 0.0],
+    "face": [-0.0324, -0.9477, 0.0065],
+    "stamp_center": [-0.0363, -0.9749, -0.006],
+    "stamp_right": [0.887, 0.4617, 0],
+    "stamp_normal": [0.4617, -0.887, 0],
+    "stamp_size": [0.0572, 0.024, 0]
   }
 }

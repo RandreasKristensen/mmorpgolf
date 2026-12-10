@@ -1107,8 +1107,7 @@ Lights per view (the nearest 16 of 137 at Ry, 25 at the practice ground, all in 
 
 Pictures were within the capture's own noise: Ry zoom night and hub lamps differ from the uncull run in 57,194 and
 41,687 of 2,073,600 pixels by at most 2 levels, against 105,858 and 188,865 pixels by at most 2 between two
-runs of the same binary (tape noise). Ry play at day was bit-identical. Vertex-lit pieces (`tee_box.vert`,
-`world_marker.vert`, `floodlight.vert`) could in principle differ at a screen edge, since a culled light can still
+runs of the same binary (tape noise). Ry play at day was bit-identical. Vertex-lit pieces (`world_marker.vert`, `floodlight.vert`) could in principle differ at a screen edge, since a culled light can still
 reach a vertex off screen.
 
 Quick runs, release, 1920 x 1080, Ry and the practice ground, 2 s a view, two repeats, ordered before, after,

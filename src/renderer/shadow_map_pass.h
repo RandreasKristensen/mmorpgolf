@@ -7,7 +7,7 @@
 // shadow_map.vert's MODEL_CASTER, the signs and posts a static buffer of
 // their own, selected by tile) drawn, when anything that shows has changed (draw), into a small depth texture looking down the sun over the
 // ground around the camera (shadow_map_fit.h), which terrain.frag and
-// tee_box.frag sample in a few soft taps (shadow_map_light.glsl) and multiply
+// prop.frag sample in a few soft taps (shadow_map_light.glsl) and multiply
 // into the sun the land lets through (lighting.glsl's sun_shadow). Chunky and
 // soft on purpose: a camcorder never saw a crisp shadow edge. With the sun
 // down the pass is skipped and the ground sees no cast shadow.
@@ -120,7 +120,7 @@ private:
     template <typename visitor>
     static void each_moving(const marker_caster_source& figures, const prop_caster_source& models, const visitor& visit) {
         if (models.frame_batch != nullptr) {
-            for (const prop_mesh mesh : {prop_mesh::cylinder, prop_mesh::sphere, prop_mesh::quad}) {
+            for (const prop_mesh mesh : all_prop_meshes) {
                 const std::vector<mesh_instance>& list = models.frame_batch->instances(false, mesh);
                 const prop_runs& runs = models.frame[static_cast<std::size_t>(mesh)];
                 for (int i = 0; i < runs.count; ++i) {

@@ -6,6 +6,8 @@
 out vec4 frag_color;
 
 uniform sampler2D u_source;
+uniform float u_twitter;
+uniform int u_field_parity;
 uniform float u_seconds;
 uniform float u_tracking;        // 0..1: the rolling band of tracking noise
 uniform vec4 u_blur;             // luma sigma, chroma sigma, chroma delay, peaking
@@ -100,6 +102,7 @@ void main() {
     int luma_radius = radius_for(wide_sigma);
     float luma = 0.0;
     float luma_weight = 0.0;
+    vec2 neighbour_luma = vec2(0.0);
     float wide = 0.0;
     float wide_weight = 0.0;
     for (int i = -luma_radius; i <= luma_radius + 1; ++i) {
@@ -108,13 +111,20 @@ void main() {
         float w = exp(-d * d / (2.0 * luma_sigma * luma_sigma));
         float ww = exp(-d * d / (2.0 * wide_sigma * wide_sigma));
         luma += y * w;
+        neighbour_luma += vec2(source_yiq(base + i, max(pixel.y - 1, 0), size).x,
+                               source_yiq(base + i, min(pixel.y + 1, size.y - 1), size).x) * w;
         luma_weight += w;
         wide += y * ww;
         wide_weight += ww;
     }
     luma /= luma_weight;
+    neighbour_luma /= luma_weight;
+    // Extrema on one line only: two-line bars and step edges stay still.
+    vec2 difference = vec2(luma) - neighbour_luma;
+    float detail = max(min(difference.x, difference.y), 0.0) + min(max(difference.x, difference.y), 0.0);
     wide /= wide_weight;
     luma += u_blur.w * (luma - wide);
+    if (int(line & 1u) != u_field_parity) { luma -= u_twitter * detail; }
 
     // Colour: a much wider Gaussian, delayed to the right, averaged with the
     // line above.

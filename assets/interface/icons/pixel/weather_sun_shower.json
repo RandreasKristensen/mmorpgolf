@@ -1,0 +1,22 @@
+{
+  "about": "A sun shower: the sun behind a raining cloud.",
+  "ai_generated": true,
+  "rows": [
+    "r.r......",
+    ".oo.ccc..",
+    "roocccccc",
+    ".occccccc",
+    "..ddddddd",
+    "..b...b..",
+    ".........",
+    "....b...b",
+    "..b......"
+  ],
+  "colors": {
+    "o": [1.0, 0.86, 0.3],
+    "r": [0.98, 0.72, 0.22],
+    "c": [0.86, 0.87, 0.84],
+    "d": [0.58, 0.6, 0.6],
+    "b": [0.46, 0.66, 0.94]
+  }
+}

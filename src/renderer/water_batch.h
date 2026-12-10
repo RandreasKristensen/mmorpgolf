@@ -26,7 +26,7 @@ struct render_water_vertex {
     // Metres of open water upwind when the wind blows towards each kept
     // direction, no more than water_fetch_cap_meters.
     float fetch[water_fetch_directions] = {};
-    float shore = 0.0f;  // metres to its pond's outline
+    float shore = 0.0f;  // conservative metres to outline
 };
 
 // Triangles that share one cell of one level; the unit of bounds.

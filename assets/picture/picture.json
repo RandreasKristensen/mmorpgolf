@@ -22,6 +22,7 @@
     "gain_chroma": 0.09
   },
   "tape": {
+    "twitter": 0.3,
     "fields_per_second": 60,
     "grain_width": 0.012,
     "chroma_noise_size": 0.08,

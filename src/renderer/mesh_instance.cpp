@@ -30,6 +30,8 @@ canonical_meshes::canonical_meshes() {
     meshes_[static_cast<std::size_t>(prop_mesh::sphere)] =
         make_sphere_vertices(primitive_sphere_latitude_segments, primitive_sphere_longitude_segments);
     meshes_[static_cast<std::size_t>(prop_mesh::quad)] = make_xy_quad_vertices();
+    meshes_[static_cast<std::size_t>(prop_mesh::dome)] =
+        make_dome_vertices(primitive_dome_latitude_segments, primitive_dome_longitude_segments);
 }
 
 glm::vec3 placed_position(const mesh_instance& instance, const canonical_meshes& meshes, const prop_mesh mesh, const std::size_t index) {
@@ -38,13 +40,14 @@ glm::vec3 placed_position(const mesh_instance& instance, const canonical_meshes&
 }
 
 std::array<glm::vec3, 8> placed_corners(const mesh_instance& instance, const prop_mesh mesh) {
-    // The meshes' extents (primitive_mesh.h): a cylinder's y runs 0 to 1, a quad has no depth.
+    // The meshes' extents (primitive_mesh.h): a cylinder's y runs 0 to 1, a quad has no depth, a dome's z runs -1 to 0.
     const float low_y = mesh == prop_mesh::cylinder ? 0.0f : -1.0f;
     const float z = mesh == prop_mesh::quad ? 0.0f : 1.0f;
+    const float high_z = mesh == prop_mesh::dome ? 0.0f : z;
     const glm::mat4 model = instance_matrix(instance);
     std::array<glm::vec3, 8> corners{};
     for (std::size_t i = 0; i < corners.size(); ++i) {
-        const glm::vec3 local((i & 1U) != 0U ? 1.0f : -1.0f, (i & 2U) != 0U ? 1.0f : low_y, (i & 4U) != 0U ? z : -z);
+        const glm::vec3 local((i & 1U) != 0U ? 1.0f : -1.0f, (i & 2U) != 0U ? 1.0f : low_y, (i & 4U) != 0U ? high_z : -z);
         corners[i] = glm::vec3(model * glm::vec4(local, 1.0f));
     }
     return corners;

@@ -26,14 +26,15 @@ local multiplayer server.
 ## art/make_icon.py
 
 Generates `assets/interface/icons/mmorpgolf-icon.bmp` (window and macOS
-source) and `mmorpgolf-icon.ico` (Windows executable and installer). Both use
-the game's own logo drawing: MMORP above GOLF, with a single golf ball for
-the smallest ICO sizes.
+source) and `mmorpgolf-icon.ico` (Windows executable and installer): a small
+1989 TV with a red standby light, showing the title's golf ball sunk in the
+menu's grass under a starry sky. The picture is the game's own logo drawing,
+played on tape by the script. `--website` also copies the ICO as the site's tab icon.
 
 ```powershell
 cmake --build build/test --target mmorpgolf-icon
-py -3 tooling/art/make_icon.py
-py -3 tooling/art/make_icon.py --check
+py -3 tooling/art/make_icon.py --website mmorpgolf-website/assets
+py -3 tooling/art/make_icon.py --website mmorpgolf-website/assets --check
 ```
 
 The last command checks that the shipped files match the renderer without

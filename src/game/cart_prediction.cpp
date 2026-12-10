@@ -1,6 +1,7 @@
 #include "game/golf_cart.h"
 
 #include "game/game_state.h"
+#include "game/mode_dispatch.h"
 #include "game/movement_step.h"
 #include "game/world_sounds.h"
 
@@ -14,6 +15,9 @@ void step_predicted_cart(game_state& state, const cart_controls& controls, const
     cart.motion = moved.after.motion;
     cart.vertical = moved.after.vertical;
     cart.against_obstacle = moved.after.against_obstacle;
+    if (moved.after.fall) {
+        cart.toppling = cart_toppling{*moved.after.fall, shot_unix_ms(state)};
+    }
     if (moved.crash_speed >= state.tuning.cart.crash_sound_speed) {
         push_audio_event(state, audio_event_type::cart_crash, cart.pose.position);
     }

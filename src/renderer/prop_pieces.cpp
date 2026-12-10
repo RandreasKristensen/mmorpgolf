@@ -52,7 +52,13 @@ std::vector<prop_piece> prop_pieces(const prop_model& model, const glm::mat4& fr
                                         part.color, &part});
             break;
         case prop_shape::sphere:
-            pieces.push_back(prop_piece{prop_mesh::sphere, placed * local_sphere_model(origin, ahead, part.at, part.radius),
+            pieces.push_back(prop_piece{prop_mesh::sphere,
+                                        placed * (part.radius > 0.0f ? local_sphere_model(origin, ahead, part.at, part.radius)
+                                                                     : camera_local_model(origin, ahead, part.at, turn, part.size)),
+                                        part.color, &part});
+            break;
+        case prop_shape::dome:
+            pieces.push_back(prop_piece{prop_mesh::dome, placed * camera_local_model(origin, ahead, part.at, turn, part.size),
                                         part.color, &part});
             break;
         case prop_shape::panel:
@@ -84,6 +90,9 @@ std::size_t prop_piece_count(const prop_model& model, const prop_mesh mesh) {
             break;
         case prop_shape::panel:
             count += mesh == prop_mesh::quad ? 1U : 0U;
+            break;
+        case prop_shape::dome:
+            count += mesh == prop_mesh::dome ? 1U : 0U;
             break;
         case prop_shape::box:
             count += mesh == prop_mesh::quad ? box_faces : 0U;

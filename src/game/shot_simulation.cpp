@@ -133,7 +133,7 @@ shot_course make_shot_course(const play_area& area, const std::size_t hole, cons
                              const game_tuning& tuning) {
     const glm::vec3 pin = hole < area.cups.size() ? area.cups[hole].centre : glm::vec3(0.0f);
     shot_course made{area, shot_hole{pin, hole}, weather, course.air.elevation_meters, course.green_stimp_feet, {}, std::nullopt, 0};
-    made.dynamic = flagstick_solids(area.cups, flags_in, tuning);
+    made.dynamic = standing_flagstick_solids(area.cups, flags_in, tuning);
     return made;
 }
 
@@ -203,6 +203,7 @@ shot_event_kind event_of(const solid_kind kind) {
     case solid_kind::pole:
     case solid_kind::net:
     case solid_kind::lamp:
+    case solid_kind::mat:
     case solid_kind::path:  // met as the surface, never hit
         break;
     }

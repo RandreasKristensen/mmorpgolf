@@ -25,9 +25,10 @@ inline constexpr const char* props_path = "world/props";
 
 enum class prop_shape {
     cylinder,  // from `from` to `to`, `radius` round
-    sphere,    // `radius` round `at`
+    sphere,    // `radius` round `at`; or an ellipsoid of `size` radii, turned by `turn_degrees`
     box,       // `size` (whole extents) round `at`, turned by `turn_degrees`
-    panel      // a flat rectangle, `size` x and y, round `at`, facing z, turned by `turn_degrees`
+    panel,     // a flat rectangle, `size` x and y, round `at`, facing z, turned by `turn_degrees`
+    dome       // half an ellipsoid of `size` radii behind `at`, its flat face there facing z, turned by `turn_degrees`
 };
 
 struct prop_part {
@@ -69,6 +70,10 @@ struct prop_model {
     std::map<std::string, prop_mount> mounts;
     // Plain numbers the code animates by (the bus's door swing).
     std::map<std::string, float> numbers;
+    // What is stamped on a club's sole, in its `stamp` ink on its `sole`
+    // colour: the stamp_center point, read along stamp_right with its face
+    // out along stamp_normal, stamp_size wide and high. Empty for none.
+    std::string stamp;
 
     // What the code asks for is checked by kind when the model loads.
     glm::vec3 color(const std::string& name) const { return colors.at(name); }

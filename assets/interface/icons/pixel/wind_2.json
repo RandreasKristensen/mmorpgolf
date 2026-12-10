@@ -1,0 +1,20 @@
+{
+  "about": "A breeze: a windsock's first two stripes lifted.",
+  "ai_generated": true,
+  "rows": [
+    "p........",
+    "poowo....",
+    "poowwo...",
+    "p...wo...",
+    "p....o...",
+    "p....w...",
+    "p....w...",
+    "p....o...",
+    "p........"
+  ],
+  "colors": {
+    "p": [0.7, 0.7, 0.66],
+    "o": [0.96, 0.46, 0.14],
+    "w": [0.94, 0.92, 0.86]
+  }
+}

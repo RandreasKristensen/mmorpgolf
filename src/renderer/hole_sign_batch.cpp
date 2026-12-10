@@ -14,9 +14,6 @@
 #include <glm/geometric.hpp>
 
 namespace {
-// How far a prop board's face stands off the model's board, in world units.
-constexpr float prop_board_proud = 0.01f;
-
 // One rectangle facing `normal`: centre +/- `u` +/- `v`, counter-clockwise
 // seen from the front, with uv (0, 0) at centre - u - v.
 void append_rect(std::vector<hole_sign_vertex>& vertices,
@@ -142,7 +139,12 @@ std::vector<prop_board> prop_boards(const play_area& area, const prop_catalog& p
                                     model.color(watch ? "glass" : model.colors.count("board") != 0 ? "board" : "paper"), labels[i],
                                     watch ? std::optional<glm::vec3>(model.color("digits")) : std::nullopt});
         // The watch names its glass surface; other boards stand proud of their model.
-        if (watch) { boards.back().center -= boards.back().normal * prop_board_proud; }
+        if (watch) {
+            boards.back().proud = 0.0f;
+            boards.back().bold = true;
+            boards.back().rows = static_cast<int>(model.number("face_rows"));
+            boards.back().margin = static_cast<int>(model.number("face_margin"));
+        }
     }
     return boards;
 }
@@ -227,7 +229,8 @@ render_hole_signs build_render_hole_signs(const play_area& area,
     }
     for (const prop_board& board : boards) {
         clear_overlay_batch(batch);
-        draw_prop_board_face(batch, text, board.label, prop_board_face_width(board.half_size), board.ink);
+        draw_prop_board_face(batch, text, board.label, prop_board_face_width(board.half_size, board.rows), board.ink, board.bold,
+                             board.rows, board.margin);
         signs.truncated_text_count += batch.truncated_text_count;
 
         render_hole_sign drawn;
@@ -237,7 +240,7 @@ render_hole_signs build_render_hole_signs(const play_area& area,
         // Read by someone facing the board; just proud of the model's own board.
         const glm::vec3 right = safe_normalize(glm::cross(-board.normal, world_up), glm::vec3(1.0f, 0.0f, 0.0f));
         const glm::vec3 up = glm::cross(right, -board.normal);
-        append_rect(signs.vertices, board.center + board.normal * prop_board_proud, board.normal, right * board.half_size.x,
+        append_rect(signs.vertices, board.center + board.normal * board.proud, board.normal, right * board.half_size.x,
                     up * board.half_size.y, glm::vec3(1.0f), true);
         drawn.vertex_count = signs.vertices.size() - drawn.first_vertex;
         signs.signs.push_back(std::move(drawn));

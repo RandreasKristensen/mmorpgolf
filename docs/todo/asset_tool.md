@@ -19,8 +19,8 @@ tape and TV pipeline every asset is seen through) and
   (`src/renderer/control_icons.h`) out of code into the same format, so the
   tool edits them too.
 - **3D, second**: the props built from parts (`assets/world/props/*.json`,
-  `src/renderer/prop_pieces.h`): the clubs (`club_iron`, `club_wood`,
-  `club_putter`), the golf cart, the golf bag, the cigarette and beer can,
+  `src/renderer/prop_pieces.h`): the clubs (drawn today by
+  `tooling/art/make_club_props.py`, and `club_putter`), the golf cart, the golf bag, the cigarette and beer can,
   and the wristwatch (`wristwatch`). The golf
   ball and the golfers' figures are drawn in code today; moving them into
   part lists is its own step.

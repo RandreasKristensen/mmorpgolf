@@ -125,6 +125,9 @@ struct cart_mover {
     cart_motion motion;
     vertical_body vertical;
     bool against_obstacle = false;
+    // The step it went over in: how it began (physics/cart_fall.h), for
+    // whoever times and records the fall. The pose is then where it lies.
+    std::optional<cart_fall_start> fall = std::nullopt;
 };
 
 struct cart_world {
@@ -150,7 +153,8 @@ cart_ground cart_ground_under(const cart_pose& pose, const cart_world& world);
 
 // One step over the ground at `controls`, clear of what stands in its way
 // (bouncing off what it crashes into, scraping along it), on the surface or
-// falling onto it.
+// falling onto it. Going over, it falls on the area's ground there and then:
+// the step ends with it lying where it comes to rest (cart_toppling.h).
 cart_move step_cart_mover(const cart_mover& in, const cart_controls& controls, const cart_world& world);
 
 // What stops a cart besides the area's solids: the other carts, people on

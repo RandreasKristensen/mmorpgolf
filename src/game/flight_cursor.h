@@ -6,6 +6,7 @@
 // resumed from a checkpoint reproduces the original bit for bit. A cursor
 // holds everything the next step depends on. Pure, shared with the server.
 
+#include "game/flight_flags.h"
 #include "game/game_tuning.h"
 #include "game/shot_simulation.h"
 #include "game/shot_snapshot.h"
@@ -45,6 +46,8 @@ struct flight_cursor {
     // The contact (of the list the flight is played with) whose mover's solid
     // is present for the next step: the ball met it in the step before.
     std::optional<std::size_t> in_contact;
+    // The first flag put in its way while it moved that it struck (flight_flags.h).
+    std::optional<flag_deflection> deflected;
 };
 
 // A ball meeting a mover (a golfer on foot or a cart) that was not in the
@@ -82,17 +85,30 @@ flight_advance advance_flight(const flight_cursor& cursor, const shot_course& co
 // mover's solid is the course's last dynamic solid. A contact starts at its
 // `step` and lasts while the ball keeps striking its solid. Hits met in a
 // contact's solid are recorded with its index in `contacts` as their entry.
+// `changes` (in step order) change the flags from their steps on.
 class flight_stepper {
 public:
-    flight_stepper(const shot_course& course, const game_tuning& tuning, const std::vector<flight_contact>& contacts);
+    flight_stepper(const shot_course& course, const game_tuning& tuning, const std::vector<flight_contact>& contacts,
+                   std::vector<flag_change> changes = {});
 
     flight_advance advance(const flight_cursor& cursor);
 
+    // The course the step after `steps` steps is flown on: the flags as
+    // changed by then, without a contact's mover.
+    const shot_course& course_at(int steps);
+
 private:
+    std::size_t changes_made(int steps) const;
+    const flagged_course& flagged(std::size_t made);
+
     const shot_course& course_;
     const game_tuning& tuning_;
     const std::vector<flight_contact>& contacts_;
+    std::vector<flag_change> changes_;
+    std::optional<std::size_t> flagged_for_;
+    std::optional<flagged_course> flagged_;
     std::optional<std::size_t> built_for_;
+    std::size_t built_made_ = 0;
     std::optional<shot_course> with_mover_;
 };
 
@@ -127,10 +143,10 @@ struct flight_run {
 flight_run start_run(const ball_state& launched, const shot_course& course, bool recording);
 
 // Flies `run` on until the ball rests or the shot is as long as it may be,
-// with `contacts` played in (flight_stepper). A recording run must begin on a
-// multiple of flight_chunk_steps.
+// with `contacts` and `changes` played in (flight_stepper). A recording run
+// must begin on a multiple of flight_chunk_steps.
 flight_run continue_run(flight_run run, const shot_course& course, const game_tuning& tuning,
-                        const std::vector<flight_contact>& contacts);
+                        const std::vector<flight_contact>& contacts, const std::vector<flag_change>& changes = {});
 
 // The finished shot: its last point, duration, rest, whether holed or lost
 // and the penalty.

@@ -24,6 +24,8 @@ struct ball_flight {
     // entry; one on a person of the snapshot has that solid's index among the
     // flown course's dynamic solids.
     std::vector<flight_contact> contacts;
+    // The flags handled while it moved, in step order (flight_flags.h).
+    std::vector<flag_change> flag_changes;
     int steps = 0;  // fixed steps flown
     // Contacts are looked for from this step on: the one after the last
     // contact's run.
@@ -35,14 +37,18 @@ struct ball_flight {
 // (rounded to the nearest). Step number s (from 0) ends at step_clock_us(launch, s + 1).
 std::int64_t step_clock_us(std::int64_t launch_ms, int steps);
 
-// `launched` flown on `course` from `launch_ms`, with `contacts` played in.
-// `result.strike_centredness` is 1: the caller sets it.
+// `launched` flown on `course` from `launch_ms`, with `contacts` and the flag
+// `changes` played in. `result.strike_centredness` is 1: the caller sets it.
+// Deflected by a flag put in its way, the result is where the rules have it
+// (flight_flags.h): played again from the green, else where it would have
+// rested without that flag; its path stays the one flown.
 ball_flight fly_ball(const ball_state& launched, std::int64_t launch_ms, const shot_course& course, const game_tuning& tuning,
-                     const std::vector<flight_contact>& contacts = {});
+                     const std::vector<flight_contact>& contacts = {}, const std::vector<flag_change>& changes = {});
 
 // `flight` flown again from the checkpoint that starts the chunk holding step
-// `from_step`, with `contacts` (the flight's own and any later), keeping what
-// came before. The same as fly_ball from the launch with the same contacts.
+// `from_step`, with `contacts` (the flight's own and any later) and its flag
+// changes, keeping what came before. The same as fly_ball from the launch
+// with the same contacts and changes.
 ball_flight resume_flight(const ball_flight& flight, int from_step, const std::vector<flight_contact>& contacts,
                           const shot_course& course, const game_tuning& tuning);
 

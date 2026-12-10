@@ -18,7 +18,7 @@ startup_catalog one_course() {
     course.id = "first";
     course.name = "First";
     startup_catalog catalog;
-    catalog.courses = {startup_course_option{course, 0, std::nullopt}};
+    catalog.courses = {startup_course_option{course, 0, {}}};
     catalog.name_chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ";
     catalog.name_max_length = 12;
     return catalog;

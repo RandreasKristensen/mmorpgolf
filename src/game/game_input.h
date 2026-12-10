@@ -76,6 +76,9 @@ struct game_input {
     bool use_drinkable = false;
     // Take the flag out of the cup in reach, or put it back.
     bool rangefinder_held = false;
+    // The cursor is freed to point at things (core/effect_cursor.h): at a
+    // cart's wheel my right hand lets go of it for the radio.
+    bool pointing = false;
     bool course_map_held = false;
     bool scorecard_held = false;
     bool watch_held = false;

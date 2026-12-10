@@ -10,7 +10,7 @@ value out: no mutated parameters, globals, `static` locals, I/O or profiling.
 on frame `dt`. Everything builds with `-ffp-contract=off`, so native and WASM
 round the same. The shot path (and everything a shot's result depends on: the
 area's build, aim, launch, flight, the weather) and walking and driving
-(`src/game/movement_step.h`, `cart_dynamics`, `cart_rollover`) use
+(`src/game/movement_step.h`, `cart_dynamics`, `cart_fall`) use
 `src/physics/det_math.h`, never the C library's trigonometry, exp, log or
 pow, whose last bits differ between platforms;
 `tooling/net/check_determinism.ps1` proves it on golden shots, cart drives
@@ -25,7 +25,8 @@ keeps a collision list of its own: the ball, walking, driving and the
 rangefinder's sight line all read the same list. Nothing has a height rule
 of its own either: the surface is the ground or a walkable solid's top
 (`sample_area`), and people and carts step up onto it within their
-`step_up`, fall off what is higher and land.
+`step_up`, fall off what is higher and land. A braked cart at rest is
+immovable: overlapping people or carts do not push it (`step_cart_mover`).
 
 **A shot is decided by its setup, the golfer's skills and dice.** No aim arc
 and no distance read-out: the swing dial shows the backswing dialled and the
@@ -44,6 +45,83 @@ the greens' flattened relief, cart paths 3 m wide (the importer's
 stability factor (`surfaces.cart.path.grip`, against asphalt's 0.8), so a hard
 turn on a flat path slides wide rather than tipping the cart; further departures
 require an explicit owner design decision, documentation where they live, and tests.
+
+**Carts slide before they tip (`cart_dynamics`).** The side force the ground gives
+(a turn's pull and the side slope's) is capped by the tyres' grip, and only that
+force can lift the uphill wheels against the static stability factor (SSF =
+track / 2 cg height, 0.74 here; real carts: front track 0.90 m, rear 1.02 m,
+ANSI Z130.1 tilt table at least 33 degrees, sources in
+`tests/fixtures/reference/carts.json`). Every surface's grip is under the SSF, so
+a cart slides wide or down a slope and tips only on tyres that grip more than
+the SSF (a tilt table's, or an effect raising `cart.drift`). The ground's normal is the
+plane through the four wheel contacts (`cart_ground_under`), not one point under
+the seat, so a 2 m terrain edge cannot kick it sideways. Tipping needs the lift
+held `tip_seconds`, a body's roll time.
+
+**Carts mostly go over tripped (a modelling decision).** In real single-vehicle
+rollovers most are tripped, by soil or an obstacle stopping a sideways slide
+(NHTSA, Special Report 265 and ESV papers; soil trips cause most of them).
+A cart sliding sideways (down a side slope steeper than its tyres hold) faster
+than its critical sliding speed trips toward the side it slides when (a) the
+cart mover's contact with a solid takes that sideways speed off it
+(`cart_contact_trip`), or (b) its wheels on that side are on ground that digs
+in (`digs_in` in `surfaces.json` `cart`: rough, heavy rough and bunker sand dig
+in; fairway, green, path and water slide). The critical sliding speed
+(`cart_critical_sliding_speed`, NHTSA's CSV: the sideways speed that, stopped
+dead at the wheels, carries the cg over the wheel line) comes from the cart
+spec by angular momentum about the wheel line and energy, with the roll inertia
+`cart_fall` turns the box with: about 2.5 m/s. Which surfaces dig in is the
+owner-delegated choice; no number is invented. The slide is what the tyres'
+grip cannot supply of the turn's side force and the slope's together (a turn on
+flat ground never slides; a full-lock turn at top speed uses all the grip, so a
+side slope of a few degrees then slides it).
+
+**A tipped cart falls as a rigid box and lies where it comes to rest
+(`physics/cart_fall.h`, `game/cart_toppling.h`).** Its mass sits at the middle of
+a box the track wide, twice the cg height tall and its body long (`cart.body_*`).
+The step it goes over in (`step_cart_mover`) runs the whole fall on the area's one
+surface (`sample_area`, so the ground or a walkable top) in 1/240 s steps: every
+box corner under the ground is pushed out, bounces by `cart.fall_restitution`
+and rubs with `cart.fall_friction` (Coulomb; one number for every surface, a
+modelling choice: dry grass against plastic and steel panels is 0.4 to 0.6),
+solved in four passes, until every corner is slower than `fall_rest_speed` for
+`fall_rest_seconds` or `fall_max_seconds` have passed (a cart still rolling then
+is stopped where it is). It ends with its lowest corner exactly on the ground. A fall ending on its wheels restores driving when the fall finishes, however many flips preceded it (owner). Wheels-down means its bottom faces the supporting wheel plane more directly than its sides or ends; side-down and roof-down landings still need righting. Occupants are still thrown out.
+It starts as its wheels sit on the ground (the plane through them), with the
+speed and turn it had and a roll about its wheel line on the side it goes over
+to: `cart_tip_roll_rate` for wheels lifted (just beyond what carries the cg over
+the tipping point), `cart_trip_roll_rate` for a trip (the sideways speed
+lost at the wheels, as angular momentum about the wheel line). Nothing about
+where it lies is coded as a case: on flat ground it lies on its side; its side-lying
+box stays there on ground up to atan(cg height / half track) = about
+53 degrees, and rolls on to its roof only on steeper ground or when thrown over
+much faster than the critical sliding speed (most real rollovers are tripped:
+NHTSA, Special Report 265). The fall runs in real
+seconds, not `cart.time_scale`, so the cart's physics speed is not carried into
+it. Its resting pose (the frame's origin, its orientation and yaw) is the
+cart's one truth; the start pose is no longer anywhere: its solid
+(`cart_solid`, the enclosing box of the body lying), F's reach
+(`cart_reach_distance`, to the footprint within `cart.board_reach`), a bag on it
+(`bag_spot` through its orientation) and whoever it throws out (put beside where
+it began going over, then clear of where it lies) all use the lying pose. Standing it back up
+(`righted_pose`) stands it on its wheels over the middle of where it lies, yaw
+kept, on the ground, moved to the nearest spot clear of every solid, and the
+cart turns back upright over `cart.right_turn_seconds` (shown only). Holding F at
+a tipped cart (its bag strapped near it in reach is taken with B) stands it up
+for the cart's `right_seconds` only with enough strength, a named departure
+from a golfer lifting a 450 kg cart alone (`src/game/cart_righting.h`, one rule
+for the server and offline): **two different golfers** holding F within reach
+together, any two in the room, not only the owner; or **one golfer of
+Strength level `cart.lone_right_strength_level`** (30, data) or more, alone,
+online and offline. Letting go or walking out of reach withdraws the hold and
+the timer restarts only when enough hold again. One golfer below that holds
+and nothing moves: their figure strains against the cart (leaning in, hands
+out to it), seen alike by everyone, with no message. Offline below that level
+F does nothing (no prompt) and the cart stays down until the course is left
+(it parks again on the next start). The server reads the Strength level from
+the golfer's own rows, never from the client. This is a temporary use of the
+Strength skill (`docs/todo/skills.md` section 13). Balls and the shot snapshot meet a lying cart as the upright body box
+standing over its footprint (`upright_over`), a deliberate simplification.
 
 **Effects change numbers only through `effective_value`.** Items and event
 effects (`assets/play/effects/`, e.g. dazed) are one system: an effect has a
@@ -283,8 +361,11 @@ path stays one-ball) and any number of spares (`game_state::spare_balls`, online
 `practice_ball` rows), balls at rest where they were put. Every ball out is one
 running array capped at `rules.balls_out`: a new ball (G, or teeing at a bay)
 that would exceed it removes the oldest first (by when it was first put on the
-ground, kept through swaps), never the new ball in play. G and a bay put the ball
-in play at rest among the spares; one in flight is thrown away, as before. Spares
+ground, kept through swaps), never the new ball in play. G and a bay put the
+practice ball in play among the spares, at rest or still moving: a moving one's
+shot plays on to its rest (`game/loose_shots.h`, for everyone watching, its
+contacts too), and until it stops it is not in the snapshot and cannot be struck,
+swapped or lifted (Rule 10.1d). Spares
 are resting balls in the shot snapshot (`spares_in_snapshot`, mine too: a chip
 can hit an earlier ball, except one lying where the struck ball starts), drawn
 like others' balls, not saved, and the bus clears them. The decisions are pure,
@@ -298,14 +379,31 @@ the ball I last stepped away from or swung at, with the same club, keeps that
 setup's face, ball position and backswing (`game_state::kept_setup`, one at
 most); a club swap forgets it. A ball already in a cup,
 including a holed spare, lifts on a tap in every place. A green's flag is
-never a tap's (owner, 2026-12-06): F held beside it takes it out or puts it back
-where the hold lifts no ball, so a tap at the cup is always the ball's. F held
+never a tap's (owner, 2026-12-06): F held where the hold lifts no ball acts on
+flags, so a tap at the cup is always the ball's. Taken out, a flag is in my
+hands (owner, 2026-12-09, `game/green_flags.h`): I carry it anywhere, in a cart
+too; F held lays it at my feet, or at its own cup on its green puts it back.
+Anyone picks up a lying flag; one flag in hand at a time. Holding one I do not
+address or play a spare; lying, only the ball meets it (it travels in the shot
+snapshot); leaving the room puts a carried flag back in its cup. F held
 (`player.ball_pickup_hold_seconds`) lifts the nearest practice ball or spare
 in reach and, held on, the next one after another hold time, so a cluster
 clears one by one. Space swings at address and jumps
 otherwise, never addressing. Neither drop, swap nor pickup
 moves the golfer, bag, items, effects or meshes, or changes progress. Online
 drop, swap and pickup wait for the complete authoritative rows; refusals restore them.
+
+**Flags handled while a ball moves** (`game/flight_flags.h`). The flight takes
+each change from the step its ball has reached: a flag taken out or picked up
+is gone and the ball goes on through (Rules 13.2, 11.3 Exception); one laid
+down or put back is met. A ball that strikes a flag put in its way this way
+was deflected (Rule 11.2; owner, 2026-12-09: whether meant or not): whoever
+put it there gets two strokes on their scored ball in play, and the ball,
+having bounced off it, is played from where it would have rested without
+that flag or, struck from a putting green, the stroke is replayed and does
+not count (11.2c). A flag that was already there at the stroke is met with
+no penalty and played as it lies. Offline the shot plays the change at once;
+online see the networking rules.
 
 **Carried clubs (owner, 2026-12-06).** A golfer takes up to three clubs out of
 the bag (Rule 4.1b caps only the bag at 14): one at first, two from a total
@@ -343,12 +441,27 @@ back or drawn, takes the whole handling's time.
 Holding Q temporarily eases back to my eyes to read the watch; releasing it
 returns to the still-open bag with the same highlight and replacement mark.
 
-**A touchpad can do everything the right button does (owner).** Two fingers
-moving are the right button held and dragged, 1:1, made in one place before
-any input is read (`src/core/touchpad_drag.h`), so every right-button action
-has the two-finger equivalent with no work of its own. Their travel is the
-mouse's, scaled so two fingers across `setup.swipe_wheel_amount` are a mouse's
-`swipe_drag_counts`; the button stays held `setup.touchpad_grace_seconds`
-after they stop (so a one-finger move then hovers), and a two-finger touch is
-always a drag, never a right-click. The gesture consumes its scroll deltas:
-it never also turns the backswing or club-selection wheel.
+**A touchpad can do everything the right button does (owner).** The touchpad
+is a first-class way to play on a laptop with no mouse. Two fingers moving
+are the right button held and dragged, made in one place before any input is
+read (`src/core/touchpad_drag.h`), so every right-button action has the
+two-finger equivalent with no work of its own. The button stays held
+`setup.touchpad_grace_seconds` after they stop, and a two-finger touch is
+always a drag, never a right-click. Each gesture keeps to the axis it has
+gone furthest along after `setup.touchpad_axis_lock_amount`:
+- Sideways travel is the mouse's, scaled so two fingers across
+  `setup.swipe_wheel_amount` are a mouse's `swipe_drag_counts`: the swipe, or
+  the stance turn looking up.
+- Up and down are wheel steps, one per scroll unit, away positive: at
+  address, looking down or up, they set the backswing (owner). A mouse's
+  right-drag up and down never does: the mouse has its wheel, which scrolls
+  as it does on a web page.
+- Looking into my bag, up and down step the highlighted club and sideways
+  the swap mark, like W/S and A/D.
+- Where the right button frees the cursor (on foot or in a cart's seat), the
+  two fingers move the cursor both ways instead. A one-finger move or a held
+  left button then keeps it free `setup.touchpad_cursor_grace_seconds`, so a
+  one-finger tap clicks the radio or the effect shelf.
+
+The gesture consumes its scroll deltas: it never also turns the
+club-selection wheel.

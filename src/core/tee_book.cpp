@@ -6,6 +6,7 @@
 #include "game/text_ids.h"
 #include <algorithm>
 #include <map>
+#include <utility>
 
 namespace {
 enum class row_kind { play_now, course, slot, heading, courses, cancel, transport, return_hub };
@@ -203,7 +204,8 @@ render_startup_menu render_tee_book(const tee_book_state& menu, const game_state
     for (int i = first; i < end; ++i) {
         const auto& row = choices[static_cast<std::size_t>(i)];
         std::string title, hint, figures;
-        std::optional<render_hole_preview> preview;
+        std::optional<render_course_preview> course_map;
+        std::vector<render_tile_badge> badges;
         const char* key = nullptr;
         switch (row.kind) {
         case row_kind::play_now:
@@ -212,8 +214,9 @@ render_startup_menu render_tee_book(const tee_book_state& menu, const game_state
                 if (option.course.id != row.course) { continue; }
                 title = option.course.name;
                 figures = course_figures_text(option, text);
-                hint = course_detail_text(option, game, text, shared_unix_ms(game, game.local_unix_ms));
-                preview = option.preview;
+                hint = course_detail_text(option, game, text);
+                badges = course_condition_badges(option.course, game, text, shared_unix_ms(game, game.local_unix_ms));
+                course_map = option.map;
             }
             break;
         case row_kind::heading:
@@ -242,7 +245,8 @@ render_startup_menu render_tee_book(const tee_book_state& menu, const game_state
         else if (key != nullptr && hint.empty()) { hint = lookup_text(text, key); }
         add_tile(data, title, hint, i == selected);
         data.tiles.back().figures = figures;
-        data.tiles.back().preview = preview;
+        data.tiles.back().course_map = std::move(course_map);
+        data.tiles.back().badges = std::move(badges);
     }
     return data;
 }

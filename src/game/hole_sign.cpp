@@ -82,8 +82,8 @@ hole_sign place_hole_sign(const play_area& area,
     const float post_reach = std::max(0.0f, sign.board_half_width - sign.post_radius);
     const glm::vec3 behind = -sign.face_normal * (sign.board_thickness * 0.5f + sign.post_radius);
 
-    // On the tee box's tiles, just inside its right edge, or further in
-    // until its posts and board are clear of the cart paths.
+    // Natural tees hold the sign at their edge; a small artificial mat
+    // needs its sign beside it, clear of the golfer's stance.
     const tee_box* box = hole_tee_box(area.tee_boxes, area_hole);
     const float box_edge = box != nullptr ? box->half_width : 0.0f;
     const glm::vec3 ahead = tee + sign.down_hole * tuning.forward_offset;
@@ -110,7 +110,15 @@ hole_sign place_hole_sign(const play_area& area,
     if (!clear_at(ahead + right * (box_edge - inset))) {
         inset = std::min(tuning.edge_inset, box_edge);
     }
-    const glm::vec3 center = ahead + right * (box_edge - inset);
+    float side_offset = box_edge - inset;
+    if (box && !box->grass) {
+        side_offset = box_edge + tuning.edge_inset;
+        const float furthest = side_offset + 2.0f * box_edge;
+        while (side_offset + inset_step <= furthest && !clear_at(ahead + right * side_offset)) {
+            side_offset += inset_step;
+        }
+    }
+    const glm::vec3 center = ahead + right * side_offset;
     sign.post_feet = {center - sign.down_hole * post_reach + behind, center + sign.down_hole * post_reach + behind};
 
     for (glm::vec3& foot : sign.post_feet) {

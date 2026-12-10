@@ -35,6 +35,63 @@ parsed<course_world_hole_start> hole_start_from_json(const json& value, const co
     return {start, ""};
 }
 
+// One start per hole of `course`, sorted by hole_index.
+parsed<std::vector<course_world_hole_start>> hole_starts_from_json(const json& root, const course_definition& course) {
+    const json* starts = json_array(root, "hole_starts");
+    if (starts == nullptr || starts->size() != course.holes.size()) {
+        return {std::nullopt, "hole_starts: not one per hole"};
+    }
+    std::vector<course_world_hole_start> sorted;
+    for (std::size_t i = 0; i < starts->size(); ++i) {
+        parsed<course_world_hole_start> start = hole_start_from_json((*starts)[i], course);
+        if (!start.value) {
+            return {std::nullopt, "hole_starts[" + std::to_string(i) + "]." + start.error};
+        }
+        sorted.push_back(*start.value);
+    }
+    std::sort(sorted.begin(), sorted.end(),
+              [](const course_world_hole_start& a, const course_world_hole_start& b) { return a.hole_index < b.hole_index; });
+    for (std::size_t i = 0; i < sorted.size(); ++i) {
+        if (sorted[i].hole_index != static_cast<int>(i)) {
+            return {std::nullopt, "hole_starts: hole " + std::to_string(i) + " has no start of its own"};
+        }
+    }
+    return {std::move(sorted), ""};
+}
+
+// The text of the array that is `key`'s value in `text`, brackets included;
+// empty when there is none. Strings inside it are skipped whole.
+std::string array_member_text(const std::string& text, const std::string& key) {
+    const std::string quoted = "\"" + key + "\"";
+    std::size_t at = std::string::npos;
+    for (std::size_t found = text.find(quoted); found != std::string::npos; found = text.find(quoted, found + 1)) {
+        const std::size_t colon = text.find_first_not_of(" \t\r\n", found + quoted.size());
+        const std::size_t value = colon != std::string::npos && text[colon] == ':' ? text.find_first_not_of(" \t\r\n", colon + 1)
+                                                                                  : std::string::npos;
+        if (value != std::string::npos && text[value] == '[') {
+            at = value;
+            break;
+        }
+    }
+    if (at == std::string::npos) {
+        return {};
+    }
+    int depth = 0;
+    for (std::size_t i = at; i < text.size(); ++i) {
+        const char c = text[i];
+        if (c == '"') {
+            for (++i; i < text.size() && text[i] != '"'; ++i) {
+                i += text[i] == '\\' ? 1 : 0;
+            }
+        } else if (c == '[' || c == '{') {
+            ++depth;
+        } else if ((c == ']' || c == '}') && --depth == 0) {
+            return text.substr(at, i - at + 1);
+        }
+    }
+    return {};
+}
+
 // Heights stay within this many centimetres of zero, where a float holds
 // every whole centimetre: far beyond any land, and no sum can overflow.
 constexpr std::int64_t max_ground_height_cm = std::int64_t{1} << 24;
@@ -228,24 +285,11 @@ parsed<course_world_definition> parse_world_from_text(const std::string& text, c
 
     if (course) {
         world.day_of_year = day_of_year(course->sky.month, course->sky.day);
-        const json* starts = json_array(*root, "hole_starts");
-        if (starts == nullptr || starts->size() != course->holes.size()) {
-            return {std::nullopt, "hole_starts: not one per hole"};
+        parsed<std::vector<course_world_hole_start>> starts = hole_starts_from_json(*root, *course);
+        if (!starts.value) {
+            return {std::nullopt, starts.error};
         }
-        for (std::size_t i = 0; i < starts->size(); ++i) {
-            parsed<course_world_hole_start> start = hole_start_from_json((*starts)[i], *course);
-            if (!start.value) {
-                return {std::nullopt, "hole_starts[" + std::to_string(i) + "]." + start.error};
-            }
-            world.hole_starts.push_back(*start.value);
-        }
-        std::sort(world.hole_starts.begin(), world.hole_starts.end(),
-                  [](const course_world_hole_start& a, const course_world_hole_start& b) { return a.hole_index < b.hole_index; });
-        for (std::size_t i = 0; i < world.hole_starts.size(); ++i) {
-            if (world.hole_starts[i].hole_index != static_cast<int>(i)) {
-                return {std::nullopt, "hole_starts: hole " + std::to_string(i) + " has no start of its own"};
-            }
-        }
+        world.hole_starts = std::move(*starts.value);
     }
 
     parsed<std::vector<material_zone>> zones = material_zones_from_json(*root);
@@ -299,4 +343,14 @@ parsed<course_world_definition> parse_world_from_text(const std::string& text, c
 
 parsed<course_world_definition> parse_course_world_from_text(const std::string& text, const course_definition& course) {
     return parse_world_from_text(text, &course);
+}
+
+parsed<std::vector<course_world_hole_start>> parse_hole_starts_from_text(const std::string& text,
+                                                                         const course_definition& course) {
+    const std::string starts = array_member_text(text, "hole_starts");
+    const std::optional<json> root = starts.empty() ? std::nullopt : parse_json("{\"hole_starts\": " + starts + "}");
+    if (!root) {
+        return {std::nullopt, "hole_starts: not one per hole"};
+    }
+    return hole_starts_from_json(*root, course);
 }

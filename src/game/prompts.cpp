@@ -1,5 +1,6 @@
 #include "game/prompts.h"
 
+#include "game/flag_play.h"
 #include "game/golf_cart.h"
 #include "game/golf_bag.h"
 #include "game/interactables.h"
@@ -36,7 +37,7 @@ prompt_line press_line(const game_state& state, const interactable& near) {
     case interactable_kind::left_clubs:
         return {prompt_key::press_f, text_prompt_left_clubs, {}};
     case interactable_kind::tipped_cart:
-        return {prompt_key::press_f, text_prompt_tipped_cart, {}};
+        return {prompt_key::hold_f, text_prompt_tipped_cart, {}};
     case interactable_kind::tee:
         if (state.place.rules.stations) {
             return {prompt_key::press_f, text_prompt_tee_station, {}};
@@ -46,6 +47,16 @@ prompt_line press_line(const game_state& state, const interactable& near) {
                 std::to_string(near.index + 1)};
     }
     return {prompt_key::press_f, text_prompt_address, {}};
+}
+
+const char* flag_prompt(const flag_action_kind kind) {
+    switch (kind) {
+    case flag_action_kind::take_out: return text_prompt_flag_out;
+    case flag_action_kind::pick_up: return text_prompt_flag_pick_up;
+    case flag_action_kind::lay_down: return text_prompt_flag_lay_down;
+    case flag_action_kind::put_back: break;
+    }
+    return text_prompt_flag_in;
 }
 
 // Holding F lifts a practice ball or a spare one (game/ball_lift.h).
@@ -60,22 +71,22 @@ std::vector<prompt_line> prompts_here(const game_state& state) {
     bool hold_lifts = false;
     if (interact_available(state)) {
         const interactable near = *nearest_interactable(state);
-        const bool hands_free = !bag_on_back(state) ||
-            (near.kind != interactable_kind::ball && near.kind != interactable_kind::spare_ball);
+        const bool hands_free = ((!bag_on_back(state) && !carrying_flag(state)) ||
+            (near.kind != interactable_kind::ball && near.kind != interactable_kind::spare_ball)) &&
+            (near.kind != interactable_kind::tipped_cart || can_stand_cart_up(state));
         if (hands_free) { lines.push_back(press_line(state, near)); }
         hold_lifts = lifts_on_hold(state, near);
         if (hold_lifts) {
             lines.push_back({prompt_key::hold_f, text_prompt_pick_up_ball, {}});
         }
     }
-    // Holding F works the flag where it lifts no ball: with only the flag in
-    // reach, or at my ball by the cup.
+    // Holding F works a flag where it lifts no ball: with nothing else in
+    // reach, or at my ball.
     const std::optional<interactable> near = nearest_interactable(state);
     const bool hold_free = !near || near->kind == interactable_kind::ball || near->kind == interactable_kind::spare_ball;
-    if (const std::optional<std::size_t> cup = flag_to_hold(state);
-        cup && state.mode == game_mode::walking && hold_free && !hold_lifts) {
-        lines.push_back({prompt_key::hold_f,
-                         *cup < state.flags_in.size() && !state.flags_in[*cup] ? text_prompt_flag_in : text_prompt_flag_out, {}});
+    if (const std::optional<flag_action> flag = my_flag_action(state);
+        flag && state.mode == game_mode::walking && hold_free && !hold_lifts) {
+        lines.push_back({prompt_key::hold_f, flag_prompt(flag->kind), {}});
     }
     if (const std::optional<seat_door> door = seat_door_at(state); door && !seat_door_taken(state, *door)) {
         lines.push_back({prompt_key::walk_in, door->owner == 0 ? text_prompt_drive : text_prompt_ride, {}});

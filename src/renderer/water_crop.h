@@ -45,7 +45,7 @@ water_cluster_cover water_cluster_coverage(const water_cluster& cluster, float l
                                            const glm::vec3& eye, const water_lookup_reach& reach);
 
 // The quarter-scale capture of a rectangle, in whole texels of the full
-// `full_width` x `full_height` picture, with a guard for bilinear filtering.
+// `full_width` x `full_height` picture, with a guard for bilinear filtering and the bounded lookup footprint.
 struct reflection_crop {
     int x = 0;
     int y = 0;
@@ -63,5 +63,5 @@ glm::mat4 reflection_crop_matrix(const reflection_crop& crop);
 // first texels the crop is drawn into (the texture is the full picture's size).
 glm::mat4 reflection_texture_matrix(const reflection_crop& crop);
 // Clamp range (u_min, v_min, u_max, v_max) of a lookup in that texture: a half
-// texel inside the full picture's edges, as clamp-to-edge filtering behaves.
+// texel inside the captured rectangle, so filtering never reads unused texels.
 glm::vec4 reflection_lookup_range(const reflection_crop& crop);

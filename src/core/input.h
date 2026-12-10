@@ -27,6 +27,9 @@ struct input_state {
     // How far a touchpad's two fingers moved this frame, in scroll units,
     // right and towards the player positive (core/touchpad_drag.h).
     glm::vec2 touchpad_travel{0.0f};
+    // Whole steps a touchpad gesture made this frame along its one axis,
+    // right and away positive, like the wheel's notches (core/touchpad_drag.h).
+    glm::ivec2 touchpad_steps{0};
     // How far the mouse has moved (its counts, either way) since the right
     // button went down: a click or a drag (core/key_bindings.h).
     float right_drag_counts = 0.0f;

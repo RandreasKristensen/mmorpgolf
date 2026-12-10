@@ -21,8 +21,8 @@ bool start_hub(game_state& state, const hub_definition& hub) {
     state.world = *world;
     state.area = build_hub_area(hub, *world, state.tuning, bus_ground_pad(*world, state.hub_props));
     place_hub_scene(state.area, *world, state.hub_props, state.tuning);
-    state.flags_in.assign(state.area.cups.size(), true);
-    state.ball.reset(); state.spare_balls.clear(); state.shot.reset(); state.address = address_state{};
+    state.flags_out.clear();
+    state.ball.reset(); state.spare_balls.clear(); state.loose_shots.clear(); state.shot.reset(); state.address = address_state{};
     state.online_hole = online_hole_state{}; state.ball_correction.reset();
     state.mode = game_mode::walking;
     state.my_flight_line = flight_line{}; state.bag_view.reset(); state.handling.reset();

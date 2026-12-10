@@ -5,6 +5,7 @@
 // defaults here only exist so the structs are plain values. Distances are in
 // meters, times in seconds, angles in radians unless named otherwise.
 
+#include "physics/cart_fall.h"
 #include "physics/cup.h"
 #include "physics/impact.h"
 #include "physics/physics_tuning.h"
@@ -77,6 +78,7 @@ struct cart_surface_tuning {
     float grip = 0.0f;
     float wet_rolling_resistance_scale = 0.0f;
     float wet_grip_scale = 0.0f;
+    bool digs_in = false;  // soft ground: a sliding cart's wheels dig in and trip it
 };
 
 // Under a cart: a cart road (a path), else the ground's material.
@@ -142,9 +144,8 @@ struct tuning_curve {
 
 struct swing_tuning {
     // The swing's tempo (game/swing.h), whatever its length: back to the
-    // top, down to impact, then through to the finish, held a while. The
-    // finish is finish_share of the backswing past address, the other way.
-    // A putter's stroke has its own.
+    // top, down to impact, then through to the finish, held a while. A
+    // putter's stroke has its own, its through-stroke the backswing mirrored.
     float backswing_seconds = 0.0f;
     float downswing_seconds = 0.0f;
     float follow_seconds = 0.0f;
@@ -152,7 +153,10 @@ struct swing_tuning {
     float putt_downswing_seconds = 0.0f;
     float putt_follow_seconds = 0.0f;
     float finish_hold_seconds = 0.0f;
-    float finish_share = 0.0f;
+    // How far a full swing goes through, as a share of the full finish (the
+    // club over the head) by backswing: a chip's is short, a three-quarter
+    // swing's and longer go all the way, as real swings do.
+    tuning_curve finish_by_backswing;
     // The swipe's meter (game/swing.h): seconds to a full backswing, and
     // the strike's timing, on time this near the top and as mistimed as it
     // gets this much further off.
@@ -203,8 +207,13 @@ struct setup_tuning {
     // counts), or the touchpad's two fingers scrolling this far across.
     int swipe_drag_counts = 0;
     float swipe_wheel_amount = 0.0f;
-    // A touchpad holds the right button this long after two fingers stop (core/touchpad_drag.h).
+    // A touchpad holds the right button this long after two fingers stop, and
+    // where it frees the cursor, this long after it last pointed; a gesture
+    // keeps to the axis it has gone furthest along once it has gone this far
+    // (scroll units) (core/touchpad_drag.h).
     float touchpad_grace_seconds = 0.0f;
+    float touchpad_cursor_grace_seconds = 0.0f;
+    float touchpad_axis_lock_amount = 0.0f;
 };
 
 // Looking into my bag (game/bag_view.h): how long the view takes to ease to
@@ -253,7 +262,8 @@ struct player_tuning {
     float ball_interact_radius = 0.0f;
     // F held this long picks up my nearest resting ball; a shorter press is a tap.
     float ball_pickup_hold_seconds = 0.0f;
-    // From a cup, standing on its green, P takes its flag out or puts it back.
+    // How near F held takes a flag out of or back into its cup, or picks up a
+    // lying one (game/green_flags.h).
     float flag_reach = 0.0f;
     // How far behind a ball the player stands teeing it up.
     float ball_stand_off_distance = 0.0f;
@@ -301,9 +311,20 @@ struct cart_tuning {
     float door_push_share = 0.0f;
     float door_push_seconds = 0.0f;
     float scoot_seconds = 0.0f;
-    // A cart tipping onto its side bounces off the ground with this share
-    // of the speed it rolls into it at (physics/cart_rollover.h).
-    float fall_restitution = 0.0f;
+    // At the wheel, my right hand takes this long to let go of it for the
+    // radio while I point (game_input::pointing), and as long to take it back.
+    float hand_off_wheel_seconds = 0.0f;
+    // A cart going over falls as a rigid box onto the ground (physics/cart_fall.h):
+    // `fall.friction` is the sliding friction of its body on the ground (dry
+    // grass against plastic and steel panels, 0.4 to 0.6: one number for every
+    // surface, a modelling choice).
+    cart_fall_tuning fall;
+    // Standing a tipped cart up (cart_righting.h): a golfer of at least this
+    // Strength level does it alone; below it takes two (a named departure from
+    // the full skills plan, docs/todo/skills.md section 13). It turns back
+    // upright over right_turn_seconds, shown only.
+    int lone_right_strength_level = 0;
+    float right_turn_seconds = 0.0f;
     float bag_behind_seat = 0.0f;    // a bag strapped behind a seat, this far back from it
     float step_out_distance = 0.0f;  // from a seat, out to the side, where stepping out stands
     float step_seconds = 0.0f;       // stepping in or out
@@ -657,6 +678,10 @@ struct cart_path_tuning {
 
 // The tee box at every hole's tee (game/tee_box.h), in world units.
 struct tee_box_tuning {
+    float mat_width = 0.0f;
+    float mat_length = 0.0f;
+    float mat_backing = 0.0f;
+    float mat_pile = 0.0f;
     float width = 0.0f;   // across the hole
     float length = 0.0f;  // down the hole
     float sample_spacing = 0.0f;  // between the ground samples whose mean is its level

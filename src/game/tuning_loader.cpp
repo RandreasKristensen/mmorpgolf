@@ -297,7 +297,8 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
         const section_reader of{cart_surfaces.section != nullptr ? json_object(*cart_surfaces.section, name) : nullptr,
                                 std::string("surfaces.cart.") + name, &missing};
         return cart_surface_tuning{of.number("rolling_resistance"), of.number("grip"),
-                                   of.number("wet_rolling_resistance_scale"), of.number("wet_grip_scale")};
+                                   of.number("wet_rolling_resistance_scale"), of.number("wet_grip_scale"),
+                                   of.integer("digs_in") != 0};
     };
     tuning.surfaces.cart.path = cart_surface("path");
     tuning.surfaces.cart.fairway = cart_surface("fairway");
@@ -328,7 +329,7 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     tuning.swing.follow_seconds = swing.number("follow_seconds");
     tuning.swing.putt_follow_seconds = swing.number("putt_follow_seconds");
     tuning.swing.finish_hold_seconds = swing.number("finish_hold_seconds");
-    tuning.swing.finish_share = swing.number("finish_share");
+    tuning.swing.finish_by_backswing = swing.curve("finish_by_backswing");
     tuning.swing.meter_full_seconds = swing.number("meter_full_seconds");
     tuning.swing.timing_window_seconds = swing.number("timing_window_seconds");
     tuning.swing.timing_full_seconds = swing.number("timing_full_seconds");
@@ -357,6 +358,8 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     tuning.setup.swipe_drag_counts = setup.integer("swipe_drag_counts");
     tuning.setup.swipe_wheel_amount = setup.number("swipe_wheel_amount");
     tuning.setup.touchpad_grace_seconds = setup.number("touchpad_grace_seconds");
+    tuning.setup.touchpad_cursor_grace_seconds = setup.number("touchpad_cursor_grace_seconds");
+    tuning.setup.touchpad_axis_lock_amount = setup.number("touchpad_axis_lock_amount");
 
     const section_reader player = section("player");
     const section_reader carry{player.section ? json_object(*player.section, "club_carry") : nullptr, "player.club_carry", &missing};
@@ -393,7 +396,7 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     for (const auto& [key, field] : {std::pair<const char*, float*>{"raise_seconds", &tuning.player.watch.raise_seconds},
         {"lower_seconds", &tuning.player.watch.lower_seconds}, {"ahead_meters", &tuning.player.watch.ahead_meters},
         {"below_eye_meters", &tuning.player.watch.below_eye_meters}, {"side_meters", &tuning.player.watch.side_meters},
-        {"elbow_out_meters", &tuning.player.watch.elbow_out_meters}, {"view_tilt_radians", &tuning.player.watch.view_tilt_radians},
+        {"from_wrist_meters", &tuning.player.watch.from_wrist_meters}, {"view_tilt_radians", &tuning.player.watch.view_tilt_radians},
         {"fist_curl_degrees", &tuning.player.watch.fist_curl_degrees}}) {
         *field = watch.number(key);
         if (*field < 0.0f || (*field == 0.0f && std::string(key) != "view_tilt_radians")) {
@@ -430,7 +433,14 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     tuning.cart.door_push_share = cart.number("door_push_share");
     tuning.cart.door_push_seconds = cart.number("door_push_seconds");
     tuning.cart.scoot_seconds = cart.number("scoot_seconds");
-    tuning.cart.fall_restitution = cart.number("fall_restitution");
+    tuning.cart.hand_off_wheel_seconds = cart.number("hand_off_wheel_seconds");
+    tuning.cart.fall.restitution = cart.number("fall_restitution");
+    tuning.cart.fall.friction = cart.number("fall_friction");
+    tuning.cart.fall.rest_speed = cart.number("fall_rest_speed");
+    tuning.cart.fall.rest_seconds = cart.number("fall_rest_seconds");
+    tuning.cart.fall.max_seconds = cart.number("fall_max_seconds");
+    tuning.cart.lone_right_strength_level = cart.integer("lone_right_strength_level");
+    tuning.cart.right_turn_seconds = cart.number("right_turn_seconds");
     tuning.cart.step_out_distance = cart.number("step_out_distance");
     tuning.cart.step_seconds = cart.number("step_seconds");
     tuning.cart.park_ahead_distance = cart.number("park_ahead_distance");
@@ -666,6 +676,14 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     }
 
     const section_reader tee_box = section("tee_box");
+    tuning.tee_box.mat_width = tee_box.number("mat_width");
+    tuning.tee_box.mat_length = tee_box.number("mat_length");
+    tuning.tee_box.mat_backing = tee_box.number("mat_backing");
+    tuning.tee_box.mat_pile = tee_box.number("mat_pile");
+    if (tuning.tee_box.mat_width <= 0 || tuning.tee_box.mat_length <= 0 ||
+        tuning.tee_box.mat_backing <= 0 || tuning.tee_box.mat_pile <= 0) {
+        missing.push_back("tee_box.mat_* (positive)");
+    }
     tuning.tee_box.width = tee_box.number("width");
     tuning.tee_box.length = tee_box.number("length");
     tuning.tee_box.sample_spacing = tee_box.number("sample_spacing");

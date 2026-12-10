@@ -32,6 +32,13 @@ struct prop_vertex {
     float glow = 0.0f;
 };
 
+// A club's sole stamp as placed this frame (renderer/club_stamp_display.h):
+// its stamped model, and its board's frame, x along the text, z out of it.
+struct prop_stamp {
+    const prop_model* model = nullptr;
+    glm::mat4 frame{1.0f};
+};
+
 class prop_batch {
 public:
     prop_batch();
@@ -40,6 +47,8 @@ public:
     void clear();
     // Unit `mesh` placed by `model`; blended when `alpha` is below 1.
     void append(prop_mesh mesh, const glm::mat4& model, const glm::vec3& color, float glow, float alpha = 1.0f);
+    void append_stamp(const prop_stamp& stamp) { stamps_.push_back(stamp); }
+    const std::vector<prop_stamp>& stamps() const { return stamps_; }
 
     // The opaque or blended instances of one mesh, in the order they were appended.
     const std::vector<mesh_instance>& instances(bool blended, prop_mesh mesh) const { return lists_[blended ? 1 : 0][mesh_index(mesh)]; }
@@ -61,6 +70,7 @@ private:
 
     canonical_meshes meshes_;
     std::array<std::array<std::vector<mesh_instance>, prop_mesh_count>, 2> lists_;
+    std::vector<prop_stamp> stamps_;
 };
 
 // Vertices `append` adds for one `mesh`.

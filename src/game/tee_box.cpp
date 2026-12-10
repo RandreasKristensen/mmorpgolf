@@ -43,3 +43,11 @@ const tee_box* hole_tee_box(const std::vector<tee_box>& boxes, const std::size_t
     const auto found = std::find_if(boxes.begin(), boxes.end(), [hole](const tee_box& box) { return box.hole == hole; });
     return found != boxes.end() ? &*found : nullptr;
 }
+
+void size_tee_mat(tee_box& box, const tee_box_tuning& tuning) {
+    box.half_width = tuning.mat_width * 0.5f;
+    box.half_length = tuning.mat_length * 0.5f;
+    box.backing = tuning.mat_backing;
+    box.pile = tuning.mat_pile;
+    box.grass = false;
+}

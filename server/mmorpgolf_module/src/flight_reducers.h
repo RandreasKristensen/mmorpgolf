@@ -67,19 +67,41 @@ void delete_flight(ReducerContext& ctx, const std::uint64_t flight_id) {
     ctx.db[ball_flight_id].delete_by_key(flight_id);
 }
 
-// The shooter's ball as the flight now has it: where it rests and when.
+// The shooter's spare put away while this shot moved it (game/my_balls.h), if
+// it is still out.
+std::optional<practice_ball_row> spare_finishing(ReducerContext& ctx, const std::uint64_t account, const std::int64_t shot_at) {
+    for (const practice_ball_row& spare : ctx.db[practice_ball_account_id].filter(account)) {
+        if (spare.shot_at == shot_at) {
+            return spare;
+        }
+    }
+    return std::nullopt;
+}
+
+// The ball the shot was hit with as the flight now has it, the ball in play or
+// a spare: where it rests and when.
 void sync_ball_to_flight(ReducerContext& ctx, const ball_flight_row& row, const live_flight& live) {
+    const glm::vec3& rest = live.flight.result.rest_position;
+    const TimeDuration later = TimeDuration::from_micros((flight_end_ms(live.flight) - row.rests_ms) * micros_per_millisecond);
     std::optional<ball_row> ball = ctx.db[ball_account_id].find(row.account_id);
-    if (!ball || ball->last_shot_at != live.record.setup.shot_at || ball->in_cup) {
+    if (ball && ball->last_shot_at == live.record.setup.shot_at) {
+        if (ball->in_cup) {
+            return;
+        }
+        ball->x = rest.x;
+        ball->y = rest.y;
+        ball->z = rest.z;
+        ball->rests_at = ball->rests_at + later;
+        ctx.db[ball_account_id].update(*ball);
         return;
     }
-    const glm::vec3& rest = live.flight.result.rest_position;
-    ball->x = rest.x;
-    ball->y = rest.y;
-    ball->z = rest.z;
-    ball->rests_at = ball->rests_at +
-        TimeDuration::from_micros((flight_end_ms(live.flight) - row.rests_ms) * micros_per_millisecond);
-    ctx.db[ball_account_id].update(*ball);
+    if (std::optional<practice_ball_row> spare = spare_finishing(ctx, row.account_id, live.record.setup.shot_at)) {
+        spare->x = rest.x;
+        spare->y = rest.y;
+        spare->z = rest.z;
+        spare->rests_at = spare->rests_at + later;
+        ctx.db[practice_ball_id].update(*spare);
+    }
 }
 
 // What the contacts just applied did: their rows for every client of the
@@ -90,7 +112,7 @@ void apply_contacts(ReducerContext& ctx, const ball_flight_row& row, const live_
     for (const applied_contact& each : applied) {
         const flight_contact& contact = each.contact;
         ctx.db[ball_contact_event].insert(ball_contact_event_row{
-            row.room_id, row.account_id, row.hole, row.stroke, each.index, contact.step,
+            row.room_id, row.account_id, row.shot_at, each.index, contact.step,
             static_cast<std::uint8_t>(contact.mover.kind), contact.mover.position.x, contact.mover.position.y,
             contact.mover.position.z, contact.mover.yaw, contact.mover.shooter, contact.mover.account, contact.time,
             contact.speed_mps, contact.height_m});
@@ -110,11 +132,32 @@ void apply_contacts(ReducerContext& ctx, const ball_flight_row& row, const live_
 // stroke and where the ball lies (lost in water: back, a stroke later; a ball
 // hit on a green: two), or the hole's score and the round's and the course's
 // completions; shot XP; the hole's tally and, holed, its statistics and the
-// round's. Only for the ball the shot was hit from.
+// round's. Only for the ball the shot was hit from; a practice ball put among
+// the spares while it moved just comes to rest, as practice earns nothing.
 void finish_shot(ReducerContext& ctx, room_member_row member, const server_course& course, const live_flight& live) {
     std::optional<ball_row> ball = ctx.db[ball_account_id].find(member.account_id);
     const shot_setup& input = live.record.setup;
-    if (!ball || ball->last_shot_at != input.shot_at || ball->in_cup) {
+    if (!ball || ball->last_shot_at != input.shot_at) {
+        if (std::optional<practice_ball_row> spare = spare_finishing(ctx, member.account_id, input.shot_at)) {
+            spare->x = live.flight.result.rest_position.x;
+            spare->y = live.flight.result.rest_position.y;
+            spare->z = live.flight.result.rest_position.z;
+            spare->in_cup = live.flight.result.holed;
+            ctx.db[practice_ball_id].update(*spare);
+        }
+        return;
+    }
+    if (ball->in_cup) {
+        return;
+    }
+    // Deflected from the green by a flag put in its way: the stroke does not
+    // count, and is played again from where it was (Rule 11.2c(2)).
+    if (live.flight.result.replayed) {
+        ball->x = input.ball_start.x;
+        ball->y = input.ball_start.y;
+        ball->z = input.ball_start.z;
+        ball->stroke_count = live.stroke - 1;
+        ctx.db[ball_account_id].update(*ball);
         return;
     }
     const std::uint64_t account = member.account_id;
@@ -199,7 +242,7 @@ void settle_and_save(ReducerContext& ctx, const ball_flight_row& row, live_fligh
     }
 }
 
-// The room's flights of one shooter at most each: `room_id`'s rows now.
+// The room's flights: `room_id`'s rows now.
 std::vector<ball_flight_row> room_flights(ReducerContext& ctx, const std::uint64_t room_id) {
     std::vector<ball_flight_row> rows;
     for (const ball_flight_row& row : ctx.db[ball_flight_room_id].filter(room_id)) {
@@ -258,6 +301,60 @@ void flights_after_movement(ReducerContext& ctx, const room_member_row& member, 
     }
 }
 
+// A flag was handled at `at_ms` (shared clock): every flight in the room
+// still moving then is flown on with the flags as changed, and its clients told.
+void flights_after_flag_change(ReducerContext& ctx, const room_member_row& member, const server_course& course,
+                               const flag_change& change, const std::int64_t at_ms) {
+    std::optional<std::vector<known_mover>> movers;
+    for (const ball_flight_row& row : room_flights(ctx, member.room_id)) {
+        std::optional<live_flight> live = decode_live_flight(row.state);
+        if (!live) {
+            delete_flight(ctx, row.id);
+            continue;
+        }
+        if (!movers) {
+            movers = known_movers(ctx, room_movers(ctx, member.room_id, 0));
+        }
+        const std::size_t before = live->flight.flag_changes.size();
+        const flight_world world = flight_world_of(course, *live);
+        const live_flight changed = flight_after_flag_change(std::move(*live), change, at_ms, *movers, world.env());
+        if (changed.flight.flag_changes.size() == before) {
+            continue;
+        }
+        save_flight(ctx, row, changed);
+        sync_ball_to_flight(ctx, row, changed);
+        const flag_change& made = changed.flight.flag_changes.back();
+        ctx.db[flag_change_event].insert(flag_change_event_row{
+            row.room_id, row.account_id, row.shot_at, static_cast<std::int32_t>(before), made.step,
+            static_cast<std::uint8_t>(made.kind), static_cast<std::int32_t>(made.hole), made.foot.x, made.foot.y, made.foot.z,
+            made.yaw, made.actor});
+    }
+}
+
+// Two strokes to whoever put a flag in a moving ball's way (Rule 11.2b, owner
+// 2026-12-09: whether meant or not), on their scored ball in play: on the
+// shot it is still finishing, if any, else on its row.
+void penalize_deflector(ReducerContext& ctx, const std::uint64_t actor) {
+    std::optional<ball_row> ball = ctx.db[ball_account_id].find(actor);
+    if (!ball || ball->in_cup || ball->kind != static_cast<std::uint8_t>(ball_kind::scored)) {
+        return;
+    }
+    for (const ball_flight_row& row : ctx.db[ball_flight_account_id].filter(actor)) {
+        if (row.shot_at != ball->last_shot_at) {
+            continue;
+        }
+        if (std::optional<live_flight> live = decode_live_flight(row.state)) {
+            live->stroke += 2;
+            ball_flight_row next = row;
+            next.state = encode_live_flight(*live);
+            ctx.db[ball_flight_id].update(next);
+            return;
+        }
+    }
+    ball->stroke_count += 2;
+    ctx.db[ball_account_id].update(*ball);
+}
+
 // The shot is final: what its contacts did, what it came to for the shooter,
 // and the flight gone.
 void land_flight(ReducerContext& ctx, const ball_flight_row& row) {
@@ -278,6 +375,9 @@ void land_flight(ReducerContext& ctx, const ball_flight_row& row) {
     const std::optional<room_member_row> fresh = ctx.db[room_member_account_id].find(row.account_id);
     if (fresh) {
         finish_shot(ctx, *fresh, *course, settled.live);
+    }
+    if (const std::optional<flag_deflection>& deflected = settled.live.flight.result.deflected) {
+        penalize_deflector(ctx, deflected->actor);
     }
 }
 

@@ -14,6 +14,7 @@
 #include "game/prop_loader.h"
 #include "renderer/prop_batch.h"
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -36,15 +37,21 @@ struct club_fit {
 // face's middle to its `heel` point, the heel end at the same height).
 prop_part_pose club_head_pose(const prop_model& club, float loft_degrees);
 club_fit club_fit_of(const prop_model& club, float loft_degrees = 0.0f);
+// Where a stamped club's sole stamp is in its model's frame, lofted with its
+// head: x along the text, y up the letters, z out of the sole.
+glm::mat4 club_stamp_frame(const prop_model& club, float loft_degrees);
+// The club, and its stamp for the stamp pass.
 void append_club_model(prop_batch& batch, const prop_model& club, const glm::mat4& frame,
                        float loft_degrees, const glow_floors& glow);
 
 struct render_club_pose {
     glm::vec3 ball_position{0.0f};  // the drawn ball's centre, its bottom on the ground
+    std::optional<float> surface_height;  // sampled support beneath the ball
+    float surface_lift = 0.0f;  // whole shared pose cleared above a raised mat
     float aim_angle = 0.0f;         // the path (world yaw)
     float face_turn = 0.0f;         // from square to the path, radians, positive left as yaw
     float shaft_lean = 0.0f;        // radians, the grip towards the target
-    float raise = 0.0f;             // how far it is swung back (game/swing.h swing_club_raise)
+    float raise = 0.0f;             // swung back, or through when negative (game/swing.h swing_club_raise)
     bool left_handed = false;
     bool putt = false;
     float loft_degrees = 0.0f;  // club spec, for its head's model

@@ -14,11 +14,16 @@
 namespace {
 // The arms swing about the chest, this far up the shaft's line from the
 // hands; at a full swing they turn arm_degrees and the wrists hinge the
-// club hinge_degrees more. A putt rocks the shoulders only: at its longest
-// backswing the head goes back about half a metre.
+// club hinge_degrees more. Through the ball they carry on past level to
+// finish_arm_degrees, the hands high on the target side, and the wrists
+// hinge again finish_hinge_degrees, the club past upright and down behind
+// the head: a real swing's finish. A putt rocks the shoulders only: at its
+// longest backswing the head goes back about half a metre.
 constexpr float chest_from_grip = 0.55f;
 constexpr float arm_degrees = 100.0f;
 constexpr float hinge_degrees = 90.0f;
+constexpr float finish_arm_degrees = 150.0f;
+constexpr float finish_hinge_degrees = 100.0f;
 constexpr float putt_arm_degrees = 18.0f;
 
 struct club_address {
@@ -52,7 +57,7 @@ club_address address_of(const render_club_pose& pose, const float ball_visual_ra
         const float y = glm::vec3(turned * glm::vec4(fit.head_corners[i], 0.0f)).y;
         lowest = i == 0 ? y : std::min(lowest, y);
     }
-    out.grip.y = pose.ball_position.y - radius - lowest;
+    out.grip.y = pose.surface_height.value_or(pose.ball_position.y - radius) - lowest;
     // Moved back along the ground until the face's plane just touches the
     // ball, however it is turned and leant: the head is never in the ball.
     const glm::vec3 face_middle =
@@ -71,15 +76,17 @@ glm::mat4 turned_about(const glm::vec3& point, const glm::vec3& axis, const floa
         glm::translate(glm::mat4(1.0f), -point);
 }
 
-// The arms' turn about the chest, then the wrists' about the hands.
+// The arms' turn about the chest, then the wrists' about the hands: back
+// as far as `raise`, or through (negative) to its share of the finish.
 glm::mat4 swung(const club_address& address, const float raise, const bool putt) {
-    const glm::mat4 arms =
-        turned_about(address.chest, address.swing_axis, glm::radians(putt ? putt_arm_degrees : arm_degrees) * raise);
     if (putt) {
-        return arms;
+        return turned_about(address.chest, address.swing_axis, glm::radians(putt_arm_degrees) * raise);
     }
+    const bool through = raise < 0.0f;
+    const glm::mat4 arms =
+        turned_about(address.chest, address.swing_axis, glm::radians(through ? finish_arm_degrees : arm_degrees) * raise);
     const glm::vec3 hands = glm::vec3(arms * glm::vec4(address.grip, 1.0f));
-    return turned_about(hands, address.swing_axis, glm::radians(hinge_degrees) * raise) * arms;
+    return turned_about(hands, address.swing_axis, glm::radians(through ? finish_hinge_degrees : hinge_degrees) * raise) * arms;
 }
 }
 
@@ -98,25 +105,39 @@ club_fit club_fit_of(const prop_model& club, const float loft_degrees) {
     const glm::vec3 face = club.point("face");
     const glm::mat4 head = club_head_pose(club, loft_degrees).frame;
     std::vector<glm::vec3> corners;
+    const canonical_meshes meshes;
     for (const prop_piece& piece : prop_pieces(club, glm::mat4(1.0f), club_head_pose(club, loft_degrees))) {
-        if (piece.part->tag == "club_head" && piece.mesh == prop_mesh::quad) {
-            for (const glm::vec2 corner : {glm::vec2(-1, -1), glm::vec2(1, -1), glm::vec2(1, 1), glm::vec2(-1, 1)}) {
-                corners.push_back(glm::vec3(piece.model * glm::vec4(corner, 0.0f, 1.0f)) - grip);
-            }
+        if (piece.part->tag != "club_head") { continue; }
+        const auto& vertices = meshes.vertices(piece.mesh);
+        for (std::size_t i = 0; i < vertices.size(); i += canonical_meshes::floats_per_vertex) {
+            const glm::vec3 point = glm::vec3(piece.model * glm::vec4(vertices[i], vertices[i + 1], vertices[i + 2], 1)) - grip;
+            if (std::find(corners.begin(), corners.end(), point) == corners.end()) { corners.push_back(point); }
         }
     }
     return club_fit{grip.y - face.y, grip.x - face.x, face.z - grip.z, corners,
                     glm::vec3(head * glm::vec4(0.0f, 0.0f, 1.0f, 0.0f))};
 }
 
+glm::mat4 club_stamp_frame(const prop_model& club, const float loft_degrees) {
+    const glm::vec3 right = glm::normalize(club.point("stamp_right"));
+    const glm::vec3 normal = glm::normalize(club.point("stamp_normal"));
+    glm::mat4 board(1.0f);
+    board[0] = glm::vec4(right, 0.0f);
+    board[1] = glm::vec4(glm::cross(normal, right), 0.0f);
+    board[2] = glm::vec4(normal, 0.0f);
+    board[3] = glm::vec4(club.point("stamp_center"), 1.0f);
+    return club_head_pose(club, loft_degrees).frame * board;
+}
+
 void append_club_model(prop_batch& batch, const prop_model& club, const glm::mat4& frame,
                        const float loft_degrees, const glow_floors& glow) {
     append_prop_model(batch, club, frame, glow, std::nullopt, std::nullopt, club_head_pose(club, loft_degrees));
+    if (!club.stamp.empty()) { batch.append_stamp(prop_stamp{&club, frame * club_stamp_frame(club, loft_degrees)}); }
 }
 
 glm::vec3 swing_club_grip(const render_club_pose& pose, const float ball_visual_radius_meters) {
     const club_address address = address_of(pose, ball_visual_radius_meters);
-    return glm::vec3(swung(address, pose.raise, pose.putt) * glm::vec4(address.grip, 1.0f));
+    return glm::vec3(swung(address, pose.raise, pose.putt) * glm::vec4(address.grip, 1.0f)) + world_up * pose.surface_lift;
 }
 
 glm::vec3 swing_club_shaft(const render_club_pose& pose, const float ball_visual_radius_meters) {
@@ -126,7 +147,8 @@ glm::vec3 swing_club_shaft(const render_club_pose& pose, const float ball_visual
 
 glm::mat4 swing_club_frame(const render_club_pose& pose, const float ball_visual_radius_meters, const prop_model& club) {
     const club_address address = address_of(pose, ball_visual_radius_meters);
-    return swung(address, pose.raise, pose.putt) * glm::translate(glm::mat4(1.0f), address.grip) * address.frame *
+    return glm::translate(glm::mat4(1.0f), world_up * pose.surface_lift) *
+        swung(address, pose.raise, pose.putt) * glm::translate(glm::mat4(1.0f), address.grip) * address.frame *
         glm::translate(glm::mat4(1.0f), -club.point("grip"));
 }
 

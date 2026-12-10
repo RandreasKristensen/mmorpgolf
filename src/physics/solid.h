@@ -42,6 +42,7 @@ enum class solid_kind {
     cart,
     person,
     body,  // a knocked-out golfer lying on the ground (game/fallen_body.h)
+    mat,  // raised artificial turf: a walkable box
     ball  // another's at rest, as of a shot: it never moves
 };
 

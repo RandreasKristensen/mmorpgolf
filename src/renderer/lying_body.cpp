@@ -121,5 +121,9 @@ glm::mat4 lying_wristwatch_frame(const render_lying_body& body, const bool left_
     const body_frame figure(body);
     const float side = left_handed ? -1.0f : 1.0f;
     const glm::vec3 wrist = figure.point(hand_at, side * hand_across, 2.0f * figure.up(arm_up));
-    return posed_model(wrist, figure.along(), world_up, glm::vec3(1.0f / meters_per_unit));
+    return posed_model(wrist, glm::cross(world_up, figure.along()), world_up, glm::vec3(1.0f / meters_per_unit));
+}
+
+float lying_wrist_radius(const render_lying_body& body) {
+    return body_frame(body).up(arm_up);
 }

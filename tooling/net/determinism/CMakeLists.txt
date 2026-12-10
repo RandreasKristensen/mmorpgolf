@@ -27,7 +27,7 @@ set(sources
   src/physics/ball_physics.cpp
   src/physics/body_collision.cpp
   src/physics/cart_dynamics.cpp
-  src/physics/cart_rollover.cpp
+  src/physics/cart_fall.cpp
   src/physics/impact.cpp
   src/physics/land_relief.cpp
   src/physics/launch.cpp
@@ -45,6 +45,8 @@ set(sources
   src/physics/solid.cpp
   src/physics/wind.cpp
   src/game/area_solids.cpp
+  src/game/green_flags.cpp
+  src/game/flight_flags.cpp
   src/game/hub_loader.cpp
   src/game/hub_scene.cpp
   src/game/prop_loader.cpp
@@ -57,6 +59,7 @@ set(sources
   src/game/delivery.cpp
   src/game/shot_setup.cpp
   src/game/cart_seats.cpp
+  src/game/cart_toppling.cpp
   src/game/golfer.cpp
   src/game/shot_ability.cpp
   src/game/shot_dice.cpp
@@ -77,6 +80,9 @@ set(sources
   src/game/play_area.cpp
   src/game/reward_rules.cpp
   src/game/skill_catalog.cpp
+  src/game/achievements.cpp
+  src/game/statistics.cpp
+  src/game/round_state.cpp
   src/game/progression.cpp
   src/game/shot_simulation.cpp
   src/game/flight_cursor.cpp

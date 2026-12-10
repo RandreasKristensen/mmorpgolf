@@ -19,6 +19,7 @@
 #include "game/text_assets.h"
 #include "game/way_sign.h"
 #include "renderer/bmp_image.h"
+#include "renderer/hole_sign_face.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -62,7 +63,11 @@ struct prop_board {
     glm::vec3 paint{0.0f};
     std::string label;
     std::optional<glm::vec3> ink = std::nullopt;
+    bool bold = false;  // strokes a texel thicker each way (the watch's LCD digits)
     float glow = 0.0f;
+    float proud = 0.01f;  // how far its face stands off `center`, world units
+    int rows = prop_board_face_height;  // face texels high
+    int margin = prop_board_margin;     // empty face texels round the label
 };
 
 // The boards of area.props whose labels[i] is not empty.

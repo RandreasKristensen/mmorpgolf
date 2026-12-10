@@ -12,6 +12,7 @@
 #include "game/flight_cursor.h"
 #include "game/golfer.h"
 #include "game/golf_cart.h"
+#include "game/green_flags.h"
 #include "game/loadout.h"
 #include "game/movement_step.h"
 #include "game/save_data.h"
@@ -82,6 +83,9 @@ struct net_motion {
     float gaze_yaw = 0.0f;
     float gaze_pitch = 0.0f;
     std::int64_t swing_started_at = 0;
+    // On foot: whose tipped cart they hold F at to stand it up (0: none),
+    // as the server has it (hold_cart). Not sent by clients.
+    std::uint64_t righting_owner = 0;
 };
 
 // Where `motion` carries a player after `seconds` at its speed and turn
@@ -119,8 +123,9 @@ enum class net_command_type {
     give_up_hole,
     board_cart,
     leave_cart,
-    right_cart,
-    set_flag,
+    hold_cart,
+    release_cart,
+    handle_flag,
     god_strike,
     place_bag,
     take_club,
@@ -151,8 +156,9 @@ inline constexpr const char* reducer_take_wheel = "take_wheel";
 inline constexpr const char* reducer_leave_wheel = "leave_wheel";
 inline constexpr const char* reducer_board_cart = "board_cart";
 inline constexpr const char* reducer_leave_cart = "leave_cart";
-inline constexpr const char* reducer_right_cart = "right_cart";
-inline constexpr const char* reducer_set_flag = "set_flag";
+inline constexpr const char* reducer_hold_cart = "hold_cart";
+inline constexpr const char* reducer_release_cart = "release_cart";
+inline constexpr const char* reducer_handle_flag = "handle_flag";
 inline constexpr const char* reducer_god_strike = "god_strike";
 inline constexpr const char* reducer_place_bag = "place_bag";
 inline constexpr const char* reducer_take_club = "take_club";
@@ -198,8 +204,9 @@ struct net_command {
     shot_setup shot;             // take_shot
     int stroke = 0;              // take_shot: the stroke this shot is, from 1
     std::vector<int> flags_out;  // take_shot: the holes whose flag I have out
-    std::size_t hole_index = 0;  // tee_up, set_flag
-    bool flag_out = false;       // set_flag
+    std::size_t hole_index = 0;  // tee_up
+    flag_action flag;            // handle_flag
+    float yaw = 0.0f;            // handle_flag: the way I face, laying it down
     bool knock_out = false;      // god_strike: knock me out, not daze me
     bag_place bag;               // place_bag: where to
     std::string club_id;         // take_club
@@ -214,7 +221,7 @@ struct net_command {
     std::uint64_t reservation_id = 0; // expected current booking (0: none)
     std::uint64_t target_account = 0; // offer_dap: whom; accept_dap: whose offer
     bool takes_cart = false;       // book_tee: my cart or my bag on my back for the round
-    std::uint64_t cart_owner = 0;  // board_cart: whose cart's passenger seat; right_cart: whose cart
+    std::uint64_t cart_owner = 0;  // board_cart: whose cart's passenger seat; hold_cart: whose cart
     std::uint64_t ball_id = 0;     // play_ball: the spare to play; pick_up_ball: the spare to lift, 0 the ball in play
     std::uint64_t before_id = 0;   // open_round_history: the rounds before this row (0: the newest)
     std::uint64_t request_id = 0;  // open_round_history: my number for the request
@@ -235,7 +242,7 @@ enum class net_status {
 // only on a server with the same, else asks for an update
 // (net_failure_outdated_game). Bump it with every change to the module's
 // tables, views or reducers; the server_protocol view itself never changes.
-inline constexpr std::uint32_t protocol_version = 44;
+inline constexpr std::uint32_t protocol_version = 49;
 inline constexpr const char* online_hub_course = "practice_ground";
 
 // The failure ids the bridge and the client give (src/net/stdb_bridge.h,
@@ -350,6 +357,7 @@ struct room_ball {
     bool in_cup = false;
     ball_kind kind = ball_kind::scored;
     int tee_mat = -1;
+    std::int64_t last_shot_at = 0;  // its last shot's shot_at, 0 none yet
 };
 
 // A tee is in use while another player's ball waits on it: they teed up on
@@ -384,10 +392,19 @@ struct room_shot {
 // (replay_contacts) in `index` order.
 struct room_contact {
     std::uint64_t account_id = 0;  // the shooter
-    int hole = 0;
-    int stroke = 0;
+    std::int64_t shot_at = 0;      // the shot's (shot_setup::shot_at)
     int index = 0;
     flight_contact contact;
+};
+
+// A flag handled while a ball moved (a flag_change_event row): the shot it
+// belongs to and the change, which every client replays it with
+// (replay_contacts) in `index` order.
+struct room_flag_change {
+    std::uint64_t account_id = 0;  // the shooter
+    std::int64_t shot_at = 0;      // the shot's (shot_setup::shot_at)
+    int index = 0;
+    flag_change change;
 };
 
 // A player's bag in my room and the club in their hand (a player_bag row).
@@ -413,7 +430,9 @@ struct room_left_club {
 
 // A player's golf cart in my room (a golf_cart row), mine included: where
 // it was parked or last driven (game/golf_cart.h cart_pose), and who rides
-// in either seat, and which motion placed it.
+// in either seat, and which motion placed it. Tipped, `position` and `yaw`
+// are where it lies (its frame's origin and where its front points) in the
+// orientation `lying`, and `toppling` how it went over.
 struct room_cart {
     glm::vec3 position{0.0f};
     float yaw = 0.0f;
@@ -421,7 +440,22 @@ struct room_cart {
     cart_condition condition = cart_condition::upright;
     std::uint64_t driver = 0;
     double motion_id = 0.0;
+    glm::quat lying{1.0f, 0.0f, 0.0f, 0.0f};
+    cart_toppling toppling = cart_toppling{};
 };
+
+// Where the cart was when it began going over, when it lies: whoever it
+// throws out lands beside that.
+inline cart_pose departure_pose(const room_cart& cart);
+
+// The cart as the world has it: lying when tipped.
+inline cart_pose pose_of(const room_cart& cart) {
+    return cart_pose{cart.position, cart.yaw, cart_tipped(cart.condition) ? std::optional<glm::quat>(cart.lying) : std::nullopt};
+}
+
+inline cart_pose departure_pose(const room_cart& cart) {
+    return cart_tipped(cart.condition) ? cart_pose{cart.toppling.start.origin, cart.toppling.start.yaw} : pose_of(cart);
+}
 
 // The cart I ride in as its driver drives it, for me alone (my ride_motion
 // row): their motion at its wheel, sent far more often than their room
@@ -524,11 +558,12 @@ struct online_view {
     std::map<std::uint64_t, room_item_use> item_uses;  // by row id
     std::map<std::uint64_t, room_left_club> left_clubs;  // by row id
     std::optional<room_ride> ride;              // riding in another's cart: its driver's ride_motion to me
-    std::vector<int> flags_out;                 // the holes whose flag is out in my room
+    std::vector<flag_out> flags_out;            // the flags out of their cups in my room
     // Shots, contacts, strikes and refused gameplay reducers that arrived
     // and the game has not taken yet, oldest first.
     std::vector<room_shot> shots;
     std::vector<room_contact> contacts;
+    std::vector<room_flag_change> flag_changes;
     std::vector<room_strike> strikes;
     std::vector<reducer_failure> refusals;
     // The server's clock now, as near as this client can tell (from its own

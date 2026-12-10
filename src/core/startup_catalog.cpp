@@ -1,21 +1,42 @@
 #include "core/startup_flow.h"
 #include "game/content_files.h"
+#include "game/course_world_loader.h"
 #include "game/json_util.h"
+#include "game/play_area.h"
 #include "game/pixel_font_data.h"
 #include "game/hole_sign.h"
 #include "game/text_ids.h"
+#include <array>
 #include <cmath>
 #include <utility>
 
 namespace {
-render_hole_preview make_hole_preview(const hole_data& hole) {
-    render_hole_preview preview;
-    preview.tee_position = hole.tee_position;
-    preview.pin_position = hole.pin_position;
-    preview.control_points = hole.spline.control_points;
-    preview.fairway_width = ribbon_paints_fairway(hole) ? hole.spline.width : 0.0f;
-    preview.material_zones = hole.material_zones;
-    return preview;
+// The placed holes' fairways, greens, bunkers and water; the rough is left out.
+render_course_preview make_course_preview(const std::vector<hole_data>& placed) {
+    render_course_preview map;
+    for (const bool fairways : {true, false}) {
+        for (const hole_data& hole : placed) {
+            for (const material_zone& zone : hole.material_zones) {
+                const bool shown = zone.type == material_zone_type::fairway || zone.type == material_zone_type::green ||
+                                   zone.type == material_zone_type::bunker || zone.type == material_zone_type::water;
+                if (!shown || (zone.type == material_zone_type::fairway) != fairways) {
+                    continue;
+                }
+                for (const std::array<glm::vec2, 3>& corners : zone_triangles(zone)) {
+                    map.patches.push_back(render_course_preview::patch{zone.type, corners});
+                }
+            }
+        }
+    }
+    for (const hole_data& hole : placed) {
+        if (ribbon_paints_fairway(hole) && hole.spline.control_points.size() >= 2) {
+            map.fairways.push_back(render_course_preview::ribbon{hole.spline.control_points, hole.spline.width});
+        }
+        map.pins.push_back(hole.pin_position);
+        map.tees.push_back(hole.tee_position);
+    }
+    map.outline = placed_holes_outline(placed);
+    return map;
 }
 
 std::optional<startup_course_option> make_course_option(const std::string& asset_root, const course_definition& course,
@@ -31,12 +52,22 @@ std::optional<startup_course_option> make_course_option(const std::string& asset
             return std::nullopt;
         }
         option.total_par += hole->par;
-        if (i == 0) {
-            option.preview = make_hole_preview(*hole);
-        }
         holes.push_back(*hole);
     }
     option.length_meters = play_length_meters(holes, meters_per_world_unit);
+    const std::string world_path = course_world_file_path(asset_root, course);
+    const std::optional<std::string> world = read_text_file(world_path);
+    parsed<std::vector<course_world_hole_start>> starts =
+        world ? parse_hole_starts_from_text(*world, course) : parsed<std::vector<course_world_hole_start>>{std::nullopt, "cannot be read"};
+    if (!starts.value) {
+        error = "course " + course.id + ": " + world_path + ": " + starts.error;
+        return std::nullopt;
+    }
+    std::vector<hole_data> placed;
+    for (std::size_t i = 0; i < holes.size(); ++i) {
+        placed.push_back(place_hole(holes[i], (*starts.value)[i]));
+    }
+    option.map = make_course_preview(placed);
     return option;
 }
 

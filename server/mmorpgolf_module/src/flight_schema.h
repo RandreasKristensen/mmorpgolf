@@ -4,8 +4,9 @@
 // A shot in flight until it is final (flight_rules.h). Private: the server
 // keeps the flight's checkpoints, boxes and contacts as `state` (flight_codec.h)
 // and the boxes again as plain numbers, so a mover's steps are ruled out
-// without decoding it. One a shooter at a time; `rests_ms` is the shared clock
-// when the ball rests as the flight is now.
+// without decoding it. A shooter has one per ball still finishing its shot
+// (the ball in play, or a spare put away while it moved); `rests_ms` is the
+// shared clock when the ball rests as the flight is now.
 struct ball_flight_row {
     std::uint64_t id;
     std::uint64_t room_id;
@@ -42,13 +43,12 @@ SPACETIMEDB_SCHEDULE(flight_due, 1, settle_flight_due)
 
 // A ball in flight met a golfer or a cart (game/flight_cursor.h
 // flight_contact), now settled: every client of the room replays the shot
-// (account_id, hole, stroke) with its contacts in `index` order
-// (replay_contacts) and blends to where the ball goes from here.
+// (account_id, shot_at) with its contacts in `index` order (replay_contacts)
+// and blends to where the ball goes from here.
 struct ball_contact_event_row {
     std::uint64_t room_id;
     std::uint64_t account_id;  // the shooter
-    std::int32_t hole;
-    std::int32_t stroke;
+    std::int64_t shot_at;      // UTC milliseconds: the shot's launch
     std::int32_t index;  // among the shot's contacts, from 0
     std::int32_t step;   // the shot step the ball met it in
     std::uint8_t kind;   // snapshot_kind of what it met
@@ -62,7 +62,29 @@ struct ball_contact_event_row {
     float speed_mps;
     float height_m;
 };
-SPACETIMEDB_STRUCT(ball_contact_event_row, room_id, account_id, hole, stroke, index, step, kind, x, y, z, yaw, shooter, account, time,
+SPACETIMEDB_STRUCT(ball_contact_event_row, room_id, account_id, shot_at, index, step, kind, x, y, z, yaw, shooter, account, time,
                    speed_mps, height_m)
 SPACETIMEDB_TABLE(ball_contact_event_row, ball_contact_event, Public, true)
 FIELD_Index(ball_contact_event, room_id)
+
+// A flag handled while a ball moved (game/green_flags.h flag_change): every
+// client of the room replays the shot (account_id, shot_at) with its flag
+// changes in `index` order (replay_contacts) and blends to where the ball
+// goes from here.
+struct flag_change_event_row {
+    std::uint64_t room_id;
+    std::uint64_t account_id;  // the shooter
+    std::int64_t shot_at;      // UTC milliseconds: the shot's launch
+    std::int32_t index;  // among the shot's flag changes, from 0
+    std::int32_t step;   // the shot step from which it holds
+    std::uint8_t kind;   // flag_action_kind
+    std::int32_t hole;
+    float x;  // a flag lying: its foot
+    float y;
+    float z;
+    float yaw;
+    std::uint64_t actor;  // whose hands
+};
+SPACETIMEDB_STRUCT(flag_change_event_row, room_id, account_id, shot_at, index, step, kind, hole, x, y, z, yaw, actor)
+SPACETIMEDB_TABLE(flag_change_event_row, flag_change_event, Public, true)
+FIELD_Index(flag_change_event, room_id)

@@ -5,6 +5,10 @@
 #include "game/hole_sign.h"
 #include "game/play_area.h"
 #include "game/tee_box.h"
+#include "game/area_solids.h"
+#include "renderer/tee_mat_batch.h"
+#include "renderer/camera_local.h"
+#include <glm/gtc/matrix_transform.hpp>
 #include "physics/terrain.h"
 #include "physics/vector_math.h"
 
@@ -43,8 +47,9 @@ TEST_CASE("every hole of a course gets a tee box on its tee, facing like its sig
         const tee_box& box = state.area.tee_boxes[i];
         CHECK(horizontal_distance(box.center, state.holes[i].tee_position) < 0.001f);
         CHECK(near(box.down_hole, state.area.signs[i].down_hole));
-        CHECK(box.half_width * 2.0f == state.tuning.tee_box.width);
-        CHECK(box.half_length * 2.0f == state.tuning.tee_box.length);
+        CHECK(box.grass == (state.holes.size() != 9));
+        CHECK(box.half_width * 2.0f == (box.grass ? state.tuning.tee_box.width : state.tuning.tee_box.mat_width));
+        CHECK(box.half_length * 2.0f == (box.grass ? state.tuning.tee_box.length : state.tuning.tee_box.mat_length));
     }
 }
 
@@ -112,4 +117,41 @@ TEST_CASE("a teed-up ball rests on the tee box, flush with the ground") {
     CHECK(std::abs(state.ball->position.y - (box.center.y + state.tuning.scale.ball_physics_radius_meters)) < 1e-4f);
     CHECK(on_tee_box(box, state.player.position));
     CHECK(std::abs(state.player.position.y - box.center.y) < 1e-4f);
+}
+
+TEST_CASE("raised tee mats share their visible top with ball and walking support") {
+    const auto& tuning = shipped_content().tuning;
+    const auto hole = straight_hole(glm::vec3(0), glm::vec3(0,0,100), 20);
+    play_area area = hole_area(hole, tuning);
+    auto& mat = area.tee_boxes.front();
+    size_tee_mat(mat, tuning.tee_box);
+    area.solids = standing_solids(area, tuning);
+    area.solids_grid = build_solid_grid(area.solids, solid_grid_cell_size);
+    const auto sign = place_hole_sign(area, hole, 0, tuning.hole_sign, tuning.cart_path.clearance);
+    for (const auto& foot : sign.post_feet) { CHECK(!on_tee_box(mat, foot)); }
+    CHECK(!on_tee_box(mat, sign.board_center));
+    const float top = mat.center.y + mat.backing + mat.pile;
+    CHECK(near(sample_area(area, mat.center).point.y, top));
+    CHECK(sample_area(area, mat.center).material == terrain_material::fairway);
+    const auto ball = resting_ball_position(area, mat.center, tuning.scale.ball_physics_radius_meters);
+    CHECK(near(ball.y, top + tuning.scale.ball_physics_radius_meters));
+    const glm::vec3 outside = mat.center + glm::vec3(mat.half_width + 0.05f,0,0);
+    CHECK(near(sample_area(area, outside).point.y, ground_height(area, outside)));
+    prop_batch batch;
+    append_tee_mats(batch, &area.tee_boxes, test_scene_colors().markers);
+    const auto vertices = batch.opaque_vertices();
+    REQUIRE(!vertices.empty());
+    float highest = mat.center.y;
+    float lowest = top;
+    for (const auto& vertex : vertices) {
+        highest = std::max(highest, vertex.position.y);
+        lowest = std::min(lowest, vertex.position.y);
+    }
+    CHECK(near(highest, top));
+    CHECK(near(lowest, mat.center.y));
+    // Seen from knee height beside it: the top projects above its dark backing.
+    const auto vp = glm::perspective(glm::radians(60.0f), 1.0f, 0.01f, 100.0f) *
+        glm::lookAt(mat.center + glm::vec3(0,0.5f,-2), mat.center, world_up);
+    const auto projected = [&](float y) { const auto p = vp * glm::vec4(mat.center.x,y,mat.center.z,1); return p.y/p.w; };
+    CHECK(projected(highest) > projected(lowest));
 }

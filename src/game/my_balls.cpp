@@ -1,11 +1,13 @@
 #include "game/my_balls.h"
 #include "game/game_state.h"
 #include "game/golf_bag.h"
+#include "game/loose_shots.h"
 #include "game/mode_dispatch.h"
 #include "game/motion_sync.h"
 #include "game/server_errors.h"
 #include "game/text_ids.h"
 #include <algorithm>
+#include <iterator>
 
 namespace {
 // My ball in play is put away: nothing it was doing goes on.
@@ -35,10 +37,14 @@ void ask_server(game_state& state, const net_command_type type, const std::uint6
 }
 
 std::vector<spare_ball> my_spare_balls(const game_state& state) {
-    if (!is_online(state)) { return state.spare_balls; }
     std::vector<spare_ball> mine;
+    if (!is_online(state)) {
+        std::copy_if(state.spare_balls.begin(), state.spare_balls.end(), std::back_inserter(mine),
+            [&state](const spare_ball& spare) { return !spare_in_flight(state, spare); });
+        return mine;
+    }
     for (const auto& [id, spare] : state.online.spare_balls) {
-        if (spare.account == state.online.account_id) { mine.push_back(spare); }
+        if (spare.account == state.online.account_id && !spare_in_flight(state, spare)) { mine.push_back(spare); }
     }
     std::sort(mine.begin(), mine.end(), [](const spare_ball& a, const spare_ball& b) {
         return a.placed_at != b.placed_at ? a.placed_at < b.placed_at : a.id < b.id;
@@ -48,15 +54,22 @@ std::vector<spare_ball> my_spare_balls(const game_state& state) {
 
 void put_new_ball_in_play(game_state& state, my_ball fresh) {
     std::optional<spare_ball> demoted;
-    if (state.ball && state.ball->kind == ball_kind::practice && !state.shot) {
-        demoted = spare_ball{0, 0, state.ball->position, state.ball->place == ball_place::in_cup, state.ball->placed_at};
+    if (state.ball && state.ball->kind == ball_kind::practice) {
+        // Still moving, it lies where its shot comes to rest, which plays on.
+        const shot_playback* moving = state.shot ? &*state.shot : nullptr;
+        demoted = moving
+            ? spare_ball{0, 0, shot_position_at(moving->result, moving->result.duration) + moving->correction, moving->result.holed,
+                  state.ball->placed_at}
+            : spare_ball{0, 0, state.ball->position, state.ball->place == ball_place::in_cup, state.ball->placed_at};
     }
     fresh.placed_at = ++state.balls_placed;
     std::vector<spare_ball> kept = spares_after_new_ball(state.spare_balls, demoted, state.place.rules.balls_out);
+    std::uint64_t demoted_id = 0;
     for (spare_ball& spare : kept) {
-        if (spare.id == 0) { spare.id = ++state.balls_placed; }
+        if (spare.id == 0) { spare.id = demoted_id = ++state.balls_placed; }
     }
     state.spare_balls = std::move(kept);
+    if (demoted) { loosen_my_shot(state, demoted_id); }
     state.ball = fresh;
     settle_ball_in_play(state);
 }
@@ -104,7 +117,7 @@ bool play_spare_ball(game_state& state, const std::uint64_t id) {
     if (busy_with_rows(state) || spare == nullptr) { return false; }
     const std::optional<ball_in_play_state> playing = state.ball
         ? std::optional<ball_in_play_state>(ball_in_play_state{state.ball->kind, !state.shot}) : std::nullopt;
-    if (!play_spare_error(playing, on_foot(state), state.player.position, *spare, state.tuning).empty()) { return false; }
+    if (!play_spare_error(playing, on_foot(state), state.player.position, *spare, true, state.tuning).empty()) { return false; }
     if (is_online(state)) {
         send_motion_now(state);
         ask_server(state, net_command_type::play_ball, id);

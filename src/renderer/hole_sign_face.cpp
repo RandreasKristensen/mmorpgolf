@@ -221,28 +221,38 @@ void draw_way_sign_face(overlay_batch& batch, const text_assets& text, const std
 }
 
 namespace {
-ui_rect prop_board_label_box(const int width) {
+ui_rect prop_board_label_box(const int width, const int rows, const int margin) {
     const float texel_x = 2.0f / static_cast<float>(width);
-    const float texel_y = 2.0f / static_cast<float>(prop_board_face_height);
-    return rect_from_edges(-1.0f + frame_texels * texel_x, -1.0f + frame_texels * texel_y,
-                           1.0f - frame_texels * texel_x, 1.0f - frame_texels * texel_y);
+    const float texel_y = 2.0f / static_cast<float>(rows);
+    return rect_from_edges(-1.0f + margin * texel_x, -1.0f + margin * texel_y, 1.0f - margin * texel_x, 1.0f - margin * texel_y);
 }
 }
 
 void draw_prop_board_face(overlay_batch& batch, const text_assets& text, const std::string& label, const int width,
-    const std::optional<glm::vec3>& ink) {
-    batch.grid = overlay_grid{width, prop_board_face_height};
+    const std::optional<glm::vec3>& ink, const bool bold, const int rows, const int margin) {
+    batch.grid = overlay_grid{width, rows};
     const text_style& style = find_text_style(text, style_prop_board);
-    draw_label(batch, text.font, ink ? with_color(style, *ink) : style, label, prop_board_label_box(width));
+    const text_style& inked = ink ? with_color(style, *ink) : style;
+    const ui_rect box = prop_board_label_box(width, rows, margin);
+    if (!bold) {
+        draw_label(batch, text.font, inked, label, box);
+        return;
+    }
+    // The same layout four times, a texel right and a texel down: wider strokes.
+    const glm::vec2 texel(2.0f / static_cast<float>(width), 2.0f / static_cast<float>(rows));
+    const ui_rect inner{box.center + glm::vec2(-0.5f * texel.x, 0.5f * texel.y), box.half_size - 0.5f * texel};
+    for (const glm::vec2 step : {glm::vec2(0.0f), glm::vec2(texel.x, 0.0f), glm::vec2(0.0f, -texel.y), glm::vec2(texel.x, -texel.y)}) {
+        draw_label(batch, text.font, inked, label, ui_rect{inner.center + step, inner.half_size});
+    }
 }
 
-int prop_board_face_width(const glm::vec2& board_half_size) {
+int prop_board_face_width(const glm::vec2& board_half_size, const int rows) {
     const float aspect = board_half_size.x / std::max(board_half_size.y, 0.001f);
-    return std::max(1, static_cast<int>(std::lround(static_cast<float>(prop_board_face_height) * aspect)));
+    return std::max(1, static_cast<int>(std::lround(static_cast<float>(rows) * aspect)));
 }
 
 bool prop_board_label_fits(const text_assets& text, const std::string& label, const int width) {
-    return !layout_text(text.font, find_text_style(text, style_prop_board), label, prop_board_label_box(width),
+    return !layout_text(text.font, find_text_style(text, style_prop_board), label, prop_board_label_box(width, prop_board_face_height, prop_board_margin),
                         overlay_grid{width, prop_board_face_height}).truncated;
 }
 

@@ -139,6 +139,10 @@ shot_check check_shot(const shot_request& request,
         check.error = error_bag_on_back;
         return check;
     }
+    if (golfer.carrying_flag) {
+        check.error = error_flag_in_hand;
+        return check;
+    }
     std::vector<int> theirs = request.flags_out;
     std::vector<int> ours = golfer.flags_out;
     std::sort(theirs.begin(), theirs.end());

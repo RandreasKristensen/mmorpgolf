@@ -28,10 +28,10 @@
     "watch": {
       "raise_seconds": 0.35,
       "lower_seconds": 0.25,
-      "ahead_meters": 0.42,
+      "ahead_meters": 0.36,
       "below_eye_meters": 0.18,
       "side_meters": 0.1,
-      "elbow_out_meters": 0.08,
+      "from_wrist_meters": 0.035,
       "view_tilt_radians": 0.08,
       "fist_curl_degrees": 80.0
     },
@@ -40,8 +40,8 @@
       "lift_seconds": 0.15,
       "lift": 0.12,
       "look_height": 0.85,
-      "frame_back_meters": 0.75,
-      "frame_above_meters": 0.9
+      "frame_back_meters": 0.25,
+      "frame_above_meters": 0.8
     },
     "club_carry": {
       "second_total_level": 100,

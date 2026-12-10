@@ -209,7 +209,7 @@ TEST_CASE("lit scene shaders take their light from lighting.glsl, none from a un
     const std::filesystem::path shaders = std::filesystem::path(asset_root()) / "picture" / "shaders";
     const shader_include_reader read = [&shaders](const std::string& name) { return read_text_file(shaders / name); };
     for (const char* name : {"terrain.frag", "ball.frag", "hole_sign.frag", "fence.frag", "water.frag", "underwater.frag", "lit_flat.frag",
-                             "tree.vert", "tree.frag", "world_marker.vert", "tee_box.vert", "backdrop.frag", "blob_shadow.vert",
+                             "tree.vert", "tree.frag", "world_marker.vert", "backdrop.frag", "blob_shadow.vert",
                              "floodlight.vert", "floodlight.frag", "weather_streak.vert", "sun_shafts.frag", "sun_shafts_composite.frag",
                              "grass_blade.vert", "grass_blade.frag", "falling_leaf.vert", "falling_leaf.frag"}) {
         const std::optional<std::string> source = read_text_file(shaders / name);
@@ -234,7 +234,7 @@ TEST_CASE("everything drawn in the world fades into the haze, so nothing shows t
         {"fence.vert", "fence.frag"},              {"hole_sign.vert", "hole_sign.frag"},
         {"prop.vert", "prop.frag"},                {"tree.vert", "tree.frag"},
         {"floodlight.vert", "floodlight.frag"},    {"world_marker.vert", "lit_flat.frag"},
-        {"tee_box.vert", "tee_box.frag"},          {"ball.vert", "ball.frag"},
+        {"ball.vert", "ball.frag"},
         {"weather_streak.vert", "weather_streak.frag"}, {"blob_shadow.vert", "blob_shadow.frag"},
         {"grass_blade.vert", "grass_blade.frag"}, {"falling_leaf.vert", "falling_leaf.frag"},
     };
@@ -477,7 +477,7 @@ TEST_CASE("the shadow map's receivers read the flagsticks' pole block the shadow
     REQUIRE(shafts.has_value());
     CHECK(shafts->find("shadow_map_taps(") != std::string::npos);
     CHECK(shafts->find("shadow_map_light(") == std::string::npos);
-    for (const char* name : {"terrain.frag", "tee_box.frag", "prop.frag", "tree.frag", "tree_image.frag", "grass_blade.frag", "falling_leaf.frag"}) {
+    for (const char* name : {"terrain.frag", "prop.frag", "tree.frag", "tree_image.frag", "grass_blade.frag", "falling_leaf.frag"}) {
         const std::optional<std::string> source = read_text_file(shaders / name);
         REQUIRE(source.has_value());
         CHECK(source->find("shadow_map_light(") != std::string::npos);

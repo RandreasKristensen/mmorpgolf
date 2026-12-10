@@ -82,6 +82,38 @@
       "tab": "screen"
     },
     {
+      "id": "cursor_size",
+      "label": "menu.settings.cursor_size",
+      "values": [
+        "menu.settings.size_small",
+        "menu.settings.size_medium",
+        "menu.settings.size_large",
+        "menu.settings.size_extra_large"
+      ],
+      "min": 0,
+      "max": 3,
+      "step": 1,
+      "default": 1,
+      "tab": "screen"
+    },
+    {
+      "id": "cursor_colour",
+      "label": "menu.settings.cursor_colour",
+      "values": [
+        "menu.settings.colour_white",
+        "menu.settings.colour_yellow",
+        "menu.settings.colour_teal",
+        "menu.settings.colour_purple",
+        "menu.settings.colour_orange",
+        "menu.settings.colour_black"
+      ],
+      "min": 0,
+      "max": 5,
+      "step": 1,
+      "default": 0,
+      "tab": "screen"
+    },
+    {
       "id": "interact_prompt",
       "label": "menu.settings.interact_prompt",
       "values": [

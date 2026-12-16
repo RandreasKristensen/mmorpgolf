@@ -225,6 +225,13 @@ std::optional<prop_model> parse_prop(const json& root) {
         !has_all(kind->mounts, model.mounts) || !has_tags) {
         return std::nullopt;
     }
+    // Address placement uses the actual face's centre, width and normal.
+    if (model.kind == "club" && (!has_all({"face"}, model.colors) ||
+        std::count_if(model.parts.begin(), model.parts.end(), [&model](const prop_part& part) {
+            return part.tag == "club_head" && part.shape == prop_shape::panel && part.color == model.color("face");
+        }) != 1)) {
+        return std::nullopt;
+    }
     if (root.contains("stamp")) {
         const std::optional<std::string> stamp = json_string(root, "stamp");
         if (!stamp || stamp->empty() || model.kind != "club" ||

@@ -43,7 +43,10 @@ struct course_map_sheet;   // renderer/course_map_sheet.h
 // The golfer's book (core/book.h, renderer/book_overlay.h). A page holds
 // lines (a name and its figure, or a heading), skill tiles or passport
 // stamps, as many as book_page_lines, book_page_skills and book_page_stamps.
+// Up to book_page_badges squares across its top take book_badge_rows lines.
 inline constexpr int book_page_lines = 14;
+inline constexpr int book_page_badges = 2;
+inline constexpr int book_badge_rows = 3;
 inline constexpr int book_skill_columns = 3;
 inline constexpr int book_page_skills = book_skill_columns * 7;
 inline constexpr int book_stamp_columns = 2;
@@ -53,7 +56,8 @@ struct render_book_line {
     std::string value;
     bool heading = false;
 };
-// A skill's icon and level; pointed at, its tooltip names it and says the rest.
+// A skill's icon and level, or a badge's icon and figure; pointed at, its
+// tooltip names it and says the rest.
 struct render_book_skill {
     pixel_icon icon;
     std::string level;
@@ -68,6 +72,7 @@ struct render_book_stamp {
 };
 struct render_book_page {
     std::string title;
+    std::vector<render_book_skill> badges;
     std::vector<render_book_line> lines;
     std::vector<render_book_skill> skills;
     std::vector<render_book_stamp> stamps;
@@ -192,6 +197,11 @@ struct render_flight_line {
 
 // A hole on the course map: its number, placed along its line of play (tee,
 // the hole's interior control points, pin), and its tee box, if it has one.
+struct render_map_club {
+    glm::vec3 position{0.0f};
+    pixel_icon icon;
+};
+
 struct render_map_hole {
     std::string number;
     std::vector<glm::vec3> line_of_play;
@@ -497,12 +507,13 @@ struct render_data {
     // Bags set down on the ground (renderer/bag_batch.h).
     std::vector<render_ground_bag> ground_bags;
     std::vector<render_lying_club> lying_clubs;
-    // Looking into my bag: each club's head in it standing at rest (none
-    // lifted), by its index in the bag order, which the view is framed on and
+    // Looking into my bag: heads at rest and carried clubs' empty openings,
+    // by index in the bag order, which the view is framed on and
     // the cursor picks from (core/render_gear.h bag_club_at), and the bag's
     // mouth and the way its strap side faces, which the view is framed from
     // (core/render_frame.h).
     std::vector<std::pair<std::size_t, glm::vec3>> bag_heads;
+    std::optional<std::pair<glm::vec3, std::string>> bag_highlight;  // lifted head and its short label
     glm::vec3 bag_mouth{0.0f};
     glm::vec3 bag_strap_side{0.0f};
     std::vector<render_handled_prop> handled_props;
@@ -559,6 +570,7 @@ struct render_data {
     float map_meters_per_unit = 1.0f;
     // My bag, when it is not on my back.
     std::optional<glm::vec3> map_bag_position;
+    std::vector<render_map_club> map_left_clubs;  // mine lying in this place
     // The map's title: the course, and online the room I am in (empty offline).
     std::string map_course_name;
     std::string map_room_label;

@@ -4,15 +4,13 @@
 
 swing_tempo swing_tempo_for(const club_definition& club, const swing_tuning& tuning) {
     if (club.club_class == "putter") {
-        return swing_tempo{tuning.putt_backswing_seconds, tuning.putt_downswing_seconds, tuning.putt_follow_seconds,
-                           tuning.finish_hold_seconds, {}};
+        return swing_tempo{tuning.putt_backswing_seconds, tuning.putt_downswing_seconds, tuning.putt_follow_seconds, {}};
     }
     return full_swing_tempo(tuning);
 }
 
 swing_tempo full_swing_tempo(const swing_tuning& tuning) {
-    return swing_tempo{tuning.backswing_seconds, tuning.downswing_seconds, tuning.follow_seconds, tuning.finish_hold_seconds,
-                       tuning.finish_by_backswing};
+    return swing_tempo{tuning.backswing_seconds, tuning.downswing_seconds, tuning.follow_seconds, tuning.finish_by_backswing};
 }
 
 float swing_impact_seconds(const swing_tempo& tempo) {

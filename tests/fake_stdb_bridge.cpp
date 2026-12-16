@@ -181,6 +181,14 @@ void stdb_book_tee(stdb_client*, uint64_t, uint64_t booking, const char* course,
     fake_bridge().calls.back().extra = static_cast<std::uint64_t>(at);
 }
 void stdb_cancel_tee(stdb_client*, uint64_t, uint64_t booking) { record("stdb_cancel_tee", {}, static_cast<int64_t>(booking)); }
+void stdb_request_course_transfer(stdb_client*, const char* revision, size_t len, uint32_t first, uint32_t count) {
+    record("stdb_request_course_transfer", text_of(revision, len), first);
+    fake_bridge().calls.back().extra = count;
+}
+void stdb_clear_course_transfer(stdb_client*) { record("stdb_clear_course_transfer"); }
+void stdb_confirm_course_package(stdb_client*, uint32_t world, const char* revision, size_t len, const char*, size_t) {
+    record("stdb_confirm_course_package", text_of(revision, len), world);
+}
 void stdb_take_bus(stdb_client*, uint64_t, uint64_t booking) { record("stdb_take_bus", {}, static_cast<int64_t>(booking)); }
 void stdb_return_to_hub(stdb_client*, uint64_t room) { record("stdb_return_to_hub", {}, static_cast<int64_t>(room)); }
 void stdb_start_booked_round(stdb_client*, uint64_t, uint64_t booking) { record("stdb_start_booked_round", {}, static_cast<int64_t>(booking)); }
@@ -200,6 +208,9 @@ void stdb_update_ride(stdb_client*, uint64_t, const stdb_motion* motion) {
     fake_bridge().calls.back().motion = *motion;
 }
 
+void stdb_take_relief(stdb_client*, uint64_t, int32_t stroke, uint8_t, float, float, float) {
+    record("stdb_take_relief", {}, stroke);
+}
 void stdb_tee_up(stdb_client*, uint64_t, const int32_t hole_index, const bool give_up) {
     record("stdb_tee_up", {}, hole_index);
     fake_bridge().calls.back().flag = give_up;

@@ -1,5 +1,6 @@
 #version 330 core
 
+#include "guarded.glsl"
 #include "lighting.glsl"
 #include "noise.glsl"
 
@@ -161,7 +162,7 @@ void main() {
 #endif
     // A tuft is lit much like the turf it stands in: mostly towards the sky,
     // a little its own way and back from its bend.
-    v_normal = normalize(vec3(facing.x, 0.0, facing.y) * 0.35 + vec3(-bend.x, 1.0, -bend.y));
+    v_normal = unit_or(vec3(facing.x, 0.0, facing.y) * 0.35 + vec3(-bend.x, 1.0, -bend.y), vec3(0.0, 1.0, 0.0));
     v_world = world;
     v_shadow = (u_shadow_view_proj * vec4(world, 1.0)).xyz * 0.5 + 0.5;
     v_up = up;

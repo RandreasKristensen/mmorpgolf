@@ -55,7 +55,7 @@ void add_handling(render_data& data, render_remote_avatar& figure, const game_st
 std::string bag_model_of(const game_state& game, std::uint64_t account);
 
 // Looking into my bag, the club the cursor (overlay clip space) picks: each
-// head at rest (`heads`, seen through `view_proj` on a picture `aspect` wide
+// head at rest or empty opening (`heads`, seen through `view_proj` on a picture `aspect` wide
 // for its height) holds a square zone round it out to where the next head's
 // begins, so the zones tile the bag with no gaps and never move as a club
 // lifts; `held` (the highlighted club) keeps the cursor across a border until

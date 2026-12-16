@@ -49,8 +49,8 @@ club_address address_of(const render_club_pose& pose, const float ball_visual_ra
     const glm::vec3 face_at = pose.ball_position - horizontal(face_normal) * radius;
 
     club_address out;
-    const glm::vec3 heel = glm::normalize(glm::vec3(turned * glm::vec4(1.0f, 0.0f, 0.0f, 0.0f)));
-    out.grip = face_at + heel * fit.face_from_shaft + shaft * fit.shaft_length;
+    const glm::vec3 face_from_grip = glm::vec3(turned * glm::vec4(fit.face_from_grip, 0.0f));
+    out.grip = face_at - face_from_grip;
     // The head's lowest corner on the ground under the ball.
     float lowest = 0.0f;
     for (std::size_t i = 0; i < fit.head_corners.size(); ++i) {
@@ -60,11 +60,16 @@ club_address address_of(const render_club_pose& pose, const float ball_visual_ra
     out.grip.y = pose.surface_height.value_or(pose.ball_position.y - radius) - lowest;
     // Moved back along the ground until the face's plane just touches the
     // ball, however it is turned and leant: the head is never in the ball.
-    const glm::vec3 face_middle =
-        out.grip - heel * fit.face_from_shaft - shaft * fit.shaft_length + glm::vec3(turned[2]) * fit.face_ahead;
+    const glm::vec3 face_middle = out.grip + face_from_grip;
     const glm::vec3 level = safe_normalize(horizontal(face_normal), forward);
     const float gap = glm::dot(pose.ball_position - face_middle, face_normal) - radius;
     out.grip += level * (gap / std::max(0.1f, glm::dot(level, face_normal)));
+    // Keep that contact in the middle from heel to toe, even when the sole
+    // tips or the face opens. Sliding sideways preserves the face's gap.
+    const glm::vec3 across = glm::vec3(turned * glm::vec4(fit.face_across, 0.0f));
+    const glm::vec3 sideways = yaw_left(level);
+    out.grip += sideways * (glm::dot(pose.ball_position - out.grip - face_from_grip, across) /
+                             glm::dot(sideways, across));
     out.frame = turned;
     out.swing_axis = glm::normalize(glm::cross(shaft, forward));
     out.chest = out.grip + shaft * chest_from_grip;
@@ -102,20 +107,24 @@ prop_part_pose club_head_pose(const prop_model& club, const float loft_degrees) 
 
 club_fit club_fit_of(const prop_model& club, const float loft_degrees) {
     const glm::vec3 grip = club.point("grip");
-    const glm::vec3 face = club.point("face");
-    const glm::mat4 head = club_head_pose(club, loft_degrees).frame;
-    std::vector<glm::vec3> corners;
+    club_fit fit;
     const canonical_meshes meshes;
     for (const prop_piece& piece : prop_pieces(club, glm::mat4(1.0f), club_head_pose(club, loft_degrees))) {
         if (piece.part->tag != "club_head") { continue; }
+        if (piece.part->shape == prop_shape::panel && piece.part->color == club.color("face")) {
+            fit.face_from_grip = glm::vec3(piece.model[3]) - grip;
+            fit.face_across = glm::normalize(glm::vec3(piece.model[0]));
+            fit.face_normal = glm::normalize(glm::vec3(piece.model[2]));
+        }
         const auto& vertices = meshes.vertices(piece.mesh);
         for (std::size_t i = 0; i < vertices.size(); i += canonical_meshes::floats_per_vertex) {
             const glm::vec3 point = glm::vec3(piece.model * glm::vec4(vertices[i], vertices[i + 1], vertices[i + 2], 1)) - grip;
-            if (std::find(corners.begin(), corners.end(), point) == corners.end()) { corners.push_back(point); }
+            if (std::find(fit.head_corners.begin(), fit.head_corners.end(), point) == fit.head_corners.end()) {
+                fit.head_corners.push_back(point);
+            }
         }
     }
-    return club_fit{grip.y - face.y, grip.x - face.x, face.z - grip.z, corners,
-                    glm::vec3(head * glm::vec4(0.0f, 0.0f, 1.0f, 0.0f))};
+    return fit;
 }
 
 glm::mat4 club_stamp_frame(const prop_model& club, const float loft_degrees) {

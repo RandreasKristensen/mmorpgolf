@@ -46,7 +46,7 @@ input_state next_frame_input(const input_state& input) {
     next.key_r = held_only(input.key_r);
     next.key_b = held_only(input.key_b);
     next.key_c = held_only(input.key_c);
-    next.key_z = held_only(input.key_z);
+    next.key_m = held_only(input.key_m);
     next.key_1 = held_only(input.key_1);
     next.key_2 = held_only(input.key_2);
     next.key_v = held_only(input.key_v);

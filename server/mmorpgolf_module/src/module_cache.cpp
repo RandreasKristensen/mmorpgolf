@@ -1,8 +1,11 @@
 #include "module_cache.h"
 
 #include "embedded_content.h"
+#include "immutable_cache.h"
+#include "course_memory.h"
 
 #include <zlib.h>
+#include <spacetimedb.h>
 
 #include <map>
 #include <optional>
@@ -15,7 +18,8 @@ struct module_cache {
     std::string bundle;  // the inflated embedded content; `files` views into it
     content_files files;
     server_content_load_result content;
-    std::map<std::string, std::optional<server_course>> courses;
+    std::string dependency;
+    immutable_cache<server_course> courses;
 };
 
 module_cache cache;
@@ -50,6 +54,7 @@ module_cache& loaded_cache() {
                                 std::string_view(cache.bundle).substr(embedded_files[i].offset, embedded_files[i].size));
         }
         cache.content = parse_server_content(cache.files);
+        cache.dependency = simulation_dependency_hash(cache.files);
     }
     return cache;
 }
@@ -64,16 +69,34 @@ const std::string& content_error() {
     return loaded_cache().content.error;
 }
 
-const server_course* cached_course(const std::string& course_id) {
-    module_cache& loaded = loaded_cache();
-    // Only known ids are memoised, so made-up ones cannot grow the cache.
-    if (!loaded.content.content || (find_server_course(*loaded.content.content, course_id) == nullptr &&
-        (!loaded.content.content->hub || loaded.content.content->hub->id != course_id))) {
-        return nullptr;
-    }
-    auto found = loaded.courses.find(course_id);
-    if (found == loaded.courses.end()) {
-        found = loaded.courses.emplace(course_id, build_server_course(loaded.files, *loaded.content.content, course_id)).first;
-    }
-    return found->second ? &*found->second : nullptr;
+server_course_handle cached_hub() {
+    auto& loaded = loaded_cache();
+    if (!loaded.content.content || !loaded.content.content->hub) return {};
+    const auto& id = loaded.content.content->hub->id;
+    if (const auto found = loaded.courses.find(id)) return found;
+    auto built = build_server_course(loaded.files, *loaded.content.content, id);
+    if (!built) return {};
+    const auto bytes = server_course_bytes(*built);
+    const auto result = loaded.courses.insert(id, std::move(*built), bytes,
+        static_cast<std::size_t>(loaded.content.content->tuning.server.course_cache_mib) * 1024 * 1024);
+    if (!result) LOG_WARN("course cache capacity failure: hub requires " + std::to_string(bytes) + " accounted bytes");
+    return result;
+}
+
+const std::string& cached_dependency() { return loaded_cache().dependency; }
+
+server_course_handle cached_revision(const std::string& revision,
+    const std::function<parsed<loaded_course_package>()>& reader) {
+    auto& loaded = loaded_cache();
+    if (!loaded.content.content) return {};
+    const auto key = revision + ":" + loaded.dependency;
+    if (const auto found = loaded.courses.find(key)) return found;
+    auto source = reader();
+    if (!source.value) return {};
+    auto built = build_server_package(std::move(*source.value), *loaded.content.content);
+    const auto bytes = server_course_bytes(built);
+    const auto result = loaded.courses.insert(key, std::move(built), bytes,
+        static_cast<std::size_t>(loaded.content.content->tuning.server.course_cache_mib) * 1024 * 1024);
+    if (!result) LOG_WARN("course cache capacity failure: " + revision + " requires " + std::to_string(bytes) + " accounted bytes");
+    return result;
 }

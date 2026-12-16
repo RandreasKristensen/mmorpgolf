@@ -48,7 +48,7 @@ benchmark_driver::benchmark_driver(std::ostream& frames, const game_state& game,
                                    const int ms, const bool reverse)
     : frames_(frames), measured_ms_(ms), spawn_(game.player.position), heading_(game.player.yaw) {
     const auto scenes = benchmark_scenarios(game.hub.has_value(), !water.triangles.empty(),
-                                            game.place.id == "marienlyst_golfklub", reverse);
+                                            game.place.id == "crappy_greens", reverse);
     for (const auto& scene : scenes) { steps_.push_back({scene, phase::cold}); }
     for (const auto& scene : scenes) {
         steps_.push_back({scene, phase::warmup});

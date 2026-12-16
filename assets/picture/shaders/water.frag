@@ -1,5 +1,6 @@
 #version 330 core
 
+#include "guarded.glsl"
 #include "lighting.glsl"
 #include "noise.glsl"
 
@@ -17,7 +18,6 @@
 
 in vec3 v_world;
 in float v_fetch;
-in float v_shore;  // metres to the pond's outline
 
 out vec4 frag_color;
 
@@ -34,7 +34,6 @@ uniform vec3 u_scatter_color;
 uniform vec2 u_water;             // x: longest path; y: refraction pixels
 uniform vec4 u_ripples;           // x: slope; y: wavelength; z: speed; w: fade distance
 uniform vec2 u_glint;             // x: strength; y: sharpness
-uniform float u_shore_soft;       // metres from the shore over which the reflection gives way to the water's own light
 uniform vec2 u_wind;              // m/s at its reference height, x and z
 uniform float u_rain;             // 0 dry .. 1 heaviest
 uniform vec4 u_wind_rough;        // x: the wind's roughness of open water; y: calm share; z: full fetch; w: fine slope
@@ -100,7 +99,7 @@ vec2 fine_slope_at(vec2 ground) {
 // The surface's normal, and in `smear` the slope of the waves not drawn
 // (too far or too fine), which spreads the reflection instead.
 vec3 ripple_normal(vec3 world, float eye_meters, float rough, out float smear) {
-    vec2 wind_way = dot(u_wind, u_wind) > 1.0e-4 ? normalize(u_wind) : vec2(0.8, 0.6);
+    vec2 wind_way = dot(u_wind, u_wind) > 1.0e-4 ? unit_or(u_wind, vec2(0.8, 0.6)) : vec2(0.8, 0.6);
     vec2 slope = vec2(0.0);
     float lost = 0.0;
     for (int i = 0; i < wave_count; ++i) {
@@ -124,7 +123,7 @@ vec3 ripple_normal(vec3 world, float eye_meters, float rough, out float smear) {
     // Rings too small to draw far off roughen the surface as a whole.
     smear += 0.5 * u_rain * u_gusts.z * (1.0 - fine_fade);
     slope += rain_slope(world, fine_fade);
-    return normalize(vec3(-slope.x, 1.0, -slope.y));
+    return unit_or(vec3(-slope.x, 1.0, -slope.y), vec3(0.0, 1.0, 0.0));
 }
 
 // Four unresolved wave faces, weighted by their area seen by the eye.
@@ -212,7 +211,7 @@ void main() {
         float up = max(dot(-view, normal), 0.0);
         float window = smoothstep(window_edge_cosine - window_edge_blur, window_edge_cosine + window_edge_blur, up);
         float through_cosine = sqrt(max(1.0 - water_index * water_index * (1.0 - up * up), 0.0));
-        float lost = water_f0 + (1.0 - water_f0) * pow(1.0 - through_cosine, 5.0);
+        float lost = water_f0 + (1.0 - water_f0) * pow(max(1.0 - through_cosine, 0.0), 5.0);
         vec3 murk = u_scatter_color * light * exp(-u_absorption * (v_world.y - haze_eye.y));
         frag_color = vec4(mix(murk, beneath, window * (1.0 - lost)), 1.0);
         return;
@@ -245,13 +244,7 @@ void main() {
     vec3 glint = sun_color.rgb * u_glint.x * smoothstep(0.0, 0.1, sun_direction.y) *
         ((glint_power + 1.0) / (u_glint.y + 1.0)) *
         pow(max(dot(reflect(-sun_direction.xyz, normal), view), 0.0), glint_power);
-    // Shallow water and the wet bank show the water's own light, so the
-    // mirrored bank fades out before it meets the real one at the waterline.
-    float shore_footprint = max(length(dFdx(v_world.xz)), length(dFdy(v_world.xz)));
-    float shore = 1.0 - smoothstep(u_shore_soft + shore_footprint,
-                                  2.0 * u_shore_soft + 2.0 * shore_footprint, v_shore);
-    float own = max(masked, shore);
     vec3 reflected = reflected_color(v_world, normal, smear, rough, air, clear);
-    vec3 surface = mix(scatter, mix(reflected, scatter, own), fresnel) + glint;
+    vec3 surface = mix(scatter, mix(reflected, scatter, masked), fresnel) + glint;
     frag_color = vec4(surface * clear + air + (1.0 - fresnel) * through, 1.0);
 }

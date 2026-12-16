@@ -1,6 +1,7 @@
 #include "doctest.h"
 
 #include "core/book.h"
+#include "core/play_screen.h"
 #include "core/titles.h"
 #include "game/mode_dispatch.h"
 #include "game/pixel_icon.h"
@@ -97,6 +98,37 @@ TEST_CASE("the book's chapters each open on a left page under a bookmark: detail
         CHECK(book.pages[i].lines.size() <= static_cast<std::size_t>(book_page_lines));
         CHECK(book.pages[i].stamps.size() <= static_cast<std::size_t>(book_page_stamps));
     }
+}
+
+TEST_CASE("the details page opens with two square badges: the Golf Swing level, then the Handicap Index") {
+    game_state game = busy_book_game(0);
+    const text_assets& text = shipped_text_assets();
+    const render_book_page without = book_of(game).pages[0];
+    REQUIRE(without.badges.size() == 2U);
+    CHECK(without.badges[0].name == lookup_text(text, "skill.golf_swing"));
+    CHECK(without.badges[0].level == "1");
+    CHECK(without.badges[1].name == lookup_text(text, text_book_handicap));
+    CHECK(without.badges[1].level == lookup_text(text, text_book_handicap_none));
+    CHECK(!without.badges[1].icon.rows.empty());
+    CHECK(without.lines.size() <= static_cast<std::size_t>(book_page_lines - book_badge_rows));
+    CHECK(book_of(game).pages[1].badges.empty());
+
+    game.save.handicap_differentials = {184, 201, 176};
+    CHECK(book_of(game).pages[0].badges[1].level == "15.6");
+    game.save.handicap_differentials = {-5, 10, 20};
+    CHECK(book_of(game).pages[0].badges[1].level == "+2.5");
+
+    // Square on the view, side by side over the lines, inside the page.
+    const overlay_grid grid{320, 180};
+    const book_layout open = layout_book(1.0f);
+    const ui_rect swing = book_badge(open.left_page, 0, grid);
+    const ui_rect handicap = book_badge(open.left_page, 1, grid);
+    CHECK(near(swing.half_size.x * static_cast<float>(grid.width), swing.half_size.y * static_cast<float>(grid.height)));
+    CHECK(swing.center.x < handicap.center.x);
+    CHECK(near(swing.center.y, handicap.center.y));
+    CHECK(rect_left(swing) > rect_left(open.left_page));
+    CHECK(rect_right(handicap) < rect_right(open.left_page));
+    CHECK(rect_top(swing) < rect_top(open.left_page));
 }
 
 TEST_CASE("a long history pages on, each round whole on one page") {
@@ -296,4 +328,16 @@ TEST_CASE("a skill's level earns MAXXING at 99 in any skill, STICK at 50 in Golf
     save_data maxed;
     maxed.skills["social"].xp = xp_at("social", 99);
     CHECK((apply_achievements(maxed, skills, catalog).achievements == std::vector<std::string>{"skill_99"}));
+}
+
+TEST_CASE("Escape closes the open book without opening pause or changing its page") {
+    game_state game = busy_book_game(0);
+    const book_contents book = book_of(game);
+    book_view view{true, 1, 1.0f};
+    CHECK(play_frame_for(game, false, true, view.open).screen == play_screen::round);
+    CHECK(!update_book(view, pressed(&input_state::escape), std::nullopt, game, book, 0.1f));
+    CHECK(!view.open);
+    CHECK(view.spread == 1);
+    CHECK(view.openness < 1.0f);
+    CHECK(play_frame_for(game, false, true, view.open).screen == play_screen::pause);
 }

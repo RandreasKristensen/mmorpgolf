@@ -236,6 +236,10 @@ impl StdbClient {
                 conn.db.$table().on_insert(move |_, row| push(&q, Event::Row(StdbRowChange::Insert, Row::$variant(row.clone()))));
             }};
         }
+        watch!(course_catalog_entries, CourseCatalog);
+        watch!(my_booked_course, MyBookedCourse);
+        watch!(my_course_chunks, MyCourseChunks);
+        watch!(my_course_admission, MyCourseAdmission);
         watch_keyed!(player, Player);
         watch!(my_tee_slots, TeeSlot);
         watch!(departure_board, DepartureBoard);

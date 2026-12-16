@@ -201,19 +201,21 @@ TEST_CASE("offline tee book chooses PLAY NOW and both buses preserve solo progre
     request_ball_preparation(game, net_command_type::tee_up, 0);
     REQUIRE(game.ball); CHECK(game.ball->kind == ball_kind::warmup);
     CHECK(game.clubs[game.selected_club].club_class == "putter");
-    // One press places the ball and addresses it.
+    // One press places the ball and starts the approach.
+    finish_approach(game);
     CHECK(game.mode == game_mode::addressing);
     game.mode = game_mode::walking; game.address = address_state{};
     // Any club can be picked before the round; the warmup ball is still putted.
     open_bag_view(game); CHECK(game.bag_view); game.bag_view.reset();
     apply_carried_clubs(game, club_inventory{{game.clubs[0].id}, 0}); REQUIRE(game.clubs[0].club_class != "putter");
-    step_up_to_ball(game);
+    step_up_to_ball(game); finish_approach(game);
     CHECK(game.mode == game_mode::addressing); CHECK(game.clubs[game.selected_club].club_class == "putter");
     game.mode = game_mode::walking; game.address = address_state{};
     game.ball->strokes = 2; complete_current_hole(game);
     CHECK(!hole_played(*game.round, 0));
     request_ball_preparation(game, net_command_type::start_booked_round);
     REQUIRE(game.ball); CHECK(game.ball->kind == ball_kind::scored);
+    finish_approach(game);
     CHECK(game.mode == game_mode::addressing);
     CHECK(!course_warmup(game));
     // On a course the bus offers the way back.

@@ -212,7 +212,7 @@ def report(out):
         writer.writerow(["side","place","view","stage","p95_ms","repeat"])
         for key, (cost,rep) in sorted(hottest.items(), key=lambda entry: -entry[1][0]):
             writer.writerow([*key,cost,rep])
-    control = { (r["repeat"],r["view"]):r for r in rows if r["place"] == "marienlyst_golfklub" }
+    control = { (r["repeat"],r["view"]):r for r in rows if r["place"] == "crappy_greens" }
     if control:
         with (out/"water-control.csv").open("w", newline="") as file:
             writer = csv.writer(file)

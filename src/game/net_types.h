@@ -5,6 +5,7 @@
 // it pushes audio_events: it never talks to the network itself.
 
 #include "game/bag_handling.h"
+#include "game/relief.h"
 #include "game/bag_place.h"
 #include "game/ball_kind.h"
 #include "game/place_definition.h"
@@ -107,6 +108,7 @@ enum class net_command_type {
     take_shot,
     tee_up,
     place_practice_ball,
+    take_relief,
     claim_collectible,
     use_item,
     offer_dap,
@@ -142,6 +144,7 @@ enum class net_command_type {
 // (reducer_failure) names the one it came from.
 inline constexpr const char* reducer_update_motion = "update_motion";
 inline constexpr const char* reducer_take_shot = "take_shot";
+inline constexpr const char* reducer_take_relief = "take_relief";
 inline constexpr const char* reducer_tee_up = "tee_up";
 inline constexpr const char* reducer_place_practice_ball = "place_practice_ball";
 inline constexpr const char* reducer_claim_collectible = "claim_collectible";
@@ -201,6 +204,7 @@ struct net_command {
     glm::vec3 placed{0.0f};       // local only: predicted_motion::placed
     std::optional<cart_state> cart_prediction;  // local only: the state when this motion was queued
     net_motion motion;           // motion; ride_motion: my cart's driver's seat as I drive it
+    relief_kind relief_choice = relief_kind::replay;
     shot_setup shot;             // take_shot
     int stroke = 0;              // take_shot: the stroke this shot is, from 1
     std::vector<int> flags_out;  // take_shot: the holes whose flag I have out
@@ -242,7 +246,7 @@ enum class net_status {
 // only on a server with the same, else asks for an update
 // (net_failure_outdated_game). Bump it with every change to the module's
 // tables, views or reducers; the server_protocol view itself never changes.
-inline constexpr std::uint32_t protocol_version = 49;
+inline constexpr std::uint32_t protocol_version = 52;
 inline constexpr const char* online_hub_course = "practice_ground";
 
 // The failure ids the bridge and the client give (src/net/stdb_bridge.h,
@@ -358,6 +362,7 @@ struct room_ball {
     ball_kind kind = ball_kind::scored;
     int tee_mat = -1;
     std::int64_t last_shot_at = 0;  // its last shot's shot_at, 0 none yet
+    relief_context relief{};
 };
 
 // A tee is in use while another player's ball waits on it: they teed up on

@@ -183,22 +183,31 @@ std::optional<course_definition> load_course(const std::string& asset_root, cons
     return course ? std::optional<course_definition>(course_in_folder(std::move(*course), folder)) : std::nullopt;
 }
 
-parsed<std::vector<course_definition>> load_courses(const std::string& asset_root) {
-    std::map<std::string, std::string> manifests;
-    std::error_code error;
-    std::filesystem::directory_iterator it(std::filesystem::path(asset_root) / courses_path, error);
-    for (; !error && it != std::filesystem::directory_iterator(); it.increment(error)) {
-        std::error_code type_error;
-        if (it->is_directory(type_error)) {
-            const std::string path = std::string(courses_path) + "/" + it->path().filename().string() + "/" + course_file_name;
-            const std::optional<std::string> text = read_text_file(std::filesystem::path(asset_root) / path);
-            if (!text) {
-                return {std::nullopt, path + ": cannot read"};
-            }
-            manifests.emplace(path, *text);
-        }
+parsed<std::vector<course_definition>> load_runtime_courses(const std::string& asset_root) {
+    const auto text = read_text_file(std::filesystem::path(asset_root) / "world/course_packages/catalog.json");
+    const auto catalog = text ? parse_json(*text) : std::nullopt;
+    if (!catalog || !catalog->is_array() || catalog->empty())
+        return {std::nullopt, "course package catalog: missing or invalid"};
+    std::vector<course_definition> courses;
+    std::map<std::string, bool> ids;
+    for (const auto& entry : *catalog) {
+        if (!entry.is_object() || !entry.contains("course"))
+            return {std::nullopt, "course package catalog: invalid entry"};
+        auto course = parse_course_from_text(entry["course"].dump());
+        const auto revision = json_string(entry, "revision");
+        const auto dependency = json_string(entry, "simulation_dependency");
+        const auto profile = json_string(entry, "profile_digest");
+        const auto digest_text = [](const std::optional<std::string>& value) {
+            return value && value->size() == 64 && value->find_first_not_of("0123456789abcdef") == std::string::npos;
+        };
+        if (!course.value || !digest_text(revision) || !digest_text(dependency) || !digest_text(profile) || !ids.emplace(course.value->id, true).second)
+            return {std::nullopt, "course package catalog: invalid or duplicate course"};
+        course.value->package_revision = *revision;
+        course.value->profile_digest = *profile;
+        course.value->simulation_dependency = *dependency;
+        courses.push_back(std::move(*course.value));
     }
-    return parse_courses(manifests);
+    return {std::move(courses), {}};
 }
 
 std::string course_hole_path(const std::string& asset_root, const course_definition& course, const std::size_t hole_index) {
@@ -268,4 +277,22 @@ effect_catalog_load_result load_effects(const std::string& asset_root) {
 std::optional<hub_definition> load_hub(const std::string& asset_root) {
     const auto text = read_text_file(std::filesystem::path(asset_root) / hub_manifest_path);
     return text ? parse_hub_from_text(*text) : std::nullopt;
+}
+
+parsed<std::vector<course_definition>> load_courses(const std::string& asset_root) {
+    std::map<std::string, std::string> manifests;
+    std::error_code error;
+    std::filesystem::directory_iterator it(std::filesystem::path(asset_root) / courses_path, error);
+    for (; !error && it != std::filesystem::directory_iterator(); it.increment(error)) {
+        std::error_code type_error;
+        if (it->is_directory(type_error)) {
+            const std::string path = std::string(courses_path) + "/" + it->path().filename().string() + "/" + course_file_name;
+            const std::optional<std::string> text = read_text_file(std::filesystem::path(asset_root) / path);
+            if (!text) {
+                return {std::nullopt, path + ": cannot read"};
+            }
+            manifests.emplace(path, *text);
+        }
+    }
+    return parse_courses(manifests);
 }

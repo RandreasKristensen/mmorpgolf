@@ -90,7 +90,7 @@ bool measure_tee_book(live_check& run) {
     auto& s = run.state(0);
     if (!run.walk(0, s.world.hub->book.position + glm::vec3(-1, 0, -1)) || !run.walk(0, s.world.hub->book.position)) { return false; }
     run.tick();
-    const std::string large = "hedensted_golf_klub", other_large = "jelling_golfklub", small = "jelling_par_3", travel_to = "kalo_golf_club";
+    const std::string large = "cold_york", other_large = "flatwoods", small = "big_hillside", travel_to = "longdawn";
     std::printf("MEASURE note: a never-opened course is cold in this module instance; the others are warm\n");
     if (!timed_open(run, large, "first open, large course (cold)")) { return false; }
     if (!timed_open(run, large, "second open, same course")) { return false; }

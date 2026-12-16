@@ -2,6 +2,7 @@
 
 // Solid casters keep depth; trees keep only their visible leaves and bark.
 #ifdef TREE_CASTER
+#include "guarded.glsl"
 #include "noise.glsl"
 #include "tree_leaf.glsl"
 in vec2 v_uv;

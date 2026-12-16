@@ -11,6 +11,7 @@ pub struct GolferProgressRow {
     pub account_id: u64,
     pub scope_id: u32,
     pub holes_completed: i32,
+    pub handicap_differentials: Vec<i32>,
     pub created_at: __sdk::Timestamp,
 }
 
@@ -26,6 +27,7 @@ pub struct GolferProgressRowCols {
     pub account_id: __sdk::__query_builder::Col<GolferProgressRow, u64>,
     pub scope_id: __sdk::__query_builder::Col<GolferProgressRow, u32>,
     pub holes_completed: __sdk::__query_builder::Col<GolferProgressRow, i32>,
+    pub handicap_differentials: __sdk::__query_builder::Col<GolferProgressRow, Vec<i32>>,
     pub created_at: __sdk::__query_builder::Col<GolferProgressRow, __sdk::Timestamp>,
 }
 
@@ -37,6 +39,10 @@ impl __sdk::__query_builder::HasCols for GolferProgressRow {
             account_id: __sdk::__query_builder::Col::new(table_name, "account_id"),
             scope_id: __sdk::__query_builder::Col::new(table_name, "scope_id"),
             holes_completed: __sdk::__query_builder::Col::new(table_name, "holes_completed"),
+            handicap_differentials: __sdk::__query_builder::Col::new(
+                table_name,
+                "handicap_differentials",
+            ),
             created_at: __sdk::__query_builder::Col::new(table_name, "created_at"),
         }
     }

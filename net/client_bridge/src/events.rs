@@ -7,6 +7,10 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
 pub enum Row {
+    CourseCatalog(CourseCatalogRow),
+    MyBookedCourse(CourseCatalogRow),
+    MyCourseChunks(CourseChunkRow),
+    MyCourseAdmission(CourseAdmissionRow),
     Player(PlayerRow),
     MySkills(GolferSkillRow),
     MyGolferProgress(GolferProgressRow),
@@ -94,6 +98,13 @@ impl Arena {
         self.levels.clear();
     }
 
+    fn blob(&mut self, data: &[u8]) -> StdbString {
+        let bytes: Box<[u8]> = data.into();
+        let value = StdbString { data: bytes.as_ptr() as *const _, len: bytes.len() };
+        self.strings.push(bytes);
+        value
+    }
+
     fn text(&mut self, text: &str) -> StdbString {
         let bytes: Box<[u8]> = text.as_bytes().into();
         let string = StdbString { data: bytes.as_ptr() as *const _, len: bytes.len() };
@@ -156,7 +167,7 @@ fn empty_event(kind: StdbEventKind) -> StdbEvent {
         table: StdbTable::Player,
         change: StdbRowChange::Insert,
         row: StdbRow {
-            ball: StdbBall { account_id: 0, room_id: 0, hole: 0, x: 0.0, y: 0.0, z: 0.0, stroke_count: 0, last_shot_at: 0, in_cup: false, kind: 0, tee_mat: -1 },
+            ball: StdbBall { account_id: 0, room_id: 0, hole: 0, x: 0.0, y: 0.0, z: 0.0, stroke_count: 0, last_shot_at: 0, in_cup: false, kind: 0, tee_mat: -1, relief: [0.0; 10] },
         },
     }
 }
@@ -174,6 +185,12 @@ fn player(arena: &mut Arena, row: &PlayerRow) -> StdbPlayer {
     }
 }
 
+fn course_revision(arena: &mut Arena, row: &CourseCatalogRow) -> StdbCourseRevision {
+    StdbCourseRevision { course_id: arena.text(&row.course_id), revision: arena.text(&row.revision),
+        manifest: arena.text(&row.manifest), profile_digest: arena.text(&row.profile_digest),
+        core_dependency: arena.text(&row.core_dependency), encoded_size: row.encoded_size, world_id: row.world_id }
+}
+
 fn row_to_c(arena: &mut Arena, row: &Row) -> (StdbTable, StdbRow) {
     match row {
         Row::Player(r) => (StdbTable::Player, StdbRow { player: player(arena, r) }),
@@ -182,17 +199,22 @@ fn row_to_c(arena: &mut Arena, row: &Row) -> (StdbTable, StdbRow) {
             StdbTable::MySkills,
             StdbRow { golfer_skill: StdbGolferSkill { id: r.id, golfer_id: r.golfer_id, skill_id: arena.text(&r.skill_id), xp: r.xp } },
         ),
-        Row::MyGolferProgress(r) => (
-            StdbTable::MyGolferProgress,
-            StdbRow {
-                golfer_progress: StdbGolferProgress {
-                    golfer_id: r.golfer_id,
-                    account_id: r.account_id,
-                    scope_id: r.scope_id,
-                    holes_completed: r.holes_completed,
+        Row::MyGolferProgress(r) => {
+            let (handicap_differentials, handicap_differentials_count) = arena.ints(&r.handicap_differentials);
+            (
+                StdbTable::MyGolferProgress,
+                StdbRow {
+                    golfer_progress: StdbGolferProgress {
+                        golfer_id: r.golfer_id,
+                        account_id: r.account_id,
+                        scope_id: r.scope_id,
+                        holes_completed: r.holes_completed,
+                        handicap_differentials,
+                        handicap_differentials_count,
+                    },
                 },
-            },
-        ),
+            )
+        }
         Row::MyCompletedCourses(r) => (
             StdbTable::MyCompletedCourses,
             StdbRow { completed_course: StdbCompletedCourse { id: r.id, golfer_id: r.golfer_id, course_id: arena.text(&r.course_id) } },
@@ -350,6 +372,7 @@ fn row_to_c(arena: &mut Arena, row: &Row) -> (StdbTable, StdbRow) {
                     in_cup: r.in_cup,
                     kind: r.kind,
                     tee_mat: r.tee_mat,
+                    relief: r.relief.as_slice().try_into().unwrap_or([0.0; 10]),
                 },
             },
         ),
@@ -599,6 +622,12 @@ fn row_to_c(arena: &mut Arena, row: &Row) -> (StdbTable, StdbRow) {
             StdbTable::MyLinkStatus,
             StdbRow { link_status: StdbLinkStatus { result: arena.text(&r.result), at_micros: r.at.to_micros_since_unix_epoch() } },
         ),
+        Row::CourseCatalog(r) => (StdbTable::CourseCatalog, StdbRow { course_revision: course_revision(arena, r) }),
+        Row::MyBookedCourse(r) => (StdbTable::MyBookedCourse, StdbRow { course_revision: course_revision(arena, r) }),
+        Row::MyCourseChunks(r) => (StdbTable::MyCourseChunks, StdbRow { course_chunk: StdbCourseChunk {
+            revision: arena.text(&r.revision), index: r.index, data: arena.blob(&r.data), digest: arena.text(&r.digest) } }),
+        Row::MyCourseAdmission(r) => (StdbTable::MyCourseAdmission, StdbRow { course_admission: StdbCourseAdmission {
+            world_id: r.world_id, revision: arena.text(&r.revision), profile_digest: arena.text(&r.profile_digest) } }),
         Row::ServerProtocol(r) => (StdbTable::ServerProtocol, StdbRow { server_protocol: StdbServerProtocol { version: r.version } }),
         Row::ServerContentHash(r) => (StdbTable::ServerContentHash, StdbRow { server_content: StdbServerContent { hash: r.hash } }),
         Row::GolfCart(r) => (

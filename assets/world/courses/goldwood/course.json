@@ -1,0 +1,46 @@
+{
+  "id": "goldwood",
+  "name": "Goldwood",
+  "backdrop": {
+    "sky": "sky.bmp",
+    "land": "land.bmp",
+    "haze_color": [
+      0.76,
+      0.81,
+      0.84
+    ],
+    "haze_amount": 1.0,
+    "haze_distance": 600
+  },
+  "sky": {
+    "date": "03-25",
+    "utc_offset_hours": 1,
+    "clock_shift_hours": 14.75
+  },
+  "green_stimp_feet": 9.5,
+  "rules": {
+    "scored": true,
+    "drops": false,
+    "shot_xp": true,
+    "stations": false,
+    "balls_out": 1
+  },
+  "air": {
+    "elevation_meters": 81,
+    "mean_temperature_c": 4.6,
+    "daily_temperature_range_c": 6.6
+  },
+  "holes": [
+    "holes/h01.json",
+    "holes/h02.json",
+    "holes/h03.json",
+    "holes/h04.json",
+    "holes/h05.json",
+    "holes/h06.json",
+    "holes/h07.json",
+    "holes/h08.json",
+    "holes/h09.json"
+  ],
+  "world": "world.json",
+  "weather_seed": 485059698
+}

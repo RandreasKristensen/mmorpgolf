@@ -15,6 +15,7 @@ SPACETIMEDB_TABLE(tee_slot_row, tee_slot, Public)
 FIELD_PrimaryKeyAutoInc(tee_slot, slot_id)
 FIELD_Unique(tee_slot, key)
 FIELD_Index(tee_slot, course_id)
+FIELD_Index(tee_slot, world_id)
 FIELD_Index(tee_slot, departed)
 
 struct tee_reservation_row {

@@ -58,9 +58,10 @@ glm::vec2 startup_tile_center(const startup_menu_screen screen, const int index,
         // The main menu's words sit centred to the eye (a little above the
         // middle) between the logo and its icons.
         const bool main = screen == startup_menu_screen::main;
-        if (index < 3) { return glm::vec2(0.0f, (main ? -0.10f : 0.27f) - static_cast<float>(index) * (main ? 0.18f : 0.20f)); }
-        const float icons = static_cast<float>(std::max(1, count - 3));
-        return glm::vec2((static_cast<float>(index - 3) - (icons - 1.0f) * 0.5f) * (main ? 0.20f : 0.24f), main ? -0.80f : -0.52f);
+        const int words = main ? 3 : 4;
+        if (index < words) { return glm::vec2(0.0f, (main ? -0.10f : 0.27f) - static_cast<float>(index) * (main ? 0.18f : 0.20f)); }
+        const float icons = static_cast<float>(std::max(1, count - words));
+        return glm::vec2((static_cast<float>(index - words) - (icons - 1.0f) * 0.5f) * (main ? 0.20f : 0.24f), main ? -0.80f : -0.62f);
     }
     if (screen == startup_menu_screen::licences) {
         return glm::vec2((static_cast<float>(index) - 1.0f) * 0.45f, -0.77f);
@@ -85,7 +86,7 @@ glm::vec2 startup_tile_center(const startup_menu_screen screen, const int index,
 glm::vec2 startup_tile_half_size(const startup_menu_screen screen, const int count, const int index) {
     if (screen == startup_menu_screen::main || screen == startup_menu_screen::pause) {
         const float icon_half = screen == startup_menu_screen::main ? 0.06f : 0.075f;
-        return index < 3 ? glm::vec2(0.35f, 0.07f) : glm::vec2(icon_half);
+        return index < (screen == startup_menu_screen::main ? 3 : 4) ? glm::vec2(0.35f, 0.07f) : glm::vec2(icon_half);
     }
     if (screen == startup_menu_screen::licences) { return glm::vec2(0.20f, 0.06f); }
     if (screen == startup_menu_screen::course_book) {

@@ -81,8 +81,12 @@ torso, head or legs, and never a first-person copy of any part. At address
 the camera is my figure's eye (`figure_eye`), with the body scaled to my height
 and bent by `posture_at_address`. The swing leaves that eye still. Tests
 hold the camera at the figure's eyes for every club and both height extremes,
-and sight the ball and the clubhead past my arms. The standard golfer soles
-the club at its lie; other heights use the shared posture's shaft angle. Only the
+and sight the ball and the clubhead past my arms. At address the drawn face's
+centre from heel to toe lines up with the ball's centre, its plane touching
+the ball and its sole on the support, for both hands and every height and setup.
+The club fit reads the face panel itself, including its loft.
+The standard golfer soles the club at its lie; other heights use the shared
+posture's shaft angle. Only the
 watch is enlarged in my view, and only as it comes up. It is worn as a real
 watch: on the back of the wrist, `from_wrist_meters` up the forearm from the hand,
 square to it, its strap drawn round that arm's own thickness (`watch_pose.h`);
@@ -98,11 +102,13 @@ further back. After impact it continues through to a held finish, as a real
 swing does: the hands high on the target side and the club over the head and
 down behind it (`swing_club.cpp`). How far is `finish_by_backswing`: a chip's
 finish is short, from a three-quarter swing up it is full. Putts mirror their
-backswing in a short through-stroke. `swing.json` owns the follow and hold times, and
+backswing in a short through-stroke. `swing.json` owns the through-stroke timing, and
 `swing_club_raise` supplies the same curve to my figure, mirrors, shadows
 and other players. My finish has its own presentation clock, so a short putt
 stopping does not cut it off; moving away or beginning another action ends it.
-An idle motion sent at impact likewise preserves another golfer's finish.
+An idle motion likewise preserves another golfer's finish until they act or move.
+The shot camera remains at that golfer's address eye; only gaze tracks the ball.
+Returning walking control preserves both the eye and the gaze.
 The can and cigarette share `item_use_grip` and the can's
 tip-to-pour timeline; a figure supplies only a mouth-anchored frame and scale.
 
@@ -139,7 +145,7 @@ zone on the screen out to where the next head's begins, so the zones tile the
 bag with no gaps and never move as a club lifts or the view settles; the
 highlighted club keeps a border until another head is clearly nearer; only
 a moving or clicking cursor changes the highlight, so it never fights the keys;
-a click takes what is highlighted, and a click off the bag takes nothing. The prompt names the club and
+a click takes what is highlighted, and a click off the bag takes nothing. The lifted head has its short label (such as SW) above it; the destination carry row uses bright text. Carried clubs leave selectable empty openings for putting them back. The prompt names the club and
 whether F adds, swaps or puts it back; no carry distances or recommendations. Clubs laid down
 lie on the ground, face up (`lying_club_frame`), drawn to everyone in their
 owner's room.
@@ -231,9 +237,12 @@ at which the course fits its paper largest; the importer's `map_turn` chooses
 the same, to size the ground. The course map's
 sheet (`src/renderer/course_map_sheet.h`) is built from the `play_area` alone once per
 course load and painted with `overlay_raster.h`; it is static, never picking out
-the hole played or drawing lines of play (only the player, ball and bag icons
+the hole played or drawing lines of play (only the player, ball, bag and left-club icons
 move); everything it prints (cart paths, fences, trees, pins) comes from
-the area's data. No map reads a render mesh, vertex colour, material overlay, turf,
+the area's data. My clubs left in this place use their existing club-class
+icons at their ground positions, with edge arrows like the ball when off paper;
+hole numbers keep clear of them. Picked-up clubs disappear from the map.
+No map reads a render mesh, vertex colour, material overlay, turf,
 grass, pond-bed mud, chunk, cull or GPU buffer, so changing how the 3D ground is
 drawn cannot change a map. Tests print every shipped course's map and check its pin
 on green, its tee, its greens' area and that the paper's ground has no gaps.
@@ -274,11 +283,11 @@ it carries, `radio_volume` how loud. Nobody else hears it, online or off. In
 either seat, the right button frees the cursor (`core/effect_cursor.h`) and a
 click on the dash radio's back, play/stop, next or mix button, or the volume
 knob's left or right half, works it (`core/cart_radio.h`, projected through the
-camera as drawn); play, and a tap on next or back, also send the system's
-media keys (`core/media_keys.h`, Windows only so far). Holding next or back
+camera as drawn). Radio controls affect only the in-game radio; they never
+send system media keys or control other applications. Holding next or back
 searches the song like a CD player: short fragments heard between jumps, faster
 after a while, the display showing the time into the song (`search` in
-`sounds.json`'s `radio`); no media key can search, so other players do not follow. Its display's dots are lit in the
+`sounds.json`'s `radio`). Its display's dots are lit in the
 model's `radio_lit` at the `display` glow floor, the song scrolling when longer
 than the display. It stops when I leave the course.
 
@@ -315,6 +324,25 @@ tests cover the UI grid at 4:3, 16:9 and 21:9. Nothing flashes the whole screen 
 (never at address or during a shot; lightning only while walking). The
 renderer's clock never reaches gameplay. For every rendering decision, ask
 whether it looks more like a consumer camcorder tape from 1989 or less.
+
+**A scene pixel that is not finite is a fault, fixed where it is made (owner,
+2026-12-16).** One NaN or infinity spreads in the camcorder: the smear sums
+its whole column and the bloom a box round it (the white blip). The camcorder
+never replaces or hides one. Every frame the scene is drawn, in play and god
+mode alike, `scene_fault_pass` counts the pixels of what the camcorder records
+that are not finite and reads the count back by transform feedback, a few
+frames later, never waiting on the GPU (`FLT` in the profiler, about 0.07 ms).
+`scene_fault_watch` logs a fault with the view of the frame that drew it
+(course, camera, renderer clock, hour, weather, frame, count) at most once per
+`scene_fault_report_seconds`, counting the rest; in god mode it saves that view
+as `captures/fault_<time>_<frame>.json` for `mmorpgolf-picture-check --capture`.
+Shaders keep their arithmetic finite: no `normalize` but `unit_or`
+(`guarded.glsl`, included before anything that calls it) with a meaningful
+fallback (up for a surface, the normal for a view); `pow`, `sqrt`, `log`,
+`asin` and `acos` take clamped arguments and `atan` one argument, or the call
+is listed with its reason in `tests/shader_guard_tests.cpp`. A division is
+reviewed by its denominator's range. `--faults` checks the count against
+injected NaN and infinity, and the guards at their edges, on the GPU.
 
 **The eyepiece's throwaway is not shaded.** With the rangefinder up, the circle
 of the main picture and the corners of the zoom's square are replaced, so the
@@ -360,23 +388,17 @@ reflection down the picture, by its roughness (`streak_spread`), as real
 ripples do. The lookup integrates the smear densely and a bounded pixel
 footprint; its one-texel crop guard includes that footprint and every tap clamps
 inside captured texels, never the unused part of a pooled target. Quarter-scale
-reflection textures are retained. The shore has a reflection-free band of
-`shore_soft_meters` plus the projected pixel footprint, followed by a smooth
-transition of the same width into reflection. `render_water_vertex::shore` is a
-conservative distance to the outline: triangles within 32 m of the bank are refined
-to at most 0.5 m across, with vertex distances reduced by 0.5 m; coarser interior
-triangles subtract their diameter. Thus interpolation never overstates clearance
-at concave banks. Unresolved projected wave frequencies transfer their slope to
-smear. The water's own light replaces the reflection in the band, so the mirrored
-bank never meets the real one at a hard, stepped line. Fading normals must never turn a
+reflection textures are retained. Reflections continue all the way to the pond's
+outline: there is no shoreline mask or reflection-free band. Unresolved projected
+wave frequencies transfer their slope to smear. Fading normals must never turn a
 windy pond into a flat mirror. Wave faces pointing into the next wave see the
 water's own light, as the share of the undrawn slopes that tilt the ray down
 (`water_masked_share`), never a per-pixel noise pick, which speckles far water. Shallow angles reflect more; never fix a pale pond with
 exposure, a distance fade or a reflection cap. `GPU REF` measures the extra
 scene passes separately. Lower their resolution if needed, never substitute
 a different scene. The rendered water check includes an off-screen tree and
-compares every cropped mirror with the whole-picture one, checks zero reflected-tree
-contribution in the shore band, and compares frozen-wave camera motion with a
+compares every cropped mirror with the whole-picture one, and compares frozen-wave
+camera motion with a
 twice-resolution mirror.
 
 **The ground has coarser levels for mirrors.** At course load each terrain chunk gets `terrain_lod.levels`
@@ -482,12 +504,12 @@ The `interact_prompt` setting hides every prompt.
 
 **Menus.** The main menu has the logo over PLAY, PLAY ONLINE and QUIT,
 then SETTINGS, CONTROLS and LICENCES as icons, labelled when selected.
-The title logo (`renderer/menu_logo.h`, also on the loading screen) is drawn
+The title logo (`renderer/menu_logo.h`) is drawn
 by code: the name in white letters standing in a hill of grass, feet sunk in
 it, each O a golf ball; under the words a divot (`renderer/menu_panel.h`), a
 ball on a tee by the selected one. All of it is lit from the upper left and
 shaded in blocks of the menu text's font pixel (`renderer/overlay_shading.h`),
-and all its grass is one blade texture.
+and all its grass is one blade texture. The logo appears only with the live menu background. Startup and loading use a plain loading notice over black until that background is ready.
 Menu backgrounds use a fixed camera aimed straight up in the current place,
 with that place's normal in-game clock and weather. Draw only the existing sky
 and weather through the camcorder, tape and TV passes; keep them live while a
@@ -495,7 +517,7 @@ menu is open, including pause and settings. No course geometry or held props
 show behind a menu. `renderer/menu_backdrop.h` frames the view without changing
 the gameplay camera.
 The visual tour starts only from `MMORPGOLF_TOUR`. Esc while walking opens
-RESUME (selected), HOME, QUIT and the settings icon, with no title or
+RESUME (selected), HOME, QUIT, BALL RELIEF and the settings icon, with no title or
 confirmation. Esc resumes. HOME returns to the hub online or practice ground
 offline; QUIT exits the game.
 
@@ -516,7 +538,7 @@ tour show no HUD.
 | Effect shelf: OFFLINE | offline play | top right, left of the club display |
 | Effect shelf: my bag | play started: on the cart, on my back or set down | top right |
 | Effect shelf: effects | while one runs on me | top right |
-| Club display | a row per carry slot: each carried club (class icon and name, the one in hand bright, the one F swaps underlined looking into my bag), mine laid down (DOWN), free hands and locked slots (their level); burned in like the camcorder's text so it reads over cloud and dark | top right |
+| Club display | a row per carry slot: each carried club (class icon and name, the one in hand bright, the destination slot bright looking into my bag), mine laid down (DOWN), free hands and locked slots (their level); burned in like the camcorder's text so it reads over cloud and dark | top right |
 | XP drops | as XP is paid | top left, mirroring the club display |
 | Name tags | online: other golfers in view | over their heads |
 | Prompt lines | what F does in reach, holding F to lift a ball or work a flag, walking into a free cart seat (setting `interact_prompt`); looking into my bag, the highlighted club's name | bottom centre |
@@ -528,7 +550,7 @@ tour show no HUD.
 | Green read | crouched on a green | on the green |
 | Rangefinder | Ctrl held | the eyepiece |
 | Scorecard | Tab held; the round's results | middle |
-| Course map | Z held: the course and, online, my room | the paper |
+| Course map | M toggles, Esc closes: the course and, online, my room | the paper |
 | Notice | an error, or a status (above) | bottom centre |
 | Vignette | dazed | the screen's edge |
 
@@ -552,6 +574,10 @@ walking on foot or sat in either seat of a cart (`wants_effect_cursor`,
 `core/effect_cursor.h`; driving keys still drive) frees the mouse; the
 square under it shows a tooltip. The mouse's counts never turn the look while it is
 free or for two frames after it is captured again.
+
+Esc closes the active toggle panel before it can open pause or close a panel
+underneath it; this includes the book and bag setup. Changing clubs keeps the
+bag setup open.
 
 **Toggled screens free the mouse (owner, 2026-12-07).** Every screen toggled open
 and left open (the menus, the book, my bag looked into) frees the cursor for as
@@ -621,8 +647,8 @@ once. Flagsticks are vertical cylinders that never turn toward the eye;
 the picture widens a pole to the anti-aliasing floor of its pass (`flagstick_draw_radius`:
 its real radius, or where thinner, one scene pixel; the zoom has its own, `zoom_poles`).
 Active balls use the same radius floor helper (`pixel_floor.h`), with a
-sphere silhouette allowance and enough coverage to hit a sample even between
-four pixel centres. Each pass supplies its own projection and height: my ball
+half-scene-pixel diameter floor: distant balls may disappear between samples
+rather than grow into a conspicuous dot when the TV upscales the scene. Each pass supplies its own projection and height: my ball
 on the CPU, remote balls in the marker shader's BALL variant, sharing the
 unchanged instance upload. A grown ball lifts by its added radius to keep its
 bottom in place. Shadows and collectible lost balls keep their normal size;
@@ -663,4 +689,4 @@ scissor) down instead; `state_readbacks` in the frame accounting counts the
 rest and is zero in a warm stationary view. Lighting, sky, camcorder, shadows,
 sun shafts and night lights together cost at most 1.0 ms of GPU at
 1080p on the owner's machine (release, `MMORPGOLF_VSYNC=0`,
-`marienlyst_golfklub`).
+`crappy_greens`).

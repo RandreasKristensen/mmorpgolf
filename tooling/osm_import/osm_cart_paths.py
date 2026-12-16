@@ -8,7 +8,8 @@ mapped paths (OSM's, and those read from the aerial photos where OSM maps
 none near) already join most greens to the next tee has its own network: it
 keeps the mapped paths that serve play (from the clubhouse to the first tee,
 down each hole, from each green to the next tee), bridging only short gaps
-in them. So does a par-3 course, which gets no made paths. Every other
+in them. So does a course whose config sets `made` false, which gets no
+made paths. Every other
 course, as most Danish courses are, has no network of its own: carts drive
 the holes on the grass, and only a short connector is made from each green
 to the next tee, along mapped paths where they lead that way.
@@ -526,9 +527,8 @@ def build_network(holes, osm_paths, aerial_points, start, rules: dict, bus_stop=
         return cells[on[0]:on[-1] + 1]
 
     joined = [leg for leg in connectors if mapped_route(*leg) is not None]
-    par_three = all(int(h.get("par", 0)) == 3 for h in holes)
     own_network = bool(connectors) and len(joined) >= float(rules["own_network_share"]) * len(connectors)
-    keep_mapped = par_three or own_network
+    keep_mapped = not rules["made"] or own_network
     legs = every_leg if keep_mapped else connectors
     laid_ends = set()
 

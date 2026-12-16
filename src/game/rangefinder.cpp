@@ -43,7 +43,8 @@ glm::vec3 nearest_on_flagstick(const glm::vec3& eye, const glm::vec3& look, cons
 }
 
 glm::vec3 first_person_eye(const game_state& state) {
-    return state.player.position + world_up * my_eye_height(state);
+    const glm::vec3 upright = world_up * my_eye_height(state);
+    return state.player.position + glm::mix(upright, state.address.eye_offset, state.address.posture);
 }
 
 glm::vec3 first_person_look(const game_state& state) {

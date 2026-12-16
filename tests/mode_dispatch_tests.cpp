@@ -342,7 +342,7 @@ TEST_CASE("turning the stance at address is sent as motion") {
 
     REQUIRE(state.net_commands.size() == before + 1);
     CHECK(state.net_commands.back().motion.mode == motion_mode::address);
-    CHECK(near(state.net_commands.back().motion.yaw, state.address.setup.aim_angle, 0.0001f));
+    CHECK(near(state.net_commands.back().motion.yaw, address_facing_yaw(state.address.setup), 0.0001f));
 }
 
 TEST_CASE("offline play never sends motion") {

@@ -9,6 +9,8 @@
 
 #include <glm/trigonometric.hpp>
 #include "game/address_play.h"
+#include "game/relief_play.h"
+#include "game/penalty_area.h"
 #include "game/boarding.h"
 #include "game/area_solids.h"
 #include "game/flag_play.h"
@@ -17,6 +19,7 @@
 #include "game/carried_clubs.h"
 #include "game/interactables.h"
 #include "game/loose_shots.h"
+#include "game/left_club_play.h"
 #include "game/remote_players.h"
 #include "game/hub_flow.h"
 #include "core/tee_book.h"
@@ -54,21 +57,12 @@
 #include <string>
 
 namespace {
-// Where my ball is; the shot rigs and the preview only run while it is out.
-glm::vec3 my_ball_position(const game_state& game) {
-    return game.ball ? game.ball->position : game.player.position;
-}
-
-// Following a shot: beside where it was hit on its stance's side, looking at the ball.
+// Watching from the held address eye, with the shared head direction.
 camera_view follow_view(const game_state& game, const float fov_degrees) {
     const camera_tuning& camera = game.tuning.camera;
-    const shot_setup& setup = game.address.setup;
-    const glm::vec3 forward = yaw_direction(setup.aim_angle);
-    const glm::vec3 side = yaw_left(forward) * hand_sign(setup.hand);
     camera_view view;
-    view.position = game.shot_start_position + side * camera.follow_side_distance - forward * camera.follow_back_distance +
-        world_up * camera.follow_eye_height;
-    view.target = my_ball_position(game) + world_up * camera.follow_look_height;
+    view.position = first_person_eye(game);
+    view.target = view.position + first_person_look(game) * camera.walking_look_distance;
     view.fov_degrees = fov_degrees;
     return view;
 }
@@ -101,7 +95,7 @@ render_remote_avatar my_figure(const game_state& game, const render_data& data, 
         const club_definition* struck = find_club(game.clubs, game.address.setup.club_id);
         if (struck != nullptr) {
             const swing_tempo tempo = swing_tempo_for(*struck, game.tuning.swing);
-            if (*game.address.follow_elapsed < tempo.follow_seconds + tempo.hold_seconds) {
+            {
                 const float raise = swing_club_raise(swing_impact_seconds(tempo) + *game.address.follow_elapsed,
                                                      game.address.setup.backswing, tempo);
                 me.swing = club_pose_at(game, game.address.setup, raise, me.scale, struck->model, props);
@@ -151,6 +145,12 @@ void add_course_map(render_data& data, const game_state& game, const text_assets
     data.map_meters_per_unit = game.tuning.scale.meters_per_world_unit;
     if (!bag_on_back(game)) {
         data.map_bag_position = bag_position(game);
+    }
+    for (const lying_club& lying : clubs_lying_here(game)) {
+        if (lying.owner != 0) { continue; }
+        const club_definition* club = find_club(game.clubs, lying.club.club_id);
+        const pixel_icon* icon = club ? find_pixel_icon(game.icons, club->club_class) : nullptr;
+        if (icon) { data.map_left_clubs.push_back({lying.club.position, *icon}); }
     }
     data.map_course_name = game.place.name;
     if (is_online(game) && game.online.room) {
@@ -224,6 +224,7 @@ void add_collectibles(render_data& data, const game_state& game) {
 }
 
 camera_rig active_camera_rig(const game_state& game) {
+    if (game.address.posture > 0.0f) { return camera_rig::following_shot; }
     switch (game.mode) {
     case game_mode::walking:
         return camera_rig::walking;
@@ -419,6 +420,23 @@ render_data make_render_data(const game_state& game,
     }
 
     add_flight_line(data, game.my_flight_line, game.tuning.flight_path, game.tracer_colour);
+    if (game.relief && game.ball) {
+        const auto chosen = selected_relief(game);
+        const glm::vec3 point = chosen ? chosen->position : game.relief->drop;
+        flight_line marker;
+        constexpr int segments = 48;
+        const float radius = game.relief->choice == relief_kind::lateral ? 2.0f * relief_club_length(game)
+            : game.tuning.player.body_radius;
+        const glm::vec3 centre = game.relief->choice == relief_kind::lateral
+            ? relief_reference(game.area,game.ball->relief,game.ball->position) : point;
+        for (int i = 0; i <= segments; ++i) {
+            const float angle = static_cast<float>(i) / segments * glm::two_pi<float>();
+            glm::vec3 edge = centre + yaw_direction(angle) * radius;
+            edge.y = terrain_height(game.area, edge) + game.tuning.scale.ball_physics_radius_meters / game.tuning.scale.meters_per_world_unit;
+            marker.points.push_back(edge);
+        }
+        add_flight_line(data, marker, game.tuning.flight_path, game.tracer_colour);
+    }
     data.flight_path_width_share = game.tuning.flight_path.width_share;
 
     data.avatar_eye_height = game.tuning.camera.walking_eye_height;

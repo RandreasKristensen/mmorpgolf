@@ -126,15 +126,14 @@
     "glint_sharpness": 300,
     "caustic_strength": 1.5,
     "caustic_cell_meters": 0.7,
-    "wobble_height_share": 0.003,
-    "shore_soft_meters": 1.0
+    "wobble_height_share": 0.003
   },
   "terrain_lod": {
     "levels": 3,
     "finest_error_meters": 0.2,
     "error_ratio": 2.5,
     "attribute_error": 0.05,
-    "mirror_max_error_pixels": 0.5
+    "mirror_max_error_pixels": 0.25
   },
   "grass": {
     "fibre_fairway_meters": 0.08,

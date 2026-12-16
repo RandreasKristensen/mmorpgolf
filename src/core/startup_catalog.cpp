@@ -43,30 +43,17 @@ std::optional<startup_course_option> make_course_option(const std::string& asset
                                                         const float meters_per_world_unit, std::string& error) {
     startup_course_option option;
     option.course = course;
-    std::vector<hole_data> holes;
-    for (std::size_t i = 0; i < course.holes.size(); ++i) {
-        const std::string path = course_hole_path(asset_root, course, i);
-        const std::optional<hole_data> hole = load_hole_from_file(path);
-        if (!hole) {
-            error = "course " + course.id + ": hole file " + path + " cannot be read";
-            return std::nullopt;
-        }
-        option.total_par += hole->par;
-        holes.push_back(*hole);
-    }
-    option.length_meters = play_length_meters(holes, meters_per_world_unit);
-    const std::string world_path = course_world_file_path(asset_root, course);
-    const std::optional<std::string> world = read_text_file(world_path);
-    parsed<std::vector<course_world_hole_start>> starts =
-        world ? parse_hole_starts_from_text(*world, course) : parsed<std::vector<course_world_hole_start>>{std::nullopt, "cannot be read"};
-    if (!starts.value) {
-        error = "course " + course.id + ": " + world_path + ": " + starts.error;
+    const auto loaded = load_course_package(asset_root, course);
+    if (!loaded.value) {
+        error = "course " + course.id + ": " + loaded.error;
         return std::nullopt;
     }
+    const auto& holes = loaded.value->holes;
+    for (const auto& hole : holes) option.total_par += hole.par;
+    option.length_meters = play_length_meters(holes, meters_per_world_unit);
     std::vector<hole_data> placed;
-    for (std::size_t i = 0; i < holes.size(); ++i) {
-        placed.push_back(place_hole(holes[i], (*starts.value)[i]));
-    }
+    for (std::size_t i = 0; i < holes.size(); ++i)
+        placed.push_back(place_hole(holes[i], loaded.value->world.hole_starts[i]));
     option.map = make_course_preview(placed);
     return option;
 }

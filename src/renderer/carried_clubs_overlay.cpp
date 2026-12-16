@@ -24,17 +24,32 @@ ui_rect carried_clubs_box(const overlay_grid& grid, const std::size_t count) {
         .95f, .88f);
 }
 
+ui_rect carried_club_row_box(const overlay_grid& grid, const std::size_t count, const std::size_t row) {
+    const auto box = carried_clubs_box(grid, count);
+    const auto one = effect_pixels(grid, 1.0f);
+    const float top = rect_top(box) - static_cast<float>(row) * (row_pixels + gap_pixels) * one.y;
+    return rect_from_edges(rect_left(box), top - row_pixels * one.y, rect_right(box), top);
+}
+
+std::optional<std::size_t> carried_club_slot_at(const overlay_grid& grid,
+    const std::vector<render_carried_club>& clubs, const glm::vec2 point) {
+    if (grid.width <= 0 || grid.height <= 0) { return std::nullopt; }
+    for (std::size_t i = 0; i < clubs.size(); ++i) {
+        if (clubs[i].slot && rect_contains(carried_club_row_box(grid, clubs.size(), i), point)) { return clubs[i].slot; }
+    }
+    return std::nullopt;
+}
+
 void draw_carried_clubs(overlay_batch& batch, const text_assets& text, const std::vector<render_carried_club>& clubs) {
     if (batch.grid.width <= 0 || batch.grid.height <= 0) { return; }
-    const auto box = carried_clubs_box(batch.grid, clubs.size());
     const auto one = effect_pixels(batch.grid, 1.0f);
     const auto& bright = find_text_style(text, style_club_in_hand);
     const auto& dim = find_text_style(text, style_club_carried);
     const float faded = std::clamp(glm::length(dim.color) / std::max(glm::length(bright.color), .001f), 0.0f, 1.0f);
     const auto label_box = [&](const std::size_t i) {
-        const float top = rect_top(box) - static_cast<float>(i) * (row_pixels + gap_pixels) * one.y;
-        return rect_from_edges(rect_left(box) + (icon_pixels + 4.0f) * one.x,
-            top - row_pixels * one.y, rect_right(box), top);
+        const auto row = carried_club_row_box(batch.grid, clubs.size(), i);
+        return rect_from_edges(rect_left(row) + (icon_pixels + 4.0f) * one.x,
+            rect_bottom(row), rect_right(row), rect_top(row));
     };
     int scale = 0;
     for (std::size_t i = 0; i < clubs.size(); ++i) {
@@ -43,18 +58,13 @@ void draw_carried_clubs(overlay_batch& batch, const text_assets& text, const std
     }
     for (std::size_t i = 0; i < clubs.size(); ++i) {
         const auto& club = clubs[i];
-        const float top = rect_top(box) - static_cast<float>(i) * (row_pixels + gap_pixels) * one.y;
-        const ui_rect row = rect_from_edges(rect_left(box), top - row_pixels * one.y, rect_right(box), top);
+        const ui_rect row = carried_club_row_box(batch.grid, clubs.size(), i);
         const glm::vec2 half = effect_pixels(batch.grid, icon_pixels) * .5f;
         const ui_rect icon{glm::vec2(rect_left(row) + half.x, row.center.y), half};
         // Burned in like the camcorder's own text, so it reads over cloud and dark alike.
         if (club.icon) { draw_pixel_icon(batch, *club.icon, icon, club.in_hand ? 1.0f : faded, true); }
-        const auto& style = club.in_hand ? bright : dim;
+        const auto& style = club.in_hand || club.marked ? bright : dim;
         draw_burned_in_layout(batch, text.font, layout_text_at_scale(text.font, style, club.name, label_box(i), batch.grid,
             std::max(bright.min_scale, scale)), style.color, find_text_style(text, style_burn_in_shadow).color);
-        if (club.marked) {
-            draw_overlay_quad(batch, glm::vec2(row.center.x, rect_bottom(row)),
-                glm::vec2(row.half_size.x, one.y * .5f), find_text_style(text, style_title).color);
-        }
     }
 }

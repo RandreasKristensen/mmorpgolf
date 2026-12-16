@@ -29,18 +29,22 @@ constexpr float yaw_span_degrees = 12.0f;
 constexpr float yaw_step_degrees = 0.3f;
 constexpr std::array<float, 2> pitch_degrees{0.0f, -2.0f};
 constexpr int settle_frames = 4;    // a new eye's grass tiles are fetched over its first frames
-constexpr int most_captures = 200;  // per course: past this the sweep has said enough
+constexpr int most_captures = 200;  // of each kind per course: past this the sweep has said enough
 
 struct sweep_case {
     const char* name;
     float hour;
     float cloud;
     float wind;  // m/s
-    bool lamps;  // floodlights lit, whose lamps are meant to smear: only a non-finite pixel is a fault
+    bool lamps;  // floodlights lit, whose lamps are meant to smear: none of their pixels is too bright
 };
 
-// The owner's one clear sighting was on an overcast day.
-const std::array<sweep_case, 3> cases{{{"overcast", 13.0f, 1.0f, 3.0f, false}, {"clear", 16.0f, 0.0f, 1.0f, false}, {"night", 24.0f, 0.0f, 1.0f, true}}};
+// The owner's one clear sighting was on an overcast day; the low sun puts the
+// sky's glow and the sun's disc in the picture.
+const std::array<sweep_case, 4> cases{{{"overcast", 13.0f, 1.0f, 3.0f, false},
+                                       {"clear", 16.0f, 0.0f, 1.0f, false},
+                                       {"low sun", 21.5f, 0.0f, 1.0f, false},
+                                       {"night", 24.0f, 0.0f, 1.0f, true}}};
 
 std::vector<glm::vec3> eyes_for(const play_area& area, const glm::vec3& tee, const glm::vec3& pin) {
     std::vector<glm::vec2> spots;
@@ -72,13 +76,15 @@ blip_sweep_result run_blip_sweep(const check_course& course, const course_defini
                                  const std::filesystem::path& out, const std::optional<int> only_hole) {
     blip_sweep_result result;
     std::error_code made;
-    std::filesystem::create_directories(out, made);
+    std::filesystem::create_directories(out / "bright", made);
     picture_rig rig;
     if (!rig.init(window, course, content, palette, asset_root, sweep_window_height, sweep_lines)) { return result; }
     const game_state& game = course.game;
     const std::size_t holes = std::min(game.static_anchors.tees.size(), game.static_anchors.pins.size());
     const std::int64_t date = days_from_civil(1989, 6, 21);
     float clock = 3.0f;
+    int captured_faults = 0;
+    int captured_bright = 0;
     for (const sweep_case& condition : cases) {
         shown_weather shown;
         shown.cloud = condition.cloud;
@@ -92,6 +98,7 @@ blip_sweep_result run_blip_sweep(const check_course& course, const course_defini
             const glm::vec3 pin = game.static_anchors.pins[hole];
             long long views = 0;
             int faulty = 0;
+            int bright = 0;
             for (const glm::vec3& eye : eyes_for(game.area, game.static_anchors.tees[hole], pin)) {
                 const glm::vec3 look = safe_normalize(pin + world_up * flag_height - eye, glm::vec3(0.0f, 0.0f, 1.0f));
                 rig_camera camera;
@@ -115,7 +122,12 @@ blip_sweep_result run_blip_sweep(const check_course& course, const course_defini
                         if (picture.scene.empty()) { continue; }
                         const hot_pixels found =
                             find_hot_pixels(picture.scene, picture.scene_width, rig.picture().camcorder, rig.lighting().exposure, 8);
-                        if (found.non_finite + (condition.lamps ? 0 : found.over_smear) == 0 || result.faulty >= most_captures) { continue; }
+                        const bool fault = found.non_finite > 0;
+                        const bool too_bright = !fault && !condition.lamps && found.over_smear > 0;
+                        faulty += fault ? 1 : 0;
+                        bright += too_bright ? 1 : 0;
+                        int& kept = fault ? captured_faults : captured_bright;
+                        if ((!fault && !too_bright) || kept >= most_captures) { continue; }
                         scene_capture view;
                         view.course = definition.id;
                         view.eye = camera.eye;
@@ -131,18 +143,20 @@ blip_sweep_result run_blip_sweep(const check_course& course, const course_defini
                         view.window_height = picture.final_height;
                         json record = scene_capture_json(view);
                         record["hot_pixels"] = hot_pixels_json(found);
-                        const std::string name = definition.id + "_" + std::to_string(result.faulty + 1) + ".json";
+                        const std::string name = (fault ? "" : "bright/") + definition.id + "_" + std::to_string(kept + 1) + ".json";
                         replace_text_file(out / name, record.dump(2) + "\n");
-                        std::printf("    FOUND %s: hole %zu, %s, %d non-finite, %d past the smear threshold\n", name.c_str(), hole + 1,
-                                    condition.name, found.non_finite, found.over_smear);
-                        ++faulty;
-                        ++result.faulty;
+                        std::printf("    %s %s: hole %zu, %s, %d non-finite, %d past the smear threshold\n", fault ? "FAULT" : "bright",
+                                    name.c_str(), hole + 1, condition.name, found.non_finite, found.over_smear);
+                        ++kept;
                     }
                 }
             }
             result.views += views;
+            result.faulty += faulty;
+            result.bright += bright;
             const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-            std::printf("  %s hole %zu: %lld views, %d faulty, %.0f s\n", condition.name, hole + 1, views, faulty, seconds);
+            std::printf("  %s hole %zu: %lld views, %d faulty, %d bright, %.0f s\n", condition.name, hole + 1, views, faulty, bright,
+                        seconds);
         }
     }
     rig.shutdown();

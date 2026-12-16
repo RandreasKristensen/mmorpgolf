@@ -43,8 +43,19 @@ spacetime publish mmorpgolf --server local --bin-path server/mmorpgolf_module/bu
 ```
 
 with a local server started (`spacetime start`) and set up as `hosting.md`
-says. The module compiles the game's content in (courses, tuning, rewards):
-after changing it, build and publish again.
+says. The module embeds core tuning, rewards and the scripted hub. Imported
+courses are immutable table packages; changing or adding a course requires an
+owner SDK upload rather than republishing the module. Native CMake builds
+compile retained packages without GIS acquisition. Seed after publication:
+
+```powershell
+python tooling/course_package/seed.py --server http://127.0.0.1:3000 --database mmorpgolf --packages assets/world/course_packages --uploader build/release/client_bridge/x86_64-pc-windows-gnu/release/mmorpgolf-course-upload.exe
+```
+
+The seeder uses the existing CLI owner login without printing its token. Local
+`tooling/net/dev.ps1` runs compilation and seeding automatically. Core/protocol
+changes still require a matching module and client release. The native client
+transfer/admission work remains tracked in `docs/todo/1_course_tables.md`.
 
 ## Maincloud
 

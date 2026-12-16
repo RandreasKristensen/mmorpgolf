@@ -124,7 +124,7 @@ game_content_load_result load_game_content(const std::string& asset_root) {
     const auto hub = load_hub(asset_root);
     if (!hub) { return fail(std::string("cannot load ") + hub_manifest_path); }
     content.hub = *hub;
-    parsed<std::vector<course_definition>> courses = load_courses(asset_root);
+    parsed<std::vector<course_definition>> courses = load_runtime_courses(asset_root);
     if (!courses.value) {
         return fail(courses.error);
     }

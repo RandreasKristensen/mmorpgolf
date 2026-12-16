@@ -42,8 +42,10 @@ interaction system. Every place manifest (`course.json`, `hub.json`) carries
 
 - No trademarked course names in player-facing text, store material or file
   names. A course's name is the owner's invented one (2026-12-05), written by
-  the importer from its config's `display_name`; ids and folders are renamed
-  in [courses as server data](todo/course_tables.md).
+  the importer from its config's `display_name`. Its id, folder and config key
+  are that name's slug (`crappy_greens`); the importer resolves a real course to
+  its id through the identity lookup below, and a course new to it needs
+  `--display-name`.
 - Course identity lookup belongs in the gitignored
   `tooling/osm_import/.local/course_identity.json`, never in commits, releases or
   module data. Shipped courses are anonymous: no real name, coordinates finer
@@ -66,9 +68,13 @@ interaction system. Every place manifest (`course.json`, `hub.json`) carries
   those synthesized by their own script there (the dap's slap,
   `make_dap_slap.py`; the book's page, `make_book_page.py`). Record the
   source and licence of any asset not made by code; commercial use only.
-- The game ships no music for the cart radio: it plays only the player's own
-  MP3, OGG and WAV files from the `music` folder beside their settings file
-  (subfolders included; no FLAC, owner decision 2026-12-03).
+- The cart radio plays the player's own MP3, OGG and WAV files from the
+  `music` folder beside their settings file (subfolders included; no FLAC,
+  owner decision 2026-12-03). The game ships one song,
+  `assets/sound/music/nokfordig.ogg`: the owner's own music, usable however
+  we want (owner, 2026-12-14), encoded from their WAV bounce. A music folder
+  that does not exist yet is made with it in `music/rand/`; after that the
+  folder is the player's, so a deleted song stays deleted.
 - Every shipped or compiled-in library has its licence in `THIRD_PARTY.txt`
   (`tooling/release/third_party.py`; native libraries in its
   `NATIVE_PACKAGES` and `third_party_header.txt`).
@@ -173,4 +179,6 @@ fixed accents, size-to-art mappings and fill/outline colour pairs. Its size and
 colour counts must match the screen settings. The agent-drawn rows carry
 `ai_generated: true`.
 
-Course tees are level fairway turf patches. Nine-hole courses use raised turf mats instead (owner design); neither has paving. Hub tee strips level the land only; each raised practice bay has its own mat. Mat size and backing/pile thickness are `tee_box.mat_*` in course tuning, shared by visible props and walkable solids.
+Course tees are level fairway turf patches. Every course short of a full 18 holes (nine-hole, par-3 and other short courses) uses raised turf mats instead (owner design): the importer writes the course world's `tee_mats`, and a course config's `world.tee_mats` overrides it; neither has paving. Whether the importer makes cart paths is a separate course config choice (`cart_paths.made`; false keeps only mapped paths); nothing is keyed on a "par 3" label. Hub tee strips level the land only; each raised practice bay has its own mat. Mat size and backing/pile thickness are `tee_box.mat_*` in course tuning, shared by visible props and walkable solids.
+
+Retained course package profiles carry an explicit uint32 `weather_seed`, preserving the existing FNV-derived seed when identities become neutral. Authored places may omit it to derive their seed from the ID. Renaming a retained package must preserve its numeric seed.

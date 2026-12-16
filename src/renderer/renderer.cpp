@@ -77,6 +77,7 @@ bool renderer::init(SDL_Window* window, const std::string& asset_root, const pic
         ball_shader_.load_from_files(path("ball.vert"), path("ball.frag")) &&
         init_geometry() && terrain_renderer_.init() &&
         camcorder_pass_.init(path(""), screen_vao_, picture.camcorder, picture.tape.fields_per_second) &&
+        scene_faults_.init(path(""), screen_vao_) &&
         eyepiece_pass_.init(path("crt.vert"), path("eyepiece.frag"), screen_vao_) &&
         tape_pass_.init(path("crt.vert"), path("tape.frag"), screen_vao_, picture.tape) &&
         tv_pass_.init(path("crt.vert"), path("crt.frag"), screen_vao_, picture.tv) &&
@@ -158,6 +159,7 @@ void renderer::shutdown() {
     terrain_shader_.shutdown();
     ball_shader_.shutdown();
     camcorder_pass_.shutdown();
+    scene_faults_.shutdown();
     eyepiece_pass_.shutdown();
     tape_pass_.shutdown();
     tv_pass_.shutdown();
@@ -185,6 +187,8 @@ void renderer::render(const render_data& data, const text_assets& text) {
 
     const profile_scope render_timer(profile, profile_stage::render);
     gpu_timers_.begin_frame(profile);
+    checked_frame_.reset();
+    scene_fault_readings_ = scene_faults_.collect();
 
     int screen_width = 0;
     int screen_height = 0;
@@ -266,6 +270,7 @@ void renderer::render(const render_data& data, const text_assets& text) {
             ? eyepiece_pass_.draw(scene_fbo_.color_texture(), data.rangefinder_eyepiece, gpu_timers_)
             : scene_fbo_.color_texture();
         camcorder_pass_.draw(scene, data.lighting, data.clock_seconds, gpu_timers_);
+        checked_frame_ = scene_faults_.submit(scene, picture_.width, picture_.height, gpu_timers_);
     }
     render_tape(camcorder_pass_.color_texture(), data.clock_seconds, data.tape_tracking);
     {

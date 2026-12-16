@@ -2,6 +2,7 @@
 
 #include "core/titles.h"
 #include "game/achievements.h"
+#include "game/handicap.h"
 #include "game/mode_dispatch.h"
 #include "game/statistics.h"
 #include "game/text_ids.h"
@@ -9,19 +10,24 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <utility>
 
 namespace {
 constexpr std::size_t holes_a_line = 9;
 // A course's name longer than this goes over two lines of its stamp.
 constexpr std::size_t stamp_line_chars = 12;
+// The swing rating's square shows this skill's level until the rating is
+// derived from the swing skills (docs/todo/skills.md).
+constexpr const char* swing_rating_skill = "golf_swing";
 
 // Lines kept together on one page: a round's, or a single line.
 using book_block = std::vector<render_book_line>;
 
-// One page's worth of a chapter: lines, skill tiles or stamps.
+// One page's worth of a chapter: badges over lines, skill tiles or stamps.
 struct book_section {
     std::string title;
+    std::vector<render_book_skill> badges;
     std::vector<book_block> blocks;
     std::vector<render_book_skill> skills;
     std::vector<render_book_stamp> stamps;
@@ -77,13 +83,56 @@ int earned_kinds(const game_state& game) {
     return kinds;
 }
 
+render_book_skill skill_tile(const game_state& game, const book_sources& sources, const skill_definition& skill) {
+    const text_assets& text = sources.text;
+    const save_data& progress = active_progress(game);
+    const int level = skill_level(sources.skills, progress.skills, skill.id);
+    render_book_skill tile;
+    if (const pixel_icon* icon = find_pixel_icon(game.icons, skill.icon)) {
+        tile.icon = *icon;
+    }
+    tile.level = std::to_string(level);
+    tile.name = lookup_text(text, skill_text_key(skill.id).c_str());
+    tile.about.push_back(format_text(text, text_book_level, {{"level", std::to_string(level)}}));
+    tile.about.push_back(format_text(text, text_book_skill_xp, {{"xp", std::to_string(skill_xp(progress.skills, skill.id))}}));
+    if (const std::int64_t next = xp_to_next_level(sources.skills, progress.skills, skill.id); next > 0) {
+        tile.about.push_back(format_text(text, text_book_skill_next, {{"xp", std::to_string(next)}, {"level", std::to_string(level + 1)}}));
+    }
+    return tile;
+}
+
+// The Handicap Index, a plus handicap shown as golf writes it.
+render_book_skill handicap_badge(const game_state& game, const book_sources& sources) {
+    const text_assets& text = sources.text;
+    const std::vector<int>& differentials = active_progress(game).handicap_differentials;
+    render_book_skill badge;
+    if (const pixel_icon* icon = find_pixel_icon(game.icons, "handicap")) {
+        badge.icon = *icon;
+    }
+    badge.name = lookup_text(text, text_book_handicap);
+    const int scores = static_cast<int>(differentials.size());
+    if (const std::optional<int> index = handicap_index(differentials)) {
+        const std::string figure = decimal(static_cast<double>(std::abs(*index)) / 10.0, "%.1f");
+        badge.level = *index < 0 ? format_text(text, text_book_handicap_plus, {{"index", figure}}) : figure;
+        badge.about.push_back(format_text(text, text_book_handicap_scores, {{"scores", std::to_string(scores)}}));
+    } else {
+        badge.level = lookup_text(text, text_book_handicap_none);
+        badge.about.push_back(format_text(text, text_book_handicap_needed, {{"scores", std::to_string(handicap_first_scores - scores)}}));
+    }
+    return badge;
+}
+
 book_section details_section(const game_state& game, const book_sources& sources) {
     const text_assets& text = sources.text;
     const save_data& progress = active_progress(game);
     const golfer_statistics& stats = progress.statistics;
     const std::string name = is_online(game) && !game.online.display_name.empty() ? game.online.display_name
                                                                                    : lookup_text(text, text_book_golfer);
-    book_section section{titled_name(text, game.achievements, sources.course_names, name, my_title(game)), {}, {}, {}};
+    book_section section{titled_name(text, game.achievements, sources.course_names, name, my_title(game)), {}, {}, {}, {}};
+    if (const skill_definition* swing = find_skill(sources.skills, swing_rating_skill)) {
+        section.badges.push_back(skill_tile(game, sources, *swing));
+    }
+    section.badges.push_back(handicap_badge(game, sources));
     add_line(section, lookup_text(text, text_book_total_level), std::to_string(total_skill_level(sources.skills, progress.skills)));
     if (is_online(game)) {
         constexpr double seconds_per_hour = 3600.0;
@@ -100,23 +149,9 @@ book_section details_section(const game_state& game, const book_sources& sources
 }
 
 book_section skills_section(const game_state& game, const book_sources& sources) {
-    const text_assets& text = sources.text;
-    const save_data& progress = active_progress(game);
-    book_section section{lookup_text(text, text_book_skills), {}, {}, {}};
+    book_section section{lookup_text(sources.text, text_book_skills), {}, {}, {}, {}};
     for (const skill_definition& skill : sources.skills.skills) {
-        const int level = skill_level(sources.skills, progress.skills, skill.id);
-        render_book_skill tile;
-        if (const pixel_icon* icon = find_pixel_icon(game.icons, skill.icon)) {
-            tile.icon = *icon;
-        }
-        tile.level = std::to_string(level);
-        tile.name = lookup_text(text, skill_text_key(skill.id).c_str());
-        tile.about.push_back(format_text(text, text_book_level, {{"level", std::to_string(level)}}));
-        tile.about.push_back(format_text(text, text_book_skill_xp, {{"xp", std::to_string(skill_xp(progress.skills, skill.id))}}));
-        if (const std::int64_t next = xp_to_next_level(sources.skills, progress.skills, skill.id); next > 0) {
-            tile.about.push_back(format_text(text, text_book_skill_next, {{"xp", std::to_string(next)}, {"level", std::to_string(level + 1)}}));
-        }
-        section.skills.push_back(std::move(tile));
+        section.skills.push_back(skill_tile(game, sources, skill));
     }
     return section;
 }
@@ -126,7 +161,7 @@ book_section statistics_section(const game_state& game, const book_sources& sour
     const golfer_statistics& stats = active_progress(game).statistics;
     const auto value = [&stats](const char* id) { return statistic_value(stats, id); };
     const auto count = [&](const char* label, const char* id) { return std::make_pair(label, std::to_string(value(id))); };
-    book_section section{lookup_text(text, text_book_statistics), {}, {}, {}};
+    book_section section{lookup_text(text, text_book_statistics), {}, {}, {}, {}};
     add_line(section, lookup_text(text, text_book_hole_length), kilometres(text, value(stat_hole_length_m)));
     for (const auto& [label, figure] :
          {count(text_book_holes_in_one, stat_holes_in_one), count(text_book_albatrosses, stat_albatrosses),
@@ -179,7 +214,7 @@ std::vector<std::string> stamp_name(const std::string& name) {
 
 book_section passport_section(const game_state& game, const book_sources& sources) {
     const text_assets& text = sources.text;
-    book_section section{lookup_text(text, text_book_passport), {}, {}, {}};
+    book_section section{lookup_text(text, text_book_passport), {}, {}, {}, {}};
     int ink = 0;
     for (const auto& [name, record] : courses_played(game, sources)) {
         render_book_stamp stamp{stamp_name(name), ink++};
@@ -194,7 +229,7 @@ book_section passport_section(const game_state& game, const book_sources& source
 
 book_section best_rounds_section(const game_state& game, const book_sources& sources) {
     const text_assets& text = sources.text;
-    book_section section{lookup_text(text, text_book_best_rounds), {}, {}, {}};
+    book_section section{lookup_text(text, text_book_best_rounds), {}, {}, {}, {}};
     for (const best_round& round : best_rounds_by_length(active_progress(game).statistics)) {
         section.blocks.push_back(
             {render_book_line{format_text(text, text_book_best_round, {{"holes", std::to_string(round.holes)}}),
@@ -217,7 +252,7 @@ book_section achievements_section(const game_state& game, const book_sources& so
     const std::vector<std::string>& earned = active_progress(game).achievements;
     book_section section{format_text(text, text_book_achievements,
                                      {{"earned", std::to_string(earned_kinds(game))}, {"total", std::to_string(catalog.achievements.size())}}),
-                         {}, {}, {}};
+                         {}, {}, {}, {}};
     for (const achievement_definition& definition : catalog.achievements) {
         const std::string name = lookup_text(text, ("achievement." + definition.id).c_str());
         const std::string about = lookup_text(text, ("achievement." + definition.id + ".about").c_str());
@@ -252,7 +287,7 @@ std::string strokes_line(const played_round& round, const std::size_t from) {
 
 book_section history_section(const game_state& game, const book_sources& sources) {
     const text_assets& text = sources.text;
-    book_section section{lookup_text(text, text_book_history), {}, {}, {}};
+    book_section section{lookup_text(text, text_book_history), {}, {}, {}, {}};
     const std::vector<played_round> rounds = round_history(game);
     for (const played_round& round : rounds) {
         int strokes = 0;
@@ -284,10 +319,13 @@ book_section history_section(const game_state& game, const book_sources& sources
 // holds, and its blocks each whole on one page where it fits on any, else
 // carried on over the next.
 void paginate(const book_section& section, std::vector<render_book_page>& pages) {
-    constexpr std::size_t lines = static_cast<std::size_t>(book_page_lines);
-    render_book_page page{section.title, {}, {}, {}, 0};
-    const auto turn = [&pages, &page]() {
+    render_book_page page{section.title, section.badges, {}, {}, {}, 0};
+    // The badges stand over the first page's lines.
+    std::size_t lines = static_cast<std::size_t>(book_page_lines - (page.badges.empty() ? 0 : book_badge_rows));
+    const auto turn = [&pages, &page, &lines]() {
         pages.push_back(page);
+        page.badges.clear();
+        lines = static_cast<std::size_t>(book_page_lines);
         page.lines.clear();
         page.skills.clear();
         page.stamps.clear();

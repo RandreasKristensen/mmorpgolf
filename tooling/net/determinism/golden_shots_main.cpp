@@ -22,6 +22,7 @@
 #include "game/play_area.h"
 #include "game/settings.h"
 #include "game/shot_simulation.h"
+#include "game/relief_drop.h"
 #include "game/step_timeline.h"
 #include "physics/cart_dynamics.h"
 #include "physics/cart_fall.h"
@@ -373,6 +374,9 @@ int main(int argc, char** argv) {
             simulate_struck_shot(record, golfer_profile{}, server_shot_course(*course, hole, input.shot_at, golden_flags_out(shot), content),
                                  content.tuning, content.clubs);
         print_shot("shot", i, result);
+        const auto relief = relief_after_shot(course->area, input, result, lie_at(course->area,input.ball_start) == ball_lie::tee);
+        std::printf("relief %zu required %d crossed %d at",i,relief.required ? 1 : 0,relief.crossed ? 1 : 0);
+        print_bits(relief.previous); print_bits(relief.crossing); std::printf("\n");
         if (json_string(shot, "club").value_or("") == "putter") {
             const shot_course flown_on = server_shot_course(*course, hole, input.shot_at, golden_flags_out(shot), content);
             if (!print_contact_flight(i, record, flown_on, content, course->area, counts)) {
@@ -457,6 +461,18 @@ int main(int argc, char** argv) {
     constexpr int steps = 720;
     for (std::size_t hole = 0; hole < course->holes.size(); ++hole) {
         const glm::vec3 tee = anchor_on_terrain(course->area, course->holes[hole].tee_position);
+        const glm::vec3 pin = course->area.cups[hole].centre;
+        const glm::vec3 origin = resting_ball_position(course->area,tee,radius);
+        const glm::vec3 away = safe_normalize(horizontal(origin-pin),glm::vec3(0,0,1));
+        const relief_context context{true,origin,false,false,false,{}};
+        const float club_length = content.clubs.front().spec.length_meters / content.tuning.scale.meters_per_world_unit;
+        for (const auto choice : {relief_kind::replay,relief_kind::lateral,relief_kind::back_on_line}) {
+            const auto drop = settled_relief(course->area,context,origin,pin,ball_kind::scored,choice,
+                origin+away*0.5f,club_length,content.tuning,course->course.green_stimp_feet);
+            if (!drop) { std::fprintf(stderr,"relief %zu: no legal drop\n",hole); ++unexpected; continue; }
+            std::printf("drop %zu rule %d penalty %d at",hole,static_cast<int>(choice),drop->penalty);
+            print_bits(drop->position);std::printf("\n");
+        }
         walker me{tee, vertical_body{tee.y, 0.0f, true}};
         float yaw = yaw_towards(tee, course->area.cups[hole].centre);
         for (int step = 0; step < steps; ++step) {

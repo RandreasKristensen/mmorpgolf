@@ -6,6 +6,7 @@
 #include "game/club_carry_rules.h"
 #include "game/left_club_play.h"
 #include "game/prompts.h"
+#include "game/relief_play.h"
 #include "game/mode_dispatch.h"
 #include "game/pixel_icon.h"
 #include "game/rangefinder.h"
@@ -142,29 +143,30 @@ void add_club_display(render_data& data, const game_state& game, const text_asse
     for (std::size_t i = 0; i < carried.carried.size(); ++i) {
         if (const club_definition* each = find_club(game.clubs, carried.carried[i])) {
             data.carried_clubs.push_back({lookup_text(text, each->name.c_str()), icon_of(*each), i == carried.selected,
-                game.bag_view && carried.carried.size() >= static_cast<std::size_t>(capacity) && i == game.bag_view->replacement});
+                game.bag_view && i == game.bag_view->replacement, i});
         }
     }
     for (const club_definition& each : game.clubs) {
         if (my_club_left_down(game, each.id)) {
             data.carried_clubs.push_back({format_text(text, text_carried_down, {{"club", lookup_text(text, each.name.c_str())}}),
-                icon_of(each), false, false});
+                icon_of(each), false, false, std::nullopt});
         }
     }
     for (int slot = static_cast<int>(carried.carried.size()); slot < capacity; ++slot) {
-        data.carried_clubs.push_back({lookup_text(text, text_carried_empty), std::nullopt, false, false});
+        data.carried_clubs.push_back({lookup_text(text, text_carried_empty), std::nullopt, false,
+            game.bag_view && game.bag_view->replacement == static_cast<std::size_t>(slot), static_cast<std::size_t>(slot)});
     }
     const club_carry_tuning& carry = game.tuning.player.club_carry;
     for (const int level : {carry.second_total_level, carry.third_total_level}) {
         if (capacity < carried_club_capacity(level, carry)) {
             data.carried_clubs.push_back({format_text(text, text_carried_locked, {{"level", std::to_string(level)}}),
-                std::nullopt, false, false});
+                std::nullopt, false, false, std::nullopt});
         }
     }
 }
 
 // Looking into my bag: what F does to the highlighted club (owner): adds it
-// while my hands have room, else swaps it for the marked carried club, which
+// into a marked free slot, or swaps it for the marked carried club, which
 // A and D move; a carried one goes back.
 void add_bag_prompts(render_data& data, const game_state& game, const text_assets& text) {
     const std::string key = lookup_text(text, text_controls_key_f);
@@ -174,19 +176,34 @@ void add_bag_prompts(render_data& data, const game_state& game, const text_asset
     std::string action;
     if (std::find(carried.begin(), carried.end(), highlighted.id) != carried.end()) {
         action = format_text(text, text_prompt_bag_put_back, {{"club", club}});
-    } else if (carried.size() < static_cast<std::size_t>(my_club_capacity(game)) || carried.empty()) {
+    } else if (game.bag_view->replacement >= carried.size()) {
         action = format_text(text, text_prompt_bag_add, {{"club", club}});
     } else {
         action = format_text(text, text_prompt_bag_swap, {{"club", club}});
-        data.prompts.push_back(format_text(text, text_prompt_bag_mark,
-            {{"left", lookup_text(text, text_controls_key_a)}, {"right", lookup_text(text, text_controls_key_d)}}));
     }
+    data.prompts.push_back(format_text(text, text_prompt_bag_mark,
+        {{"left", lookup_text(text, text_controls_key_a)}, {"right", lookup_text(text, text_controls_key_d)}}));
     data.prompts.insert(data.prompts.begin(), format_text(text, text_prompt_press, {{"key", key}, {"action", action}}));
 }
 
 // The prompt lines (game/prompts.h) in words: PRESS F TO ..., HOLD F TO ...,
 // WALK IN TO ...; none with the setting off.
 void add_prompts(render_data& data, const game_state& game, const text_assets& text, const bool interact_prompt) {
+    if (game.relief) {
+        const char* choices[] = {text_relief_replay, text_relief_lateral, text_relief_line, text_relief_bunker};
+        const auto result = selected_relief(game);
+        const bool free = game.ball && game.ball->kind != ball_kind::scored;
+        const int penalty = game.relief->choice == relief_kind::bunker_outside ? 2 : 1;
+        data.prompts.push_back(format_text(text, free ? text_relief_free : text_relief_cost,
+            {{"choice", lookup_text(text, choices[static_cast<int>(game.relief->choice)])},
+             {"penalty", std::to_string(result ? result->penalty : penalty)}}));
+        if (!result) { data.prompts.push_back(lookup_text(text, text_relief_invalid)); }
+        data.prompts.push_back(lookup_text(text, text_relief_controls));
+        return;
+    }
+    if (interact_prompt && game.mode == game_mode::walking && game.ball && game.ball->relief.required && !shot_playing(game)) {
+        data.prompts.push_back(lookup_text(text, text_relief_required));
+    }
     if (!interact_prompt) {
         return;
     }

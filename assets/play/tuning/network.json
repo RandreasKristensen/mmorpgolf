@@ -21,6 +21,8 @@
     "ride_correction_seconds": 0.12
   },
   "server": {
+    "course_cache_mib": 512,
+    "course_revision_check_seconds": 5.0,
     "motion_cell_meters": 100.0,
     "group_capacity": 5,
     "group_tee_spacing_meters": 0.7,

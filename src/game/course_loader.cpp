@@ -133,6 +133,10 @@ parsed<place_definition> parse_place_from_text(const std::string& text) {
                                                          : "green_stimp_feet: not a speed above 0"};
     }
     place_definition course;
+    if (root->contains("weather_seed")) {
+        course.weather_seed = json_uint32(*root, "weather_seed");
+        if (!course.weather_seed) return {std::nullopt, "weather_seed: not a uint32"};
+    }
     course.id = *id;
     course.name = *name;
     course.world = *world;

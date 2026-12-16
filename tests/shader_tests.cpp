@@ -488,9 +488,12 @@ TEST_CASE("the shadow map's receivers read the flagsticks' pole block the shadow
 TEST_CASE("a far tree's image never normalizes a stored normal that rounded to nothing") {
     // An 8-bit normal premultiplied by a sliver of coverage can decode to exactly zero, and
     // normalize(0) is NaN: one such pixel smears a white line down the picture (the white blip).
-    const std::optional<std::string> source =
-        read_text_file(std::filesystem::path(asset_root()) / "picture" / "shaders" / "tree_image.frag");
-    REQUIRE(source.has_value());
-    CHECK(source->find("normalize(stored.rgb") == std::string::npos);
-    CHECK(source->find("dot(stored_normal, stored_normal) > 1.0e-6 ? normalize(stored_normal) : toward") != std::string::npos);
+    // mmorpgolf-picture-check --faults decodes every barely covered texel on the GPU.
+    const std::filesystem::path shaders = std::filesystem::path(asset_root()) / "picture" / "shaders";
+    const std::optional<std::string> image = read_text_file(shaders / "tree_image.frag");
+    const std::optional<std::string> view = read_text_file(shaders / "tree_view.glsl");
+    REQUIRE(image.has_value());
+    REQUIRE(view.has_value());
+    CHECK(image->find("tree_stored_normal(stored.rgb, cover, toward)") != std::string::npos);
+    CHECK(view->find("return unit_or(stored / cover * 2.0 - 1.0, toward);") != std::string::npos);
 }

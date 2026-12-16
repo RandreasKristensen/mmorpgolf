@@ -47,9 +47,23 @@ TEST_CASE("every hole of a course gets a tee box on its tee, facing like its sig
         const tee_box& box = state.area.tee_boxes[i];
         CHECK(horizontal_distance(box.center, state.holes[i].tee_position) < 0.001f);
         CHECK(near(box.down_hole, state.area.signs[i].down_hole));
-        CHECK(box.grass == (state.holes.size() != 9));
+        CHECK(box.grass);
         CHECK(box.half_width * 2.0f == (box.grass ? state.tuning.tee_box.width : state.tuning.tee_box.mat_width));
         CHECK(box.half_length * 2.0f == (box.grass ? state.tuning.tee_box.length : state.tuning.tee_box.mat_length));
+    }
+}
+
+TEST_CASE("a course world with tee mats tees every hole off a raised mat") {
+    const game_state state = started_game(fixture_hub_course());
+    REQUIRE(course_started(state));
+    course_world_definition world = state.world;
+    world.tee_mats = true;
+    const play_area area = build_course_area(state.course_holes, world, state.tuning);
+    REQUIRE(area.tee_boxes.size() == state.course_holes.size());
+    for (const tee_box& box : area.tee_boxes) {
+        CHECK(!box.grass);
+        CHECK(box.half_width * 2.0f == state.tuning.tee_box.mat_width);
+        CHECK(box.half_length * 2.0f == state.tuning.tee_box.mat_length);
     }
 }
 

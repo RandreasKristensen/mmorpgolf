@@ -241,14 +241,15 @@ class OsmGolfConvertTests(unittest.TestCase):
         footway = way(6, {"highway": "footway"}, [(56.001, 10.0015), (56.002, 10.0015)])
         holes = conv.group_holes([hole_1, tee_1, pin_1, hole_2])
 
-        world = conv.course_world_to_json("test_course",
-                                          "Test Course",
-                                          way(9, {"leisure": "golf_course"}, [(56.0, 10.0), (56.002, 10.002)]),
-                                          holes,
-                                          [service, footway],
-                                          origin_lat,
-                                          origin_lon,
-                                          hole_jsons_for(holes, origin_lat, origin_lon))
+        with mock.patch.dict(conv.DEFAULT_CONFIG["cart_paths"], {"made": False}):
+            world = conv.course_world_to_json("test_course",
+                                              "Test Course",
+                                              way(9, {"leisure": "golf_course"}, [(56.0, 10.0), (56.002, 10.002)]),
+                                              holes,
+                                              [service, footway],
+                                              origin_lat,
+                                              origin_lon,
+                                              hole_jsons_for(holes, origin_lat, origin_lon))
 
         self.assertEqual(2, len(world["hole_starts"]))
         self.assertEqual(0, world["hole_starts"][0]["hole_index"])
@@ -1019,12 +1020,18 @@ class CartPathTests(unittest.TestCase):
 
         self.assertNotIn("aerial", osm_cart_paths.lengths_by_source(roads))
 
-    def test_a_par_3_course_gets_no_made_paths_only_its_mapped_ones(self):
-        holes = self.holes(par=3)
+    def test_a_course_that_makes_no_paths_keeps_only_its_mapped_ones(self):
+        holes = self.holes()
+        rules = {**self.rules(), "made": False}
 
-        self.assertEqual([], osm_cart_paths.build_network(holes, [], None, None, self.rules()))
-        mapped = osm_cart_paths.build_network(holes, [self.network], None, None, self.rules())
+        self.assertEqual([], osm_cart_paths.build_network(holes, [], None, None, rules))
+        mapped = osm_cart_paths.build_network(holes, [self.network], None, None, rules)
         self.assertEqual({"osm"}, {road["source"] for road in mapped})
+
+    def test_a_par_3_course_gets_made_paths_unless_its_config_says_not(self):
+        roads = osm_cart_paths.build_network(self.holes(par=3), [], None, None, self.rules())
+
+        self.assertIn("generated", osm_cart_paths.lengths_by_source(roads))
 
     def test_a_connector_crosses_a_fairway_where_it_must(self):
         holes = self.holes()
@@ -1335,6 +1342,27 @@ class SlugTests(unittest.TestCase):
         self.assertEqual("aero_golfklub", conv.slugify("Ærø Golfklub"))
         self.assertEqual("haderslev_golf_club", conv.slugify("Haderslev  Golf-Club"))
         self.assertEqual("st_andrews_eden", conv.slugify("St Andrews: Éden"))
+
+
+class PublicCourseIdTests(unittest.TestCase):
+    def test_a_new_course_is_named_by_its_invented_name_and_remembered_privately(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lookup = Path(tmp) / ".local" / "course_identity.json"
+            self.assertEqual("quiet_meadow", conv.public_course_id("odder_golfklub", "Odder Golfklub",
+                                                                   "Quiet Meadow", lookup))
+            self.assertEqual("quiet_meadow", conv.public_course_id("odder_golfklub", "Odder Golfklub", None, lookup))
+            saved = json.loads(lookup.read_text(encoding="utf-8"))["courses"]
+            self.assertEqual([{"public_id": "quiet_meadow", "source_id": "odder_golfklub",
+                               "real_name": "Odder Golfklub"}], saved)
+
+    def test_a_course_without_an_invented_name_or_with_a_taken_one_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lookup = Path(tmp) / "course_identity.json"
+            with self.assertRaises(ValueError):
+                conv.public_course_id("odder_golfklub", "Odder Golfklub", None, lookup)
+            conv.public_course_id("odder_golfklub", "Odder Golfklub", "Quiet Meadow", lookup)
+            with self.assertRaises(ValueError):
+                conv.public_course_id("odder_par_3", "Odder Par 3", "Quiet Meadow", lookup)
 
 
 class GroundTests(unittest.TestCase):
@@ -2081,8 +2109,9 @@ class ImportPublicationTests(unittest.TestCase):
                     (self.LAT - lat(90), self.LON - lon(10)), (self.LAT - lat(90), self.LON - lon(40)),
                     (self.LAT - lat(60), self.LON - lon(40))])
         argv = ["osm_golf_convert.py", "--id", "W1", "-o", str(self.out), "--sheet-out", str(self.sheets),
-                "--no-cache", *flags]
+                "--no-cache", "--display-name", "Test Links", *flags]
         with mock.patch.object(conv, "_find_course", return_value=(course, "Test Links")), \
+             mock.patch.object(conv, "COURSE_IDENTITY", self.out.parent / "course_identity.json"), \
              mock.patch.object(conv, "_fetch_elements", return_value=([hole], [], [])), \
              mock.patch.object(conv, "_fetch_fences", return_value=([], [])), \
              mock.patch.object(conv, "_fetch_stop_places", return_value=[park] if car_park else []), \
@@ -2137,7 +2166,14 @@ class ImportPublicationTests(unittest.TestCase):
         self.assertEqual("world.json", manifest["world"])
         self.assertEqual(4, json.loads(after["holes/h01.json"])["par"])
         self.assertIn("projection", json.loads(after["world.json"]))
+        self.assertTrue(json.loads(after["world.json"])["tee_mats"], "a one-hole course tees off mats")
         self.assertFalse(osm_publish.interrupted(self.course_dir))
+
+    def test_a_short_course_tees_off_turf_when_its_config_says_so(self):
+        with mock.patch.dict(conv.DEFAULT_CONFIG["world"], {"tee_mats": False}):
+            self.assertEqual(0, self.run_import())
+
+        self.assertNotIn("tee_mats", json.loads(self.snapshot()["world.json"]))
 
     def test_no_world_and_no_course_leave_those_files_alone(self):
         prior = self.install_prior_course()

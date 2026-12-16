@@ -10,7 +10,7 @@ vec3 tree_lit(vec3 color, vec3 n, float kind, float depth, vec3 world, float sun
     float ao = kind > 0.25 ? mix(1.0, 0.45, depth) : 1.0;
     vec3 shine = vec3(0.0);
     if (kind > 0.75) {
-        vec3 to_eye = normalize(haze_eye.xyz - world);
+        vec3 to_eye = unit_or(haze_eye.xyz - world, n);
         float behind = max(dot(-to_eye, sun_direction.xyz), 0.0);
         shine = sun_color.rgb * color * (shine_through * behind * behind * sun * (1.0 - depth));
     }

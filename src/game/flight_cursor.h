@@ -131,7 +131,6 @@ struct flight_box {
 struct flight_run {
     flight_cursor cursor;
     shot_result result;
-    glm::vec3 launch_position{0.0f};
     // The step after the last step the ball struck a contact's mover in.
     int contacts_end_step = 0;
     bool recording = false;

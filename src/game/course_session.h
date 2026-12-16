@@ -50,3 +50,7 @@ bool cup_ball_in_reach(const game_state& state);
 // Picks my ball out of its cup when in reach: then the next hole can start.
 // Online the server checks it too (pick_up_ball). False when out of reach.
 bool pick_up_cup_ball(game_state& state);
+
+// Already validated data, shared with authoring tools and fixture tests.
+bool start_loaded_course(game_state& state, const course_definition& course,
+                         std::vector<hole_data> holes, const course_world_definition& world);

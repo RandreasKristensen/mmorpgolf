@@ -30,7 +30,8 @@ consumer camcorder tape played on a small TV. Real OSM courses are continuous
 places; the practice ground is scripted in `tooling/practice_ground/`. Imports
 should be playable directly; the hole editor is for touch-ups.
 
-Online is the main mode: one uncapped world per course, tee times every 15 real
+Online is the main mode: one uncapped world per course revision (one current and
+one draining during `course_revision_drain`), tee times every 15 real
 minutes forming groups of up to 5 (an owner departure from real golf), each with
 their own ball and pace. Players only ever see the hub's in-game clock, never
 real-world time or dates. Offline remains complete solo play. There is no money,
@@ -46,6 +47,8 @@ a name in code or data, documentation where they live, and tests.
 
 Early alpha: change saves, protocol, server and content together without shims,
 migrations or staged rollouts. Still bump save and protocol versions as required.
+Players' progress survives an additive change: shape it so old saves still read
+and the database migrates. Wiping progress is the owner's decision, never a fallback.
 
 ## Read for the task
 
@@ -84,8 +87,10 @@ Every header's first comment says what it is for; read it before changing it.
   predictions, restore whole rows on refusal, and adopt complete room snapshots
   only (see networking rules).
 - Change module tables/views/reducers with a `protocol_version` bump and regenerated
-  bindings. Change both sides of the bridge's C structs together. Save shape changes
-  bump `current_save_version`; unreadable saves are backed up, never overwritten.
+  bindings. Change both sides of the bridge's C structs together. A field added to a
+  save reads as its default with no version bump; a change old saves cannot be read
+  through bumps `current_save_version`. Saves left unreadable are backed up, never
+  overwritten. A table gains a column only at its end, with `FIELD_Default`.
 - Gameplay numbers, rewards, item stats, sounds and text are data. Loaders fail
   loudly on missing content. Item-modifiable numbers go through `effective_value`.
 - Teeing up, holing out and giving up change only ball, strokes and shot; preserve

@@ -62,13 +62,24 @@ bool update_bag_view(game_state& state, const game_input& input, const float dt)
         view.highlighted = highlighted;
         view.lift_seconds = 0.0f;
     }
-    const int count = static_cast<int>(state.carried_clubs.size());
+    const int count = my_club_capacity(state);
     view.replacement = count == 0 ? 0 : static_cast<std::size_t>(
         (static_cast<int>(view.replacement) + input.replacement_steps % count + count) % count);
-    // Taking one closes it, as the hand goes in for the club.
+    if (input.bag_slot_clicked && *input.bag_slot_clicked < static_cast<std::size_t>(count)) {
+        view.replacement = *input.bag_slot_clicked;
+    }
+    if (input.bag_return_slot && *input.bag_return_slot < state.carried_clubs.size() && !state.handling) {
+        const std::string id = state.carried_clubs[*input.bag_return_slot];
+        if (take_bag_club(state, id, *input.bag_return_slot)) {
+            view.replacement = std::min(view.replacement, state.carried_clubs.size());
+        }
+        return true;
+    }
+    // The setup stays open through handling; each further extra club is explicit.
     if ((input.interact || input.take_club) && !state.handling) {
-        take_bag_club(state, state.clubs[view.highlighted].id, view.replacement);
-        state.bag_view.reset();
+        if (take_bag_club(state, state.clubs[view.highlighted].id, view.replacement)) {
+            view.replacement = std::min(my_carried_clubs(state).selected, state.carried_clubs.size());
+        }
     }
     return true;
 }

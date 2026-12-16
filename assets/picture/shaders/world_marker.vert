@@ -1,5 +1,6 @@
 #version 330 core
 
+#include "guarded.glsl"
 #include "lighting.glsl"
 
 // Batched world markers (ground discs, pin cups, flagsticks, aim dots, swing

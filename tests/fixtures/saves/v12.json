@@ -1,0 +1,19 @@
+{
+  "achievements": ["first_hole", "first_birdie"],
+  "bodies": [],
+  "clubs": {"carried": {"ids": ["putter"], "selected": 0}, "left": []},
+  "collected_ids": ["practice_lost_ball_01"],
+  "completed_course_ids": ["practice_ground"],
+  "holes_completed": 39,
+  "loadout": {"bag": "golf_bag", "cart": "golf_cart", "cart_mounts": {}, "drinkable": "beer", "smokable": "cigarette"},
+  "natural_shape": "draw",
+  "repeatable_collectibles": {"practice_clubhouse_token": {"claim_count": 1, "claimed_at_holes_completed": 27}},
+  "rounds": [{"course": "practice_ground", "strokes": [4, 4, 3, 0, 0, 0, 0, 0, 0]}],
+  "skills": {"fitness": 1252, "golf_swing": 4125, "strength": 4125},
+  "statistics": {
+    "courses": {"practice_ground": {"holes_played": 4, "rounds_completed": 0}},
+    "totals": {"birdies": 11, "holes_played": 39, "walked_m": 10670}
+  },
+  "version": 12,
+  "world_flags": ["practice_found_lost_ball_01"]
+}

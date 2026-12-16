@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <utility>
 
 #include <glm/common.hpp>
 #include <glm/gtc/constants.hpp>
@@ -289,11 +290,24 @@ void add_carts_and_bags(render_data& data, const game_state& game, const prop_ca
         if (const std::optional<glm::mat4> frame = bag_frame_at(game, game.bag, 0, me != nullptr ? *me : standing, bag->second, props, fits)) {
             data.bag_mouth = glm::vec3(*frame * glm::vec4(bag->second.point("mouth"), 1.0f));
             data.bag_strap_side = -glm::normalize(glm::vec3((*frame)[2]));
-            for (render_bag_club club : bag_clubs_of(game, 0)) {
+            for (std::size_t slot = 0; slot < game.clubs.size(); ++slot) {
+                const club_definition& definition = game.clubs[slot];
+                if (my_club_left_down(game, definition.id)) { continue; }
+                render_bag_club club{definition.model, definition.spec.static_loft_degrees, slot, game.clubs.size(), 0.0f};
+                const bool occupied = club_in_my_bag(game, slot);
+                const glm::vec3 opening = glm::vec3(*frame * glm::vec4(bag_slot(bag->second, slot), 1.0f));
+                if (!game.watch.held && club.slot == game.bag_view->highlighted) {
+                    if (const auto model = props.find(club.model); model != props.end()) {
+                        club.lift = occupied ? bag_club_lift(game, slot) * game.tuning.player.bag_view.lift : 0.0f;
+                        const glm::mat4 at = bag_club_frame(*frame, bag->second, model->second, club);
+                        data.bag_highlight = std::make_pair(occupied ? head_middle(model->second, at, club.loft_degrees) : opening,
+                            game.clubs[club.slot].label);
+                    }
+                }
                 club.lift = 0.0f;
                 if (const auto model = props.find(club.model); model != props.end()) {
                     const glm::mat4 at = bag_club_frame(*frame, bag->second, model->second, club);
-                    data.bag_heads.emplace_back(club.slot, head_middle(model->second, at, club.loft_degrees));
+                    data.bag_heads.emplace_back(club.slot, occupied ? head_middle(model->second, at, club.loft_degrees) : opening);
                 }
             }
         }

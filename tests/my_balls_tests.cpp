@@ -252,7 +252,7 @@ TEST_CASE("teeing at a bay leaves the earlier balls where they lie, up to the ca
     REQUIRE(tee_up_hub(state, 1));
     CHECK(state.spare_balls.size() == 2U);
     // Leaving the hub by the bus puts every ball away.
-    REQUIRE(start_course(state, fixture_hub_course()));
+    REQUIRE(test_start_course(state, fixture_hub_course()));
     CHECK(state.spare_balls.empty());
     CHECK(!state.ball);
 }
@@ -339,7 +339,7 @@ TEST_CASE("a ball I strike meets my spare lying on its line") {
         state.tuning.scale.ball_physics_radius_meters), false, 1});
     address_looking_down(state);
     REQUIRE(state.mode == game_mode::addressing);
-    state.address.setup.aim_angle = state.player.yaw;
+    state.address.setup.aim_angle = yaw_towards(ball,state.spare_balls.back().position);
     state.address.setup.face_open = 0.0f;
     state.address.setup.backswing = 0.8f;
     start_swing_on_time(state);
@@ -411,7 +411,7 @@ TEST_CASE("online a drop, a swap and a lift each wait for the server's rows, and
     update_online_play(state, 0);
     CHECK(!state.hub_flow.ball_request);
     REQUIRE(state.ball); CHECK(near(state.ball->position, here + glm::vec3(4, 0, 0), 0.001f));
-    CHECK(state.mode == game_mode::addressing);
+    CHECK(state.address.approaching);  // the confirmed swap walks me up to it
     CHECK((ids(my_spare_balls(state)) == id_list{11}));
 
     // Lifting a spare waits until it is gone from the rows; the ball in play stays.

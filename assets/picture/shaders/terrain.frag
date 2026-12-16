@@ -1,5 +1,6 @@
 #version 330 core
 
+#include "guarded.glsl"
 #include "lighting.glsl"
 #include "shadow_map_light.glsl"
 #include "noise.glsl"
@@ -95,7 +96,7 @@ vec4 turf_fibre(vec2 at, float meters, float pixel_meters, float slope) {
 // across it dropped.
 vec3 tilted(vec3 normal, vec2 sides) {
     vec3 grade = vec3(sides.x, 0.0, sides.y);
-    return normalize(normal - (grade - normal * dot(grade, normal)));
+    return unit_or(normal - (grade - normal * dot(grade, normal)), normal);
 }
 
 // `lamp` (the night lights' light on the ground) rolled off towards `cap`
@@ -135,12 +136,13 @@ void main() {
     float turf = 1.0 + rough * (1.0 - paved) * u_patch_look.x * (2.0 * patch_noise - 1.0) +
                  short_turf * fibre_look.y * fibre.x;
     vec3 base_color = mix(v_color, u_pond_bed, mud) * turf * mix(vec3(1.0), grass, rough) * mix(vec3(1.0), asphalt, paved) * wet.x;
-    vec3 normal = tilted(normalize(v_normal), short_turf * fibre.yz);
+    vec3 surface = unit_or(v_normal, vec3(0.0, 1.0, 0.0));
+    vec3 normal = tilted(surface, short_turf * fibre.yz);
     float sun = sun_shadow(v_horizon_a, v_horizon_b) * shadow_map_light(v_shadow);
     vec3 light = surface_light(normal, v_ao, sun) + capped_lamp_light(local_light(v_world, normal), u_lamp_cap);
     vec3 shine = vec3(0.0);
     if (wet.y > 0.0) {
-        shine = wet_gloss(v_world, normalize(v_normal), sun, short_turf * fibre.w) * mix(1.0, rough_gloss_share, rough) * v_ao;
+        shine = wet_gloss(v_world, surface, sun, short_turf * fibre.w) * mix(1.0, rough_gloss_share, rough) * v_ao;
     }
     frag_color = vec4(hazed(base_color * light + shine, v_world), u_alpha);
 }

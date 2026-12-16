@@ -7,5 +7,5 @@
 
 struct game_state;
 
-void stop_following(game_state& state, const glm::vec3& watched);
+void stop_following(game_state& state);
 void update_shot_playback(game_state& state, float dt);

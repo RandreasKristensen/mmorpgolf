@@ -17,6 +17,7 @@
 #include "game/hub_flow.h"
 #include "game/loose_shots.h"
 #include "game/my_balls.h"
+#include "game/relief_play.h"
 #include "game/mode_dispatch.h"
 #include "game/motion_sync.h"
 #include "game/online_play.h"
@@ -69,7 +70,8 @@ void update_overlays(game_state& state, const game_input& input, const float dt)
     const bool walking = state.mode == game_mode::walking;
     update_rangefinder(state, input, dt);
     update_crouch(state, dap_holds_movement(state) ? game_input{} : input, dt);
-    state.course_map_active = walking && input.course_map_held;
+    if (!walking) { state.course_map_active = false; }
+    else if (input.toggle_course_map) { state.course_map_active = !state.course_map_active; }
     state.scorecard_active = walking && input.scorecard_held && state.round.has_value();
 }
 
@@ -79,7 +81,7 @@ bool takes_over_from_follow(const game_input& input) {
     return input.forward_held || input.back_held || input.run_held || input.strafe_left_held ||
         input.strafe_right_held || input.turn_left_held || input.turn_right_held || input.look_up_held ||
         input.look_down_held || input.jump || input.interact || input.move_bag || input.toggle_pacing ||
-        input.crouch_held || input.course_map_held || input.scorecard_held || input.watch_held;
+        input.crouch_held || input.toggle_course_map || input.scorecard_held || input.watch_held || input.look_yaw != 0.0f || input.look_pitch != 0.0f;
 }
 
 // What this frame's input may begin; the world plays on whatever it is.
@@ -100,12 +102,14 @@ input_scope input_scope_of(const game_state& state) {
 
 // Playing: everything the input asks for.
 void begin_play(game_state& state, const game_input& input, const float dt, frame_profile* profile) {
+    if (update_relief(state, input)) { return; }
     start_item_uses(state, input);
     if (input.leave_group) {
         request_leave_group(state);
     }
     // Whatever I am doing: the hub's balls are for fooling about.
     if (input.drop_practice_ball) {
+        if (!state.place.rules.drops && state.ball && state.ball->relief.available && !shot_playing(state)) { open_relief(state); return; }
         request_practice_drop(state);
     }
     if (input.cancel && state.mode == game_mode::addressing && !state.address.swing_elapsed && !state.address.meter_elapsed) {
@@ -114,11 +118,11 @@ void begin_play(game_state& state, const game_input& input, const float dt, fram
         return;
     }
     if (state.mode == game_mode::following_shot && state.ball && takes_over_from_follow(input)) {
-        stop_following(state, state.ball->position);
+        stop_following(state);
     }
     switch (state.mode) {
     case game_mode::walking:
-        update_walking(state, input, dt, profile);
+        if (!approach_ball(state, input, dt, profile)) { update_walking(state, input, dt, profile); }
         break;
     case game_mode::addressing:
         update_addressing(state, input, dt, profile);
@@ -173,6 +177,13 @@ void update_game(game_state& state, const game_input& input, const float raw_dt,
     // Travel and a room not yet ready wait for the complete destination snapshot.
     if (is_online(state) && ((state.online.room && !state.online.room_ready) || !state.hub_flow.travel_course.empty())) { return; }
     const input_scope scope = input_scope_of(state);
+    game_input actions = input;
+    if (state.course_map_active && input.cancel) {
+        state.course_map_active = false;
+        actions.cancel = false;
+        actions.toggle_course_map = false;
+    }
+    if (scope == input_scope::none) { state.course_map_active = false; }
     if (scope != input_scope::play && !is_online(state)) {
         // Offline the hub's screens and my results hold the world still.
         update_online_play(state, dt);
@@ -190,10 +201,10 @@ void update_game(game_state& state, const game_input& input, const float raw_dt,
     state.player.move_angle = 0.0f;
     follow_ride(state, dt);
     if (scope == input_scope::play) {
-        begin_play(state, input, dt, profile);
+        begin_play(state, actions, dt, profile);
     } else if (scope == input_scope::roaming) {
-        start_item_uses(state, input);
-        update_walking(state, input, dt, profile);
+        start_item_uses(state, actions);
+        update_walking(state, actions, dt, profile);
     } else if (state.ride && state.ride->owner != 0) {
         // A passenger stays in their seat as the driver takes the cart on.
         update_cart(state, game_input{}, dt, profile);
@@ -206,7 +217,7 @@ void update_game(game_state& state, const game_input& input, const float raw_dt,
     keep_righting(state, scope != input_scope::none && input.interact_held);
     update_carts(state, dt);
     update_bag_handling(state, dt);
-    update_overlays(state, scope == input_scope::none ? game_input{} : input, dt);
+    update_overlays(state, scope == input_scope::none ? game_input{} : actions, dt);
     update_watch(state, scope == input_scope::none ? game_input{} : input);
     update_online_play(state, dt);
     update_boarding(state);
@@ -236,7 +247,7 @@ void update_shot_number(game_state& state, const float dt) {
 }
 
 float view_yaw(const game_state& state) {
-    return wrap_angle(state.player.yaw + (state.ride ? state.look.head_yaw : 0.0f));
+    return wrap_angle(state.player.yaw + state.look.head_yaw);
 }
 
 bool course_started(const game_state& state) {
@@ -264,15 +275,11 @@ void play_shot(game_state& state, shot_result result) {
     if (!result.trajectory.empty()) {
         ball.position = result.trajectory.front();
     }
-    state.shot_start_position = ball.position;
     state.mode = game_mode::following_shot;
     state.my_flight_line = flight_line{};
     extend_flight_line(state.my_flight_line, ball.position, state.tuning.flight_path);
-    const float follow_seconds =
-        shot_rolled_at(result, state.tuning.camera.follow_roll_meters / state.tuning.scale.meters_per_world_unit);
     shot_playback playing;
     playing.result = std::move(result);
-    playing.follow_seconds = follow_seconds;
     state.shot = std::move(playing);
 }
 

@@ -38,6 +38,12 @@ constexpr glm::vec2 dog_ear(0.012f, 0.016f);
 constexpr float icon_pixels = 14.0f;
 constexpr float stamp_border_pixels = 1.0f;
 constexpr std::size_t stamp_lines = 3;
+constexpr float badge_border_pixels = 1.0f;
+// A badge's share of its row's height, its icon's share of the badge's.
+constexpr float badge_fill = 0.9f;
+constexpr float badge_icon_fill = 0.32f;
+// The view's shape when no grid is known.
+constexpr float default_aspect = 16.0f / 9.0f;
 
 const glm::vec3 cover_color(0.20f, 0.10f, 0.06f);
 const glm::vec3 paper_color(0.86f, 0.82f, 0.70f);
@@ -84,13 +90,18 @@ void draw_frame(overlay_batch& batch, const ui_rect& box, const glm::vec2 thickn
     draw_overlay_quad(batch, glm::vec2(rect_right(box) - down.x, box.center.y), down, color, 1.0f);
 }
 
+glm::vec2 border_size(const overlay_grid& grid, const float pixels) {
+    return grid.width > 0 && grid.height > 0 ? effect_pixels(grid, pixels) : glm::vec2(0.004f);
+}
+
 void draw_lines(overlay_batch& batch, const text_assets& text, const render_book_page& page, const ui_rect& body) {
     const text_style& name_style = find_text_style(text, style_book_line);
     const text_style& heading_style = find_text_style(text, style_book_heading);
     const text_style& value_style = find_text_style(text, style_book_value);
-    for (std::size_t i = 0; i < page.lines.size() && i < static_cast<std::size_t>(book_page_lines); ++i) {
+    const std::size_t first = page.badges.empty() ? 0 : static_cast<std::size_t>(book_badge_rows);
+    for (std::size_t i = 0; i < page.lines.size() && first + i < static_cast<std::size_t>(book_page_lines); ++i) {
         const render_book_line& line = page.lines[i];
-        const ui_rect row = rect_row(body, static_cast<int>(i), book_page_lines);
+        const ui_rect row = rect_row(body, static_cast<int>(first + i), book_page_lines);
         if (line.heading) {
             draw_overlay_quad(batch, row.center, row.half_size, band_color, 1.0f);
         }
@@ -113,10 +124,24 @@ void draw_skills(overlay_batch& batch, const text_assets& text, const render_boo
     }
 }
 
+void draw_badges(overlay_batch& batch, const text_assets& text, const render_book_page& page, const ui_rect& box) {
+    const text_style& style = find_text_style(text, style_book_badge);
+    const glm::vec2 border = border_size(batch.grid, badge_border_pixels);
+    for (std::size_t i = 0; i < page.badges.size() && i < static_cast<std::size_t>(book_page_badges); ++i) {
+        const render_book_skill& badge = page.badges[i];
+        const ui_rect square = book_badge(box, static_cast<int>(i), batch.grid);
+        draw_overlay_quad(batch, square.center, square.half_size, band_color, 1.0f);
+        draw_frame(batch, square, border, rule_color);
+        const glm::vec2 icon_half(square.half_size * badge_icon_fill);
+        const glm::vec2 icon_center(square.center.x, square.center.y + square.half_size.y * 0.4f);
+        draw_pixel_icon(batch, badge.icon, ui_rect{icon_center, icon_half}, 1.0f, true);
+        draw_label(batch, text.font, style, badge.level, inset_rect(slice_y(square, 0.55f, 0.95f), glm::vec2(border.x * 2.0f, 0.0f)));
+    }
+}
+
 void draw_stamps(overlay_batch& batch, const text_assets& text, const render_book_page& page, const ui_rect& box) {
     const text_style& style = find_text_style(text, style_book_stamp);
-    const glm::vec2 border = batch.grid.width > 0 && batch.grid.height > 0 ? effect_pixels(batch.grid, stamp_border_pixels)
-                                                                          : glm::vec2(0.004f);
+    const glm::vec2 border = border_size(batch.grid, stamp_border_pixels);
     for (std::size_t i = 0; i < page.stamps.size() && i < static_cast<std::size_t>(book_page_stamps); ++i) {
         const render_book_stamp& stamp = page.stamps[i];
         const glm::vec3 ink = stamp_inks[static_cast<std::size_t>(stamp.ink) % stamp_inks.size()];
@@ -145,6 +170,7 @@ void draw_page(overlay_batch& batch, const text_assets& text, const render_book_
         draw_overlay_quad(batch, rule.center, rule.half_size, rule_color, 1.0f);
     }
     const ui_rect body = page_body(box);
+    draw_badges(batch, text, page, box);
     draw_lines(batch, text, page, body);
     draw_skills(batch, text, page, box);
     draw_stamps(batch, text, page, box);
@@ -169,6 +195,14 @@ void draw_tooltips(overlay_batch& batch, const text_assets& text, const render_b
     const std::array<std::pair<const render_book_page*, ui_rect>, 2> pages{
         {{&book.left, layout.left_page}, {&book.right, layout.right_page}}};
     for (const auto& [page, box] : pages) {
+        for (std::size_t i = 0; i < page->badges.size() && i < static_cast<std::size_t>(book_page_badges); ++i) {
+            const ui_rect square = book_badge(box, static_cast<int>(i), batch.grid);
+            if (rect_contains(square, point)) {
+                const render_book_skill& badge = page->badges[i];
+                draw_tooltip(batch, text, render_effect_square{{}, false, {}, badge.name, {}, badge.about}, square, point);
+                return;
+            }
+        }
         for (std::size_t i = 0; i < page->skills.size(); ++i) {
             const ui_rect tile = book_skill_tile(box, static_cast<int>(i));
             if (rect_contains(tile, point)) {
@@ -207,6 +241,17 @@ book_layout layout_book(const float openness, const std::size_t mark_count, cons
 ui_rect book_skill_tile(const ui_rect& page, const int index) {
     const ui_rect body = page_body(page);
     return inset_rect(grid_cell(body, index, book_skill_columns, book_page_skills / book_skill_columns), glm::vec2(0.006f, 0.008f));
+}
+
+ui_rect book_badge(const ui_rect& page, const int index, const overlay_grid& grid) {
+    const ui_rect body = page_body(page);
+    const ui_rect row = slice_y(body, 0.0f, static_cast<float>(book_badge_rows) / static_cast<float>(book_page_lines));
+    const ui_rect cell = grid_cell(row, index, book_page_badges, 1);
+    // Clip space is stretched across the view: a square is narrower in it.
+    const float aspect = grid.width > 0 && grid.height > 0 ? static_cast<float>(grid.width) / static_cast<float>(grid.height)
+                                                           : default_aspect;
+    const float half_height = cell.half_size.y * badge_fill;
+    return ui_rect{cell.center, glm::vec2(std::min(cell.half_size.x, half_height / aspect), half_height)};
 }
 
 ui_rect book_stamp(const ui_rect& page, const int index) {

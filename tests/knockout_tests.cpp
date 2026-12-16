@@ -270,7 +270,7 @@ TEST_CASE("bodies in the save round trip, and an older save reads with none") {
 
     // A body that does not read whole is dropped, never the save.
     const std::optional<save_data> broken =
-        parse_save_data(R"({"version": 12, "clubs": {"carried": null, "left": []}, "holes_completed": 2, "bodies": [{"place": "x"}, 7]})");
+        parse_save_data(R"({"version": 13, "clubs": {"carried": null, "left": []}, "holes_completed": 2, "bodies": [{"place": "x"}, 7]})");
     REQUIRE(broken.has_value());
     CHECK(broken->holes_completed == 2);
     CHECK(broken->bodies.empty());

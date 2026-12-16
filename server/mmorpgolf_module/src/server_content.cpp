@@ -23,6 +23,10 @@ std::optional<std::string> file_text(const content_files& files, const std::stri
     return found != files.end() ? std::optional<std::string>(std::string(found->second)) : std::nullopt;
 }
 
+std::string neutral_identity(const std::string& id, const std::string& source, const std::string& identity) {
+    return id.compare(0, source.size(), source) == 0 ? identity + id.substr(source.size()) : id;
+}
+
 // Every file directly in `directory` (tuning_path), in path order.
 std::vector<std::string> files_in(const content_files& files, const std::string& directory) {
     std::vector<std::string> texts;
@@ -167,12 +171,23 @@ server_content_load_result parse_server_content(const content_files& files) {
             manifests.emplace(path, std::string(text));
         }
     }
-    parsed<std::vector<course_definition>> courses = parse_courses(manifests);
+    parsed<std::vector<course_definition>> courses = manifests.empty()
+        ? parsed<std::vector<course_definition>>{std::vector<course_definition>{}, {}} : parse_courses(manifests);
     if (!courses.value) {
         result.error = courses.error;
         return result;
     }
     content.courses = std::move(*courses.value);
+    for (auto& course : content.courses) {
+        std::string identity;
+        for (const char c : course.name) {
+            if (c == ' ') identity += '_';
+            else if (c >= 'A' && c <= 'Z') identity += static_cast<char>(c - 'A' + 'a');
+            else identity += c;
+        }
+        course.weather_seed = course.weather_seed.value_or(course_weather_seed(course.id));
+        course.id = std::move(identity);
+    }
 
     const auto hub_text = file_text(files, hub_manifest_path);
     content.hub = hub_text ? parse_hub_from_text(*hub_text) : std::nullopt;
@@ -222,6 +237,10 @@ std::optional<server_course> build_server_course(const content_files& files,
         return std::nullopt;
     }
 
+    const auto slash = course->world.find_last_of('/');
+    const auto manifest = slash == std::string::npos ? std::nullopt : file_text(files, course->world.substr(0, slash + 1) + "course.json");
+    const auto source = manifest ? parse_course_from_text(*manifest).value : std::nullopt;
+    if (!source) return std::nullopt;
     std::vector<hole_data> holes;
     for (std::size_t i = 0; i < course->holes.size(); ++i) {
         const std::optional<std::string> text = file_text(files, course_hole_reference(*course, i));
@@ -229,6 +248,7 @@ std::optional<server_course> build_server_course(const content_files& files,
         if (!hole) {
             return std::nullopt;
         }
+        hole->id = neutral_identity(hole->id, source->id, course->id);
         holes.push_back(std::move(*hole));
     }
     const std::optional<std::string> world_text = file_text(files, course->world);
@@ -238,6 +258,8 @@ std::optional<server_course> build_server_course(const content_files& files,
         return std::nullopt;
     }
 
+    for (auto& collectible : world->collectibles)
+        collectible.id = neutral_identity(collectible.id, source->id, course->id);
     server_course built;
     built.course = *course;
     built.area = build_course_area(holes, *world, content.tuning, bus_ground_pad(*world, content.hub_props));
@@ -247,5 +269,17 @@ std::optional<server_course> build_server_course(const content_files& files,
         built.holes.push_back(std::move(placed));
     }
     built.world = std::move(*world);
+    return built;
+}
+
+server_course build_server_package(loaded_course_package source, const server_content& content) {
+    source.render_assets.clear(); // renderer-only bytes do not live in the simulation cache
+    server_course built;
+    built.course = source.course;
+    built.area = build_course_area(source.holes, source.world, content.tuning, bus_ground_pad(source.world, content.hub_props));
+    place_hub_scene(built.area, source.world, content.hub_props, content.tuning);
+    for (std::size_t i = 0; i < source.holes.size(); ++i)
+        built.holes.push_back(place_hole(source.holes[i], source.world.hole_starts[i]));
+    built.world = std::move(source.world);
     return built;
 }

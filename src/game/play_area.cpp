@@ -72,6 +72,7 @@ material_zone place_zone(const material_zone& zone, const hole_data& hole, const
     }
     auto placed = make_material_zone(zone.type, std::move(outline));
     placed.green_stimp_feet = zone.green_stimp_feet;
+    placed.yellow_penalty_area = zone.yellow_penalty_area;
     return placed;
 }
 
@@ -111,7 +112,8 @@ ground_settings ground_settings_for(const float margin, const game_tuning& tunin
 // each hole's tee that has one (facing the way its sign does) levelled into
 // it, and the zone shapes draped on that ground for drawing.
 play_area with_ground(play_area area, const std::vector<hole_data>& holes, const height_grid* land, const float margin,
-                      const game_tuning& tuning, const std::optional<ground_pad>& arrival_pad = std::nullopt) {
+                      const bool tee_mats, const game_tuning& tuning,
+                      const std::optional<ground_pad>& arrival_pad = std::nullopt) {
     std::vector<tee_box> boxes;
     std::vector<ground_pad> pads;
     for (std::size_t i = 0; i < holes.size(); ++i) {
@@ -120,7 +122,7 @@ play_area with_ground(play_area area, const std::vector<hole_data>& holes, const
         }
         boxes.push_back(place_tee_box(holes[i], down_hole_at_tee(holes[i], tuning.hole_sign.look_ahead), tuning.tee_box));
         boxes.back().hole = i;
-        boxes.back().grass = holes.size() != 9;
+        boxes.back().grass = !tee_mats;
         if (!boxes.back().grass) { size_tee_mat(boxes.back(), tuning.tee_box); }
         if (boxes.back().grass) {
             const auto& box = boxes.back();
@@ -358,7 +360,7 @@ play_area build_course_area(const std::vector<hole_data>& holes,
     // as authored; only the land's relief is scaled.
     const height_grid relieved = relieved_land(world.ground, course.zones, tuning.terrain.relief);
     const height_grid* land = world.ground.heights.empty() ? nullptr : &relieved;
-    play_area grounded = with_bounds(with_ground(std::move(course), placed_holes, land, margin, tuning, arrival_pad));
+    play_area grounded = with_bounds(with_ground(std::move(course), placed_holes, land, margin, world.tee_mats, tuning, arrival_pad));
     play_area standing = with_floodlights(
         with_fences(with_signs(with_cart_paths(std::move(grounded), world.cart_roads, tuning), placed_holes, tuning),
                     world.fences, tuning),

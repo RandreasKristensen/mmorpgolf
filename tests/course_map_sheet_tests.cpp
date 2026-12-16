@@ -215,7 +215,7 @@ void check_paper_ground(const course_map_sheet& sheet) {
 TEST_CASE("every shipped course's printed map has its pins on green, tees on tee ink, each hole's inks, its greens' area and ground to the paper's edges") {
     for (const course_definition& course : shipped_content().courses) {
         game_state state = make_game_state(shipped_content(), save_data{});
-        REQUIRE(start_course(state, course));
+        REQUIRE(test_start_course(state, course));
         const course_map_sheet sheet = sheet_of(state.area);
         check_pins_and_tees(state, sheet);
         check_hole_inks(state, sheet);
@@ -227,7 +227,7 @@ TEST_CASE("every shipped course's printed map has its pins on green, tees on tee
 TEST_CASE("the printed map prints the surface the game plays under every texel of ground: the rough where no zone or hole lies, paper only without ground") {
     for (const course_definition& course : shipped_content().courses) {
         game_state state = make_game_state(shipped_content(), save_data{});
-        REQUIRE(start_course(state, course));
+        REQUIRE(test_start_course(state, course));
         const course_map_sheet sheet = sheet_of(state.area);
         const rgba_image painted = paint_course_map_sheet(sheet, inks());
         std::size_t rough = 0;
@@ -306,7 +306,7 @@ TEST_CASE("the printed map draws a tree as a canopy disc of its crown's size, sh
 TEST_CASE("every shipped course's map has a crown for each tree on its ground, sized from the tree's real crown at the map's scale") {
     for (const course_definition& course : shipped_content().courses) {
         game_state state = make_game_state(shipped_content(), save_data{});
-        REQUIRE(start_course(state, course));
+        REQUIRE(test_start_course(state, course));
         const course_map_sheet sheet = sheet_of(state.area);
         std::size_t next = 0;
         std::size_t bigger_than_least = 0;
@@ -341,7 +341,7 @@ TEST_CASE("the printed map is the same whatever hole is being played, and no lin
     };
     const auto picture_of = [&](const std::optional<std::size_t> hole) {
         game_state state = make_game_state(shipped_content(), save_data{});
-        CHECK(start_course(state, *course));
+        CHECK(test_start_course(state, *course));
         if (hole) {
             CHECK(tee_up(state, *hole, false));
         }
@@ -390,7 +390,7 @@ TEST_CASE("the printed map is the same whatever hole is being played, and no lin
 TEST_CASE("every shipped course's map draws a flag at every hole's pin") {
     for (const course_definition& course : shipped_content().courses) {
         game_state state = make_game_state(shipped_content(), save_data{});
-        REQUIRE(start_course(state, course));
+        REQUIRE(test_start_course(state, course));
         const course_map_sheet sheet = sheet_of(state.area);
         const rgba_image painted = paint_course_map_sheet(sheet, inks());
         std::size_t holes = 0;

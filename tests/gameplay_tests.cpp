@@ -101,7 +101,7 @@ TEST_CASE("leaving walking mode stands the player up, the cart left where it is"
     sit_in_cart(state);
     state.cart.motion.velocity = glm::vec2(0.0f, 9.0f);
     const glm::vec3 parked = state.cart.pose.position;
-    step_up_to_ball(state);
+    step_up_to_ball(state); finish_approach(state);
 
     update_game(state, game_input{}, 0.016f);
 
@@ -371,7 +371,7 @@ TEST_CASE("stepping back up to my ball keeps the setup I left, aimed where I fac
 
     // Off reading the green and back, facing another way.
     state.player.yaw = wrap_angle(state.player.yaw + 1.0f);
-    const float facing = state.player.yaw;
+    const float facing = view_yaw(state);
     enter_addressing(state);
     REQUIRE(state.mode == game_mode::addressing);
     CHECK(state.address.setup.face_open == flop.face_open);
@@ -409,7 +409,7 @@ TEST_CASE("hitting launches the ball, counts a stroke and awards swing xp once")
     CHECK(state.ball->strokes == 1);
     REQUIRE(state.shot.has_value());
     CHECK(state.shot->result.duration > 0.0f);
-    CHECK(state.shot_start_position != glm::vec3(0.0f));
+    CHECK(state.shot->result.trajectory.front() == state.address.setup.ball_start);
     for (const std::string& skill_id : state.rewards.shot.skill_ids) {
         CHECK(xp_of(state, skill_id) == state.rewards.shot.xp);
     }
@@ -419,63 +419,24 @@ TEST_CASE("hitting launches the ball, counts a stroke and awards swing xp once")
     CHECK(glm::length(state.ball->position - launched) > 0.0f);
 }
 
-TEST_CASE("the camera lets go once the ball has rolled a little, and the moving ball can't be played") {
-    // The fixture's drive stops within the roll of where it lands: followed to the end.
-    game_state drive = started_hole();
-    hit_selected_club(drive);
-    REQUIRE(drive.shot.has_value());
-    CHECK(drive.shot->follow_seconds == drive.shot->result.duration);
-
-    // A shot that hops once and rolls on 8 m along the ground.
+TEST_CASE("shot rollout releases control only at rest and does not change body pose") {
     game_state state = started_hole();
-    const float per_meter = 1.0f / state.tuning.scale.meters_per_world_unit;
-    const float roll = state.tuning.camera.follow_roll_meters * per_meter;
-    const glm::vec3 start = state.ball->position;
-    const float interval = static_cast<float>(shot_steps_per_trajectory_point) * shot_step_seconds;
-    const float bounce = 0.5f;
-    const float stops = 2.0f;
-    shot_result result;
-    for (float time = 0.0f; time <= stops + 0.5f * interval; time += interval) {
-        const float hop = time < bounce ? time * (bounce - time) * 4.0f : 0.0f;
-        const float left = time < bounce ? 1.0f : 1.0f - (time - bounce) / (stops - bounce);
-        const float rolling = 1.0f - left * left;
-        result.trajectory.push_back(start + glm::vec3(0.0f, hop * per_meter, (2.0f * time + 8.0f * rolling) * per_meter));
-    }
-    result.duration = static_cast<float>(result.trajectory.size() - 1) * interval;
-    result.rest_position = result.trajectory.back();
-    result.events.push_back(shot_event{bounce, shot_event_kind::land, terrain_material::fairway});
-    play_shot(state, result);
-    REQUIRE(state.shot.has_value());
-    CHECK(state.shot->follow_seconds > bounce);
-    CHECK(state.shot->follow_seconds < result.duration);
-    const float rolled = horizontal_distance(shot_position_at(result, state.shot->follow_seconds),
-                                             shot_position_at(result, bounce));
-    CHECK(rolled >= roll);
-    CHECK(rolled <= roll * 1.2f);
-
-    while (state.mode == game_mode::following_shot) {
-        update_game(state, game_input{}, 0.02f);
-    }
-    REQUIRE(state.shot.has_value());
-    CHECK(state.shot->elapsed >= state.shot->follow_seconds);
-
-    // Walking again while it rolls: I move, but standing over it does nothing.
-    const glm::vec3 stood = state.player.position;
-    game_input forward;
-    forward.forward_held = true;
-    update_game(state, forward, 0.02f);
-    CHECK(horizontal_distance(state.player.position, stood) > 0.0f);
-    state.player.position = state.ball->position;
-    tap_interact(state, 0.02f);
-    CHECK(state.mode == game_mode::walking);
-    CHECK(state.shot.has_value());
-
+    hit_selected_club(state);
+    REQUIRE(state.shot);
+    const glm::vec3 feet = state.player.position;
+    const float body_yaw = state.player.yaw;
     while (state.shot) {
-        update_game(state, game_input{}, 0.02f);
+        CHECK(state.mode == game_mode::following_shot);
+        update_game(state, {}, 0.02f);
+        CHECK(state.player.position == feet);
+        CHECK(state.player.yaw == body_yaw);
     }
-    state.player.position = state.ball->position;
-    tap_interact(state, 0.02f);
-    CHECK(state.mode == game_mode::addressing);
+    CHECK(state.mode == game_mode::walking);
+    const float gaze = view_yaw(state);
+    const float pitch = state.look.pitch;
+    update_game(state, {}, 0.02f);
+    CHECK(view_yaw(state) == gaze);
+    CHECK(state.look.pitch == pitch);
 }
 
 namespace {
@@ -511,7 +472,7 @@ TEST_CASE("a shot that stops where it lands hands the view over facing my ball")
         update_game(state, game_input{}, 0.02f);
     }
     CHECK(state.mode == game_mode::walking);
-    CHECK(facing_error(state, plugged.rest_position) < 0.01f);
+    CHECK(facing_error(state, plugged.rest_position) > 3.0f);
 }
 
 TEST_CASE("a ball lost in water hands the view over facing where it went in") {
@@ -528,7 +489,7 @@ TEST_CASE("a ball lost in water hands the view over facing where it went in") {
     }
     CHECK(state.mode == game_mode::walking);
     CHECK(state.ball->position == lost.rest_position);
-    CHECK(facing_error(state, went_in) < 0.01f);
+    CHECK(facing_error(state, went_in) > 3.0f);
 }
 
 TEST_CASE("moving or acting takes over from the shot camera, and the ball plays on") {
@@ -567,12 +528,12 @@ TEST_CASE("moving or acting takes over from the shot camera, and the ball plays 
     CHECK(state.mode == game_mode::following_shot);
 }
 
-TEST_CASE("overlays show only while held, the rangefinder in a cart too") {
+TEST_CASE("the map toggles while the rangefinder and scorecard remain held controls") {
     game_state state = started_hole();
 
     game_input input;
     input.rangefinder_held = true;
-    input.course_map_held = true;
+    input.toggle_course_map = true;
     input.scorecard_held = true;
     update_game(state, input, 0.016f);
     CHECK(state.rangefinder_active);
@@ -581,8 +542,16 @@ TEST_CASE("overlays show only while held, the rangefinder in a cart too") {
 
     update_game(state, game_input{}, 0.016f);
     CHECK(!state.rangefinder_active);
-    CHECK(!state.course_map_active);
+    CHECK(state.course_map_active);
     CHECK(!state.scorecard_active);
+    update_game(state, input, 0.016f);
+    CHECK(!state.course_map_active);
+    update_game(state, input, 0.016f);
+    CHECK(state.course_map_active);
+    game_input escape;
+    escape.cancel = true;
+    update_game(state, escape, 0.016f);
+    CHECK(!state.course_map_active);
 
     sit_in_cart(state);
     update_game(state, input, 0.016f);
@@ -631,28 +600,20 @@ TEST_CASE("xp drops pool small gains and every award of one skill is its own dro
     CHECK(state.xp_drops.empty());
 }
 
-TEST_CASE("a shot lost in water costs a stroke and is played again from where it was hit") {
+TEST_CASE("a shot lost in water awaits relief without moving the golfer or charging the penalty early") {
     game_state state = started_hole();
     const glm::vec3 start = state.ball->position;
-    const glm::vec3 pond = start + glm::vec3(0.0f, -1.0f, 30.0f);
-    state.ball->strokes = 1;
+    const glm::vec3 pond = start + glm::vec3(0.0f,-1.0f,30.0f);
+    state.ball->strokes=1;
+    state.ball->relief={true,start,true,true,false,{}};
+    const glm::vec3 feet=state.player.position;
     shot_result lost;
-    lost.rest_position = start;
-    lost.duration = 0.1f;
-    lost.trajectory = {start, pond};
-    lost.lost = true;
-    lost.penalty_strokes = 1;
-    play_shot(state, lost);
-    for (int i = 0; i < 20 && state.shot; ++i) {
-        update_game(state, game_input{}, 0.02f);
-    }
-    CHECK(!state.shot.has_value());
-    CHECK(state.ball->strokes == 2);  // the shot was 1; the next one is played as 3
-    CHECK(near(state.ball->position, start, 0.001f));
-    CHECK(!state.notice);
-    REQUIRE(state.world_words.size() == 1U);
-    CHECK(state.world_words.front().text_key == text_hud_water_penalty);
-    CHECK(near(state.world_words.front().position, pond, 0.001f));
+    lost.rest_position=pond;lost.duration=0.1f;lost.trajectory={start,pond};lost.lost=true;
+    play_shot(state,lost);
+    for (int i=0;i<20 && state.shot;++i) { update_game(state,{},0.02f); }
+    CHECK(!state.shot);CHECK(state.ball->strokes==1);
+    CHECK(near(state.ball->position,pond));CHECK(state.ball->relief.required);
+    CHECK(state.player.position==feet);CHECK(state.world_words.empty());
 }
 
 TEST_CASE("a long shot's tracer keeps its whole flight from the strike, thinned evenly") {

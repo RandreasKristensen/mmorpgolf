@@ -58,6 +58,7 @@ void tap_f(game_state& state) {
     input_state up;
     up.key_f.released = true;
     update_game(state, game_input_from_keys(up, 0.0f, bound), 0.016f);
+    finish_approach(state);
 }
 
 // Where one frame of `input` moved me, on the ground plane.
@@ -68,7 +69,7 @@ glm::vec3 step_of(game_state& state, const game_input& input, const float dt) {
 }
 }
 
-TEST_CASE("WASD walk, the arrow keys look, M holds up the course map and Enter does nothing in play") {
+TEST_CASE("WASD walk, the arrow keys look, M toggles the course map and Enter does nothing in play") {
     CHECK(game_input_from_keys(held(&input_state::key_w), 0.0f, bound).forward_held);
     CHECK(game_input_from_keys(held(&input_state::key_s), 0.0f, bound).back_held);
     CHECK(game_input_from_keys(held(&input_state::key_a), 0.0f, bound).strafe_left_held);
@@ -77,13 +78,16 @@ TEST_CASE("WASD walk, the arrow keys look, M holds up the course map and Enter d
     CHECK(game_input_from_keys(held(&input_state::right), 0.0f, bound).turn_right_held);
     CHECK(game_input_from_keys(held(&input_state::up), 0.0f, bound).look_up_held);
     CHECK(game_input_from_keys(held(&input_state::down), 0.0f, bound).look_down_held);
-    CHECK(game_input_from_keys(held(&input_state::key_z), 0.0f, bound).course_map_held);
+    CHECK(game_input_from_keys(held(&input_state::key_m), 0.0f, bound).toggle_course_map);
+    input_state still_down;
+    still_down.key_m.is_down = true;
+    CHECK(!game_input_from_keys(still_down, 0.0f, bound).toggle_course_map);
     // B moves the bag; a left click takes a club in the picker.
     CHECK(game_input_from_keys(held(&input_state::key_b), 0.0f, bound).move_bag);
     CHECK(game_input_from_keys(held(&input_state::mouse_left), 0.0f, bound).take_club);
 
     const game_input enter = game_input_from_keys(held(&input_state::enter), 0.0f, bound);
-    CHECK(!enter.course_map_held);
+    CHECK(!enter.toggle_course_map);
     CHECK(!enter.interact);
     CHECK(!enter.swing);
     CHECK(!enter.jump);

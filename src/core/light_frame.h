@@ -54,8 +54,9 @@ void add_frame_lights(render_data& data, const game_state& game, const lighting_
 void add_frame_lights(render_data& data, const game_state& game, const lighting_palette& palette,
                       const tree_shadow_cache& trees);
 
-// Where a blob of something at `caster` falls on the ground: cast along the
-// sun (`towards_sun`, never lower than 1 / max_stretch) as far as
-// `sun_share`, else straight down.
+// Where a blob of something at `caster` falls on the ground: where the ray
+// towards the sun (`towards_sun`, never lower than 1 / max_stretch) first
+// meets it, as far as `sun_share`, else straight down; straight down too
+// where the ground falls away faster than the ray, in its own shade.
 terrain_sample cast_blob_onto_ground(const play_area& area, const glm::vec3& caster, const glm::vec3& towards_sun,
                                      float sun_share, float max_stretch);

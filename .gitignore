@@ -30,3 +30,5 @@ tooling/osm_import/dataforsyning_token.txt
 
 # Local course identity mapping and private mapping-assistant reports
 /tooling/osm_import/.local/
+
+/assets/world/course_packages/

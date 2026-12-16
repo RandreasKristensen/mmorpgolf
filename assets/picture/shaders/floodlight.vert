@@ -1,5 +1,6 @@
 #version 330 core
 
+#include "guarded.glsl"
 #include "lighting.glsl"
 
 // The floodlights' poles and lamp heads (renderer/floodlight_batch.h),

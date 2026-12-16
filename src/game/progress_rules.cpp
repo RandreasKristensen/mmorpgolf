@@ -135,6 +135,20 @@ save_data apply_round_statistics(const save_data& progress, const std::string& c
     return with_statistics(progress, count_round(progress.statistics, course_id, round, pars), achievements);
 }
 
+save_data apply_round_handicap(const save_data& progress, const std::vector<rated_hole>& holes, const round_state& round,
+                               const bool attested) {
+    if (!attested || !round_finished(round)) {
+        return progress;
+    }
+    std::vector<int> strokes;
+    for (const std::optional<int>& each : round.strokes) {
+        strokes.push_back(each.value_or(0));
+    }
+    save_data next = progress;
+    next.handicap_differentials = post_handicap_score(progress.handicap_differentials, holes, strokes);
+    return next;
+}
+
 save_data apply_statistic(const save_data& progress, const std::string& id, const std::int64_t amount,
                           const achievement_catalog& achievements) {
     return with_statistics(progress, add_statistic(progress.statistics, id, amount), achievements);

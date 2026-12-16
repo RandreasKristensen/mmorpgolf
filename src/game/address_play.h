@@ -15,6 +15,9 @@
 // says to set it down.
 void step_up_to_ball(game_state& state);
 
+// Walks into the stance using the ordinary accepted movement steps.
+bool approach_ball(game_state& state, const game_input& input, float dt, frame_profile* profile);
+
 void update_addressing(game_state& state, const game_input& input, float dt, frame_profile* profile = nullptr);
 
 // How `setup` would start from my ball: the shot as set up (no dice), in

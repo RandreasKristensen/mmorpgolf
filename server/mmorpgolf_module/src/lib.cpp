@@ -1,3 +1,4 @@
+#include "game/relief_tee.h"
 // The mmorpgolf SpacetimeDB module: its tables, views and reducers.
 // SpacetimeDB's macros register everything from one translation unit, so the
 // whole schema and every reducer live here. Decisions are made by the plain
@@ -47,6 +48,9 @@
 #include "game/green_flags.h"
 
 #include <spacetimedb.h>
+#include <picosha2.h>
+#include "game/course_snapshot.h"
+#include "game/course_loader.h"
 
 #include <algorithm>
 #include <array>
@@ -183,15 +187,17 @@ FIELD_PrimaryKey(link_attempt, identity)
 // (permanent_scope) is the account's own; a season will be a scope of its
 // own. Its tables below, keyed by golfer_id,
 // mirror save_data so progress_rules runs on the server unchanged.
-// holes_completed is the clock for collectible cooldowns, as in save_data.
+// holes_completed is the clock for collectible cooldowns, as in save_data;
+// handicap_differentials is save_data's too (game/handicap.h).
 struct golfer_progress_row {
     std::uint64_t golfer_id;
     std::uint64_t account_id;
     std::uint32_t scope_id;
     std::int32_t holes_completed;
+    std::vector<std::int32_t> handicap_differentials;
     Timestamp created_at;
 };
-SPACETIMEDB_STRUCT(golfer_progress_row, golfer_id, account_id, scope_id, holes_completed, created_at)
+SPACETIMEDB_STRUCT(golfer_progress_row, golfer_id, account_id, scope_id, holes_completed, handicap_differentials, created_at)
 SPACETIMEDB_TABLE(golfer_progress_row, golfer_progress, Private)
 FIELD_PrimaryKeyAutoInc(golfer_progress, golfer_id)
 FIELD_Index(golfer_progress, account_id)
@@ -309,6 +315,7 @@ SPACETIMEDB_STRUCT(room_row, room_id, course_id, player_count, created_at, world
 SPACETIMEDB_TABLE(room_row, room, Public)
 FIELD_PrimaryKeyAutoInc(room, room_id)
 FIELD_Index(room, course_id)
+FIELD_Index(room, world_id)
 
 // A player in a room. round_strokes is this round's score per hole (0: not
 // played yet), which the group's scorecard shows. Completed scores stay
@@ -339,6 +346,7 @@ FIELD_PrimaryKey(golf_group, group_id)
 FIELD_Index(golf_group, room_id)
 
 #include "tee_schema.h"
+#include "course_schema.h"
 
 // Where a player is and how they move (game/net_types.h net_motion), for
 // others to carry on between updates.
@@ -407,8 +415,9 @@ struct ball_row {
     std::uint8_t kind;
     std::int32_t tee_mat;
     std::int64_t placed_at;  // server microseconds: when it was first put on the ground (game/my_balls.h)
+    std::vector<float> relief{};
 };
-SPACETIMEDB_STRUCT(ball_row, account_id, room_id, hole, x, y, z, stroke_count, last_shot_at, rests_at, in_cup, kind, tee_mat, placed_at)
+SPACETIMEDB_STRUCT(ball_row, account_id, room_id, hole, x, y, z, stroke_count, last_shot_at, rests_at, in_cup, kind, tee_mat, placed_at, relief)
 SPACETIMEDB_TABLE(ball_row, ball, Public)
 FIELD_PrimaryKey(ball, account_id)
 FIELD_Index(ball, room_id)
@@ -911,7 +920,7 @@ golfer_progress_row permanent_golfer(ReducerContext& ctx, const std::uint64_t ac
     if (const std::optional<golfer_progress_row> found = golfer_in(ctx, account_id, permanent_scope)) {
         return *found;
     }
-    return ctx.db[golfer_progress].insert(golfer_progress_row{0, account_id, permanent_scope, 0, ctx.timestamp});
+    return ctx.db[golfer_progress].insert(golfer_progress_row{0, account_id, permanent_scope, 0, {}, ctx.timestamp});
 }
 
 bool has_progress(ReducerContext& ctx, const player_row& player) {
@@ -1026,6 +1035,7 @@ void place_mover(motion_state_row& row, const glm::vec3& position, const Timesta
 save_data load_progress(ReducerContext& ctx, const golfer_progress_row& owner) {
     save_data progress;
     progress.holes_completed = owner.holes_completed;
+    progress.handicap_differentials.assign(owner.handicap_differentials.begin(), owner.handicap_differentials.end());
     for (const golfer_skill_row& skill : ctx.db[golfer_skill_golfer_id].filter(owner.golfer_id)) {
         progress.skills[skill.skill_id].xp = skill.xp;
     }
@@ -1149,8 +1159,9 @@ void store_progress(ReducerContext& ctx, golfer_progress_row owner, const save_d
         pay_award(ctx, owner.golfer_id, award, event);
     }
     store_statistics(ctx, owner, before, after);
-    if (after.holes_completed != before.holes_completed) {
+    if (after.holes_completed != before.holes_completed || after.handicap_differentials != before.handicap_differentials) {
         owner.holes_completed = after.holes_completed;
+        owner.handicap_differentials.assign(after.handicap_differentials.begin(), after.handicap_differentials.end());
         ctx.db[golfer_progress_golfer_id].update(owner);
     }
     for (const std::string& course_id : after.completed_course_ids) {
@@ -1207,9 +1218,11 @@ void delete_rows(Rows&& rows, ById&& by_id) {
     }
 }
 
-const server_course* member_course(ReducerContext& ctx, const room_member_row& member) {
+#include "course_storage.h"
+
+server_course_handle member_course(ReducerContext& ctx, const room_member_row& member) {
     const std::optional<room_row> joined = ctx.db[room_room_id].find(member.room_id);
-    return joined ? cached_course(joined->course_id) : nullptr;
+    return joined ? table_course(ctx, joined->course_id, joined->world_id) : nullptr;
 }
 
 void leave_group_state(ReducerContext& ctx, room_member_row& member) {
@@ -1320,7 +1333,7 @@ void leave_room_state(ReducerContext& ctx, const std::uint64_t account_id) {
     }
     for (const std::uint64_t id : held_flags) { ctx.db[green_flag_id].delete_by_key(id); }
     if (const std::optional<golf_cart_row> cart = ctx.db[golf_cart_owner].find(account_id)) {
-        if (const server_course* course = member_course(ctx, *member)) {
+        if (const auto course = member_course(ctx, *member)) {
             set_down_bags_from(ctx, member->room_id, account_id, pose_of(*cart), *course);
         }
         if (cart->passenger != 0) {
@@ -2066,6 +2079,8 @@ SPACETIMEDB_INIT(init, ReducerContext ctx) {
         return Err("embedded content does not load: " + content_error());
     }
     ctx.db[server_config].insert(server_config_row{config_id, ctx.sender(), "", "", false, "", false});
+    const auto hub_world = ctx.db[course_world].insert(course_world_row{0, online_hub_course, "", false});
+    if (hub_world.world_id != course_world_id) return Err(error_invalid_config);
     schedule_xp_rollup(ctx);
     schedule_lightning(ctx);
     return Ok();
@@ -2168,6 +2183,8 @@ SPACETIMEDB_CLIENT_CONNECTED(client_connected, ReducerContext ctx) {
         ctx.db[account_login].insert(*login);
     }
     start_session(ctx, login->account_id);
+    ctx.db[course_transfer_identity].delete_by_key(ctx.sender());
+    ctx.db[course_admission_identity].delete_by_key(ctx.sender());
     permanent_golfer(ctx, login->account_id);
     // Keeps the rollup's one run at the tuning's interval; a database kept across a republish may hold an older one.
     schedule_xp_rollup(ctx);
@@ -2178,6 +2195,8 @@ SPACETIMEDB_CLIENT_CONNECTED(client_connected, ReducerContext ctx) {
 SPACETIMEDB_CLIENT_DISCONNECTED(client_disconnected, ReducerContext ctx) {
     const std::optional<account_login_row> login = ctx.db[account_login_identity].find(ctx.sender());
     if (!login) {
+        ctx.db[course_transfer_identity].delete_by_key(ctx.sender());
+        ctx.db[course_admission_identity].delete_by_key(ctx.sender());
         // A knocked-out guest, whose account went with its session, has been told.
         ctx.db[knockout_notice_identity].delete_by_key(ctx.sender());
         return Ok();
@@ -2186,6 +2205,8 @@ SPACETIMEDB_CLIENT_DISCONNECTED(client_disconnected, ReducerContext ctx) {
     if (!live || live->identity != ctx.sender() || !(live->connection_id == caller_connection(ctx))) {
         return Ok();  // an older session ending after a newer one took over
     }
+    ctx.db[course_transfer_identity].delete_by_key(ctx.sender());
+    ctx.db[course_admission_identity].delete_by_key(ctx.sender());
     end_presence(ctx, login->account_id);
     return Ok();
 }
@@ -2216,6 +2237,10 @@ SPACETIMEDB_REDUCER(admin_set_config,
     ctx.db[server_config_id].update(*config);
     return Ok();
 }
+
+#include "course_lifecycle.h"
+#include "course_admission.h"
+#include "course_upload_reducers.h"
 
 // =============================================================================
 // Names
@@ -2373,6 +2398,7 @@ SPACETIMEDB_REDUCER(redeem_link_code, ReducerContext ctx, std::string typed_code
 // =============================================================================
 
 #include "tee_reducers.h"
+#include "course_maintenance.h"
 #include "flight_reducers.h"
 #include "lightning_reducers.h"
 
@@ -2569,7 +2595,7 @@ SPACETIMEDB_REDUCER(update_motion,
     if (!std::isfinite(gaze_yaw) || !std::isfinite(gaze_pitch)) { return Err(error_invalid_motion); }
     const std::uint64_t account = me.member->account_id;
     std::optional<motion_state_row> mover = ctx.db[motion_state_account_id].find(account);
-    const server_course* course = member_course(ctx, *me.member);
+    const auto course = member_course(ctx, *me.member);
     if (!mover || course == nullptr) {
         return Err(error_not_in_room);
     }
@@ -2710,7 +2736,7 @@ SPACETIMEDB_REDUCER(update_motion,
 void stand_out_of(ReducerContext& ctx, const std::uint64_t account, const cart_pose& cart, const cart_seat seat,
                   const room_member_row& member) {
     std::optional<motion_state_row> mover = ctx.db[motion_state_account_id].find(account);
-    const server_course* course = member_course(ctx, member);
+    const auto course = member_course(ctx, member);
     if (!mover || course == nullptr) {
         return;
     }
@@ -2926,7 +2952,7 @@ SPACETIMEDB_REDUCER(finish_righting, ReducerContext ctx, cart_right_row righting
     }
     std::optional<golf_cart_row> cart = ctx.db[golf_cart_owner].find(righting.owner);
     const std::optional<room_member_row> member = ctx.db[room_member_account_id].find(righting.owner);
-    const server_course* course = member ? member_course(ctx, *member) : nullptr;
+    const auto course = member ? member_course(ctx, *member) : nullptr;
     if (!cart || course == nullptr || !cart_tipped(static_cast<cart_condition>(cart->condition))) {
         return Ok();
     }
@@ -2967,7 +2993,7 @@ SPACETIMEDB_REDUCER(settle_cart, ReducerContext ctx, cart_settle_row settling) {
     if (ctx.sender() != ctx.database_identity()) { return Err(error_internal_only); }
     std::optional<golf_cart_row> cart = ctx.db[golf_cart_owner].find(settling.owner);
     const auto member = ctx.db[room_member_account_id].find(settling.owner);
-    const server_course* course = member ? member_course(ctx, *member) : nullptr;
+    const auto course = member ? member_course(ctx, *member) : nullptr;
     if (!cart || !course || cart->fell_at_ms != settling.began_ms) { return Ok(); }
     const cart_decision decision = settle_cart_rule(cart_value(*cart), now_unix_ms(ctx), account_cart_spec(ctx, settling.owner),
         cached_content()->tuning, course->area, room_move_world(ctx, *member, *course).cart_obstacles);
@@ -2986,7 +3012,7 @@ SPACETIMEDB_REDUCER(tow_cart, ReducerContext ctx, cart_tow_row tow) {
     }
     std::optional<golf_cart_row> cart = ctx.db[golf_cart_owner].find(tow.owner);
     const std::optional<room_member_row> member = ctx.db[room_member_account_id].find(tow.owner);
-    const server_course* course = member ? member_course(ctx, *member) : nullptr;
+    const auto course = member ? member_course(ctx, *member) : nullptr;
     if (!cart || course == nullptr || cart->condition != static_cast<std::uint8_t>(cart_condition::sunk)) {
         return Ok();
     }
@@ -2999,6 +3025,8 @@ SPACETIMEDB_REDUCER(tow_cart, ReducerContext ctx, cart_tow_row tow) {
     return Ok();
 }
 
+#include "relief_reducers.h"
+
 // Tees the ball up on `hole_index` from that hole's start, the player behind
 // it, as tee_up offline: not while the ball is in its cup (pick_up_ball
 // first), nor while it is in play on another hole unless `give_up` gives
@@ -3010,7 +3038,7 @@ SPACETIMEDB_REDUCER(tee_up, ReducerContext ctx, std::uint64_t expected_room, std
     }
     if (me.member->room_id != expected_room) { return Err(error_not_in_room); }
     if (dap_busy(ctx, me.member->account_id)) { return Err(error_not_available); }
-    const server_course* course = member_course(ctx, *me.member);
+    const auto course = member_course(ctx, *me.member);
     if (course && course->course.rules.stations && course->hub) {
         if (hole_index < 0 || static_cast<std::size_t>(hole_index) >= course->hub->tee_mats.size()) { return Err(error_unknown_hole); }
         const auto& mat = course->hub->tee_mats[static_cast<std::size_t>(hole_index)];
@@ -3111,7 +3139,7 @@ SPACETIMEDB_REDUCER(give_up_hole, ReducerContext ctx, std::uint64_t expected_roo
         return refused(me);
     }
     if (me.member->room_id != expected_room) { return Err(error_not_in_room); }
-    const ball_on_hole on = ball_in_play_of(ctx, me.member->account_id, member_course(ctx, *me.member));
+    const ball_on_hole on = ball_in_play_of(ctx, me.member->account_id, member_course(ctx, *me.member).get());
     if (!on.ball) {
         return on.given_up ? Ok() : Err(error_not_on_hole);
     }
@@ -3147,8 +3175,8 @@ SPACETIMEDB_REDUCER(take_shot,
     }
     if (me.member->room_id != expected_room) { return Err(error_not_in_room); }
     if (dap_busy(ctx, me.member->account_id)) { return Err(error_not_available); }
-    const server_course* course = member_course(ctx, *me.member);
-    ball_on_hole on = ball_in_play_of(ctx, me.member->account_id, course);
+    const auto course = member_course(ctx, *me.member);
+    ball_on_hole on = ball_in_play_of(ctx, me.member->account_id, course.get());
     if (!on.ball) {
         return on.given_up ? Ok() : Err(error_not_on_hole);
     }
@@ -3171,6 +3199,7 @@ SPACETIMEDB_REDUCER(take_shot,
                                bag && bag->place == static_cast<std::uint8_t>(bag_where::on_back),
                                room_flags_out(ctx, me.member->room_id),
                                flag_in_hands(room_flags(ctx, me.member->room_id), account) != nullptr};
+    if (relief_from_values(ball_now->relief.data(), ball_now->relief.size()).required) { return Err(error_not_available); }
     const glm::vec3 from(ball_now->x, ball_now->y, ball_now->z);
     const shot_check check =
         check_shot(shot_request{stroke, aim_angle, face_open, ball_position, backswing, strike_timing, club_id, shot_at,
@@ -3229,6 +3258,10 @@ SPACETIMEDB_REDUCER(take_shot,
     ball_now->x = result.rest_position.x;
     ball_now->y = result.rest_position.y;
     ball_now->z = result.rest_position.z;
+    const bool teed = teed_for_shot(static_cast<ball_kind>(ball_now->kind),ball_now->stroke_count,ball_now->tee_mat,
+        relief_from_values(ball_now->relief.data(),ball_now->relief.size()),input.ball_start);
+    const auto relief = relief_values(relief_after_shot(course->area, input, result, teed));
+    ball_now->relief.assign(relief.begin(), relief.end());
     ball_now->stroke_count = stroke;
     ball_now->last_shot_at = input.shot_at;
     ball_now->rests_at = ctx.timestamp + TimeDuration::from_micros(static_cast<std::int64_t>(
@@ -3249,7 +3282,7 @@ SPACETIMEDB_REDUCER(handle_flag, ReducerContext ctx, std::uint64_t expected_room
         return refused(me);
     }
     if (me.member->room_id != expected_room) { return Err(error_not_in_room); }
-    const server_course* course = member_course(ctx, *me.member);
+    const auto course = member_course(ctx, *me.member);
     if (course == nullptr || hole < 0 || static_cast<std::size_t>(hole) >= course->area.cups.size() ||
         action > static_cast<std::uint8_t>(flag_action_kind::put_back) || !std::isfinite(yaw)) {
         return Err(error_unknown_hole);
@@ -3652,7 +3685,7 @@ SPACETIMEDB_REDUCER_NAMED(claim_collectible_reducer, "claim_collectible", Reduce
         return refused(me);
     }
     if (me.member->room_id != expected_room) { return Err(error_not_in_room); }
-    const server_course* course = member_course(ctx, *me.member);
+    const auto course = member_course(ctx, *me.member);
     if (course == nullptr) {
         return Err(error_not_in_room);
     }

@@ -1,6 +1,8 @@
 #include "doctest.h"
+#include <cstdio>
 
 #include "game/course_session.h"
+#include "game/weather.h"
 #include "game/game_state.h"
 #include "game/hole_loader.h"
 #include "game/interactables.h"
@@ -82,11 +84,11 @@ TEST_CASE("a course with a missing hole or world does not start") {
     game_state state = make_game_state(fixture_content(), save_data{});
     course_definition missing_hole = fixture_hub_course();
     missing_hole.holes[1] = "missing_hole";
-    CHECK(!start_course(state, missing_hole));
+    CHECK(!test_start_course(state, missing_hole));
 
     course_definition missing_world = fixture_hub_course();
     missing_world.world = "world/courses/missing/world.json";
-    CHECK(!start_course(state, missing_world));
+    CHECK(!test_start_course(state, missing_world));
     CHECK(state.course_holes.empty());
 }
 
@@ -345,6 +347,7 @@ TEST_CASE("interacting at a hole's tee tees up and steps up to the ball, so Spac
     walk_to(state, state.world.hole_starts[0].position);
 
     update_game(state, interact_input(), 0.016f);
+    finish_approach(state);
     REQUIRE(ball_in_play(state));
     CHECK(state.mode == game_mode::addressing);
 
@@ -380,18 +383,21 @@ TEST_CASE("holing out leaves the player where they stand and the ball in the cup
     CHECK(state.save_requested);
 }
 
-TEST_CASE("holing out keeps the view on the cup, not the next tee") {
+TEST_CASE("holing out releases control without recentering the view") {
     game_state state = started_game(fixture_hub_course());
     REQUIRE(tee_up(state, 1, false));
-    const glm::vec3 cup = pin_anchor_position(state, 1);
     state.player.yaw = wrap_angle(state.player.yaw + 1.0f);
+    const float body_yaw = state.player.yaw;
     state.look.pitch = -0.2f;
-
+    const auto feet = state.player.position;
     hole_out(state);
-
     REQUIRE(!ball_in_play(state));
-    CHECK(near(state.player.yaw, yaw_towards(state.player.position, cup), 0.0001f));
-    CHECK(near(state.look.pitch, -0.2f, 0.0001f));
+    CHECK(state.player.yaw == body_yaw);
+    const float gaze = view_yaw(state), pitch = state.look.pitch;
+    update_game(state, {}, 0.02f);
+    CHECK(state.player.position == feet);
+    CHECK(view_yaw(state) == gaze);
+    CHECK(state.look.pitch == pitch);
 }
 
 TEST_CASE("a hole completing ends nothing else: my seat in my cart, a lit cigarette, an item's effect") {
@@ -536,6 +542,7 @@ TEST_CASE("F at another tee with my ball in play gives the hole up there, with n
     REQUIRE(state.ball.has_value());
     CHECK(state.ball->hole == 2U);
     CHECK(state.ball->strokes == 0);
+    finish_approach(state);
     CHECK(state.mode == game_mode::addressing);
     CHECK(!hole_played(*state.round, 0));
     CHECK(state.save.holes_completed == 0);
@@ -654,7 +661,7 @@ TEST_CASE("static anchors stay fresh, and my ball never moves the terrain revisi
     check_anchors_are_fresh(state);
 
     std::uint64_t revision = state.terrain_render_revision;
-    REQUIRE(start_course(state, fixture_hub_course()));
+    REQUIRE(test_start_course(state, fixture_hub_course()));
     CHECK(state.terrain_render_revision > revision);
     check_anchors_are_fresh(state);
     CHECK(state.static_anchors.trees.size() == state.area.trees.size());
@@ -666,6 +673,7 @@ TEST_CASE("static anchors stay fresh, and my ball never moves the terrain revisi
     revision = state.terrain_render_revision;
     walk_to(state, state.world.hole_starts[1].position);
     update_game(state, interact_input(), 0.016f);
+    finish_approach(state);
     REQUIRE(ball_in_play(state));
     // The course is the same place: nothing is rebuilt or re-uploaded.
     CHECK(state.terrain_render_revision == revision);
@@ -729,7 +737,7 @@ TEST_CASE("a new course starts with a clean scorecard") {
     game_state state = started_hole();
     finish_hole(state, 4);
 
-    REQUIRE(start_course(state, fixture_hub_course()));
+    REQUIRE(test_start_course(state, fixture_hub_course()));
     const scorecard_data card = build_scorecard_data(state, shipped_strings());
 
     REQUIRE(card.players.size() == 1U);
@@ -758,7 +766,7 @@ TEST_CASE("the surface and ground indexes answer as a scan of every hole, zone a
     std::size_t disagreements = 0;
     for (const course_definition& course : shipped_content().courses) {
         game_state state = make_game_state(shipped_content(), save_data{});
-        REQUIRE(start_course(state, course));
+        REQUIRE(test_start_course(state, course));
         const play_area& area = state.area;
         std::vector<terrain_mesh> scanned_holes = area.holes;
         for (terrain_mesh& hole : scanned_holes) {
@@ -793,4 +801,50 @@ TEST_CASE("the surface and ground indexes answer as a scan of every hole, zone a
         }
     }
     CHECK(disagreements == 0U);
+}
+
+TEST_CASE("runtime course packages validate all retained courses before entry") {
+    const auto catalog = load_runtime_courses(asset_root());
+    REQUIRE(catalog.value);
+    REQUIRE(catalog.value->size() == 18);
+    for (const auto& course : *catalog.value) {
+        const auto loaded = load_course_package(asset_root(), course);
+        if (!loaded.value) std::fprintf(stderr, "%s: %s\n", course.id.c_str(), loaded.error.c_str());
+        REQUIRE(loaded.value);
+        CHECK(loaded.value->holes.size() == course.holes.size());
+        const auto authored_world = load_course_world_from_file(course_world_file_path(asset_root(), course), course);
+        REQUIRE(authored_world);
+        CHECK(loaded.value->world.latitude_deg == std::nearbyint(authored_world->latitude_deg));
+        CHECK(loaded.value->world.longitude_deg == std::nearbyint(authored_world->longitude_deg));
+        CHECK(loaded.value->world.ground.heights == authored_world->ground.heights);
+        CHECK(loaded.value->world.ground.origin_x == authored_world->ground.origin_x);
+        CHECK(loaded.value->world.ground.origin_z == authored_world->ground.origin_z);
+        CHECK(loaded.value->world.ground.cell_size == authored_world->ground.cell_size);
+        const auto author = load_course(asset_root(), std::filesystem::path(course.world).parent_path().generic_string());
+        REQUIRE(author);
+        CHECK(course.weather_seed == course_weather_seed(author->id));
+        const auto& tuning = shipped_content().tuning;
+        const auto before = weather_at(tuning.weather, tuning.wind, tuning.sky_clock, *author, 1800000000000);
+        const auto after = weather_at(tuning.weather, tuning.wind, tuning.sky_clock, course, 1800000000000);
+        CHECK(before.wind == after.wind);
+        CHECK(before.temperature_c == after.temperature_c);
+        CHECK(before.wetness == after.wetness);
+        auto wrong_revision = course;
+        wrong_revision.package_revision[0] = wrong_revision.package_revision[0] == '0' ? '1' : '0';
+        CHECK(!load_course_package(asset_root(), wrong_revision).value);
+        auto wrong_core = course;
+        wrong_core.simulation_dependency[0] = wrong_core.simulation_dependency[0] == '0' ? '1' : '0';
+        CHECK(!load_course_package(asset_root(), wrong_core).value);
+    }
+}
+
+TEST_CASE("runtime package entry honors the explicit pinned date for tree season") {
+    const auto catalog = load_runtime_courses(asset_root());
+    REQUIRE(catalog.value);
+    auto course = catalog.value->front();
+    course.sky.month = 1;
+    course.sky.day = 15;
+    const auto loaded = load_course_package(asset_root(), course);
+    REQUIRE(loaded.value);
+    CHECK(loaded.value->world.day_of_year == day_of_year(1, 15));
 }

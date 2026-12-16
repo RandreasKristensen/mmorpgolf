@@ -199,6 +199,8 @@ const char* gpu_profile_stage_label(const gpu_profile_stage stage) {
         return "OVL";
     case gpu_profile_stage::crt:
         return "CRT";
+    case gpu_profile_stage::faults:
+        return "FLT";
     case gpu_profile_stage::count:
         break;
     }
@@ -257,7 +259,7 @@ std::vector<std::string> format_profile_overlay_lines(const frame_profile& profi
                         gpu(gpu_profile_stage::weather) + " " + gpu(gpu_profile_stage::shafts));
         lines.push_back("GPU " + gpu(gpu_profile_stage::bloom) + " " + gpu(gpu_profile_stage::smear) + " " +
                         gpu(gpu_profile_stage::camcorder) + " " +
-                        gpu(gpu_profile_stage::eyepiece));
+                        gpu(gpu_profile_stage::eyepiece) + " " + gpu(gpu_profile_stage::faults));
         lines.push_back("GPU " + microseconds_text(profile.gpu_frame_ms) + " " + gpu(gpu_profile_stage::tape) + " " + gpu(gpu_profile_stage::overlay) + " " +
                         gpu(gpu_profile_stage::crt) + " " + gpu(gpu_profile_stage::zoom));
     }

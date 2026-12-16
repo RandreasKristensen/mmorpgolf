@@ -1,9 +1,9 @@
 #pragma once
 
-// The paper course map held up while walking (render_data::show_course_map):
+// The paper course map toggled with M while walking (Esc also closes it) (render_data::show_course_map):
 // what is marked over the ground (course_map_sheet.h, which the renderer
 // draws between the paper and these marks, with every pin's flag): every
-// hole's tee box, the ball, player, my bag, the course card's scale bar and
+// hole's tee box, the ball, player, my bag and clubs left here, the course card's scale bar and
 // north arrow (course_map_card.h), and every hole's number in the middle of
 // the hole. GL-free.
 

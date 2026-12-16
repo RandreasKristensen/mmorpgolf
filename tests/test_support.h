@@ -101,8 +101,8 @@ inline const prop_catalog& test_props() {
 
 inline game_content fixture_content() {
     game_content content = shipped_content();
-    content.asset_root = fixture_root();
-    content.courses = *load_courses(fixture_root()).value;
+    content.asset_root = MMORPGOLF_RUNTIME_FIXTURES_DIR;
+    content.courses = *load_runtime_courses(content.asset_root).value;
     return content;
 }
 
@@ -120,10 +120,23 @@ inline course_definition fixture_hub_course() {
     return *load_course(fixture_root(), fixture_hub_folder);
 }
 
+// Fixture courses are authored data; shipped courses must use package admission.
+inline bool test_start_course(game_state& state, const course_definition& course) {
+    if (!course.package_revision.empty()) return start_course(state, course);
+    std::vector<hole_data> holes;
+    for (std::size_t i = 0; i < course.holes.size(); ++i) {
+        auto hole = load_hole_from_file(course_hole_path(state.asset_root, course, i));
+        if (!hole) return false;
+        holes.push_back(std::move(*hole));
+    }
+    const auto world = load_course_world_from_file(course_world_file_path(state.asset_root, course), course);
+    return world && !holes.empty() && start_loaded_course(state, course, std::move(holes), *world);
+}
+
 // A fresh state playing `course` (fixture holes).
 inline game_state started_game(const course_definition& course) {
     game_state state = make_game_state(fixture_content(), save_data{});
-    start_course(state, course);
+    test_start_course(state, course);
     return state;
 }
 
@@ -307,6 +320,10 @@ inline game_input swing_input() {
     return input;
 }
 
+inline void finish_approach(game_state& state) {
+    for (int frame = 0; frame < 300 && state.address.approaching; ++frame) { update_game(state, {}, 0.016f); }
+}
+
 // F pressed and let go at once: a tap.
 inline void tap_interact(game_state& state, const float dt = 0.016f) {
     game_input press = interact_input();
@@ -315,6 +332,7 @@ inline void tap_interact(game_state& state, const float dt = 0.016f) {
     game_input release;
     release.interact_released = true;
     update_game(state, release, dt);
+    finish_approach(state);
 }
 
 // F held for `seconds`, then let go.
@@ -328,6 +346,7 @@ inline void hold_interact(game_state& state, const float seconds, const float dt
     game_input release;
     release.interact_released = true;
     update_game(state, release, dt);
+    finish_approach(state);
 }
 
 // F at my ball: standing over it at the club's stock setup.

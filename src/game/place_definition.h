@@ -2,6 +2,8 @@
 
 // Shared environment of a hub or course: sky, air, ground manifest and backdrop.
 
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -74,6 +76,7 @@ struct place_definition {
     course_backdrop backdrop;
     course_sky sky;
     course_air air;
+    std::optional<std::uint32_t> weather_seed;
     float green_stimp_feet = 0.0f;
     bool carts = true;
     place_rules rules;

@@ -141,7 +141,6 @@ std::vector<prop_board> prop_boards(const play_area& area, const prop_catalog& p
         // The watch names its glass surface; other boards stand proud of their model.
         if (watch) {
             boards.back().proud = 0.0f;
-            boards.back().bold = true;
             boards.back().rows = static_cast<int>(model.number("face_rows"));
             boards.back().margin = static_cast<int>(model.number("face_margin"));
         }
@@ -229,7 +228,7 @@ render_hole_signs build_render_hole_signs(const play_area& area,
     }
     for (const prop_board& board : boards) {
         clear_overlay_batch(batch);
-        draw_prop_board_face(batch, text, board.label, prop_board_face_width(board.half_size, board.rows), board.ink, board.bold,
+        draw_prop_board_face(batch, text, board.label, prop_board_face_width(board.half_size, board.rows), board.ink,
                              board.rows, board.margin);
         signs.truncated_text_count += batch.truncated_text_count;
 

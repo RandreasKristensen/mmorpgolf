@@ -1,6 +1,8 @@
 #include "game/content_hash.h"
 
 #include <cstddef>
+#include <picosha2.h>
+#include <vector>
 
 namespace {
 bool simulation_file(const std::string& path) {
@@ -42,4 +44,20 @@ std::uint64_t simulation_content_hash(const content_files& files) {
         }
     }
     return hash;
+}
+
+std::string simulation_dependency_hash(const content_files& files) {
+    std::vector<std::uint8_t> framed;
+    for (const auto& [path, contents] : files) {
+        if (!simulation_file(path)) continue;
+        for (const std::string_view value : {std::string_view(path), contents}) {
+            std::string normalized;
+            for (std::size_t i = 0; i < value.size(); ++i)
+                if (value[i] != '\r' || i + 1 == value.size() || value[i + 1] != '\n') normalized += value[i];
+            const auto size = static_cast<std::uint64_t>(normalized.size());
+            for (unsigned shift = 0; shift < 64; shift += 8) framed.push_back(static_cast<std::uint8_t>(size >> shift));
+            framed.insert(framed.end(), normalized.begin(), normalized.end());
+        }
+    }
+    return picosha2::hash256_hex_string(framed);
 }

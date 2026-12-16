@@ -167,7 +167,6 @@ inline constexpr bounded_field<water_style> water_fields[] = {
     {"caustic_strength", &water_style::caustic_strength, 0.0f, 16.0f},
     {"caustic_cell_meters", &water_style::caustic_cell_meters, 0.1f, 10.0f},
     {"wobble_height_share", &water_style::wobble_height_share, 0.0f, 0.05f},
-    {"shore_soft_meters", &water_style::shore_soft_meters, 0.01f, 10.0f},
 };
 
 inline constexpr bounded_field<terrain_lod_style> terrain_lod_fields[] = {

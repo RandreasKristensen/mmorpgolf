@@ -94,7 +94,7 @@ bool tree_twig_present(vec2 q, float seed, vec4 twigs, float pixel) {
     float flip = fract(h * 7.13) < 0.5 ? 1.0 : -1.0;
     vec3 nearest = vec3(2.0, 0.0, 1.0e3);
     tree_twig(q, foot, tip, 0.012, 0.004, twigs.x, flip, floor_width, nearest);
-    vec2 leader = normalize(tip - foot);
+    vec2 leader = unit_or(tip - foot, vec2(0.0, 1.0));
     float spread = mix(0.8, 0.22, twigs.y);
     vec2 turn = vec2(cos(spread), sin(spread));
     vec2 sub_turn = vec2(cos(0.8 * spread), sin(0.8 * spread));

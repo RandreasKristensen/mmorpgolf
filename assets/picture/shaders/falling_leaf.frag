@@ -1,5 +1,6 @@
 #version 330 core
 
+#include "guarded.glsl"
 #include "lighting.glsl"
 #include "shadow_map_light.glsl"
 
@@ -24,13 +25,13 @@ void main() {
     if (dot(f / vec2(1.0, 0.72), f / vec2(1.0, 0.72)) > 1.0) {
         discard;
     }
-    vec3 n = normalize(v_normal);
+    vec3 n = unit_or(v_normal, vec3(0.0, 1.0, 0.0));
     float back = 1.0;
     if (!gl_FrontFacing) {
         n = -n;
         back = 0.75;
     }
-    vec3 to_eye = normalize(haze_eye.xyz - v_world);
+    vec3 to_eye = unit_or(haze_eye.xyz - v_world, n);
     n = dot(n, to_eye) < 0.0 ? -n : n;
     float sun = shadow_map_light(v_shadow);
     vec3 color = mix(u_leaf_color, u_withered_color, u_withered) * (0.9 + 0.2 * v_tint) * back;

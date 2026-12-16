@@ -96,7 +96,11 @@ typedef enum stdb_table {
     STDB_TABLE_MY_HISTORY_PAGE = 39,
     STDB_TABLE_MY_TEE_BOOK_STATUS = 26,
     STDB_TABLE_LEFT_CLUB = 40,
-    STDB_TABLE_FLAG_CHANGE_EVENT = 41
+    STDB_TABLE_FLAG_CHANGE_EVENT = 41,
+    STDB_TABLE_COURSE_CATALOG = 42,
+    STDB_TABLE_MY_BOOKED_COURSE = 43,
+    STDB_TABLE_MY_COURSE_CHUNKS = 44,
+    STDB_TABLE_MY_COURSE_ADMISSION = 45
 } stdb_table;
 
 typedef enum stdb_row_change {
@@ -129,6 +133,8 @@ typedef struct stdb_golfer_progress {  // my_golfer_progress
     uint64_t account_id;
     uint32_t scope_id;
     int32_t holes_completed;
+    const int32_t* handicap_differentials;  // tenths, oldest first
+    size_t handicap_differentials_count;
 } stdb_golfer_progress;
 
 typedef struct stdb_completed_course {  // my_completed_courses
@@ -292,6 +298,7 @@ typedef struct stdb_ball {
     bool in_cup;
     uint8_t kind;
     int32_t tee_mat;
+    float relief[10];
 } stdb_ball;
 
 // One of a golfer's spare balls (the practice_ball table, game/spare_ball.h).
@@ -617,7 +624,31 @@ typedef struct stdb_tee_book_status {
     uint64_t request_id;  // the open_tee_book request this answers
 } stdb_tee_book_status;
 
+typedef struct stdb_course_revision {
+    stdb_string course_id;
+    stdb_string revision;
+    stdb_string manifest;
+    stdb_string profile_digest;
+    stdb_string core_dependency;
+    uint32_t encoded_size;
+    uint32_t world_id;
+} stdb_course_revision;
+typedef struct stdb_course_chunk {
+    stdb_string revision;
+    uint32_t index;
+    stdb_string data;  // opaque binary bytes, never UTF-8 conversion
+    stdb_string digest;
+} stdb_course_chunk;
+typedef struct stdb_course_admission {
+    uint32_t world_id;
+    stdb_string revision;
+    stdb_string profile_digest;
+} stdb_course_admission;
+
 typedef union stdb_row {
+    stdb_course_revision course_revision;
+    stdb_course_chunk course_chunk;
+    stdb_course_admission course_admission;
     stdb_tee_slot tee_slot;
     stdb_tee_reservation tee_reservation;
     stdb_departure departure;
@@ -718,6 +749,9 @@ uint32_t stdb_subscribe(stdb_client* client, const stdb_string* queries, size_t 
 void stdb_unsubscribe(stdb_client* client, uint32_t subscription);
 
 // Reducers. A failure arrives as REDUCER_FAILED.
+void stdb_request_course_transfer(stdb_client*, const char* revision, size_t len, uint32_t first, uint32_t count);
+void stdb_clear_course_transfer(stdb_client*);
+void stdb_confirm_course_package(stdb_client*, uint32_t world_id, const char* revision, size_t revision_len, const char* profile, size_t profile_len);
 void stdb_claim_name(stdb_client* client, const char* name, size_t len);
 void stdb_join_course(stdb_client* client, const char* course_id, size_t len);
 void stdb_leave_room(stdb_client* client, uint64_t expected_room);
@@ -733,6 +767,7 @@ void stdb_leave_group(stdb_client*, uint64_t room_id, uint64_t reservation_id);
 // False if the SDK could not enqueue it; motion remains due in the game.
 bool stdb_update_motion(stdb_client* client, uint64_t expected_room, const stdb_motion* motion, const stdb_steps* steps);
 void stdb_update_ride(stdb_client* client, uint64_t expected_room, const stdb_motion* motion);
+void stdb_take_relief(stdb_client* client, uint64_t expected_room, int32_t stroke, uint8_t choice, float x, float y, float z);
 void stdb_tee_up(stdb_client* client, uint64_t expected_room, int32_t hole_index, bool give_up);
 void stdb_give_up_hole(stdb_client* client, uint64_t expected_room);
 // `ball_id` 0: the ball in play; else the spare to lift.

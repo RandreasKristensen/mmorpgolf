@@ -1,5 +1,7 @@
 #version 330 core
 
+#include "guarded.glsl"
+
 // Hole signs: boards and posts, already in world space.
 
 layout(location = 0) in vec3 a_pos;
@@ -20,7 +22,7 @@ out vec3 v_world;
 void main() {
     vec4 world = u_model * vec4(a_pos, 1.0);
     gl_Position = u_view_proj * world;
-    v_normal = normalize(mat3(u_model) * a_normal);
+    v_normal = unit_or(mat3(u_model) * a_normal, vec3(0.0, 1.0, 0.0));
     v_color = a_color;
     v_uv = a_uv;
     v_textured = a_textured;

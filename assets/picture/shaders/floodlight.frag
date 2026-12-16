@@ -1,5 +1,6 @@
 #version 330 core
 
+#include "guarded.glsl"
 #include "lighting.glsl"
 
 // The floodlights (floodlight.vert): lit_flat.frag's flat colour, plus the

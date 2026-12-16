@@ -39,6 +39,8 @@ NATIVE_PACKAGES = [
 ]
 # Listed after the native libraries on every platform.
 COMMON_LISTING = """\
+  zlib: zlib licence, Jean-loup Gailly and Mark Adler
+  PicoSHA2: MIT, (C) 2017 okdshin
   JSON for Modern C++: MIT, (C) 2013-2023 Niels Lohmann
   The Rust crates of the online client, listed at the end with their
   licences.
@@ -81,6 +83,8 @@ def native_sections(platform, licenses_dirs):
         for path in files:
             sections.append((f"{name} ({path.name})", read_text(path)))
     sections.append(("JSON for Modern C++", read_text(RELEASE_DIR / "licenses" / "nlohmann_json.txt")))
+    sections.append(("zlib", read_text(RELEASE_DIR / "licenses" / "zlib.txt")))
+    sections.append(("PicoSHA2", read_text(RELEASE_DIR / "licenses" / "picosha2.txt")))
     return sections
 
 

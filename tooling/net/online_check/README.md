@@ -35,7 +35,7 @@ real server clock for two natural bus windows (about 10-25 minutes): its booked
 time is at least eight minutes after the next, earlier group's time, and every
 early-start assertion states its clock precondition. It never changes server time/tuning or gameplay
 rows, and walks with actual fixed inputs at wall-clock speed. An optional third
-argument selects a shipped scored course; the default `jelling_par_3` has a
+argument selects a shipped scored course; the default `big_hillside` has a
 reasonably reachable first green. Navigation timeouts fail rather than teleport.
 The client loads only complete room snapshots. Guest sign-out/reconnect and
 process exit delete its temporary accounts and bookings.

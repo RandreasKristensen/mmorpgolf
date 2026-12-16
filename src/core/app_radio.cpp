@@ -2,7 +2,6 @@
 // holds on its face from either seat, the cart it plays from and its face.
 #include "core/app.h"
 #include "core/cart_radio.h"
-#include "core/media_keys.h"
 #include "game/golf_cart.h"
 #include "game/settings.h"
 #include <SDL3/SDL.h>
@@ -77,10 +76,8 @@ void app::update_radio(render_data& data, const float dt) {
     const auto skip = [&radio](const radio_control skipped) {
         if (skipped == radio_control::next) {
             radio.next();
-            send_media_key(media_key::next);
         } else {
             radio.back();
-            send_media_key(media_key::previous);
         }
     };
 
@@ -95,7 +92,6 @@ void app::update_radio(render_data& data, const float dt) {
                 radio.set_folder(music_folder_);
                 radio.play();
             }
-            send_media_key(media_key::play_pause);
             break;
         // A tap skips when let go; a hold searches the song instead.
         case radio_control::next:

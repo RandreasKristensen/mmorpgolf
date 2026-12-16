@@ -64,6 +64,13 @@ parsed<material_zone> material_zone_from_json(const json& object) {
         }
         zone.green_stimp_feet = *speed;
     }
+    if (object.contains("penalty_area")) {
+        const auto colour = json_string(object, "penalty_area");
+        if (!colour || zone.type != material_zone_type::water || (*colour != "red" && *colour != "yellow")) {
+            return {std::nullopt, "penalty_area: expected red or yellow on water"};
+        }
+        zone.yellow_penalty_area = *colour == "yellow";
+    }
     return {zone, ""};
 }
 

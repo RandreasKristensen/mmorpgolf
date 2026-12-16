@@ -59,7 +59,7 @@ struct input_state {
     button_state key_f;
     button_state key_g;
     button_state key_r;
-    button_state key_z;  // the course map, held
+    button_state key_m;  // toggle the course map
     button_state key_1;
     button_state key_2;
     button_state key_v;  // the book

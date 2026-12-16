@@ -4,6 +4,7 @@
 #include "game/text_ids.h"
 #include "renderer/course_map_card.h"
 #include "renderer/pixel_font.h"
+#include "renderer/pixel_icon_draw.h"
 
 #include <algorithm>
 #include <array>
@@ -20,6 +21,7 @@ namespace {
 constexpr float player_mark_radius = 0.024f;
 constexpr float ball_mark_radius = 0.020f;
 constexpr float bag_mark_radius = 0.018f;
+constexpr float club_mark_radius = 0.024f;
 // A mark off the paper is an arrow reaching this far from its middle to its
 // tip and back, this far to either side, and outlined this much more, as
 // shares of the mark's radius.
@@ -143,6 +145,9 @@ std::vector<ui_rect> marks_kept_clear(const course_map_layout& layout, const ove
     if (data.map_bag_position) {
         marks.push_back({mark_place(layout, *data.map_bag_position, bag_mark_radius).point, glm::vec2(bag_mark_radius)});
     }
+    for (const render_map_club& club : data.map_left_clubs) {
+        marks.push_back({mark_place(layout, club.position, club_mark_radius).point, glm::vec2(club_mark_radius)});
+    }
     if (data.show_hole) {
         marks.push_back({mark_place(layout, data.ball_position, ball_mark_radius).point, glm::vec2(ball_mark_radius)});
     }
@@ -257,6 +262,16 @@ void draw_course_map_marks(overlay_batch& batch,
     }
     if (data.map_bag_position) {
         draw_mark(batch, inks, layout, *data.map_bag_position, inks.bag, bag_mark_radius);
+    }
+    for (const render_map_club& club : data.map_left_clubs) {
+        const map_mark_place place = mark_place(layout, club.position, club_mark_radius);
+        if (place.off_paper) {
+            draw_mark(batch, inks, layout, club.position, inks.bag, club_mark_radius);
+        } else {
+            const glm::vec2 half = glm::vec2(club_mark_radius) * pixels_per_clip(batch.grid).y / pixels_per_clip(batch.grid);
+            draw_overlay_quad(batch, place.point, half, inks.paper, number_backing_alpha);
+            draw_pixel_icon(batch, club.icon, {place.point, half}, 1.0f, true);
+        }
     }
     draw_mark(batch, inks, layout, data.player_position, inks.player, player_mark_radius);
     draw_course_map_card(batch, text, layout, data, inks);

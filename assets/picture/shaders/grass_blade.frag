@@ -1,5 +1,6 @@
 #version 330 core
 
+#include "guarded.glsl"
 #include "lighting.glsl"
 #include "shadow_map_light.glsl"
 
@@ -34,7 +35,7 @@ void main() {
     frag_color = vec4(v_ring == 0 ? vec3(1,0,0) : v_ring == 1 ? vec3(0,1,0) : v_ring == 2 ? vec3(0,0,1) : vec3(1,1,0), 1);
     return;
     #endif
-    vec3 n = normalize(v_normal);
+    vec3 n = unit_or(v_normal, vec3(0.0, 1.0, 0.0));
     n = dot(n, sun_direction.xyz) < 0.0 ? vec3(-n.x, abs(n.y), -n.z) : n;
     float sun = shadow_map_light(v_shadow);
     vec3 light = surface_light(n, mix(0.7, 1.0, v_up), sun) + local_light(v_world, n);

@@ -327,6 +327,12 @@ pub unsafe extern "C" fn stdb_release_cart(client: *mut StdbClient, expected_roo
 /// # Safety
 /// See `client`.
 #[no_mangle]
+pub unsafe extern "C" fn stdb_take_relief(client: *mut StdbClient, expected_room: u64, stroke: i32, choice: u8, x: f32, y: f32, z: f32) {
+    if let Some(c) = self::client(client) { c.call("take_relief", |conn, done|
+        conn.reducers.take_relief_then(expected_room, stroke, choice, x, y, z, done)); }
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn stdb_tee_up(client: *mut StdbClient, expected_room: u64, hole_index: i32, give_up: bool) {
     if let Some(c) = self::client(client) {
         c.call("tee_up", |conn, done| conn.reducers.tee_up_then(expected_room, hole_index, give_up, done));
@@ -480,4 +486,32 @@ pub unsafe extern "C" fn stdb_start_booked_round(client: *mut StdbClient, room: 
 #[no_mangle]
 pub unsafe extern "C" fn stdb_leave_group(client: *mut StdbClient, room: u64, booking: u64) {
     if let Some(c) = self::client(client) { c.call("leave_group", |conn, done| conn.reducers.leave_group_then(room, booking, done)); }
+}
+
+/// # Safety
+/// Revision and profile strings must point to the supplied readable lengths.
+#[no_mangle]
+pub unsafe extern "C" fn stdb_request_course_transfer(client: *mut StdbClient,
+    revision: *const c_char, len: usize, first: u32, count: u32) {
+    if let Some(c) = self::client(client) {
+        let revision = StdbString { data: revision, len }.to_string();
+        c.call("request_course_transfer", |conn, done| conn.reducers.request_course_transfer_then(revision, first, count, done));
+    }
+}
+/// # Safety
+/// See `client`.
+#[no_mangle]
+pub unsafe extern "C" fn stdb_clear_course_transfer(client: *mut StdbClient) {
+    if let Some(c) = self::client(client) { c.call("clear_course_transfer", |conn, done| conn.reducers.clear_course_transfer_then(done)); }
+}
+/// # Safety
+/// Both strings must point to their supplied readable lengths.
+#[no_mangle]
+pub unsafe extern "C" fn stdb_confirm_course_package(client: *mut StdbClient, world: u32,
+    revision: *const c_char, revision_len: usize, profile: *const c_char, profile_len: usize) {
+    if let Some(c) = self::client(client) {
+        let revision = StdbString { data: revision, len: revision_len }.to_string();
+        let profile = StdbString { data: profile, len: profile_len }.to_string();
+        c.call("confirm_course_package", |conn, done| conn.reducers.confirm_course_package_then(world, revision, profile, done));
+    }
 }

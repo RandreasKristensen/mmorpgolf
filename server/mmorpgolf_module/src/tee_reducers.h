@@ -14,7 +14,7 @@ SPACETIMEDB_REDUCER(join_course, ReducerContext ctx, std::string course_id) {
     }
     // All new connections enter the hub, even with a retained reservation.
     if (course_id != online_hub_course) { return Err(error_hub_only); }
-    const server_course* course = cached_course(course_id);
+    const auto course = table_course(ctx, course_id);
     if (!course || !course->world.hub) { return Err(error_unknown_course); }
     enter_course(ctx, account, *course, false);
     return Ok();
@@ -33,7 +33,8 @@ SPACETIMEDB_REDUCER(open_tee_book, ReducerContext ctx, std::uint64_t room_id, st
     const member_result me = caller_member(ctx);
     if (!me.member) { return refused(me); }
     if (!at_hub_anchor(ctx, *me.member, room_id, true)) { return Err(error_hub_only); }
-    if (!find_server_course(*cached_content(), course_id)) { return Err(error_unknown_course); }
+    if (course_admissions_closed(ctx, course_id)) return Err(error_not_available);
+    if (!table_course_definition(ctx, course_id)) { return Err(error_unknown_course); }
     // The times are the clock's (game/tee_times.h); only booked ones have rows.
     // The request id comes back with the status so the client can tell its
     // latest request's answer from an older one's.
@@ -48,11 +49,16 @@ SPACETIMEDB_REDUCER(book_tee, ReducerContext ctx, std::uint64_t room_id, std::ui
     const member_result me = caller_member(ctx);
     if (!me.member) { return refused(me); }
     if (!at_hub_anchor(ctx, *me.member, room_id, true)) { return Err(error_hub_only); }
-    const course_definition* course = find_server_course(*cached_content(), course_id);
+    if (course_admissions_closed(ctx, course_id)) return Err(error_not_available);
+    auto course = table_course_definition(ctx, course_id);
     if (!course) { return Err(error_unknown_course); }
     const auto current = ctx.db[tee_reservation_account_id].find(me.member->account_id);
     const auto current_slot = current ? ctx.db[tee_slot_slot_id].find(current->slot_id) : std::optional<tee_slot_row>{};
-    const std::string key = course_id + ":" + std::to_string(course_world_id) + ":" + std::to_string(scheduled_at);
+    const auto selected_world = current_slot && current_slot->course_id == course_id && current_slot->scheduled_at == scheduled_at
+        ? current_slot->world_id : table_course_world(ctx, course_id);
+    const std::string key = course_id + ":" + std::to_string(selected_world) + ":" + std::to_string(scheduled_at);
+    course = table_course_definition(ctx, course_id, selected_world);
+    if (!course) return Err(error_unknown_course);
     const auto existing = ctx.db[tee_slot_key].find(key);
     const bool same = existing && current_slot && existing->slot_id == current_slot->slot_id;
     // A cart only where the course has them: a bag can always be carried.
@@ -72,7 +78,7 @@ SPACETIMEDB_REDUCER(book_tee, ReducerContext ctx, std::uint64_t room_id, std::ui
         return Ok();
     }
     if (current) { erase_reservation(ctx, *current); }
-    tee_slot_row slot = ensure_tee_slot(ctx, course_id, scheduled_at);
+    tee_slot_row slot = ensure_tee_slot(ctx, course_id, scheduled_at, selected_world);
     std::set<std::uint32_t> lanes;
     for (const auto& other : ctx.db[tee_reservation_slot_id].filter(slot.slot_id)) { lanes.insert(other.lane); }
     std::uint32_t lane = 0;
@@ -120,10 +126,12 @@ SPACETIMEDB_REDUCER(take_bus, ReducerContext ctx, std::uint64_t room_id, std::ui
     if (booking->completed) { return Err(error_booking_required); }
     const auto slot = ctx.db[tee_slot_slot_id].find(booking->slot_id);
     if (!slot) { return Err(error_booking_required); }
+    if (course_admissions_closed(ctx, slot->course_id)) return Err(error_not_available);
     const auto error = check_bus(slot->scheduled_at, ctx.timestamp.micros_since_epoch(), booking->started_at != 0,
                                  cached_content()->tuning.server);
     if (!error.empty()) { return Err(error); }
-    const server_course* course = cached_course(slot->course_id);
+    if (!course_package_admitted(ctx, slot->world_id)) return Err("course_not_ready");
+    const auto course = table_course(ctx, slot->course_id, slot->world_id);
     if (!course) { return Err(error_unknown_course); }
     enter_course(ctx, me.member->account_id, *course, booking->takes_cart);
     return Ok();
@@ -135,7 +143,7 @@ SPACETIMEDB_REDUCER(return_to_hub, ReducerContext ctx, std::uint64_t room_id) {
     // Pause-menu return is allowed anywhere, including a cart. Finished scores
     // belong to progress; leaving this place discards only the active round.
     if (me.member->room_id != room_id || !course || course->kind != place_kind::course) { return Err(error_unknown_course); }
-    const auto hub = cached_course(online_hub_course);
+    const auto hub = table_course(ctx, online_hub_course);
     if (!hub) { return Err(error_unknown_course); }
     // Back in the hub a booking played (started or finished) is done, and one
     // past its time has missed its bus; one not yet due still has its bus.
@@ -260,7 +268,9 @@ SPACETIMEDB_VIEW(std::vector<tee_slot_row>, my_tee_slots, Public, ViewContext ct
     if (status) {
         const auto& content = *cached_content();
         const hub_clock clock = cached_hub_clock();
+        const auto catalog = ctx.db[course_catalog_course_id].find(status->course_id);
         for (const auto& slot : ctx.db[tee_slot_course_id].filter(status->course_id)) {
+            if (!catalog || slot.world_id != catalog->world_id) continue;
             if (slot.scheduled_at >= status->server_now && within_tee_book(slot.scheduled_at, status->server_now, content.tuning.server, clock)) { slots.push_back(slot); }
         }
     }

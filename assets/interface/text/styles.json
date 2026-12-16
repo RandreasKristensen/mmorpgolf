@@ -459,6 +459,15 @@
       ],
       "align": "right"
     },
+    "book_badge": {
+      "fill": 0.9,
+      "color": [
+        0.14,
+        0.11,
+        0.08
+      ],
+      "align": "center"
+    },
     "book_number": {
       "fill": 0.7,
       "max_scale": 1,

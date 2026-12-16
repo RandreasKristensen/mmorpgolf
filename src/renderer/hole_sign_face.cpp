@@ -229,21 +229,12 @@ ui_rect prop_board_label_box(const int width, const int rows, const int margin) 
 }
 
 void draw_prop_board_face(overlay_batch& batch, const text_assets& text, const std::string& label, const int width,
-    const std::optional<glm::vec3>& ink, const bool bold, const int rows, const int margin) {
+    const std::optional<glm::vec3>& ink, const int rows, const int margin) {
     batch.grid = overlay_grid{width, rows};
     const text_style& style = find_text_style(text, style_prop_board);
     const text_style& inked = ink ? with_color(style, *ink) : style;
     const ui_rect box = prop_board_label_box(width, rows, margin);
-    if (!bold) {
-        draw_label(batch, text.font, inked, label, box);
-        return;
-    }
-    // The same layout four times, a texel right and a texel down: wider strokes.
-    const glm::vec2 texel(2.0f / static_cast<float>(width), 2.0f / static_cast<float>(rows));
-    const ui_rect inner{box.center + glm::vec2(-0.5f * texel.x, 0.5f * texel.y), box.half_size - 0.5f * texel};
-    for (const glm::vec2 step : {glm::vec2(0.0f), glm::vec2(texel.x, 0.0f), glm::vec2(0.0f, -texel.y), glm::vec2(texel.x, -texel.y)}) {
-        draw_label(batch, text.font, inked, label, ui_rect{inner.center + step, inner.half_size});
-    }
+    draw_label(batch, text.font, inked, label, box);
 }
 
 int prop_board_face_width(const glm::vec2& board_half_size, const int rows) {

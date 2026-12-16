@@ -14,6 +14,8 @@
 #include "net/net_client.h"
 
 #include <chrono>
+#include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -34,6 +36,10 @@ struct online_round_status {
 class online_session {
 public:
     explicit online_session(net_client client);
+
+    void configure_courses(const std::string& asset_root, const std::filesystem::path& cache_root) { net_.configure_courses(asset_root, cache_root); }
+    const course_definition* prepared_course(const std::uint32_t world_id) const { return net_.prepared_course(world_id); }
+    bool refresh_catalog(startup_catalog& catalog);
 
     // net_client::update, then this frame's refused reducers.
     void update(game_state& state);
@@ -58,4 +64,7 @@ private:
     std::vector<reducer_failure> refusals_;
     bool rejoining_ = false;    // the connection dropped during the round
     bool rejoin_sent_ = false;  // join_course went out for this reconnect
+    std::optional<std::vector<startup_course_option>> installed_courses_;
+    std::uint64_t catalog_generation_ = 0;
+    bool server_catalog_ = false;
 };

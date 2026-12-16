@@ -104,6 +104,9 @@ set(MMORPGOLF_SHARED_SOURCES
   src/game/cart_seats.cpp
   src/game/cart_toppling.cpp
   src/game/content_hash.cpp
+  src/game/course_package.cpp
+    src/game/course_snapshot.cpp
+    src/game/course_package_loader.cpp
   src/game/course_loader.cpp
   src/game/course_world_loader.cpp
   src/game/delivery.cpp
@@ -138,11 +141,13 @@ set(MMORPGOLF_SHARED_SOURCES
   src/game/tree_season.cpp
   src/game/progress_rules.cpp
   src/game/statistics.cpp
+  src/game/handicap.cpp
   src/game/achievements.cpp
   src/game/progression.cpp
   src/game/reward_rules.cpp
   src/game/skill_catalog.cpp
   src/game/round_state.cpp
+  src/game/relief.cpp
   src/game/shot_simulation.cpp
   src/game/flight_cursor.cpp
   src/game/ball_flight.cpp
@@ -158,9 +163,9 @@ set(MMORPGOLF_SHARED_SOURCES
 list(TRANSFORM MMORPGOLF_SHARED_SOURCES PREPEND "${MMORPGOLF_ROOT}/")
 
 # Every asset file matching these patterns is compiled in: the play
-# content, the font, the settings ranges, and every course's manifest, world and holes.
+# content, font, settings ranges and scripted hub. Imported courses live in tables.
 set(MMORPGOLF_CONTENT_PATTERNS
-  play/tuning/*.json play/progression/*.json play/items/*.json play/effects/*.json interface/fonts/*.json world/courses/*.json world/props/*.json world/hub/*.json interface/settings.json)
+  play/tuning/*.json play/progression/*.json play/items/*.json play/effects/*.json interface/fonts/*.json world/props/*.json world/hub/*.json interface/settings.json)
 set(MMORPGOLF_ASSET_ROOT "${MMORPGOLF_ROOT}/assets")
 set(MMORPGOLF_CONTENT_FILES "")
 foreach(pattern IN LISTS MMORPGOLF_CONTENT_PATTERNS)
@@ -198,6 +203,7 @@ add_executable(lib
   src/flight_rules.cpp
   src/flight_codec.cpp
   src/server_content.cpp
+  src/course_memory.cpp
   ${MMORPGOLF_SHARED_SOURCES}
   "${MMORPGOLF_EMBEDDED_SOURCE}"
 )

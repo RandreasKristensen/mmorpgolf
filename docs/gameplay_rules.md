@@ -340,6 +340,24 @@ own `xp_award` keyed by the shot and the skill, so a replay pays nothing. Streng
 is a deliberately simple first version (owner, 2026-11-30); its full plan is
 section 13 of `docs/todo/skills.md`.
 
+**Handicap: the World Handicap System (2024 Rules of Handicapping),
+`game/handicap.h`.** A finished round of 9 to 18 holes posts a Score
+Differential: each hole at most net double bogey (par plus five without a
+Handicap Index), against the course's Course Rating and Slope Rating; a 9 to
+17-hole course adds the expected score for the holes it lacks. The Handicap
+Index is Rule 5.2a's lowest of the latest 20, at most 54.0, with Exceptional
+Score Reduction. Online a round counts only when its group had someone else
+in it at the end (Rule 2.1); offline every round counts, there being no one
+to attest it (owner departure, `offline_rounds_attested`). Ratings come from
+the holes' lengths alone, by the USGA yardage ratings (scratch length / 220
++ 40.9, bogey length / 160 + 50.7, men's Slope 5.381 x their difference),
+before obstacles; a course shorter than 1,500 yards a nine is unrated and
+posts nothing. Stroke indexes rank the holes by the bogey golfer's expected
+strokes over par. Not yet: obstacle values, the Playing Conditions
+Calculation, the soft and hard caps, posting unfinished rounds, the
+expected-score table (a straight line through it, 1.04 x index + 2.4 over
+18 holes).
+
 Every place has a parked bus (`world.bus_stop`). In the hub F in reach of its door
 boards it, with no menu, for the booked course (without a booking it is not offered),
 in both modes; cart or carry was chosen with the booking in the tee book (a course
@@ -430,13 +448,17 @@ warmup station still hands its putter, in place of the club in hand.
 setting it down with B) turns the view down into it (`game/bag_view.h`);
 movement waits while it is open and Esc closes it. The wheel, W and S or the
 arrows move along the clubs, or the cursor (free while the bag is open) picks
-the one under it; F or a left click takes it: added while the hands have room,
-else in place of the carried club marked in the club display (A and D, the left
+the one under it; F or a left click takes it in place of the club in hand by
+default. Taking an extra club is explicit: mark a free slot in the club
+display. The mark can also select another carried club to replace (A and D, the left
 and right arrows, or Shift+wheel; Q stays the watch and E selects the next
-carried club here too), and a club already carried goes back. The prompt says which:
+carried club here too). Left-clicking a carried or free row also selects the
+destination slot; right-clicking a carried row returns it directly. Down and
+locked rows cannot be selected. A club already carried goes back. The prompt says which:
 PRESS F TO ADD, SWAP ... FOR ..., or PUT BACK. The view eases to one framing
 from the bag's strap side above its mouth (`player.bag_view.frame_*`), however
-the golfer walked up. Taking one plays a handling (`game/bag_handling.h`); a club alone, put
+the golfer walked up. The setup stays open after taking or returning clubs;
+Esc closes it. Taking one plays a handling (`game/bag_handling.h`); a club alone, put
 back or drawn, takes the whole handling's time.
 Holding Q temporarily eases back to my eyes to read the watch; releasing it
 returns to the still-open bag with the same highlight and replacement mark.
@@ -465,3 +487,46 @@ gone furthest along after `setup.touchpad_axis_lock_amount`:
 
 The gesture consumes its scroll deltas: it never also turns the
 club-selection wheel.
+
+
+**A shot never relocates its golfer (owner, 2026-12-10).** F at a ball
+starts a short approach using ordinary collision-aware walking steps, then
+settles into address. At impact the eyes remain at the address eye and turn
+smoothly towards the ball. Body position and facing remain the stance's.
+At rest control returns without moving or recentering the view. Deliberate
+movement releases the held finish and eases back upright. Both hands use
+`address_facing_yaw`; walking heading and head direction are separate.
+
+**Relief is a choice, not an automatic water return.** `game/relief.h` is
+the shared authority for stroke-and-distance replay (+1), unplayable lateral
+relief (two club-lengths, no nearer the hole, +1), back-on-line relief (+1),
+and unplayable bunker back-on-line relief outside the bunker (+2). Ordinary
+bunker lateral/back-on-line relief stays in that same bunker. A water zone
+is a red penalty area unless its optional `penalty_area` is `yellow`:
+yellow has no lateral option. Water relief uses the last crossing, never
+the submerged resting point. Lost balls stay where their flight ends until
+relief; the penalty is applied only on confirmation. Replay is always
+available after a stroke. An unplayable lie is the player's decision.
+
+BALL RELIEF in the Escape menu opens relief anywhere with a played ball; G also opens it
+on a scored course. F at that hole's tee opens the same picker. Wheel or
+Up/Down selects a rule, looking chooses the drop point (projected onto the
+line for back-on-line), F confirms, Escape cancels. The cost is shown before
+confirmation. Relief moves the ball only. The previous stroke still counts;
+a first tee shot replayed under stroke-and-distance makes the next stroke
+the third. Practice retries are free (owner's practice rule), without
+scored-round mulligans. A ball still in its teeing area can be re-teed
+without an extra penalty, retaining the stroke made (Rule 6.2b).
+
+The current relief geometry covers water and unplayable lies. Ground under
+repair, temporary water, animal holes and out-of-bounds need authored rule
+geometry before their distinct relief can be offered; visual course edges
+are not out-of-bounds markers. The rules reference is R&A Rules 6, 14,
+16-19: https://www.randa.org/en/rog/the-rules-of-golf .
+
+Relief drops use the ordinary ball simulator from the standard simulation
+body's knee (like stance footprints, independent of visual height). A drop
+must finish in its relief area; after two failures it is placed at the
+second drop point. Replays from a tee or putting green are placed. The
+picker previews the contact point; confirmation and the server compute the
+same settled position (`game/relief_drop.h`).

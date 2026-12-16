@@ -5,6 +5,7 @@
 // game/course_session.h; this file is the per-frame update.
 
 #include "game/address_view.h"
+#include "game/relief.h"
 #include "game/ball_kind.h"
 #include "game/contact_blend.h"
 #include "game/bag_handling.h"
@@ -132,6 +133,7 @@ struct my_ball {
     // When it was first put on the ground, as spare_ball::placed_at counts it.
     std::int64_t placed_at = 0;
     hole_tally tally{};  // offline, a scored ball's shots so far (game/statistics.h)
+    relief_context relief{};
 };
 
 // How long each dial key has been held at address, seconds; negative while
@@ -163,6 +165,10 @@ struct shot_preview {
 
 struct address_state {
     shot_setup setup;
+    bool approaching = false;
+    // Eye offset held after impact; only deliberate action releases the posture.
+    float posture = 0.0f;
+    glm::vec3 eye_offset{0.0f};
     std::optional<shot_preview> preview;
     address_look look;
     std::optional<look_snap> snap;
@@ -184,12 +190,11 @@ struct address_state {
 };
 
 // A simulated shot shown over real time, followed by the camera until the
-// ball has rolled camera.follow_roll_meters, it stops, or I move or act; it
+// ball stops, or I move or act; it
 // plays on while I walk.
 struct shot_playback {
     shot_result result;
     float elapsed = 0.0f;
-    float follow_seconds = 0.0f;  // when the camera lets go
     std::size_t next_event = 0;   // first of result.events not played yet
     // Online: where the server says it rests, less where it played to here;
     // blended in over the playback.
@@ -340,6 +345,12 @@ struct static_anchor_cache {
     std::vector<glm::vec3> collectibles;  // one per course world collectible, available or not
 };
 
+struct relief_selection {
+    relief_kind choice = relief_kind::replay;
+    glm::vec3 drop{0.0f};
+    std::optional<relief_result> submitted;
+};
+
 enum class hub_screen { none, book, bus };
 
 // How far a departure has got towards leaving (game/boarding.h).
@@ -447,6 +458,7 @@ struct game_state {
     std::vector<spare_ball> spare_balls;
     std::int64_t balls_placed = 0;
     std::optional<shot_playback> shot;  // while my ball moves
+    std::optional<relief_selection> relief;
     player_state player;
     // Whether I take my cart round (where the course has carts): chosen
     // before a course starts; else I carry my bag.
@@ -539,9 +551,6 @@ struct game_state {
     // XP gains too small to show yet, per skill (see xp_drop_tuning).
     std::map<std::string, std::int64_t> pending_xp_drop_amounts;
     flight_line my_flight_line;
-    // Where the ball sat when the current shot was hit (the follow camera
-    // stays at the address view of this spot).
-    glm::vec3 shot_start_position{0.0f};
     std::vector<audio_event> audio_events;
     // Where lightning struck a golfer (mine offline, the room's online), for
     // the sky to draw: app takes them every frame (core/lightning_frame.h).

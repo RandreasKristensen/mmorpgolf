@@ -8,9 +8,18 @@
 #include "game/left_club_play.h"
 #include "test_support.h"
 
-TEST_CASE("bag choices add up to capacity then replace the marked club") {
+TEST_CASE("bag choices replace occupied slots and add only into an explicitly marked free slot") {
     const club_inventory one{{"iron"}, 0};
-    const auto two = choose_bag_club(one, "wedge", 0, 2);
+    const auto swap = choose_bag_club(one, "wedge", 0, 2);
+    REQUIRE(swap);
+    CHECK((swap->clubs.carried == std::vector<std::string>{"wedge"}));
+    CHECK(swap->returned == "iron");
+    const auto third_slot = choose_bag_club(one, "wedge", 2, 3);
+    REQUIRE(third_slot);
+    CHECK(third_slot->clubs.carried.size() == 2U);
+    CHECK(third_slot->returned.empty());
+    CHECK(!choose_bag_club(one, "wedge", 1, 1));
+    const auto two = choose_bag_club(one, "wedge", 1, 2);
     REQUIRE(two);
     CHECK((two->clubs.carried == std::vector<std::string>{"iron", "wedge"}));
     CHECK(held_club_id(two->clubs) == "wedge");
@@ -53,7 +62,7 @@ TEST_CASE("offline, stepping up lays the spare clubs behind me; they stay out of
     const std::string spare = state.clubs[1].id;
     const std::string other = state.clubs[2].id;
     apply_carried_clubs(state, club_inventory{{held, spare, other}, 0});
-    step_up_to_ball(state);
+    step_up_to_ball(state); finish_approach(state);
     REQUIRE(state.mode == game_mode::addressing);
     CHECK((state.carried_clubs == std::vector<std::string>{held}));
     CHECK(club_in_hand(state)->id == held);

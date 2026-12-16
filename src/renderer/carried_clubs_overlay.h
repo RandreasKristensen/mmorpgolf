@@ -10,6 +10,7 @@
 #include "renderer/overlay_batch.h"
 #include "renderer/ui_rect.h"
 
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <vector>
@@ -18,9 +19,13 @@ struct render_carried_club {
     std::string name;
     std::optional<pixel_icon> icon;  // none for an empty or locked slot
     bool in_hand = false;
-    bool marked = false;  // the one F swaps for, looking into my bag
+    bool marked = false;  // the destination for a club taken from my bag
+    std::optional<std::size_t> slot;  // interactive carry slot; none for down or locked rows
 };
 
 ui_rect carried_clubs_box(const overlay_grid& grid, std::size_t count);
+ui_rect carried_club_row_box(const overlay_grid& grid, std::size_t count, std::size_t row);
+std::optional<std::size_t> carried_club_slot_at(const overlay_grid& grid,
+    const std::vector<render_carried_club>& clubs, glm::vec2 point);
 void draw_carried_clubs(overlay_batch& batch, const text_assets& text,
     const std::vector<render_carried_club>& clubs);

@@ -13,7 +13,7 @@ run: there is no second physics.
 cmake --build build/test --target mmorpgolf-shot-lab
 build\test\mmorpgolf-shot-lab.exe                         # every club, at 1, 0.75 and 0.5
 build\test\mmorpgolf-shot-lab.exe --club driver --power 1  # one club, one swing
-build\test\mmorpgolf-shot-lab.exe --course marienlyst_golfklub --hole 3 --csv
+build\test\mmorpgolf-shot-lab.exe --course crappy_greens --hole 3 --csv
 build\test\mmorpgolf-shot-lab.exe --fit tests\fixtures\reference\bag_targets.json
 ```
 

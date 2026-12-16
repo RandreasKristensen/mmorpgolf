@@ -416,9 +416,7 @@ struct shaft_style {
 // scatter fog the view along its path, the sun's light shimmers on what lies
 // under the surface in caustics (caustic_strength times the sun, patterns
 // caustic_cell_meters across), and the view wobbles by wobble_height_share
-// of the picture height. Within shore_soft_meters of a pond's outline the
-// reflection gives way to the water's own light, as shallow water and a wet
-// bank show, so the mirrored bank never meets the real one at a hard line.
+// of the picture height.
 struct water_style {
     float absorption_red = 0.0f;
     float absorption_green = 0.0f;
@@ -444,7 +442,6 @@ struct water_style {
     float caustic_strength = 0.0f;
     float caustic_cell_meters = 0.0f;
     float wobble_height_share = 0.0f;
-    float shore_soft_meters = 0.0f;
 };
 
 // The grass as drawn (terrain.frag). Fairways and greens are one even colour

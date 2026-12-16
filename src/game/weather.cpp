@@ -323,7 +323,7 @@ weather_state weather_at(const weather_tuning& weather,
                          const sky_timeline& clock,
                          const place_definition& course,
                          const std::int64_t unix_ms) {
-    const std::uint32_t seed = course_weather_seed(course.id);
+    const std::uint32_t seed = course.weather_seed.value_or(course_weather_seed(course.id));
     const double hours = course_clock_at(clock, course.sky, unix_ms) * hours_per_day;
     const int day = day_of_year(course.sky.month, course.sky.day);
     const weather_season_tuning& year = weather.seasons;

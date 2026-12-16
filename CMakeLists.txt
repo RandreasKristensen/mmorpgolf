@@ -36,6 +36,22 @@ if (MMORPGOLF_HAS_LLD)
     add_link_options(-fuse-ld=lld)
 endif()
 
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+file(GLOB_RECURSE MMORPGOLF_PACKAGE_INPUTS CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets/world/courses/*.json"
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets/play/*.json"
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets/world/hub/*.json"
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets/world/props/*.json"
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets/interface/fonts/*.json")
+add_custom_command(OUTPUT "${CMAKE_CURRENT_SOURCE_DIR}/assets/world/course_packages/catalog.json"
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tooling/course_package/install_runtime.py"
+        --assets "${CMAKE_CURRENT_SOURCE_DIR}/assets"
+    DEPENDS ${MMORPGOLF_PACKAGE_INPUTS}
+        tooling/course_package/install_runtime.py tooling/course_package/compile_snapshots.py
+    VERBATIM)
+add_custom_target(mmorpgolf-course-packages ALL
+    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/world/course_packages/catalog.json")
+
 # --- Third-party -------------------------------------------------------------
 
 # MSYS2's SDL3_mixer config looks up its codec libraries (opus, wavpack, ...)
@@ -73,6 +89,10 @@ endif()
 
 find_package(glm CONFIG REQUIRED)
 find_package(Threads REQUIRED)
+if (NOT APPLE)
+    set(ZLIB_USE_STATIC_LIBS ON)
+endif()
+find_package(ZLIB REQUIRED)
 
 # Vendored header-only libraries (nlohmann/json, doctest) are SYSTEM so their
 # warnings stay out of ours.
@@ -139,6 +159,10 @@ mmorpgolf_library(mmorpgolf-profiling
 )
 
 mmorpgolf_library(mmorpgolf-game
+    src/game/relief.cpp
+    src/game/relief_play.cpp
+    src/game/mode_relief.cpp
+    src/game/address_approach.cpp
     src/game/address_play.cpp
     src/game/address_view.cpp
     src/game/asset_resolver.cpp
@@ -146,7 +170,11 @@ mmorpgolf_library(mmorpgolf-game
     src/game/cart_seats.cpp
     src/game/cart_toppling.cpp
     src/game/content_files.cpp
+    src/game/course_package_files.cpp
     src/game/content_hash.cpp
+    src/game/course_package.cpp
+    src/game/course_snapshot.cpp
+    src/game/course_package_loader.cpp
     src/game/course_loader.cpp
     src/game/course_session.cpp
     src/game/course_world_loader.cpp
@@ -221,6 +249,7 @@ mmorpgolf_library(mmorpgolf-game
     src/game/tree_looks.cpp
     src/game/progress_rules.cpp
     src/game/statistics.cpp
+    src/game/handicap.cpp
     src/game/achievements.cpp
     src/game/progression.cpp
     src/game/rangefinder.cpp
@@ -276,7 +305,8 @@ mmorpgolf_library(mmorpgolf-game
     src/game/walking.cpp
     src/game/world_sounds.cpp
 )
-target_link_libraries(mmorpgolf-game PUBLIC mmorpgolf-physics mmorpgolf-profiling)
+target_link_libraries(mmorpgolf-game PUBLIC mmorpgolf-physics mmorpgolf-profiling ZLIB::ZLIB)
+add_dependencies(mmorpgolf-game mmorpgolf-course-packages)
 target_compile_definitions(mmorpgolf-game PRIVATE MMORPGOLF_ASSETS_DIR="${MMORPGOLF_ASSETS_DIR}")
 
 # GL-free render data: overlay/menu drawing, world marker and cart batches,
@@ -327,6 +357,7 @@ mmorpgolf_library(mmorpgolf-render-data
     src/renderer/flight_ribbon.cpp
     src/renderer/flagstick_shadow.cpp
     src/renderer/scene_capture.cpp
+    src/renderer/scene_fault_watch.cpp
     src/renderer/hole_sign_face.cpp
     src/renderer/map_ink.cpp
     src/renderer/god_menu_overlay.cpp
@@ -390,6 +421,7 @@ target_link_libraries(mmorpgolf-render-data PUBLIC mmorpgolf-game)
 # API. The game links the real bridge; tests link a fake one.
 mmorpgolf_library(mmorpgolf-net
     src/net/net_client.cpp
+    src/net/course_transfer.cpp
     src/net/online_config.cpp
     src/net/room_rows.cpp
 )
@@ -537,7 +569,6 @@ add_executable(mmorpgolf
     src/core/benchmark_csv.cpp
     src/core/app_hub.cpp
     src/core/app_radio.cpp
-    src/core/media_keys.cpp
     src/core/app_scene.cpp
     src/core/app_look.cpp
     src/core/app_capture.cpp
@@ -548,6 +579,7 @@ add_executable(mmorpgolf
     src/renderer/backdrop_pass.cpp
     src/renderer/blob_shadow_renderer.cpp
     src/renderer/camcorder_pass.cpp
+    src/renderer/scene_fault_pass.cpp
     src/renderer/dynamic_buffer.cpp
     src/renderer/instance_meshes.cpp
     src/renderer/framebuffer.cpp
@@ -689,6 +721,7 @@ add_executable(mmorpgolf-picture-check EXCLUDE_FROM_ALL
     tooling/picture_check/pond_review_check.cpp
     tooling/picture_check/blip_sweep_check.cpp
     tooling/picture_check/capture_replay_check.cpp
+    tooling/picture_check/fault_check.cpp
     tooling/picture_check/eyepiece_check.cpp
     tooling/picture_check/size_check.cpp
     tooling/picture_check/terrain_lod_check.cpp
@@ -754,11 +787,23 @@ if (MMORPGOLF_BUILD_TESTS)
         server/mmorpgolf_module/src/flight_codec.cpp
         server/mmorpgolf_module/src/progress_rollup.cpp
         server/mmorpgolf_module/src/server_content.cpp
+        server/mmorpgolf_module/src/course_memory.cpp
     )
     target_include_directories(mmorpgolf-server-rules PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/server/mmorpgolf_module/src)
     target_link_libraries(mmorpgolf-server-rules PUBLIC mmorpgolf-game PRIVATE mmorpgolf-warnings mmorpgolf-determinism)
 
+    set(MMORPGOLF_RUNTIME_FIXTURES "${CMAKE_CURRENT_BINARY_DIR}/runtime_fixtures")
+    file(GLOB_RECURSE MMORPGOLF_FIXTURE_INPUTS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/*")
+    add_custom_command(OUTPUT "${MMORPGOLF_RUNTIME_FIXTURES}/world/course_packages/catalog.json"
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tooling/course_package/install_runtime.py"
+            --assets "${CMAKE_CURRENT_SOURCE_DIR}/assets"
+            --fixtures "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures" --output "${MMORPGOLF_RUNTIME_FIXTURES}"
+        DEPENDS ${MMORPGOLF_FIXTURE_INPUTS} ${MMORPGOLF_PACKAGE_INPUTS}
+            tooling/course_package/install_runtime.py tooling/course_package/compile_snapshots.py
+        VERBATIM)
+    add_custom_target(mmorpgolf-fixture-packages DEPENDS "${MMORPGOLF_RUNTIME_FIXTURES}/world/course_packages/catalog.json")
     add_executable(mmorpgolf-tests
+        tests/course_package_tests.cpp
         tests/account_rules_tests.cpp
         tests/audio_manifest_tests.cpp
         tests/radio_tests.cpp
@@ -812,7 +857,8 @@ if (MMORPGOLF_BUILD_TESTS)
         tests/impact_tests.cpp
         tests/lie_tests.cpp
         tests/floodlight_tests.cpp
-        tests/gameplay_tests.cpp
+        tests/relief_tests.cpp
+    tests/gameplay_tests.cpp
         tests/god_menu_tests.cpp
         tests/hazard_tests.cpp
         tests/grass_field_tests.cpp
@@ -866,6 +912,7 @@ if (MMORPGOLF_BUILD_TESTS)
         tests/profiling_tests.cpp
         tests/progression_tests.cpp
         tests/statistics_tests.cpp
+        tests/handicap_tests.cpp
         tests/book_tests.cpp
         tests/save_persistence_tests.cpp
         tests/rangefinder_tests.cpp
@@ -876,6 +923,8 @@ if (MMORPGOLF_BUILD_TESTS)
         tests/render_frame_tests.cpp
         tests/server_content_tests.cpp
         tests/shader_tests.cpp
+        tests/shader_guard_tests.cpp
+        tests/scene_fault_watch_tests.cpp
         tests/scattered_light_tests.cpp
         tests/lamp_shadow_tests.cpp
         tests/look_tuning_tests.cpp
@@ -898,6 +947,7 @@ if (MMORPGOLF_BUILD_TESTS)
         tests/world_bolt_tests.cpp
         tests/world_marker_tests.cpp
     )
+    add_dependencies(mmorpgolf-tests mmorpgolf-fixture-packages)
     set_target_properties(mmorpgolf-tests PROPERTIES OUTPUT_NAME "mmorpgolf-tests")
     target_link_libraries(mmorpgolf-tests PRIVATE mmorpgolf-online-session mmorpgolf-server-rules mmorpgolf-determinism)
     target_include_directories(mmorpgolf-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
@@ -906,6 +956,7 @@ if (MMORPGOLF_BUILD_TESTS)
     target_compile_definitions(mmorpgolf-tests PRIVATE
         MMORPGOLF_ASSETS_DIR="${MMORPGOLF_ASSETS_DIR}"
         MMORPGOLF_TEST_FIXTURES_DIR="${MMORPGOLF_TEST_FIXTURES_DIR}"
+        MMORPGOLF_RUNTIME_FIXTURES_DIR="${MMORPGOLF_RUNTIME_FIXTURES}"
         MMORPGOLF_SOURCE_DIR="${MMORPGOLF_SOURCE_DIR}"
     )
 endif()

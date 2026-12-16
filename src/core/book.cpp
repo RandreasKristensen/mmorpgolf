@@ -19,7 +19,7 @@ bool update_book(book_view& view, const input_state& input, const std::optional<
     if (input.key_v.pressed) {
         view.open = !view.open;
     }
-    if (game.mode != game_mode::walking) {
+    if (input.escape.pressed || game.mode != game_mode::walking) {
         view.open = false;
     }
     const int was = view.spread;

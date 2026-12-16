@@ -86,6 +86,18 @@ TEST_CASE("a model's kind says what it must have: a cigarette without an ember i
     CHECK(!parse_prop_from_text(R"({"colors": {"paint": [0, 0, 0]}})").has_value());
 }
 
+TEST_CASE("a club requires exactly one drawn face panel to align at address") {
+    const std::string prefix = R"({"kind":"club", "colors":{"face":[0.5,0.5,0.5]},
+        "points":{"grip":[0,0,0], "heel":[0,-1,0], "face":[-0.05,-1,0]}, "parts":[)";
+    const std::string face = R"({"shape":"panel", "at":[-0.05,-1,0], "size":[0.1,0.04], "color":"face", "tag":"club_head"})";
+    CHECK(parse_prop_from_text(prefix + face + "]}").has_value());
+    CHECK(!parse_prop_from_text(prefix + "]}").has_value());
+    CHECK(!parse_prop_from_text(prefix + face + "," + face + "]}").has_value());
+    std::string untagged = face;
+    untagged.erase(untagged.find(", \"tag\""), std::string(", \"tag\":\"club_head\"").size());
+    CHECK(!parse_prop_from_text(prefix + untagged + "]}").has_value());
+}
+
 TEST_CASE("a model file names its colours, and its parts use them") {
     const std::optional<prop_model> model = parse(R"(, "parts": [
         {"shape": "cylinder", "from": [0, 0, 0], "to": [0, 1, 0], "radius": 0.5, "color": "paint"},

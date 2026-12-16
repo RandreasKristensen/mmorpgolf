@@ -178,6 +178,9 @@ void finish_shot(ReducerContext& ctx, room_member_row member, const server_cours
     ball->y = result.rest_position.y;
     ball->z = result.rest_position.z;
     ball->stroke_count = strokes;
+    const auto previous = relief_from_values(ball->relief.data(), ball->relief.size());
+    const auto relief = relief_values(relief_after_shot(course.area, input, result, previous.previous_teed));
+    ball->relief.assign(relief.begin(), relief.end());
     if (!result.holed) {
         ctx.db[ball_account_id].update(*ball);
         store_progress(ctx, owner, before, update, event);
@@ -197,11 +200,16 @@ void finish_shot(ReducerContext& ctx, room_member_row member, const server_cours
             // Retain the completed card until the next round's first tee-up.
             update.progress = apply_course_completed(update.progress, course.course.id);
             std::vector<int> pars;
+            std::vector<rated_hole> rated;
             for (const hole_data& each : course.holes) {
                 pars.push_back(each.par);
+                rated.push_back(rated_hole{each.par, polyline_length(line_of_play(each)) * content.tuning.scale.meters_per_world_unit});
             }
             update.progress =
                 apply_round_statistics(update.progress, course.course.id, current_round(member), pars, content.achievements);
+            const std::optional<golf_group_row> group =
+                member.group_id != 0 ? ctx.db[golf_group_group_id].find(member.group_id) : std::nullopt;
+            update.progress = apply_round_handicap(update.progress, rated, current_round(member), group && group->member_count >= 2);
         }
         store_progress(ctx, owner, before, update, event);
         ctx.db[room_member_account_id].update(member);
@@ -359,7 +367,7 @@ void penalize_deflector(ReducerContext& ctx, const std::uint64_t actor) {
 // and the flight gone.
 void land_flight(ReducerContext& ctx, const ball_flight_row& row) {
     const std::optional<room_member_row> member = ctx.db[room_member_account_id].find(row.account_id);
-    const server_course* course = member ? member_course(ctx, *member) : nullptr;
+    const auto course = member ? member_course(ctx, *member) : nullptr;
     std::optional<live_flight> live = decode_live_flight(row.state);
     if (!member || course == nullptr || !live || member->room_id != row.room_id) {
         delete_flight(ctx, row.id);
@@ -409,7 +417,7 @@ SPACETIMEDB_REDUCER(settle_flight_due, ReducerContext ctx, flight_due_row due) {
     const server_content& content = *cached_content();
     const std::optional<live_flight> live = decode_live_flight(row->state);
     const std::optional<room_member_row> member = ctx.db[room_member_account_id].find(row->account_id);
-    const server_course* course = member ? member_course(ctx, *member) : nullptr;
+    const auto course = member ? member_course(ctx, *member) : nullptr;
     if (!live || course == nullptr) {
         delete_flight(ctx, row->id);
         return Ok();

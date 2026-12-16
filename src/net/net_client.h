@@ -26,6 +26,7 @@
 #include "game/game_state.h"
 #include "game/save_data.h"
 #include "net/online_config.h"
+#include "net/course_transfer.h"
 #include "net/room_rows.h"
 #include "net/stdb_bridge.h"
 
@@ -61,6 +62,12 @@ public:
                                             const std::string& page_signed_in,
                                             const std::string& page_failed,
                                             std::uint64_t content_hash);
+
+    void configure_courses(const std::string& asset_root, const std::filesystem::path& cache_root) { courses_.configure(asset_root, cache_root); }
+    const course_definition* prepared_course(const std::uint32_t world_id) const { return courses_.prepared(world_id); }
+    const std::map<std::string, online_course_listing>& course_catalog() const { return courses_.catalog(); }
+    std::uint64_t course_catalog_generation() const { return courses_.catalog_generation(); }
+    bool course_catalog_ready() const { return self_applied_; }
 
     // Signs in with the stored sign-in, else through the browser.
     void begin_login();
@@ -187,6 +194,8 @@ private:
     std::uint64_t book_refusals_ = 0;
     std::string book_error_;
     bool book_changed_ = false;
+    course_transfer courses_;
+    std::optional<net_command> bus_pending_;
     room_rows room_;
     server_clock clock_;
     bool self_applied_ = false;     // the first progress snapshot is complete
@@ -194,6 +203,7 @@ private:
 
     // My progress rows, keyed by row id.
     int holes_completed_ = 0;
+    std::vector<int> handicap_differentials_;
     std::map<std::uint64_t, std::pair<std::string, std::int64_t>> skills_;
     std::map<std::uint64_t, std::string> completed_courses_;
     std::map<std::uint64_t, collected_state> collected_;

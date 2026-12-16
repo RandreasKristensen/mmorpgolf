@@ -1,6 +1,7 @@
 #include "check_runtime.h"
 #include "game/address_view.h"
 #include "game/golf_bag.h"
+#include "game/green_flags.h"
 #include "game/my_balls.h"
 #include "game/mode_dispatch.h"
 #include "game/movement_step.h"
@@ -114,7 +115,7 @@ bool check_moving_drop(live_check& run) {
     net_command c; c.type = net_command_type::take_shot; c.stroke = 1;
     c.shot = stock_setup(*club, lie_at(s.area, ball.position), ball.position, aim, handedness::right, 0, s.tuning.setup);
     c.shot.backswing = 0.8f; c.shot.shot_at = shot_unix_ms(s);
-    c.flags_out = s.online.flags_out;
+    c.flags_out = holes_out(s.online.flags_out);
     const std::size_t count = run[0].shots.size();
     run.send(0, c);
     if (!run.require("the practice shot is accepted", run.until([&] {

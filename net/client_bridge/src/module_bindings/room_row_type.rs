@@ -51,6 +51,7 @@ impl __sdk::__query_builder::HasCols for RoomRow {
 pub struct RoomRowIxCols {
     pub course_id: __sdk::__query_builder::IxCol<RoomRow, String>,
     pub room_id: __sdk::__query_builder::IxCol<RoomRow, u64>,
+    pub world_id: __sdk::__query_builder::IxCol<RoomRow, u32>,
 }
 
 impl __sdk::__query_builder::HasIxCols for RoomRow {
@@ -59,6 +60,7 @@ impl __sdk::__query_builder::HasIxCols for RoomRow {
         RoomRowIxCols {
             course_id: __sdk::__query_builder::IxCol::new(table_name, "course_id"),
             room_id: __sdk::__query_builder::IxCol::new(table_name, "room_id"),
+            world_id: __sdk::__query_builder::IxCol::new(table_name, "world_id"),
         }
     }
 }

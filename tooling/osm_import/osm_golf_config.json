@@ -103,40 +103,42 @@
     "boundary_slack_m": 5.0
   },
   "courses": {
-    "mollerup_par_3": {
+    "landing_zone": {
       "display_name": "Landing Zone",
+      "cart_paths": {"made": false},
       "sky": {"date": "01-20", "utc_offset_hours": 1, "clock_shift_hours": 18.75},
       "air": {"mean_temperature_c": 1.6, "daily_temperature_range_c": 4.1}
     },
-    "kalo_golf_club": {
+    "longdawn": {
       "display_name": "Longdawn",
       "sky": {"date": "10-20", "utc_offset_hours": 2, "clock_shift_hours": 13.25},
       "air": {"mean_temperature_c": 9.0, "daily_temperature_range_c": 5.3}
     },
-    "jelling_golfklub": {
+    "flatwoods": {
       "display_name": "Flatwoods",
       "sky": {"date": "11-02", "utc_offset_hours": 1, "clock_shift_hours": 10.75},
       "air": {"mean_temperature_c": 7.3, "daily_temperature_range_c": 4.9}
     },
-    "himmerland_new_course": {
+    "rolling_hills": {
       "display_name": "Rolling Hills",
       "ground": {"reviewed_dropouts": [{"position": [235, -445], "reach_m": 5, "reason": "Inland pond DEM plateau lies abruptly below its entire shoreline (Hedensted about 47 m; Himmerland about 15 m). Interpolate the surrounding bare-earth surface."}]},
       "sky": {"date": "08-10", "utc_offset_hours": 2, "clock_shift_hours": 5.25},
       "air": {"mean_temperature_c": 16.9, "daily_temperature_range_c": 8.1}
     },
-    "hedensted_golf_klub": {
+    "cold_york": {
       "display_name": "Cold York",
       "ground": {"reviewed_dropouts": [{"position": [-205, -369], "reach_m": 5, "reason": "Inland pond DEM plateau lies abruptly below its entire shoreline (Hedensted about 47 m; Himmerland about 15 m). Interpolate the surrounding bare-earth surface."}]},
       "sky": {"date": "06-21", "utc_offset_hours": 2, "clock_shift_hours": 2.75},
       "air": {"mean_temperature_c": 14.8, "daily_temperature_range_c": 8.5}
     },
-    "blommenslyst_golfklub": {
+    "leaky_springs": {
       "display_name": "Leaky Springs",
       "sky": {"date": "05-12", "utc_offset_hours": 2, "clock_shift_hours": 1.25},
       "air": {"mean_temperature_c": 10.6, "daily_temperature_range_c": 8.9}
     },
-    "himmerland_par_3": {
+    "splash_city": {
       "display_name": "Splash City",
+      "cart_paths": {"made": false},
       "ground": {"reviewed_dropouts": [{"position": [235, -446], "reach_m": 5, "reason": "Inland pond DEM plateau lies abruptly below its entire shoreline (Hedensted about 47 m; Himmerland about 15 m). Interpolate the surrounding bare-earth surface."}]},
       "sky": {"date": "09-05", "utc_offset_hours": 2, "clock_shift_hours": 6.75},
       "air": {"mean_temperature_c": 14.7, "daily_temperature_range_c": 7.3},
@@ -149,7 +151,7 @@
         {"line": "W1565793221"}
       ]
     },
-    "horsens_golfklub": {
+    "wet_flats": {
       "display_name": "Wet Flats",
       "sky": {"date": "10-12", "utc_offset_hours": 2, "clock_shift_hours": 8.0},
       "air": {"mean_temperature_c": 10.0, "daily_temperature_range_c": 5.7},
@@ -174,8 +176,9 @@
         {"line": "W1327812260", "par": 5}
       ]
     },
-    "horsens_par_3": {
+    "pretty_sunrise": {
       "display_name": "Pretty Sunrise",
+      "cart_paths": {"made": false},
       "sky": {"date": "10-24", "utc_offset_hours": 2, "clock_shift_hours": 9.25},
       "air": {"mean_temperature_c": 8.4, "daily_temperature_range_c": 5.2},
       "holes": [
@@ -190,22 +193,25 @@
         {"line": "W543942751", "par": 3}
       ]
     },
-    "jelling_par_3": {
+    "big_hillside": {
       "display_name": "Big Hillside",
+      "cart_paths": {"made": false},
       "sky": {"date": "11-20", "utc_offset_hours": 1, "clock_shift_hours": 12.0},
       "air": {"mean_temperature_c": 5.1, "daily_temperature_range_c": 4.4},
       "bus_stop": {
         "reach_m": 320.0
       }
     },
-    "kalo_par_3": {
+    "goldwood": {
       "display_name": "Goldwood",
+      "cart_paths": {"made": false},
       "sky": {"date": "03-25", "utc_offset_hours": 1, "clock_shift_hours": 14.75},
       "air": {"mean_temperature_c": 4.6, "daily_temperature_range_c": 6.6},
       "ref_prefix": "P"
     },
-    "marienlyst_golfklub": {
+    "crappy_greens": {
       "display_name": "Crappy Greens",
+      "cart_paths": {"made": false},
       "sky": {"date": "06-05", "utc_offset_hours": 2, "clock_shift_hours": 16.0},
       "air": {"mean_temperature_c": 13.2, "daily_temperature_range_c": 8.7},
       "bus_stop": {
@@ -226,7 +232,7 @@
         "max_shortcut_count": 8
       }
     },
-    "mollerup_golf_club": {
+    "windfast": {
       "display_name": "Windfast",
       "sky": {"date": "12-10", "utc_offset_hours": 1, "clock_shift_hours": 17.25},
       "air": {"mean_temperature_c": 3.1, "daily_temperature_range_c": 4.1},
@@ -305,13 +311,13 @@
         }
       ]
     },
-    "blommenslyst_9_holes": {
+    "smallmill": {
       "display_name": "Smallmill",
       "sky": {"date": "04-28", "utc_offset_hours": 2, "clock_shift_hours": 0.0},
       "air": {"mean_temperature_c": 8.7, "daily_temperature_range_c": 8.4},
       "ref_prefix": "P"
     },
-    "hedensted_pay_play": {
+    "wetfield": {
       "display_name": "Wetfield",
       "ground": {"reviewed_dropouts": [{"position": [-206, -368], "reach_m": 5, "reason": "Inland pond DEM plateau lies abruptly below its entire shoreline (Hedensted about 47 m; Himmerland about 15 m). Interpolate the surrounding bare-earth surface."}]},
       "sky": {"date": "07-15", "utc_offset_hours": 2, "clock_shift_hours": 4.0},
@@ -329,19 +335,19 @@
         {"line": "W1417421094", "par": 3}
       ]
     },
-    "odense_golfklub": {
+    "island_park": {
       "display_name": "Island Park",
       "sky": {"date": "02-15", "utc_offset_hours": 1, "clock_shift_hours": 20.0},
       "air": {"mean_temperature_c": 1.5, "daily_temperature_range_c": 4.5},
       "ref_prefix": "Holluf Park"
     },
-    "odense_pilebanen": {
+    "smalltown": {
       "display_name": "Smalltown",
       "sky": {"date": "04-10", "utc_offset_hours": 2, "clock_shift_hours": 21.25},
       "air": {"mean_temperature_c": 6.4, "daily_temperature_range_c": 7.7},
       "ref_prefix": "Pilebanen"
     },
-    "ry_golf_klub": {
+    "deep_woods": {
       "display_name": "Deep Woods",
       "sky": {"date": "08-28", "utc_offset_hours": 2, "clock_shift_hours": 22.75},
       "air": {"mean_temperature_c": 15.6, "daily_temperature_range_c": 7.6},

@@ -4,6 +4,7 @@
 #include "game/hub_flow.h"
 #include "game/mode_dispatch.h"
 #include "game/golf_bag.h"
+#include "game/green_flags.h"
 #include "game/hub_scene.h"
 #include "game/progression.h"
 #include "game/remote_players.h"
@@ -37,7 +38,7 @@ bool strike(live_check& run, const std::size_t peer, const bool reject_iron = fa
     c.shot = stock_setup(*club, lie_at(s.area, ball.position), ball.position,
         yaw_towards(ball.position, s.holes.at(static_cast<std::size_t>(ball.hole)).pin_position), handedness::right, 0, s.tuning.setup);
     c.shot.backswing = backswing; c.shot.shot_at = shot_unix_ms(s);
-    c.flags_out = s.online.flags_out;
+    c.flags_out = holes_out(s.online.flags_out);
     if (reject_iron) {
         c.shot.club_id = s.clubs.front().id; run.send(peer, c);
         return run.refusal(peer, reducer_take_shot, error_not_available);

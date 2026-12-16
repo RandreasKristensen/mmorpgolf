@@ -6,6 +6,7 @@
 #include "renderer/held_props.h"
 #include "renderer/hud_overlay.h"
 #include "renderer/remote_avatar_batch.h"
+#include "renderer/prop_pieces.h"
 #include "renderer/swing_pose.h"
 #include "game/address_play.h"
 #include "game/area_solids.h"
@@ -285,7 +286,7 @@ TEST_CASE("a full swing goes through to a finish with the club over the head; a 
     const swing_tempo full = swing_tempo_for(full_club, tuned.tuning.swing);
     const swing_tempo putt = swing_tempo_for(putter, tuned.tuning.swing);
     const auto finished = [](const swing_tempo& tempo, const float backswing) {
-        return swing_club_raise(swing_impact_seconds(tempo) + tempo.follow_seconds + tempo.hold_seconds * 0.5f, backswing, tempo);
+        return swing_club_raise(swing_impact_seconds(tempo) + tempo.follow_seconds + tempo.follow_seconds * 0.5f, backswing, tempo);
     };
     CHECK(near(finished(full, 1.0f), -1.0f, 0.0001f));
     CHECK(near(finished(full, 0.75f), -1.0f, 0.0001f));
@@ -347,6 +348,75 @@ TEST_CASE("a full swing goes through to a finish with the club over the head; a 
                 const glm::vec3 to = head_of(*swung);
                 const float along = std::clamp(glm::dot(eye.position - from, to - from) / glm::dot(to - from, to - from), 0.0f, 1.0f);
                 CHECK(glm::length(eye.position - (from + (to - from) * along)) > 0.12f);
+            }
+        }
+    }
+}
+
+TEST_CASE("every club addresses the ball at the middle of its drawn face, for both hands and golfer heights") {
+    auto state = started_hole();
+    for (const handedness hand : {handedness::right, handedness::left}) {
+        state.hand = hand;
+        for (const club_definition& club : std::vector<club_definition>(state.clubs)) {
+            apply_carried_clubs(state, club_inventory{{club.id}, 0});
+            state.mode = game_mode::walking;
+            enter_addressing(state);
+            state.address.look = down_look(state.tuning.camera);
+            const auto& model = test_props().at(club.model);
+            const club_fit fit = club_fit_of(model, club.spec.static_loft_degrees);
+            for (const float height : {0.8f, 1.0f, 1.2f}) {
+                for (const float turn : {-30.0f, 0.0f, 30.0f}) {
+                    for (const float lean : {-6.0f, 0.0f, 12.0f}) {
+                        for (const float tee_height : {0.0f, 0.05f}) {
+                            render_club_pose pose;
+                            pose.ball_position = drawn_ball_center(state.address.setup.ball_start, state.tuning.scale);
+                            pose.ball_position.y += tee_height;
+                            pose.surface_height = pose.ball_position.y - tee_height - state.tuning.scale.ball_visual_radius_meters;
+                            pose.aim_angle = state.address.setup.aim_angle;
+                            pose.left_handed = hand == handedness::left;
+                            pose.loft_degrees = club.spec.static_loft_degrees;
+                            pose.lie_degrees = posture_at_address(club.spec, height, state.tuning).shaft_degrees;
+                            pose.face_turn = glm::radians(turn);
+                            pose.shaft_lean = glm::radians(lean);
+                            pose.fit = fit;
+                            const float radius = state.tuning.scale.ball_visual_radius_meters;
+                            const auto frame = swing_club_frame(pose, radius, model);
+                            const auto pieces = prop_pieces(model, frame, club_head_pose(model, pose.loft_degrees));
+                            const auto face = std::find_if(pieces.begin(), pieces.end(), [&](const prop_piece& piece) {
+                                return piece.part->shape == prop_shape::panel && piece.part->color == model.color("face");
+                            });
+                            REQUIRE(face != pieces.end());
+                            const glm::vec3 centre(face->model[3]);
+                            const glm::vec3 across = glm::normalize(glm::vec3(face->model[0]));
+                            const glm::vec3 up = glm::normalize(glm::vec3(face->model[1]));
+                            const glm::vec3 normal = glm::normalize(glm::vec3(face->model[2]));
+                            CHECK(near(glm::dot(pose.ball_position - centre, across), 0.0f, 0.0001f));
+                            CHECK(near(glm::dot(pose.ball_position - centre, normal), radius, 0.0001f));
+                            float lowest = pose.ball_position.y;
+                            for (const auto& corner : pose.fit.head_corners) {
+                                lowest = std::min(lowest, glm::vec3(frame * glm::vec4(corner + model.point("grip"), 1.0f)).y);
+                            }
+                            CHECK(near(lowest, *pose.surface_height, 0.0001f));
+                            // Seen from my address eye, the face's centre line,
+                            // offset by the ball radius, passes through the ball.
+                            const auto eye = address_eye(state.area, state.address.setup, club.spec, height,
+                                state.address.look, state.tuning);
+                            for (const float aspect : {4.0f / 3.0f, 16.0f / 9.0f, 21.0f / 9.0f}) {
+                                const auto vp = glm::perspective(glm::radians(60.0f), aspect, 0.01f, 100.0f) *
+                                    glm::lookAt(eye.position, eye.position + eye.direction, world_up);
+                                const auto ball = project_to_screen(vp, pose.ball_position);
+                                const auto lower = project_to_screen(vp, centre + normal * radius - up * 0.1f);
+                                const auto upper = project_to_screen(vp, centre + normal * radius + up * 0.1f);
+                                REQUIRE(ball);
+                                REQUIRE(lower);
+                                REQUIRE(upper);
+                                const glm::vec2 line = *upper - *lower;
+                                const glm::vec2 offset = *ball - *lower;
+                                CHECK(std::abs(line.x * offset.y - line.y * offset.x) / glm::length(line) < 0.0001f);
+                            }
+                        }
+                    }
+                }
             }
         }
     }

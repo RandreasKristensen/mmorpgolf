@@ -24,7 +24,7 @@ stdb_string view(const std::string& text) {
 
 // The reducers net_commands call: the game answers their refusals.
 bool gameplay_reducer(const std::string& reducer) {
-    for (const char* name : {reducer_update_motion, reducer_take_shot, reducer_tee_up, reducer_claim_collectible,
+    for (const char* name : {reducer_update_motion, reducer_take_relief, reducer_take_shot, reducer_tee_up, reducer_claim_collectible,
                              reducer_offer_dap, reducer_accept_dap, reducer_use_item, reducer_place_practice_ball, reducer_pick_up_ball, reducer_play_ball, reducer_give_up_hole, "start_booked_round",
                              reducer_leave_group, reducer_take_wheel, reducer_leave_wheel, reducer_board_cart,
                              reducer_leave_cart, reducer_hold_cart, reducer_release_cart, reducer_handle_flag, reducer_god_strike,
@@ -73,7 +73,8 @@ std::vector<std::size_t> stdb_header_layout() {
                                          offsetof(stdb_golfer_skill, skill_id), offsetof(stdb_golfer_skill, xp)});
     describe(sizeof(stdb_golfer_progress),
              {offsetof(stdb_golfer_progress, golfer_id), offsetof(stdb_golfer_progress, account_id),
-              offsetof(stdb_golfer_progress, scope_id), offsetof(stdb_golfer_progress, holes_completed)});
+              offsetof(stdb_golfer_progress, scope_id), offsetof(stdb_golfer_progress, holes_completed),
+              offsetof(stdb_golfer_progress, handicap_differentials), offsetof(stdb_golfer_progress, handicap_differentials_count)});
     describe(sizeof(stdb_completed_course), {offsetof(stdb_completed_course, id), offsetof(stdb_completed_course, golfer_id),
                                              offsetof(stdb_completed_course, course_id)});
     describe(sizeof(stdb_collected),
@@ -120,7 +121,7 @@ std::vector<std::size_t> stdb_header_layout() {
     describe(sizeof(stdb_ball), {offsetof(stdb_ball, account_id), offsetof(stdb_ball, room_id), offsetof(stdb_ball, hole),
                                  offsetof(stdb_ball, x), offsetof(stdb_ball, y), offsetof(stdb_ball, z),
                                  offsetof(stdb_ball, stroke_count), offsetof(stdb_ball, last_shot_at),
-                                 offsetof(stdb_ball, in_cup), offsetof(stdb_ball, kind), offsetof(stdb_ball, tee_mat)});
+                                 offsetof(stdb_ball, in_cup), offsetof(stdb_ball, kind), offsetof(stdb_ball, tee_mat), offsetof(stdb_ball, relief)});
     describe(sizeof(stdb_practice_ball), {offsetof(stdb_practice_ball, id), offsetof(stdb_practice_ball, account_id),
                                           offsetof(stdb_practice_ball, room_id), offsetof(stdb_practice_ball, x),
                                           offsetof(stdb_practice_ball, y), offsetof(stdb_practice_ball, z),
@@ -225,6 +226,9 @@ std::vector<std::size_t> stdb_header_layout() {
         offsetof(stdb_body, fell_at), offsetof(stdb_body, expires_at), offsetof(stdb_body, bag_on_back),
         offsetof(stdb_body, colour), offsetof(stdb_body, hand)});
     describe(sizeof(stdb_knockout_notice), {offsetof(stdb_knockout_notice, at_micros)});
+    describe(sizeof(stdb_course_revision), {offsetof(stdb_course_revision, course_id), offsetof(stdb_course_revision, revision), offsetof(stdb_course_revision, manifest), offsetof(stdb_course_revision, profile_digest), offsetof(stdb_course_revision, core_dependency), offsetof(stdb_course_revision, encoded_size), offsetof(stdb_course_revision, world_id)});
+    describe(sizeof(stdb_course_chunk), {offsetof(stdb_course_chunk, revision), offsetof(stdb_course_chunk, index), offsetof(stdb_course_chunk, data), offsetof(stdb_course_chunk, digest)});
+    describe(sizeof(stdb_course_admission), {offsetof(stdb_course_admission, world_id), offsetof(stdb_course_admission, revision), offsetof(stdb_course_admission, profile_digest)});
     out.push_back(sizeof(stdb_row));
     describe(sizeof(stdb_event),
              {offsetof(stdb_event, kind), offsetof(stdb_event, text), offsetof(stdb_event, reducer),
@@ -379,6 +383,19 @@ void net_client::update(game_state& state) {
     }
     state.online.status = status_;
     state.online.server_now = clock_.now(local_now());
+    if (status_ == net_status::connected) {
+        courses_.update(client_.get());
+        if (bus_pending_) {
+            if (!state.online.reservation || state.online.reservation->reservation_id != bus_pending_->reservation_id || room_id_ != bus_pending_->room_id) bus_pending_.reset();
+            else if (!courses_.error().empty()) {
+                reducer_failures_.push_back(reducer_failure{"take_bus", courses_.error()});
+                bus_pending_.reset();
+            } else if (courses_.admitted(state.online.reservation->world_id)) {
+                stdb_take_bus(client_.get(), bus_pending_->room_id, bus_pending_->reservation_id);
+                bus_pending_.reset();
+            }
+        }
+    }
     send_commands(state);
 }
 
@@ -499,6 +516,10 @@ void net_client::send_commands(game_state& state) {
             stdb_set_golfer(client, static_cast<std::uint8_t>(command.golfer.hand), command.golfer.natural,
                             command.golfer.colour, command.golfer.title.data(), command.golfer.title.size(), command.golfer.height_cm);
             break;
+        case net_command_type::take_relief:
+            stdb_take_relief(client, command.room_id, command.stroke, static_cast<std::uint8_t>(command.relief_choice),
+                command.placed.x, command.placed.y, command.placed.z);
+            break;
         case net_command_type::place_practice_ball:
             stdb_place_practice_ball(client, command.room_id, command.placed.x, command.placed.y, command.placed.z);
             break;
@@ -536,6 +557,12 @@ void net_client::send_commands(game_state& state) {
             stdb_cancel_tee(client, command.room_id, command.reservation_id);
             break;
         case net_command_type::take_bus:
+            if (courses_.configured() && state.online.reservation && state.online.reservation->reservation_id == command.reservation_id &&
+                !courses_.admitted(state.online.reservation->world_id)) {
+                if (!courses_.error().empty()) reducer_failures_.push_back(reducer_failure{"take_bus", courses_.error()});
+                else bus_pending_ = command;
+                break;
+            }
             stdb_take_bus(client, command.room_id, command.reservation_id);
             break;
         case net_command_type::return_to_hub:
@@ -574,6 +601,7 @@ void net_client::send_commands(game_state& state) {
 }
 
 void net_client::handle(const stdb_event& event, game_state& state) {
+    if (status_ == net_status::connected && !session_ended_ && courses_.handle(client_.get(), event)) return;
     // Signed out, only a cancelled or closed session's late events can arrive.
     if (status_ == net_status::signed_out || (session_ended_ && event.kind != STDB_EVENT_DISCONNECTED)) {
         return;
@@ -794,6 +822,8 @@ void net_client::handle_row(const stdb_event& event, game_state& state) {
     case STDB_TABLE_MY_GOLFER_PROGRESS:
         if (change != STDB_ROW_DELETE) {
             holes_completed_ = row.golfer_progress.holes_completed;
+            handicap_differentials_.assign(row.golfer_progress.handicap_differentials,
+                                           row.golfer_progress.handicap_differentials + row.golfer_progress.handicap_differentials_count);
             progress_changed_ = true;
         }
         break;
@@ -921,6 +951,9 @@ void net_client::subscribe_self() {
                                                       "SELECT * FROM player WHERE account_id = " + id,
                                                       "SELECT * FROM my_golfer_progress",
                                                       "SELECT * FROM my_tee_reservation",
+                                                      "SELECT * FROM course_catalog_entries",
+                                                      "SELECT * FROM my_booked_course",
+                                                      "SELECT * FROM my_course_admission",
                                                       "SELECT * FROM my_tee_book_status",
                                                       "SELECT * FROM my_tee_slots",
                                                       "SELECT * FROM departure_board",
@@ -997,6 +1030,8 @@ void net_client::forget_session(game_state& state) {
 }
 
 void net_client::forget_progress(game_state& state) {
+    courses_.reset(client_.get());
+    bus_pending_.reset();
     if (self_subscription_ != 0) {
         stdb_unsubscribe(client_.get(), self_subscription_);
         self_subscription_ = 0;
@@ -1011,6 +1046,7 @@ void net_client::forget_progress(game_state& state) {
     self_applied_ = false;
     progress_changed_ = false;
     holes_completed_ = 0;
+    handicap_differentials_.clear();
     skills_.clear();
     completed_courses_.clear();
     collected_.clear();
@@ -1047,6 +1083,7 @@ void net_client::forget_handshake() {
 save_data net_client::progress() const {
     save_data progress;
     progress.holes_completed = holes_completed_;
+    progress.handicap_differentials = handicap_differentials_;
     for (const auto& [id, skill] : skills_) {
         progress.skills[skill.first].xp = skill.second;
     }

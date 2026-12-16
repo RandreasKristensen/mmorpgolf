@@ -199,7 +199,7 @@ TEST_CASE("watch digits are a green font texture on the glass, using the place c
     const int width = prop_board_face_width(watch.half_size, watch.rows);
     for (const char* widest : {"PM 12:00", "AM 10:00"}) {
         overlay_batch digits;
-        draw_prop_board_face(digits, text, widest, width, watch.ink, true, watch.rows, watch.margin);
+        draw_prop_board_face(digits, text, widest, width, watch.ink, watch.rows, watch.margin);
         CHECK(digits.truncated_text_count == 0U);
         float left = 1.0f;
         float right = -1.0f;
@@ -252,7 +252,7 @@ TEST_CASE("the watch is worn up the forearm from the hand, square to it, on the 
     }
 }
 
-TEST_CASE("read up close, my watch's strap still looks my arm's thickness, and its digits are bold") {
+TEST_CASE("read up close, my watch's strap still looks my arm's thickness, with a compact case") {
     const game_state game = started_hole();
     const auto& tuning = game.tuning;
     const prop_model& model = test_props().at("wristwatch");
@@ -277,11 +277,4 @@ TEST_CASE("read up close, my watch's strap still looks my arm's thickness, and i
         CHECK(round < pose.wrist_radius + .02f);
     }
 
-    overlay_batch plain;
-    overlay_batch bold;
-    draw_prop_board_face(plain, shipped_text_assets(), "12:34", 60);
-    draw_prop_board_face(bold, shipped_text_assets(), "12:34", 60, std::nullopt, true);
-    CHECK(plain.truncated_text_count == 0U);
-    CHECK(bold.truncated_text_count == 0U);
-    CHECK(overlay_batch_quad_count(bold) == 4U * overlay_batch_quad_count(plain));
 }

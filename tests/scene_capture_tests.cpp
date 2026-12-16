@@ -21,7 +21,7 @@ camcorder_style metering() {
 
 TEST_CASE("a captured view reads back exactly as it was written") {
     scene_capture capture;
-    capture.course = "hedensted_golf_klub";
+    capture.course = "cold_york";
     capture.eye = glm::vec3(12.3456789f, 4.25f, -987.654321f);
     capture.target = glm::vec3(13.0f, 4.0f, -986.0f);
     capture.fov_degrees = 61.5f;

@@ -66,11 +66,23 @@ What only a GPU can show is checked by drawing it with the game's own
 renderer: after changing the grass, the ground's materials, the trees, the water or the
 backdrop, run `cmake --build build/test --target mmorpgolf-picture-check` and
 `./build/test/mmorpgolf-picture-check` (all courses, about 25 minutes; name course ids
-to narrow it, `--grass`, `--tiles`, `--eyepiece`, `--horizon`, `--shadow-receivers`, `--sizes` (the picture at 720, 1080 and 1440 rows), `--trees` (the trees alone: casters, bare crowns walked past, falling leaves against `falling_leaf.h`, the image gate, and summer and winter pictures of each species in `build/test/picture_check/trees`) or `--water` (which also compares the ground's coarser mirror levels with the full ground) for one check; `--crowd=<label>` or `--pond-review=<label>` with `--against=<label>` compare how a crowd or ponds seen from their banks are drawn before and after a change; `--capture=<file>` and `--captures` replay views captured in play; `--blip-sweep` hunts faulty scene pixels hole by hole). It must end `all passed`;
+to narrow it, `--grass`, `--tiles`, `--eyepiece`, `--horizon`, `--shadow-receivers`, `--sizes` (the picture at 720, 1080 and 1440 rows), `--trees` (the trees alone: casters, bare crowns walked past, falling leaves against `falling_leaf.h`, the image gate, and summer and winter pictures of each species in `build/test/picture_check/trees`) or `--water` (which also compares the ground's coarser mirror levels with the full ground) for one check; `--crowd=<label>` or `--pond-review=<label>` with `--against=<label>` compare how a crowd or ponds seen from their banks are drawn before and after a change; `--capture=<file>` and `--captures` replay views captured in play; `--blip-sweep` sweeps a course's holes for faulty scene pixels; `--faults` checks the scene fault check and the shaders' guards on this GPU, as every full run does). It must end `all passed`;
 its pictures are in `build/test/picture_check/<course>` (`tooling/picture_check/README.md`).
 
 An import must verify with 0 errors before holes are touched up: fix the
-importer, not its output. Where OSM lacks information, `osm_audit.py` says what
+importer, not its output. A new course ships only after its picture checks
+(`mmorpgolf-picture-check <course>`) and its fault sweep pass:
+`mmorpgolf-picture-check <course> --blip-sweep` (`--hole=<n>` for one hole)
+looks along every hole's line of play and round its green, overcast, clear, at
+a low sun and on a floodlit night, about four minutes a hole. Each hole and
+case prints its views, `faulty` and `bright` counts, and the run ends
+`blip sweep: <views> views, <n> faulty, <n> bright`. A view with a scene pixel
+that is not finite fails it, and is kept as `build/<preset>/blip_sweep/<course>_<n>.json`:
+replay it with `--capture=<file>` to see which part drew it, fix that at its
+source, and copy the capture to `tooling/picture_check/captures/` so
+`--captures` keeps it fixed. A view only past the smear's threshold by day
+(`blip_sweep/bright/`) passes: it may be the sun or the sky, so look into it
+separately rather than treat it as a fault. Where OSM lacks information, `osm_audit.py` says what
 the owner should map; overrides in `osm_golf_config.json` are a stop-gap.
 
 `WATER_SHORE_RELIEF` warns when a pond's sampled shoreline elevation varies
@@ -103,7 +115,7 @@ The server module (from PowerShell, after `. <emsdk>\emsdk_env.ps1`):
 spacetime build --module-path server/mmorpgolf_module
 spacetime start                                           # a local server, in another terminal
 spacetime publish mmorpgolf --server local --bin-path server/mmorpgolf_module/build/lib.wasm
-tooling\net\check_determinism.ps1 -Emsdk <emsdk>         # golden shots, drives, walks and flights with contacts, native vs WASM
+tooling\net\check_determinism.ps1 -Emsdk <emsdk>         # golden shots, relief crossings and drops, drives, walks and flights with contacts, native vs WASM
 tooling\net\check_determinism.ps1 -SelfTest               # that comparison fails on perturbed rows (native only)
 spacetime generate --lang rust --bin-path server/mmorpgolf_module/build/lib.wasm --out-dir net/client_bridge/src/module_bindings
 ```
@@ -142,7 +154,7 @@ The version is `project(VERSION)` in `CMakeLists.txt`. Players' builds set
 `MMORPGOLF_NO_CONSOLE` (errors only in SDL's log): debug from the presets.
 
 **Flag any new dependency first.** Approved: the SpacetimeDB CLI, C++ bindings
-and `spacetimedb-sdk` (pinned to the CLI's version), the Emscripten SDK (and its zlib port, which inflates the module's embedded content), the
+and `spacetimedb-sdk` (pinned to the CLI's version), the Emscripten SDK (and its zlib port, which inflates the module's embedded content and course packages), the
 crates in `net/client_bridge/Cargo.toml`, SpacetimeAuth, Inno Setup 6 and
 Python for releases, GitHub Actions for the macOS and Linux releases, and the
 pinned SDL3, SDL3_mixer and GLM sources in `tooling/release/build_deps.sh`
@@ -152,7 +164,8 @@ tests only), MSYS2's `mingw-w64-x86_64-lld` (the faster linker, used when
 present: owner, 2026-12-09), and numpy, scipy and Pillow for import processing (tooling only).
 For the global course pipeline, the owner also approved Rasterio/GDAL and
 pyosmium (tooling only), and PicoSHA2 (MIT) for shared native/WASM SHA-256
-verification. The implementation plan specifies version locking and licence
+verification. Native course-package checks also link the existing zlib codec
+(statically on Windows/Linux, system zlib on macOS). The implementation plan specifies version locking and licence
 distribution; this approval adds no paid service or local GIS/OSM server.
 The Steamworks SDK is approved but **blocked** until the owner has a Steam
 app id.
@@ -186,10 +199,13 @@ cover individual XP effects and exact duration/expiry boundaries. Named-account
 reconnect and full-round completion need their own live evidence when changed;
 anonymous lifecycle checks cannot prove named persistence.
 
-**Disposable local server (owner decision).** `tooling/net/dev.ps1` republishes
-`mmorpgolf` whenever the built module changes. It first tries migration; if refused,
-it republishes with `--delete-data --yes`, then restores anonymous login support
-and regenerates bindings. Local accounts, bookings and scores may be deleted.
+**The local server keeps its progress (owner decision, 2026-12-14).**
+`tooling/net/dev.ps1` republishes `mmorpgolf` whenever the built module changes,
+migrating it. When SpacetimeDB cannot migrate the change it stops, leaving the
+database as it was: make the change migratable (networking rules), or run
+`tooling
+et\dev.ps1 -DeleteData` to replace it on purpose, which also
+restores anonymous login support and regenerates bindings.
 
 **Cross-platform release checks.** `.github/workflows/release.yml` builds and tests
 on macOS 15 (Apple Clang) and Ubuntu 22.04 (GCC) for release tags and manual

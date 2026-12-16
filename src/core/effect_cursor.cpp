@@ -12,8 +12,8 @@ constexpr int frames_to_settle = 2;
 }
 
 bool wants_effect_cursor(const game_state& game, const bool right_held, const bool book_open) {
-    // A screen toggled open (owner): the book or my bag looked into.
-    if (book_open || game.bag_view) {
+    // A screen toggled open (owner): the book, map or my bag looked into.
+    if (book_open || game.bag_view || game.course_map_active) {
         return true;
     }
     const bool seated = game.ride && !game.ride->step;

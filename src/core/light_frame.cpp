@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
@@ -17,9 +18,16 @@
 #include <glm/vec2.hpp>
 
 namespace {
-// Each guess at where the cast lands is corrected by the ground's height
-// there this many times, enough on rolling ground.
-constexpr int cast_refinements = 3;
+// A cast walks down the sun's ray in this many even steps to find the ground,
+// then halves the step it crossed it in this many times.
+constexpr int cast_steps = 32;
+constexpr int cast_halvings = 12;
+// How far down a cast looks: twice the caster's height over the ground under
+// it, and this much more, past rises and dips on the way.
+constexpr float cast_extra_drop = 2.0f;
+// How far out along its blob's length, from its middle, a caster touching the
+// ground may stand: it lies in its own shadow, whatever ground the ray finds.
+constexpr float contact_inside_blob = 0.5f;
 
 // Something that casts a blob: its lowest point, how high over that it is
 // cast from (0: a blob at its foot, its shadow the shadow map's), and how
@@ -75,6 +83,35 @@ render_light headlight(const render_cart& cart, const night_light_style& style, 
     return spot_light(cart.position + forward * style.headlight_forward + up * style.headlight_height,
                       glm::normalize(forward * std::cos(pitch) - up * std::sin(pitch)), style.headlight, share,
                       style.headlight_cone_deg, style.headlight_soft_deg);
+}
+
+// The first point below the ground down the ray from `caster`, moving `run`
+// level per unit of drop; none within `max_drop` where the ground falls away
+// faster than the ray, which leaves it in its own shade.
+std::optional<glm::vec2> first_ground_crossing(const play_area& area, const glm::vec3& caster, const glm::vec2& run,
+                                               const float max_drop) {
+    const glm::vec2 under(caster.x, caster.z);
+    const auto clearance = [&](const float drop) {
+        const glm::vec2 at = under - run * drop;
+        return caster.y - drop - terrain_height(area, glm::vec3(at.x, caster.y, at.y));
+    };
+    if (clearance(0.0f) <= 0.0f) {
+        return under;
+    }
+    float above = 0.0f;
+    for (int step = 1; step <= cast_steps; ++step) {
+        float below = max_drop * static_cast<float>(step) / static_cast<float>(cast_steps);
+        if (clearance(below) > 0.0f) {
+            above = below;
+            continue;
+        }
+        for (int i = 0; i < cast_halvings; ++i) {
+            const float middle = 0.5f * (above + below);
+            (clearance(middle) > 0.0f ? above : below) = middle;
+        }
+        return under - run * below;
+    }
+    return std::nullopt;
 }
 
 std::vector<render_light> night_lights(const render_data& data, const game_state& game, const night_light_style& style) {
@@ -152,6 +189,9 @@ std::vector<render_blob_shadow> frame_blob_shadows(const render_data& data, cons
     }
     const std::vector<blob_caster> casters = frame_casters(data, game, style);
     memo.entries.resize(casters.size());
+    const auto cast_stretch = [&](const glm::vec3& normal) {
+        return glm::mix(1.0f, blob_stretch(data.lighting.sun_direction, normal, shadows.max_stretch), shadows.sun_share);
+    };
     for (std::size_t i = 0; i < casters.size(); ++i) {
         const blob_caster& caster = casters[i];
         const glm::vec3 source = caster.bottom + world_up * caster.lift;
@@ -163,17 +203,25 @@ std::vector<render_blob_shadow> frame_blob_shadows(const render_data& data, cons
             held.towards_sun = data.lighting.sun_direction;
             held.sun_share = shadows.sun_share;
             held.max_stretch = shadows.max_stretch;
-            held.ground =
-                cast_blob_onto_ground(game.area, source, data.lighting.sun_direction, shadows.sun_share, shadows.max_stretch);
             held.height = std::max(0.0f, caster.bottom.y - terrain_height(game.area, caster.bottom));
+            if (caster.lift > 0.0f) {
+                held.ground = cast_blob_onto_ground(game.area, source, data.lighting.sun_direction, shadows.sun_share,
+                                                    shadows.max_stretch);
+                // Something near the ground stays in its blob, the nearer the surer.
+                const float contact = glm::clamp(1.0f - held.height / style.contact_reach, 0.0f, 1.0f);
+                const glm::vec3 offset = horizontal(held.ground.point - caster.bottom);
+                const float reach = contact_inside_blob * caster.radius * cast_stretch(held.ground.normal);
+                if (contact > 0.0f && glm::length(offset) * contact > reach) {
+                    held.ground = sample_area(game.area, caster.bottom + offset * (reach / (glm::length(offset) * contact)));
+                }
+            } else {
+                held.ground = sample_area(game.area, caster.bottom);
+            }
         }
         const terrain_sample& ground = held.ground;
         // With no sun only what touches the ground darkens it.
-        const float height = held.height;
-        const float contact = glm::clamp(1.0f - height / style.contact_reach, 0.0f, 1.0f);
-        const float stretch = caster.lift > 0.0f
-            ? glm::mix(1.0f, blob_stretch(data.lighting.sun_direction, ground.normal, shadows.max_stretch), shadows.sun_share)
-            : 1.0f;
+        const float contact = glm::clamp(1.0f - held.height / style.contact_reach, 0.0f, 1.0f);
+        const float stretch = caster.lift > 0.0f ? cast_stretch(ground.normal) : 1.0f;
         // A blob at a foot is fainter by day, when the shadow map casts the rest.
         const float strength = caster.lift > 0.0f ? glm::mix(contact, 1.0f, shadows.sun_share)
                                                   : contact * glm::mix(1.0f, style.foot_share, shadows.sun_share);
@@ -188,12 +236,12 @@ terrain_sample cast_blob_onto_ground(const play_area& area, const glm::vec3& cas
     const glm::vec3 sun = casting_sun(towards_sun, max_stretch);
     const glm::vec2 run = glm::vec2(sun.x, sun.z) / sun.y;  // level metres per metre of drop
     const glm::vec2 under(caster.x, caster.z);
-    glm::vec2 landing = under;
-    for (int i = 0; i < cast_refinements; ++i) {
-        const float drop = std::max(0.0f, caster.y - terrain_height(area, glm::vec3(landing.x, caster.y, landing.y)));
-        landing = under - run * drop;
+    const float share = glm::clamp(sun_share, 0.0f, 1.0f);
+    glm::vec2 spot = under;
+    if (share > 0.0f) {
+        const float height = std::max(0.0f, caster.y - terrain_height(area, caster));
+        spot = glm::mix(under, first_ground_crossing(area, caster, run, 2.0f * height + cast_extra_drop).value_or(under), share);
     }
-    const glm::vec2 spot = glm::mix(under, landing, glm::clamp(sun_share, 0.0f, 1.0f));
     return sample_area(area, glm::vec3(spot.x, caster.y, spot.y));
 }
 

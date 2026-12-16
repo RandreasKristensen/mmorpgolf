@@ -1,7 +1,10 @@
+#include "game/golf_bag.h"
 #include "doctest.h"
 
 #include "core/effect_cursor.h"
+#include "core/play_screen.h"
 #include "core/input.h"
+#include "game/bag_view.h"
 #include "test_support.h"
 
 TEST_CASE("the right button frees the cursor while walking on foot or sat in a cart in a round") {
@@ -83,4 +86,30 @@ TEST_CASE("a mouse position becomes overlay clip space, y up") {
     input.mouse_x = 320;
     input.mouse_y = 180;
     CHECK(mouse_clip_position(input, 1280, 720) == glm::vec2(-0.5f, 0.5f));
+}
+
+TEST_CASE("the toggled course map frees the mouse and Escape closes it before pause") {
+    game_state state = started_hole();
+    state.course_map_active = true;
+    CHECK(wants_effect_cursor(state, false, false));
+    CHECK(play_frame_for(state, false, true).screen == play_screen::round);
+    game_input escape;
+    escape.cancel = true;
+    update_game(state, escape, 0.016f);
+    CHECK(!state.course_map_active);
+    CHECK(!wants_effect_cursor(state, false, false));
+    CHECK(play_frame_for(state, false, true).screen == play_screen::pause);
+}
+
+TEST_CASE("Escape closes the map without also closing the bag setup underneath it") {
+    game_state state = started_hole();
+    state.player.position = bag_position(state);
+    open_bag_view(state);
+    REQUIRE(state.bag_view);
+    state.course_map_active = true;
+    game_input escape;
+    escape.cancel = true;
+    update_game(state, escape, 0.016f);
+    CHECK(!state.course_map_active);
+    CHECK(state.bag_view.has_value());
 }

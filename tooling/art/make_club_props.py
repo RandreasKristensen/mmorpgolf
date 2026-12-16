@@ -173,10 +173,13 @@ WOOD = {"grip": [0.08, 0.08, 0.075], "shaft": [0.18, 0.18, 0.2], "ferrule": [0.0
 IRON = {"grip": [0.08, 0.08, 0.075], "shaft": [0.8, 0.8, 0.78], "ferrule": [0.04, 0.04, 0.04], "head": [0.62, 0.62, 0.6],
         "face": [0.54, 0.54, 0.52], "sole": [0.62, 0.62, 0.6], "stamp": [0.08, 0.08, 0.09]}
 
+# The hybrid combines the wood dome with exposed iron-like steel and a dark face insert.
+HYBRID = {**IRON, "face": WOOD["face"]}
+
 families = {
     "club_driver": wood(1.156, 58.0, 0.125, 0.06, 0.11, WOOD),
     "club_wood": wood(1.09, 58.5, 0.106, 0.042, 0.085, WOOD),
-    "club_hybrid": wood(1.02, 59.5, 0.094, 0.04, 0.06, WOOD),
+    "club_hybrid": wood(1.02, 59.5, 0.094, 0.04, 0.06, HYBRID),
     "club_iron": iron(0.95, 62.5, 0.104, 0.044, 0.058, 0.012, 0.012, IRON),
     "club_wedge": iron(0.9, 64.0, 0.096, 0.054, 0.072, 0.013, 0.014, IRON),
 }

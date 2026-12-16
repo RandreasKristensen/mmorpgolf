@@ -80,6 +80,8 @@ release ships the built server (`server/hosting.md`), never its source.
   of sale together.
 
 ### Privacy and GDPR (EU developer)
+- [ ] Complete [basic privacy arrangements](5_basic_privacy.md) before public
+  online access from the website alpha.
 - [ ] Write a privacy policy (what we store, where, how long), on our site and in Steamworks.
 - [ ] Let players delete their account and data. Lapsed accounts are kept, frozen;
   only the player deletes them.

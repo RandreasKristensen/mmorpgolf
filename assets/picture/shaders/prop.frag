@@ -1,5 +1,6 @@
 #version 330 core
 
+#include "guarded.glsl"
 #include "lighting.glsl"
 #include "shadow_map_light.glsl"
 
@@ -19,7 +20,7 @@ in vec3 v_shadow;
 out vec4 frag_color;
 
 void main() {
-    vec3 n = normalize(v_normal);
+    vec3 n = unit_or(v_normal, vec3(0.0, 1.0, 0.0));
     if (dot(n, haze_eye.xyz - v_world) < 0.0) {
         n = -n;
     }

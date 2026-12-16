@@ -214,7 +214,7 @@ bool room_rows::apply(const stdb_event& event,
         const stdb_ball& b = row.ball;
         if (b.account_id == my_account) { ++state.online.ball_updates; }
         apply_change(balls_, b.account_id, change, room_ball{b.hole, glm::vec3(b.x, b.y, b.z), b.stroke_count, b.in_cup, ball_kind_from_index(b.kind).value_or(ball_kind::practice), b.tee_mat,
-            b.last_shot_at});
+            b.last_shot_at, relief_from_values(b.relief, 10)});
         break;
     }
     case STDB_TABLE_PRACTICE_BALL: {

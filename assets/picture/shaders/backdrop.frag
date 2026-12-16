@@ -1,5 +1,6 @@
 #version 330 core
 
+#include "guarded.glsl"
 #include "lighting.glsl"
 
 // The course's backdrop behind everything: each pixel looks up the panoramas
@@ -123,7 +124,7 @@ float horizon_glow_at(vec3 direction, float elevation) {
     vec2 sun_flat = sun_direction.xz;
     vec2 view_flat = direction.xz;
     float around = length(sun_flat) > 0.0001 && length(view_flat) > 0.0001
-        ? acos(clamp(dot(normalize(view_flat), normalize(sun_flat)), -1.0, 1.0))
+        ? acos(clamp(dot(unit_or(view_flat, sun_flat), unit_or(sun_flat, view_flat)), -1.0, 1.0))
         : 0.0;
     float sideways = 1.0 - smoothstep(0.0, u_glow_width, around);
     float upward = 1.0 - smoothstep(0.0, u_glow_height, max(elevation, 0.0));
@@ -186,7 +187,8 @@ vec3 spectrum(float t) {
     vec3 d = (vec3(t) - centre) / 0.24;
     vec3 c = max(vec3(1.0) - d * d, vec3(0.0));
     // Violet: a little red back in at the inner edge.
-    float violet = max(1.0 - pow((t - 0.04) / 0.12, 2.0), 0.0);
+    float inner = (t - 0.04) / 0.12;
+    float violet = max(1.0 - inner * inner, 0.0);
     return (c + vec3(0.45, 0.0, 0.2) * violet) * step(0.0, t) * step(t, 1.0);
 }
 
@@ -236,8 +238,8 @@ vec3 add_lightning(vec3 sky, vec3 direction, float elevation, float pixel, float
     float zig = floor(fine);
     float zigzag = mix(bolt_hash(u_lightning_bolt.x + 7.0, zig), bolt_hash(u_lightning_bolt.x + 7.0, zig + 1.0), fine - zig);
     float wander = mix(from, to, along - run) + (zigzag * 2.0 - 1.0) * 0.3 * u_lightning_bolt.w;
-    vec2 flat_top = normalize(top.xz + vec2(0.00001));
-    vec2 flat_view = normalize(direction.xz + vec2(0.00001));
+    vec2 flat_top = unit_or(top.xz, vec2(0.0, 1.0));
+    vec2 flat_view = unit_or(direction.xz, flat_top);
     float across = atan(flat_view.x * flat_top.y - flat_view.y * flat_top.x, dot(flat_view, flat_top)) * cos(elevation);
     float off = abs(across - wander);
     float width = u_lightning_bolt.z;
@@ -271,7 +273,7 @@ vec3 add_moon(vec3 sky, vec3 direction, float elevation, float pixel, float clea
         return sky;
     }
     vec3 towards_sun = sun_direction.xyz - moon * dot(sun_direction.xyz, moon);
-    towards_sun = length(towards_sun) > 0.0001 ? normalize(towards_sun) : normalize(cross(moon, vec3(0.0, 0.0, 1.0)));
+    towards_sun = length(towards_sun) > 0.0001 ? unit_or(towards_sun, vec3(1.0, 0.0, 0.0)) : unit_or(cross(moon, vec3(0.0, 0.0, 1.0)), vec3(1.0, 0.0, 0.0));
     vec3 across = cross(moon, towards_sun);
     vec3 offset = direction - moon * dot(direction, moon);
     vec2 disc = vec2(dot(offset, towards_sun), dot(offset, across)) / sin(u_moon_radius);
@@ -320,7 +322,7 @@ vec3 add_stars(vec3 sky, vec3 direction, float elevation, float pixel, float cle
     vec3 star = basis.x != 0.0 ? vec3(basis.x, star_on_face.x, star_on_face.y)
               : basis.y != 0.0 ? vec3(star_on_face.x, basis.y, star_on_face.y)
                                : vec3(star_on_face.x, star_on_face.y, basis.z);
-    float angle = angle_between(direction, normalize(star));
+    float angle = angle_between(direction, unit_or(star, direction));
     float radius = max(u_star_radius, 0.6 * pixel);
     float core = clamp((radius + 0.5 * pixel - angle) / pixel, 0.0, 1.0);
     float twinkle = 1.0 - u_star_twinkle * (0.5 + 0.5 * sin(full_turn * (u_star_twinkle_hz * u_seconds + random.w)));
@@ -331,7 +333,7 @@ vec3 add_stars(vec3 sky, vec3 direction, float elevation, float pixel, float cle
 
 vec3 look_at(vec2 ndc) {
     vec4 far_point = u_inverse_view_proj * vec4(ndc, 1.0, 1.0);
-    return normalize(far_point.xyz / far_point.w);
+    return unit_or(far_point.xyz / far_point.w, vec3(0.0, 0.0, -1.0));
 }
 
 void main() {
@@ -346,7 +348,8 @@ void main() {
         pixel *= u_block.x;
     }
     float elevation = asin(clamp(direction.y, -1.0, 1.0));
-    float u = atan(direction.x, -direction.z) / full_turn + 0.5;
+    vec2 around = unit_or(vec2(direction.x, -direction.z), vec2(0.0, 1.0));
+    float u = atan(around.x, around.y) / full_turn + 0.5;
     float v = (elevation - bottom_elevation) / (top_elevation - bottom_elevation);
     vec3 drawn_sky = texture(u_sky, vec2(u, v)).rgb;
     vec4 land = texture(u_land, vec2(u, v));

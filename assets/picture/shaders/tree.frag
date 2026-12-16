@@ -1,5 +1,6 @@
 #version 330 core
 
+#include "guarded.glsl"
 #include "lighting.glsl"
 #include "shadow_map_light.glsl"
 #include "noise.glsl"
@@ -54,5 +55,5 @@ void main() {
             kind = 1.0;
         }
     }
-    frag_color = vec4(tree_lit(color, normalize(v_normal), kind, v_depth, v_world, sun, u_shine_through), 1.0);
+    frag_color = vec4(tree_lit(color, unit_or(v_normal, vec3(0.0, 1.0, 0.0)), kind, v_depth, v_world, sun, u_shine_through), 1.0);
 }

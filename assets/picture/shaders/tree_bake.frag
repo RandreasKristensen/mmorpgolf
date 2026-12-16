@@ -1,5 +1,6 @@
 #version 330 core
 
+#include "guarded.glsl"
 #include "noise.glsl"
 #include "tree_leaf.glsl"
 
@@ -55,6 +56,6 @@ void main() {
         }
     }
     o_albedo = vec4(color, 1.0);
-    o_normal = vec4(normalize(v_normal) * 0.5 + 0.5, v_ray);
+    o_normal = vec4(unit_or(v_normal, vec3(0.0, 1.0, 0.0)) * 0.5 + 0.5, v_ray);
     o_leaf = vec4(kind, 0.0, 0.0);
 }

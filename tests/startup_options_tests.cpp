@@ -60,8 +60,8 @@ TEST_CASE("unrecognised MMORPGOLF_VSYNC values fall back to vsync on") {
 }
 
 TEST_CASE("MMORPGOLF_COURSE selects a course id and is trimmed") {
-    CHECK(parse_startup_options(nullptr, "marienlyst_golfklub").boot_course_id == "marienlyst_golfklub");
-    CHECK(parse_startup_options(nullptr, "  marienlyst_golfklub \n").boot_course_id == "marienlyst_golfklub");
+    CHECK(parse_startup_options(nullptr, "crappy_greens").boot_course_id == "crappy_greens");
+    CHECK(parse_startup_options(nullptr, "  crappy_greens \n").boot_course_id == "crappy_greens");
     CHECK(parse_startup_options(nullptr, "course_01").boot_course_id == "course_01");
 }
 
@@ -72,13 +72,13 @@ TEST_CASE("course ids keep their case so lookup stays exact") {
 }
 
 TEST_CASE("the two options are independent") {
-    const startup_options both = parse_startup_options("0", "marienlyst_golfklub");
+    const startup_options both = parse_startup_options("0", "crappy_greens");
     CHECK(!(both.vsync));
-    CHECK(both.boot_course_id == "marienlyst_golfklub");
+    CHECK(both.boot_course_id == "crappy_greens");
 
-    const startup_options course_only = parse_startup_options(nullptr, "marienlyst_golfklub");
+    const startup_options course_only = parse_startup_options(nullptr, "crappy_greens");
     CHECK(course_only.vsync);
-    CHECK(course_only.boot_course_id == "marienlyst_golfklub");
+    CHECK(course_only.boot_course_id == "crappy_greens");
 
     const startup_options vsync_only = parse_startup_options("0", nullptr);
     CHECK(!(vsync_only.vsync));

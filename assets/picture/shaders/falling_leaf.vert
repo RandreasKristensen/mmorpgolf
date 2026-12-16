@@ -1,5 +1,6 @@
 #version 330 core
 
+#include "guarded.glsl"
 #include "lighting.glsl"
 
 // Leaves falling from a tree (renderer/falling_leaf.h, whose place_falling_leaf
@@ -133,6 +134,6 @@ void main() {
     v_world = world;
     v_shadow = (u_shadow_view_proj * vec4(world, 1.0)).xyz * 0.5 + 0.5;
     v_uv = uv;
-    v_normal = normalize(cross(across, along));
+    v_normal = unit_or(cross(across, along), vec3(0.0, 1.0, 0.0));
     v_tint = a_instance_turn.y;
 }

@@ -98,6 +98,15 @@ void draw_hud(overlay_batch& batch, const text_assets& text, const render_data& 
     if (data.show_rangefinder) {
         draw_rangefinder(batch, text, data, view_proj);
     }
+    if (data.bag_highlight) {
+        if (const auto point = project_to_screen(view_proj, data.bag_highlight->first)) {
+            const glm::vec2 pixel = effect_pixels(batch.grid, 1.0f);
+            const ui_rect box{*point + glm::vec2(0.0f, pixel.y * 28.0f), pixel * glm::vec2(24.0f, 10.0f)};
+            const auto style = with_align(find_text_style(text, style_club_in_hand), text_align::center);
+            draw_burned_in_layout(batch, text.font, layout_text(text.font, style, data.bag_highlight->second, box, batch.grid),
+                style.color, find_text_style(text, style_burn_in_shadow).color);
+        }
+    }
     draw_carried_clubs(batch, text, data.carried_clubs);
     draw_effect_shelf(batch, text, data.effect_squares, data.effect_cursor, data.carried_clubs.size());
     draw_xp_drops(batch, text, data.xp_drops);

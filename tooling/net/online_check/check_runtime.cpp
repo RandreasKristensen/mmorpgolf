@@ -44,8 +44,11 @@ void live_check::tick(const std::chrono::milliseconds pause) {
         p.contacts.insert(p.contacts.end(), s.online.contacts.begin(), s.online.contacts.end());
         if (!s.online.room_ready || !s.online.room) { s.online.refusals.clear(); p.adopted_room = 0; continue; }
         if (p.adopted_room != s.online.room->room_id || !s.hub_flow.travel_course.empty()) {
-            if ((!s.hub_flow.travel_course.empty() && s.hub_flow.travel_course != s.online.room->course_id) ||
-                !enter_place(s, s.online.room->course_id)) { s.online.refusals.clear(); continue; }
+            if (!s.hub_flow.travel_course.empty() && s.hub_flow.travel_course != s.online.room->course_id) { s.online.refusals.clear(); continue; }
+            const auto pinned = p.client.prepared_course(s.online.room->world_id);
+            const bool entered = s.online.room->kind == place_kind::hub ? enter_place(s, online_hub_course) :
+                pinned && start_course(s, *pinned);
+            if (!entered) { s.online.refusals.clear(); continue; }
             s.hub_flow = hub_flow_state{}; adopt_online_arrival(s);
             p.adopted_room = s.online.room->room_id;
         }
@@ -62,6 +65,7 @@ void live_check::wait(const float seconds) { until([] { return false; }, seconds
 bool live_check::connect(const online_config& config) {
     for (int i = 0; i < 6; ++i) {
         auto client = net_client::create(config, "", "", content_.content_hash);
+        if (client) client->configure_courses(content_.asset_root, std::filesystem::path(content_.asset_root).parent_path() / "build/online_check_course_cache");
         if (!require("actual C++/Rust ABI agrees", client.has_value())) { return false; }
         auto s = make_game_state(content_, save_data{}); s.play = play_mode::online;
         peers_.push_back(std::make_unique<check_peer>(check_peer{std::move(*client), std::move(s), {}, {}, {}, {}}));

@@ -1,0 +1,18 @@
+{
+  "about": "A scorecard with scores marked in red, for the handicap.",
+  "ai_generated": true,
+  "rows": [
+    "ggggggg",
+    "gwrwrwg",
+    "ggggggg",
+    "gwrwrwg",
+    "ggggggg",
+    "gwrwrwg",
+    "ggggggg"
+  ],
+  "colors": {
+    "g": [0.20, 0.42, 0.24],
+    "w": [0.96, 0.95, 0.90],
+    "r": [0.70, 0.16, 0.14]
+  }
+}

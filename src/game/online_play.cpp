@@ -12,6 +12,8 @@
 #include "game/remote_players.h"
 #include "game/server_errors.h"
 #include "game/text_ids.h"
+#include "game/relief_play.h"
+#include "physics/vector_math.h"
 
 #include <algorithm>
 #include <optional>
@@ -41,6 +43,7 @@ const room_ball* my_server_ball(const game_state& state) {
 // cup, or back in my pocket. A hole the server holed my ball on is completed
 // here with the server's strokes, as offline.
 void adopt_ball_row(game_state& state) {
+    state.relief.reset();
     const room_ball* server = my_server_ball(state);
     const bool same_hole = server != nullptr && state.ball && server->hole == (state.ball->hole ? static_cast<int>(*state.ball->hole) : -1);
     if (same_hole && server->in_cup && ball_in_play(state)) {
@@ -65,6 +68,7 @@ void adopt_ball_row(game_state& state) {
         state.ball = my_ball{std::nullopt, server->position, server->stroke_count,
             server->in_cup ? ball_place::in_cup : ball_place::at_rest, ball_kind::practice,
             server->tee_mat >= 0 ? std::optional<std::size_t>(static_cast<std::size_t>(server->tee_mat)) : std::nullopt};
+        state.ball->relief = server->relief;
         state.online_hole = online_hole_state{!server->in_cup};
         return;
     }
@@ -81,6 +85,11 @@ void adopt_ball_row(game_state& state) {
     }
     const glm::vec3 position = server->in_cup ? lying_in_cup(state, hole, server->position) : server->position;
     state.ball = my_ball{hole, position, server->stroke_count, place, server->kind};
+    state.ball->relief = server->relief;
+    if (!server->in_cup && server->relief.available && !server->relief.required &&
+        server->relief.previous_teed && horizontal_distance(server->position, server->relief.previous) < 0.0001f) {
+        state.ball->place = ball_place::teed;
+    }
     state.online_hole = online_hole_state{!server->in_cup};
 }
 
@@ -142,12 +151,14 @@ void take_refusals(game_state& state) {
             adopt_server_cart(state);
         }
         const bool ball_refused = refusal.reducer == reducer_take_shot || refusal.reducer == reducer_tee_up ||
-            refusal.reducer == reducer_place_practice_ball || refusal.reducer == reducer_pick_up_ball || refusal.reducer == reducer_play_ball ||
+            refusal.reducer == reducer_take_relief || refusal.reducer == reducer_place_practice_ball || refusal.reducer == reducer_pick_up_ball || refusal.reducer == reducer_play_ball ||
             refusal.reducer == reducer_give_up_hole ||
             refusal.reducer == "start_booked_round";
         if (ball_refused) {
+            const address_state held = state.address;
             state.hub_flow.ball_request.reset();
             adopt_ball_row(state);
+            if (refusal.reducer == reducer_take_relief) { state.address = held; state.relief.reset(); }
         }
         if (refusal.reducer == "start_booked_round" || refusal.reducer == reducer_tee_up || refusal.reducer == reducer_claim_collectible ||
             (refusal.reducer == reducer_update_motion && !driving_cart(state))) {
@@ -277,6 +288,12 @@ bool preparation_ready(const game_state& state) {
     if (ball && *state.hub_flow.ball_request == net_command_type::place_practice_ball) {
         return ball->kind == ball_kind::practice && ball->tee_mat < 0 && ball->stroke_count == 0 && !ball->in_cup;
     }
+    if (*state.hub_flow.ball_request == net_command_type::take_relief) {
+        const auto expected = selected_relief(state);
+        return ball && state.ball && expected && !ball->relief.required &&
+            ball->stroke_count == state.ball->strokes + expected->penalty &&
+            horizontal_distance(ball->position, expected->position) <= state.tuning.net.shot_correction_distance;
+    }
     if (!ball || !me || !me->motion) { return false; }
     if (ball->kind == ball_kind::practice && state.hub && ball->tee_mat >= 0 &&
         static_cast<std::size_t>(ball->tee_mat) < state.hub->tee_mats.size()) {
@@ -336,9 +353,11 @@ void update_online_play(game_state& state, const float dt) {
         const net_command_type request = *state.hub_flow.ball_request;
         // Dropping, lifting and playing a spare leave me where I stand.
         const bool practice_action = request == net_command_type::place_practice_ball ||
-            request == net_command_type::pick_up_ball || request == net_command_type::play_ball;
+            request == net_command_type::pick_up_ball || request == net_command_type::play_ball || request == net_command_type::take_relief;
         state.hub_flow.ball_request.reset();
+        const address_state held = state.address;
         adopt_ball_row(state);
+        if (request == net_command_type::take_relief) { state.address = held; state.relief.reset(); }
         if (!practice_action) { return_to_server(state); reset_motion_sync(state); }
         // The warmup station supplies its putter in the same server transaction.
         if (course_warmup(state)) { select_putter(state); }
@@ -366,5 +385,8 @@ void update_online_play(game_state& state, const float dt) {
     }
     reconcile_motion(state, dt);
     update_ball_correction(state, dt);
+    if (state.ball && !state.shot) {
+        if (const auto server = my_server_ball(state)) { state.ball->relief = server->relief; }
+    }
     follow_server_hole(state);
 }

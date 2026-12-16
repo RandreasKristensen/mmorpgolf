@@ -152,7 +152,6 @@ struct swing_tuning {
     float putt_backswing_seconds = 0.0f;
     float putt_downswing_seconds = 0.0f;
     float putt_follow_seconds = 0.0f;
-    float finish_hold_seconds = 0.0f;
     // How far a full swing goes through, as a share of the full finish (the
     // club over the head) by backswing: a chip's is short, a three-quarter
     // swing's and longer go all the way, as real swings do.
@@ -380,14 +379,6 @@ struct camera_tuning {
     float address_min_pitch_degrees = 0.0f;
     float address_max_pitch_degrees = 0.0f;
     float address_snap_seconds = 0.0f;
-    // Following a shot: from beside where it was hit, on the stance's side,
-    // looking at the ball.
-    float follow_side_distance = 0.0f;
-    float follow_back_distance = 0.0f;
-    float follow_eye_height = 0.0f;
-    float follow_look_height = 0.0f;
-    // It lets go once the ball has rolled this far after its last bounce.
-    float follow_roll_meters = 0.0f;
     float transition_seconds = 0.0f;        // blend time on rig changes and teleports
     float transition_jump_distance = 0.0f;  // eye movement per frame that counts as a teleport
     // What is held before my eyes (my emote props) is drawn at this field
@@ -563,6 +554,8 @@ struct xp_award_keeps {
 // What the online server allows (server/mmorpgolf_module). Slack covers a
 // client's honest rounding and lag, not cheating.
 struct server_tuning {
+    int course_cache_mib = 0;
+    float course_revision_check_seconds = 0.0f;
     float motion_cell_meters = 0.0f;  // visible motion: this spatial cell and its eight neighbours
     // Owner departure from real golf: tee-time groups hold five, rather than four.
     int group_capacity = 0;

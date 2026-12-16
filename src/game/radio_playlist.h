@@ -15,6 +15,16 @@
 // <save_root>/music, beside settings_file_path's settings.json.
 std::filesystem::path music_folder_path(const std::filesystem::path& save_root);
 
+// The game's own songs below the asset root, copied into the player's music
+// folder as music/rand on first launch.
+inline constexpr const char* shipped_music_path = "sound/music";
+
+// When `music_folder` does not exist yet, makes it with the shipped songs in
+// its "rand" subfolder; from then on they are the player's to keep or delete.
+// False when copying failed (`error` says why); true otherwise.
+bool seed_music_folder(const std::filesystem::path& music_folder, const std::filesystem::path& shipped_folder,
+                       std::string& error);
+
 // The playable files (.mp3 .ogg .wav, any case) in `folder` and its
 // subfolders, in natural order of their paths below it. A missing or
 // unreadable folder, or an entry that errors, gives fewer files, never an error.

@@ -13,6 +13,10 @@ afstand p� F Clubs B bag st�rre
 
 ## **Wishlist before Alpha 0.4: Pro Edition (første public release)**
 
+- The cart camera can be wrong after its pushed up again. Pushing it up is real buggy, it should be like automatic when you go up to it and have an animation. You should be able to push up a cart from bunkers, same requirements as now.
+- The relief system is bugged
+Much better UI in the book.
+- Loading screen!!!!! the background sky should be PART OF THE LOGO SCREEN. so its never there without the background
 - ground reflected in the water is too blurry, it becomes big triangles. Should probably just not be reflected? or whatever reflected should be smoothed somehow.
 - RENAME DB!!
 - weather on course info in teebook
@@ -142,6 +146,7 @@ voice acting!!
 - Active buffs shows, so you can see like how drunks you are, and how other things affect you - e.g. maybe you can be cold / wet, and you can have like a umbrella to lessen the debuff.
 - Tapping it in when its close enough? the gameplay is not that fun at very close putts. At least being able to say good-good, or tapping it in when solo?
 - In game proximity chat? Would be so fucking sick. Maybe just in parties, but you and a caddie or just a group on proximity ingame would be amazing.
+- skate 3 type replay editor!
 
 ## **story**
 

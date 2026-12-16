@@ -50,6 +50,7 @@ enum class gpu_profile_stage : std::size_t {
     tape,
     overlay,
     crt,
+    faults,  // the scene's pixels that are not finite, counted (scene_fault_pass)
     count
 };
 

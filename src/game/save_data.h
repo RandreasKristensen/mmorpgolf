@@ -1,7 +1,12 @@
 #pragma once
 
 // The offline save (one JSON file per slot). Online progress never goes here.
-// Shape changes bump current_save_version; unreadable saves are backed up.
+// A save of any version from oldest_readable_save_version on reads: a field
+// added since reads as its default, so adding one keeps players' progress and
+// needs no new version. A change old saves cannot be read through (a field
+// renamed, retyped or given a new meaning) bumps current_save_version and,
+// only by the owner's decision, oldest_readable_save_version; a save it
+// leaves behind is backed up, never overwritten.
 
 #include "game/fallen_body.h"
 #include "game/club_holdings.h"
@@ -15,7 +20,8 @@
 #include <string>
 #include <vector>
 
-inline constexpr int current_save_version = 12;
+inline constexpr int current_save_version = 13;
+inline constexpr int oldest_readable_save_version = 12;
 
 struct repeatable_collectible_state {
     int claim_count = 0;
@@ -49,8 +55,12 @@ struct save_data {
     std::vector<std::string> achievements;
     std::string title;
     std::vector<played_round> rounds;  // every round played, oldest first (v11)
+    // The handicap's Score Differentials in tenths, the latest
+    // handicap_record_scores, oldest first (v13; game/handicap.h).
+    std::vector<int> handicap_differentials;
 };
 
-// Only the current shape reads. load_save preserves unreadable files.
+// Saves from oldest_readable_save_version to current_save_version read, as
+// the current version. load_save preserves unreadable files.
 std::optional<save_data> parse_save_data(const std::string& text);
 std::string save_data_to_json(const save_data& save);

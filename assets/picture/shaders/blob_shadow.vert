@@ -1,5 +1,6 @@
 #version 330 core
 
+#include "guarded.glsl"
 #include "lighting.glsl"
 
 // One blob shadow per instance (render_blob_shadow): a quad on the ground's
@@ -20,10 +21,10 @@ out float v_strength;
 const float ground_clearance = 0.04;
 
 void main() {
-    vec3 n = normalize(a_normal);
+    vec3 n = unit_or(a_normal, vec3(0.0, 1.0, 0.0));
     vec3 away = -sun_direction.xyz - n * dot(-sun_direction.xyz, n);
-    vec3 along = length(away) > 0.0001 ? normalize(away) : normalize(cross(n, vec3(0.0, 0.0, 1.0)));
-    vec3 side = normalize(cross(n, along));
+    vec3 along = length(away) > 0.0001 ? unit_or(away, vec3(1.0, 0.0, 0.0)) : unit_or(cross(n, vec3(0.0, 0.0, 1.0)), vec3(1.0, 0.0, 0.0));
+    vec3 side = unit_or(cross(n, along), vec3(0.0, 0.0, 1.0));
 
     vec3 world = a_base + n * ground_clearance + (along * (a_corner.x * a_shape.x) + side * a_corner.y) * a_shape.y;
     gl_Position = u_view_proj * vec4(world, 1.0);

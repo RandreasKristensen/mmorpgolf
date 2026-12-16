@@ -1,5 +1,6 @@
 #version 330 core
 
+#include "guarded.glsl"
 #include "lighting.glsl"
 
 // A streak of rain or a speck blown by the wind (renderer/weather_renderer.h):

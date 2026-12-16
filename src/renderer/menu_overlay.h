@@ -128,5 +128,5 @@ int startup_menu_block(const overlay_grid& grid, const text_assets& text, const 
 // Course cards' maps are drawn in the `ground` colours.
 void draw_startup_menu(overlay_batch& batch, const text_assets& text, const render_startup_menu& menu,
                        const ground_colors& ground);
-// The title card shown while the game loads, before there is a course to draw.
+// The loading notice, without a logo while its live background is unavailable.
 void draw_loading_screen(overlay_batch& batch, const text_assets& text);

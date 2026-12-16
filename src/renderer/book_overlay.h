@@ -5,8 +5,9 @@
 // cover, its bookmarks stacked down its right side. As `openness` goes from
 // 0 to 1 it rises into view shut, then its cover opens to the left. A page
 // has a title, then lines of a name and its figure, skill tiles or passport
-// stamps, and its number; the text and bookmarks show only once it lies
-// open. The freed cursor on a skill or a bookmark shows its tooltip. GL-free.
+// stamps, and its number; the first details page has two badges, square,
+// over its lines. The text and bookmarks show only once it lies open. The
+// freed cursor on a skill, a badge or a bookmark shows its tooltip. GL-free.
 
 #include "game/text_assets.h"
 #include "renderer/overlay_batch.h"
@@ -30,8 +31,10 @@ struct book_layout {
 };
 book_layout layout_book(float openness, std::size_t mark_count = 0, int current = -1);
 
-// The skill tile or stamp at `index` on `page`'s box.
+// The skill tile, badge or stamp at `index` on `page`'s box; a badge is
+// square on an overlay `grid` of that shape.
 ui_rect book_skill_tile(const ui_rect& page, int index);
+ui_rect book_badge(const ui_rect& page, int index, const overlay_grid& grid);
 ui_rect book_stamp(const ui_rect& page, int index);
 
 // What `point` is on in the open book: a bookmark, or a page's outer corner,

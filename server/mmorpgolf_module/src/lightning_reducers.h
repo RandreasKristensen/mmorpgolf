@@ -26,15 +26,6 @@ SPACETIMEDB_REDUCER(check_lightning, ReducerContext ctx, lightning_run_row run) 
     if (ctx.sender() != ctx.database_identity()) {
         return Err(error_internal_only);
     }
-    std::vector<lightning_room_ref> rooms;
-    for (const room_row& each : ctx.db[room]) {
-        if (each.player_count > 0) {
-            rooms.push_back(lightning_room_ref{each.room_id, cached_course(each.course_id)});
-        }
-    }
-    if (rooms.empty()) {
-        return Ok();
-    }
     std::map<std::uint64_t, float> yaws;
     const auto golfers_in = [&ctx, &yaws](const std::uint64_t room_id) {
         std::vector<lightning_golfer> golfers;
@@ -48,10 +39,16 @@ SPACETIMEDB_REDUCER(check_lightning, ReducerContext ctx, lightning_run_row run) 
     const std::optional<server_config_row> config = ctx.db[server_config_id].find(config_id);
     const std::string secret = config ? config->server_secret : std::string();
     const std::int64_t now_ms = now_unix_ms(ctx);
-    const std::vector<room_lightning_hit> hits = check_lightning_rooms(
-        rooms, golfers_in, *cached_content(), now_ms, server_shot_seed(secret, ctx.timestamp.micros_since_epoch(), 0, 0));
-    for (const room_lightning_hit& each : hits) {
-        apply_lightning_hit(ctx, each, yaws[each.hit.account], now_ms);
+    const auto seed = server_shot_seed(secret, ctx.timestamp.micros_since_epoch(), 0, 0);
+    // One immutable borrow at a time: an uncapped set of occupied worlds must
+    // not pin every built course in the cache during the global weather check.
+    for (const room_row& room : ctx.db[room]) {
+        if (room.player_count <= 0) continue;
+        const auto course = table_course(ctx, room.course_id, room.world_id);
+        if (!course) return Err(error_server_unavailable);
+        const auto hits = check_lightning_rooms({{room.room_id, course.get()}}, golfers_in, *cached_content(), now_ms, seed);
+        for (const auto& each : hits) apply_lightning_hit(ctx, each, yaws[each.hit.account], now_ms);
+        yaws.clear();
     }
     return Ok();
 }

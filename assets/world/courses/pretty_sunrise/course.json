@@ -1,0 +1,46 @@
+{
+  "id": "pretty_sunrise",
+  "name": "Pretty Sunrise",
+  "backdrop": {
+    "sky": "sky.bmp",
+    "land": "land.bmp",
+    "haze_color": [
+      0.75,
+      0.8,
+      0.83
+    ],
+    "haze_amount": 1.0,
+    "haze_distance": 800
+  },
+  "sky": {
+    "date": "10-24",
+    "utc_offset_hours": 2,
+    "clock_shift_hours": 9.25
+  },
+  "green_stimp_feet": 9.5,
+  "rules": {
+    "scored": true,
+    "drops": false,
+    "shot_xp": true,
+    "stations": false,
+    "balls_out": 1
+  },
+  "air": {
+    "elevation_meters": 5,
+    "mean_temperature_c": 8.4,
+    "daily_temperature_range_c": 5.2
+  },
+  "holes": [
+    "holes/h01.json",
+    "holes/h02.json",
+    "holes/h03.json",
+    "holes/h04.json",
+    "holes/h05.json",
+    "holes/h06.json",
+    "holes/h07.json",
+    "holes/h08.json",
+    "holes/h09.json"
+  ],
+  "world": "world.json",
+  "weather_seed": 2282464751
+}

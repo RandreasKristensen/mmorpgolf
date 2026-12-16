@@ -7,6 +7,7 @@
 // unreadable file gives nullopt (or an empty result).
 
 #include "game/course_definition.h"
+#include "game/course_package_loader.h"
 #include "game/course_world_definition.h"
 #include "game/effect_catalog.h"
 #include "game/hole_data.h"
@@ -64,6 +65,8 @@ std::vector<std::filesystem::path> json_files_under(const std::filesystem::path&
 // The server's simulation content fingerprint, or nullopt if a folder is
 // empty/missing or a file cannot be read.
 std::optional<std::uint64_t> load_simulation_content_hash(const std::string& asset_root);
+// SHA-256 dependency used by immutable course packages.
+std::optional<std::string> load_simulation_dependency(const std::string& asset_root);
 
 // Every item under `asset_root`'s items_path (parse_item_catalog).
 item_catalog_load_result load_items(const std::string& asset_root);
@@ -87,3 +90,10 @@ std::string course_hole_path(const std::string& asset_root, const course_definit
 std::optional<course_world_definition> load_course_world_from_file(const std::string& path,
                                                                    const course_definition& course);
 std::string course_world_file_path(const std::string& asset_root, const course_definition& course);
+
+// Imported runtime assets are immutable packages. Authoring file loaders above
+// remain available to tools; course entry never falls back to authoring JSON.
+parsed<loaded_course_package> load_course_package(const std::string& asset_root,
+                                                 const course_definition& course);
+
+parsed<std::vector<course_definition>> load_runtime_courses(const std::string& asset_root);

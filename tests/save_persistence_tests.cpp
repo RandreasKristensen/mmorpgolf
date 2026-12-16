@@ -56,6 +56,26 @@ bool any_unreadable_copy(const std::filesystem::path& path) {
 }
 }
 
+TEST_CASE("a save from the oldest readable version on still loads, progress whole and new fields empty") {
+    // Frozen as that version wrote it: replace it only with the owner's
+    // decision to stop reading such saves (game/save_data.h).
+    const std::optional<std::string> text = read_text_file(
+        std::filesystem::path(fixture_root()) / "saves" / ("v" + std::to_string(oldest_readable_save_version) + ".json"));
+    REQUIRE(text);
+    const std::optional<save_data> read = parse_save_data(*text);
+    REQUIRE(read);
+    CHECK(read->version == current_save_version);
+    CHECK(read->holes_completed == 39);
+    CHECK(skill_xp(read->skills, "golf_swing") == 4125);
+    CHECK(read->achievements.size() == 2U);
+    CHECK(read->rounds.size() == 1U);
+    CHECK(read->statistics.totals.at("birdies") == 11);
+    CHECK(read->handicap_differentials.empty());
+
+    CHECK(!parse_save_data(R"({"version": )" + std::to_string(oldest_readable_save_version - 1) + R"(, "clubs": {"carried": null, "left": []}})"));
+    CHECK(!parse_save_data(R"({"version": )" + std::to_string(current_save_version + 1) + R"(, "clubs": {"carried": null, "left": []}})"));
+}
+
 TEST_CASE("a write interrupted after the old save moved aside is recovered from the complete temp file") {
     save_fixture fixture("recover_after_backup");
     put(replacement_backup_path(fixture.path), save_with_xp(10));

@@ -3,6 +3,7 @@
 // A small doctest-compatible test runner (TEST_CASE, CHECK, REQUIRE).
 // `mmorpgolf-tests <text>` runs only the test cases whose name contains <text>.
 
+#include <chrono>
 #include <cstdlib>
 #include <iostream>
 #include <string>
@@ -40,6 +41,9 @@ inline int run_tests(const std::string& name_filter) {
             continue;
         }
         ++run_count;
+        const bool trace = std::getenv("MMORPGOLF_TEST_TRACE") != nullptr;
+        const auto started = std::chrono::steady_clock::now();
+        if (trace) std::cerr << "Running: " << entry.name << std::endl;
         const int before = failure_count();
         try {
             entry.func();
@@ -48,6 +52,9 @@ inline int run_tests(const std::string& name_filter) {
             failure_count()++;
         }
 
+        if (trace) std::cerr << "Finished: " << entry.name << " ("
+            << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count()
+            << " ms)" << std::endl;
         const int after = failure_count();
         if (after > before) {
             failed_tests++;

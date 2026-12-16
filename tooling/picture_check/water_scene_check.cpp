@@ -34,58 +34,52 @@ bool check_water_scene(const check_course& course, const lighting_palette& palet
     render_water pond; pond.revision=917;
     for (const glm::vec2 p : {glm::vec2(-100,1),glm::vec2(100,1),glm::vec2(100,100),
                              glm::vec2(-100,1),glm::vec2(100,100),glm::vec2(-100,100)}) {
-        render_water_vertex v; v.position={p.x,0,p.y}; v.shore=water_fetch_cap_meters; pond.triangles.push_back(v);
+        render_water_vertex v; v.position={p.x,0,p.y}; pond.triangles.push_back(v);
     }
     index_render_water(pond);
     reflection_pass reflections;
     std::vector<glm::vec4> baseline;
     std::vector<glm::vec4> reflected_tree;
-    bool scene_ok = true;
-    for (const bool shore_band : {false, true}) {
-        ++pond.revision;
-        for (auto& vertex : pond.triangles) { vertex.shore = shore_band ? 0.0f : water_fetch_cap_meters; }
-        int reflected_draws=0;
-        for (const bool with_tree : {false,true}) {
-            scene.bind(); glViewport(0,0,320,240); glClearColor(0,0,0,1);
-            glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
-            auto haze=backdrop.prepare(&course.game.place.backdrop,eye,course.game.area.extent,light.haze_tint);
-            lighting.upload(light,haze,{},nullptr);
-            backdrop.draw(view,proj,3,{});
-            const auto candidates=water.candidates(&pond,proj*view,eye,palette.water,{},nullptr);
-            const draw_target target{scene.id(),320,240,false};
-            reflections.draw(view,proj,eye,target,candidates,[&](const water_reflection_view& mirror) {
-                auto mirrored_haze=backdrop.prepare(&course.game.place.backdrop,mirror.eye,course.game.area.extent,light.haze_tint);
-                mirrored_haze.reflection_level=mirror.level;
-                lighting.upload(light,mirrored_haze,{},nullptr);
-                backdrop.draw(mirror.view,mirror.sky_projection,3,{},true);
-                if (with_tree && tree.draw(mirror.projection*mirror.view,make_view_frustum(mirror.projection*mirror.view),
-                                           3,glm::vec2(0),nullptr)) { ++reflected_draws; }
-            });
-            lighting.upload(light,haze,{},nullptr);
-            water_style calm=palette.water; calm.ripple_slope=0; calm.fine_slope=0; calm.glint_strength=0;
-            water.draw_surfaces(&pond,candidates,proj*view,target,calm,{},reflections.surfaces(),3,timers,nullptr);
-            if (with_tree) { reflected_tree=read_colors(scene,320,240); }
-            else { baseline=read_colors(scene,320,240); }
-        }
-        int changed=0;
-        std::vector<std::array<std::uint8_t,3>> rgb;
-        for (std::size_t i=0;i<baseline.size();++i) {
-            const auto delta=glm::abs(glm::vec3(reflected_tree[i]-baseline[i]));
-            changed+=std::max({delta.x,delta.y,delta.z})>0.004f ? 1:0;
-            std::array<std::uint8_t,3> pixel{};
-            for(int c=0;c<3;++c) { pixel[c]=static_cast<std::uint8_t>(255*std::pow(std::clamp(reflected_tree[i][c],0.0f,1.0f),1.0f/2.2f)); }
-            rgb.push_back(pixel);
-        }
-        write_check_bmp(out/(shore_band ? "water_shore_band.bmp" : "water_offscreen_tree.bmp"),320,240,rgb);
-        scene.bind();glDepthMask(GL_TRUE);glClearDepth(1);glClear(GL_DEPTH_BUFFER_BIT);
-        const auto exposed=water.candidates(&pond,proj*view,eye,palette.water,{},nullptr);
-        const bool queried=exposed.size()==1 && exposed[0].query!=0;
-        const bool ok=off_screen && reflected_draws==1 && (shore_band ? changed == 0 : changed > 20) && queried;
-        std::printf("  water off-screen tree (shore=%d): %d reflected pixels, %s\n",shore_band ? 1 : 0,changed,ok ? "ok":"FAILED");
-        scene_ok = scene_ok && ok;
+    int reflected_draws=0;
+    for (const bool with_tree : {false,true}) {
+        scene.bind(); glViewport(0,0,320,240); glClearColor(0,0,0,1);
+        glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        auto haze=backdrop.prepare(&course.game.place.backdrop,eye,course.game.area.extent,light.haze_tint);
+        lighting.upload(light,haze,{},nullptr);
+        backdrop.draw(view,proj,3,{});
+        const auto candidates=water.candidates(&pond,proj*view,eye,palette.water,{},nullptr);
+        const draw_target target{scene.id(),320,240,false};
+        reflections.draw(view,proj,eye,target,candidates,[&](const water_reflection_view& mirror) {
+            auto mirrored_haze=backdrop.prepare(&course.game.place.backdrop,mirror.eye,course.game.area.extent,light.haze_tint);
+            mirrored_haze.reflection_level=mirror.level;
+            lighting.upload(light,mirrored_haze,{},nullptr);
+            backdrop.draw(mirror.view,mirror.sky_projection,3,{},true);
+            if (with_tree && tree.draw(mirror.projection*mirror.view,make_view_frustum(mirror.projection*mirror.view),
+                                       3,glm::vec2(0),nullptr)) { ++reflected_draws; }
+        });
+        lighting.upload(light,haze,{},nullptr);
+        water_style calm=palette.water; calm.ripple_slope=0; calm.fine_slope=0; calm.glint_strength=0;
+        water.draw_surfaces(&pond,candidates,proj*view,target,calm,{},reflections.surfaces(),3,timers,nullptr);
+        if (with_tree) { reflected_tree=read_colors(scene,320,240); }
+        else { baseline=read_colors(scene,320,240); }
     }
+    int changed=0;
+    std::vector<std::array<std::uint8_t,3>> rgb;
+    for (std::size_t i=0;i<baseline.size();++i) {
+        const auto delta=glm::abs(glm::vec3(reflected_tree[i]-baseline[i]));
+        changed+=std::max({delta.x,delta.y,delta.z})>0.004f ? 1:0;
+        std::array<std::uint8_t,3> pixel{};
+        for(int c=0;c<3;++c) { pixel[c]=static_cast<std::uint8_t>(255*std::pow(std::clamp(reflected_tree[i][c],0.0f,1.0f),1.0f/2.2f)); }
+        rgb.push_back(pixel);
+    }
+    write_check_bmp(out/"water_offscreen_tree.bmp",320,240,rgb);
+    scene.bind();glDepthMask(GL_TRUE);glClearDepth(1);glClear(GL_DEPTH_BUFFER_BIT);
+    const auto exposed=water.candidates(&pond,proj*view,eye,palette.water,{},nullptr);
+    const bool queried=exposed.size()==1 && exposed[0].query!=0;
+    const bool ok=off_screen && reflected_draws==1 && changed > 20 && queried;
+    std::printf("  water off-screen tree: %d reflected pixels, %s\n",changed,ok ? "ok":"FAILED");
     reflections.shutdown(); tree.shutdown();
-    return check_water_queries(water,scene) && scene_ok;
+    return check_water_queries(water,scene) && ok;
 }
 
 namespace {
@@ -129,7 +123,7 @@ bool check_water_queries(water_renderer& water, framebuffer& scene) {
     render_water ponds; ponds.revision=923;
     for (const auto& [level,x] : {std::pair{0.0f,-60.0f},std::pair{-0.5f,10.0f}}) {
         for (const glm::vec2 p : {glm::vec2(x,20),glm::vec2(x+50,20),glm::vec2(x+50,70),glm::vec2(x,20),glm::vec2(x+50,70),glm::vec2(x,70)}) {
-            render_water_vertex v; v.position={p.x,level,p.y}; v.shore=water_fetch_cap_meters; ponds.triangles.push_back(v);
+            render_water_vertex v; v.position={p.x,level,p.y}; ponds.triangles.push_back(v);
         }
     }
     index_render_water(ponds);

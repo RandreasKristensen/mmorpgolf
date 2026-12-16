@@ -107,6 +107,28 @@ bool shader_program::load_from_files(const std::string& vertex_path, const std::
     return true;
 }
 
+bool shader_program::load_captured(const std::string& vertex_path, const std::vector<const char*>& captured) {
+    shutdown();
+    const std::optional<std::string> source = read_shader_source(vertex_path, std::string());
+    if (!source) {
+        SDL_Log("Failed to read shader: %s", vertex_path.c_str());
+        return false;
+    }
+    const unsigned int vertex_shader = compile_stage(GL_VERTEX_SHADER, source->c_str(), vertex_path.c_str());
+    if (!vertex_shader) {
+        return false;
+    }
+    program_ = glCreateProgram();
+    glAttachShader(program_, vertex_shader);
+    glTransformFeedbackVaryings(program_, static_cast<GLsizei>(captured.size()), captured.data(), GL_INTERLEAVED_ATTRIBS);
+    const bool linked = link_program(program_);
+    glDeleteShader(vertex_shader);
+    if (!linked) {
+        shutdown();
+    }
+    return linked;
+}
+
 void shader_program::shutdown() {
     // Locations belong to the program object; any relink invalidates them.
     uniform_locations_.clear();

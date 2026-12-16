@@ -7,6 +7,7 @@
 #include "game/achievements.h"
 #include "game/course_world_definition.h"
 #include "game/effects.h"
+#include "game/handicap.h"
 #include "game/reward_rules.h"
 #include "game/save_data.h"
 #include "game/skill_catalog.h"
@@ -72,6 +73,11 @@ save_data apply_course_completed(const save_data& progress, const std::string& c
 save_data apply_hole_statistics(const save_data& progress, const finished_hole& hole, const achievement_catalog& achievements);
 save_data apply_round_statistics(const save_data& progress, const std::string& course_id, const round_state& round,
                                  const std::vector<int>& pars, const achievement_catalog& achievements);
+// A finished round on `holes` posted to the handicap (game/handicap.h) when
+// `attested`: online, played in a group, as WHS Rule 2.1 asks; offline every
+// round (offline_rounds_attested).
+save_data apply_round_handicap(const save_data& progress, const std::vector<rated_hole>& holes, const round_state& round,
+                               bool attested);
 save_data apply_statistic(const save_data& progress, const std::string& id, std::int64_t amount,
                           const achievement_catalog& achievements);
 // Every achievement `progress` now meets, its skills' levels included: after XP.

@@ -332,14 +332,14 @@ DEFAULT_THEME = {
 
 THEMES = {
     # Kalø, Djursland: beech woods and low hills, the bay to one side.
-    "kalo_golf_club": {
+    "longdawn": {
         "seed": 1101, "zenith": (0.38, 0.55, 0.78), "cloud": (0.95, 0.94, 0.90), "cloudiness": 0.42,
         "hills": (1.5, 6.5), "hill": (0.30, 0.44, 0.34),
         "trees": "broadleaf", "tree_base": 1.8, "tree_spread": 2.0, "tree_count": 520, "tree": (0.13, 0.25, 0.13),
         "sea": [(0.18, 0.09)], "sea_color": (0.36, 0.48, 0.58), "far_coast": (0.0, 0.9),
         "near_land": (0.20, 0.33, 0.18),
     },
-    "kalo_par_3": {
+    "goldwood": {
         "seed": 1203, "zenith": (0.40, 0.57, 0.80), "cloud": (0.96, 0.95, 0.91), "cloudiness": 0.36,
         "hills": (1.2, 5.5), "hill": (0.30, 0.44, 0.34),
         "trees": "broadleaf", "tree_base": 2.0, "tree_spread": 2.2, "tree_count": 600, "tree": (0.12, 0.24, 0.12),
@@ -348,14 +348,14 @@ THEMES = {
     },
     # Himmerland: heath and pine plantations on rolling inland hills, a lake
     # to one side.
-    "himmerland_new_course": {
+    "rolling_hills": {
         "seed": 3307, "zenith": (0.40, 0.56, 0.78), "cloud": (0.95, 0.94, 0.90), "cloudiness": 0.45,
         "hills": (1.4, 6.0), "hill": (0.33, 0.42, 0.33),
         "trees": "pine", "tree_base": 2.2, "tree_spread": 2.6, "tree_count": 700, "tree": (0.11, 0.21, 0.12),
         "sea": [(0.28, 0.06)], "sea_color": (0.34, 0.45, 0.52), "far_coast": (0.0, 0.5),
         "near_land": (0.22, 0.32, 0.18),
     },
-    "himmerland_par_3": {
+    "splash_city": {
         "seed": 3311, "zenith": (0.42, 0.57, 0.79), "cloud": (0.96, 0.95, 0.91), "cloudiness": 0.4,
         "hills": (1.2, 5.0), "hill": (0.33, 0.42, 0.33),
         "trees": "pine", "tree_base": 2.4, "tree_spread": 2.6, "tree_count": 760, "tree": (0.11, 0.21, 0.12),
@@ -363,14 +363,14 @@ THEMES = {
         "near_land": (0.22, 0.32, 0.18),
     },
     # Horsens: beech woods on steep hills, the fjord in a gap between them.
-    "horsens_golfklub": {
+    "wet_flats": {
         "seed": 4413, "zenith": (0.38, 0.54, 0.77), "cloud": (0.95, 0.94, 0.90), "cloudiness": 0.48,
         "hills": (1.8, 7.0), "hill": (0.30, 0.43, 0.33),
         "trees": "broadleaf", "tree_base": 2.0, "tree_spread": 2.4, "tree_count": 640, "tree": (0.12, 0.24, 0.12),
         "sea": [(0.62, 0.07)], "sea_color": (0.35, 0.47, 0.57), "far_coast": (0.6, 1.4),
         "near_land": (0.20, 0.33, 0.18),
     },
-    "horsens_par_3": {
+    "pretty_sunrise": {
         "seed": 4419, "zenith": (0.40, 0.56, 0.79), "cloud": (0.96, 0.95, 0.91), "cloudiness": 0.4,
         "hills": (1.6, 6.5), "hill": (0.30, 0.43, 0.33),
         "trees": "broadleaf", "tree_base": 2.2, "tree_spread": 2.4, "tree_count": 680, "tree": (0.12, 0.24, 0.12),
@@ -379,7 +379,7 @@ THEMES = {
     },
     # Helsingør: the sound on one side with the far shore low across it, woods
     # on the other.
-    "marienlyst_golfklub": {
+    "crappy_greens": {
         "seed": 2207, "zenith": (0.36, 0.52, 0.76), "cloud": (0.94, 0.94, 0.92), "cloudiness": 0.5,
         "hills": (0.8, 4.0), "hill": (0.32, 0.43, 0.36),
         "trees": "broadleaf", "tree_base": 1.6, "tree_spread": 1.8, "tree_count": 380, "tree": (0.14, 0.26, 0.15),

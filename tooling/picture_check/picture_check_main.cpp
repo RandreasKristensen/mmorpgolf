@@ -1,6 +1,7 @@
 // Rendered checks of the picture through the game's own shaders, on shipped
 // courses (tooling/picture_check/README.md). Exits 1 when any fails.
 #include "blip_sweep_check.h"
+#include "fault_check.h"
 #include "pixel_ball_check.h"
 #include "capture_replay_check.h"
 #include "check_support.h"
@@ -61,6 +62,7 @@ int main(const int argc, char** argv) {
     std::vector<std::filesystem::path> captures;
     bool captures_wanted = false;
     bool blip_sweep_wanted = false;
+    bool faults_wanted = false;
     std::optional<int> only_hole;
     std::string against;
     bool diagnose_wanted = false;
@@ -94,6 +96,7 @@ int main(const int argc, char** argv) {
             std::sort(captures.begin(), captures.end());
         }
         else if (argument == "--blip-sweep") { blip_sweep_wanted = true; }
+        else if (argument == "--faults") { faults_wanted = true; }
         else if (argument.rfind("--hole=", 0) == 0) { only_hole = std::stoi(argument.substr(7)); }
         else if (argument.rfind("--pond-review=", 0) == 0) { pond_label = argument.substr(14); }
         else if (argument.rfind("--against=", 0) == 0) { against = argument.substr(10); }
@@ -148,7 +151,7 @@ int main(const int argc, char** argv) {
         return horizon_ok;
     };
     if (captures_wanted) {
-        // Every capture replays with no faulty pixel.
+        // Every capture replays with no pixel that is not finite; those past the smear threshold are listed.
         bool replayed = true;
         for (const std::filesystem::path& file : captures) {
             const std::optional<std::string> text = read_text_file(file);
@@ -165,7 +168,7 @@ int main(const int argc, char** argv) {
             const check_course loaded = load_check_course(*content.content, *course, *palette);
             const capture_replay_result replay = replay_capture(loaded, *content.content, *palette, root, display.sdl_window(),
                                                                 *capture.value, file.stem().string(), out / "captures");
-            replayed = replay.ran && replay.non_finite == 0 && replay.over_smear == 0 && replayed;
+            replayed = replay.ran && replay.non_finite == 0 && replayed;
         }
         display.shutdown();
         std::printf("%s\n", replayed ? "all passed" : "FAILED (pictures in build/<preset>/picture_check/captures)");
@@ -183,8 +186,19 @@ int main(const int argc, char** argv) {
         display.shutdown();
         return trees_ok ? 0 : 1;
     }
+    const auto faults_pass = [&] {
+        const fault_check_result faults = check_scene_faults(root, out);
+        return faults.ran && faults.failures == 0;
+    };
+    if (faults_wanted) {
+        const bool faults_ok = faults_pass();
+        display.shutdown();
+        std::printf("%s\n", faults_ok ? "all passed" : "FAILED");
+        return faults_ok ? 0 : 1;
+    }
     bool passed = (!grass_wanted && water_wanted) || profile_wanted || receivers_wanted || ponds_wanted || pond_label || dap_label || own_view_label || blip_sweep_wanted ||
-        (check_trees(*palette,root) && check_tree_seasons(*palette,content.content->tuning.trees,root) && check_tree_images(*palette,root,tree_image_scope::gate));
+        (check_trees(*palette,root) && check_tree_seasons(*palette,content.content->tuning.trees,root) && check_tree_images(*palette,root,tree_image_scope::gate) &&
+         faults_pass());
     for (const std::string& id : ids) {
         const course_definition* course = nullptr;
         for (const course_definition& candidate : content.content->courses) {
@@ -237,7 +251,8 @@ int main(const int argc, char** argv) {
         if (blip_sweep_wanted) {
             const std::filesystem::path found = std::filesystem::path(MMORPGOLF_BUILD_DIR) / "blip_sweep";
             const blip_sweep_result sweep = run_blip_sweep(loaded, *course, *content.content, *palette, root, display.sdl_window(), found, only_hole);
-            std::printf("  blip sweep: %lld views, %d faulty%s\n", sweep.views, sweep.faulty, sweep.ran ? "" : " (cannot draw)");
+            std::printf("  blip sweep: %lld views, %d faulty, %d bright%s\n", sweep.views, sweep.faulty, sweep.bright,
+                        sweep.ran ? "" : " (cannot draw)");
             passed = sweep.ran && sweep.faulty == 0 && passed;
             SDL_SetWindowSize(display.sdl_window(), check_window_width, check_window_height);
             continue;

@@ -24,6 +24,13 @@ void tree_view_axes(vec3 toward_eye, out vec3 right, out vec3 up) {
     up = cross(toward_eye, right);
 }
 
+// The normal tree_bake.frag stored in a texel premultiplied by its coverage
+// `cover`: a barely covered texel's 8-bit normal can round to exactly none,
+// and then it faces the view's eye (`toward`).
+vec3 tree_stored_normal(vec3 stored, float cover, vec3 toward) {
+    return unit_or(stored / cover * 2.0 - 1.0, toward);
+}
+
 // Half the model's box across, up and along the view: its picture's frame.
 vec3 tree_view_reach(vec3 toward_eye, vec3 right, vec3 up) {
     return vec3(dot(abs(right), u_box_half), dot(abs(up), u_box_half), dot(abs(toward_eye), u_box_half)) * 1.002 + 1.0e-4;

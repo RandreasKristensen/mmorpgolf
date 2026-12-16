@@ -38,6 +38,8 @@ prompt_line press_line(const game_state& state, const interactable& near) {
         return {prompt_key::press_f, text_prompt_left_clubs, {}};
     case interactable_kind::tipped_cart:
         return {prompt_key::hold_f, text_prompt_tipped_cart, {}};
+    case interactable_kind::retee:
+        return {prompt_key::press_f, text_prompt_relief, {}};
     case interactable_kind::tee:
         if (state.place.rules.stations) {
             return {prompt_key::press_f, text_prompt_tee_station, {}};

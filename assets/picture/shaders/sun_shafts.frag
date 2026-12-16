@@ -13,6 +13,7 @@
 // ray went, for the upsample. Sun samples use fixed world intervals; only
 // the lamp integrals dither their samples with the 4x4 Bayer pattern.
 
+#include "guarded.glsl"
 #include "lighting.glsl"
 #include "shadow_map_light.glsl"
 #include "scene_ray.glsl"

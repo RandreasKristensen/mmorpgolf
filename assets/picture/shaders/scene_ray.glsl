@@ -13,5 +13,5 @@ vec4 scene_ray(ivec2 texel) {
     vec4 point = u_inverse_view_proj * vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
     vec3 to = point.xyz / point.w - haze_eye.xyz;
     float meters = depth < 1.0 ? length(to) : u_reach;
-    return vec4(normalize(to), min(meters, u_reach));
+    return vec4(unit_or(to, vec3(0.0, 0.0, -1.0)), min(meters, u_reach));
 }

@@ -312,9 +312,8 @@ TEST_CASE("swapping clubs at my bag takes a moment: the club goes in and another
     const render_data data = frame_for(state);
     CHECK(!data.handled_props.empty());
     update_game(state, interact_input(), 0.016f);
-    CHECK(!state.bag_view.has_value());
+    CHECK(state.bag_view.has_value());
     finish_handling(state);
-    update_game(state, interact_input(), 0.016f);
     CHECK(state.bag_view.has_value());
 
     // Another's bag row starting a handling is shown from its start.
@@ -427,7 +426,7 @@ TEST_CASE("riding together: the driver sends their cart to the rider alone, far 
 TEST_CASE("offline carrying starts without a cart") {
     game_state state = started_game(fixture_hub_course());
     state.takes_cart = false;
-    REQUIRE(start_course(state, fixture_hub_course()));
+    REQUIRE(test_start_course(state, fixture_hub_course()));
     CHECK(!own_cart(state)); CHECK(bag_on_back(state)); CHECK(carts_in_world(state).empty());
 }
 

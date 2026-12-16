@@ -58,13 +58,14 @@ game_input game_input_from_keys(const input_state& keys, const float mouse_look_
     input.interact_held = keys.key_f.is_down;
     input.interact_released = keys.key_f.released;
     input.drop_practice_ball = keys.key_g.pressed;
+    input.relief_steps = keys.wheel_steps + static_cast<int>(keys.down.pressed) - static_cast<int>(keys.up.pressed);
     input.swing = keys.space.pressed;
     input.jump = keys.space.pressed;
     input.cancel = keys.escape.pressed;
     input.use_smokable = keys.key_1.pressed;
     input.use_drinkable = keys.key_2.pressed;
     input.rangefinder_held = keys.ctrl.is_down;
-    input.course_map_held = keys.key_z.is_down;
+    input.toggle_course_map = keys.key_m.pressed;
     input.scorecard_held = keys.tab.is_down;
     input.watch_held = keys.key_q.is_down;
     input.toggle_pacing = keys.caps_lock.pressed;

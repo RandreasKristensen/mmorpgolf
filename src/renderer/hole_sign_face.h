@@ -106,10 +106,9 @@ void draw_way_sign_face(overlay_batch& batch, const text_assets& text, const std
 
 // Sets `batch`'s grid to `width` x `rows` texels and appends `label` in dark
 // ink within `margin` texels of the edge, painted straight onto the board's
-// own colour; `bold` draws each stroke a texel wider and taller, so small
-// digits read chunky.
+// own colour.
 void draw_prop_board_face(overlay_batch& batch, const text_assets& text, const std::string& label, int width,
-    const std::optional<glm::vec3>& ink = std::nullopt, bool bold = false, int rows = prop_board_face_height,
+    const std::optional<glm::vec3>& ink = std::nullopt, int rows = prop_board_face_height,
     int margin = prop_board_margin);
 // The face's width in texels for a board of this half size (its aspect), `rows` high.
 int prop_board_face_width(const glm::vec2& board_half_size, int rows = prop_board_face_height);

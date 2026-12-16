@@ -1146,6 +1146,12 @@ TEST_CASE("course worlds need a complete ground grid") {
         with_ground(R"(, "ground": {"origin": [5, 7], "cell_size": 10, "columns": 2, "rows": 2, "heights_cm": [[0, 100], [200, 100]]})"), one_hole).value;
     REQUIRE(parsed.has_value());
     CHECK(near(sample_height_grid(parsed->ground, 10.0f, 12.0f), 1.5f));
+    CHECK(!parsed->tee_mats);
+    const std::string small_ground = R"("ground": {"origin": [0, 0], "cell_size": 10, "columns": 2, "rows": 2, "heights_cm": [[0, 0], [0, 0]]})";
+    const auto matted = parse_course_world_from_text(with_ground(R"(, "tee_mats": true, )" + small_ground), one_hole).value;
+    REQUIRE(matted.has_value());
+    CHECK(matted->tee_mats);
+    CHECK(!parse_course_world_from_text(with_ground(R"(, "tee_mats": 1, )" + small_ground), one_hole).value);
     CHECK(!parse_course_world_from_text(with_ground(""), one_hole).value);
     CHECK(!parse_course_world_from_text(
         with_ground(R"(, "ground": {"origin": [0, 0], "cell_size": 10, "columns": 2, "rows": 2, "heights_cm": [[0, 100], [200]]})"), one_hole).value);
@@ -2069,7 +2075,7 @@ TEST_CASE("every shipped pond's water lies on ground under its level") {
     std::vector<std::string> dry;
     for (const course_definition& course : shipped_content().courses) {
         game_state state = make_game_state(shipped_content(), save_data{});
-        REQUIRE(start_course(state, course));
+        REQUIRE(test_start_course(state, course));
         int above = 0;
         for (std::size_t i = 0; i < state.area.zones.size(); ++i) {
             const material_zone& zone = state.area.zones[i];
@@ -2106,7 +2112,7 @@ TEST_CASE("every shipped tee has a floodlight, and none stands in a canopy, on a
     std::vector<std::string> wrong;
     for (const course_definition& course : shipped_content().courses) {
         game_state state = make_game_state(shipped_content(), save_data{});
-        REQUIRE(start_course(state, course));
+        REQUIRE(test_start_course(state, course));
         const play_area& area = state.area;
         std::vector<hole_data> holes;
         for (std::size_t i = 0; i < state.course_holes.size(); ++i) {
@@ -2518,7 +2524,7 @@ TEST_CASE("shipped courses: each has a bus standing level on its pad, reached by
     std::vector<std::string> wrong;
     for (const course_definition& course : shipped_content().courses) {
         auto state = make_game_state(shipped_content(), save_data{});
-        REQUIRE(start_course(state, course));
+        REQUIRE(test_start_course(state, course));
         REQUIRE(state.world.bus_stop);
         REQUIRE(state.area.bus);
         const auto parked = std::find_if(state.area.props.begin(), state.area.props.end(),
@@ -2633,7 +2639,7 @@ TEST_CASE("every shipped area's flagsticks fit the block their sun shadows are h
     };
     for (const course_definition& course : shipped_content().courses) {
         game_state state = make_game_state(shipped_content(), save_data{});
-        REQUIRE(start_course(state, course));
+        REQUIRE(test_start_course(state, course));
         count(state, course.id);
     }
     game_state hub = make_game_state(shipped_content(), save_data{});
@@ -2645,4 +2651,13 @@ TEST_CASE("every shipped area's flagsticks fit the block their sun shadows are h
     if (most + 4U > static_cast<std::size_t>(max_shadow_flagsticks)) {
         std::fprintf(stderr, "%s has %d flagsticks\n", most_where.c_str(), static_cast<int>(most));
     }
+}
+
+TEST_CASE("course cache and drain tuning reject unsafe capacities and intervals") {
+    for (const int mib : {0, -1, 513}) {
+        CHECK(!parse_shipped_with_server([mib](json& server) { server["course_cache_mib"] = mib; }).tuning);
+    }
+    CHECK(!parse_shipped_with_server([](json& server) { server["course_revision_check_seconds"] = 0.0; }).tuning);
+    CHECK(!parse_shipped_with_server([](json& server) { server.erase("course_cache_mib"); }).tuning);
+    CHECK(parse_shipped_with_server([](json& server) { server["course_cache_mib"] = 512; }).tuning);
 }

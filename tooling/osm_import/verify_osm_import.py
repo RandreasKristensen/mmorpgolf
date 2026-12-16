@@ -5,9 +5,9 @@ verify_osm_import.py — Check an imported course and draw its contact sheet.
 The converter runs this on every import. Run it on its own to check the
 courses already in assets/, after a re-import or after hand edits:
 
-  py -3 verify_osm_import.py mollerup_golf_club
+  py -3 verify_osm_import.py windfast
   py -3 verify_osm_import.py --all
-  py -3 verify_osm_import.py kalo_par_3 --assets OUT --quiet
+  py -3 verify_osm_import.py goldwood --assets OUT --quiet
 
 It reads the course manifest, its holes and its course world, compares them
 with the course's entry in testdata/scorecards.json when there is one, and

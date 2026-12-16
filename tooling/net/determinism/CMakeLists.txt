@@ -84,6 +84,8 @@ set(sources
   src/game/statistics.cpp
   src/game/round_state.cpp
   src/game/progression.cpp
+  src/game/relief.cpp
+  src/game/address_view.cpp
   src/game/shot_simulation.cpp
   src/game/flight_cursor.cpp
   src/game/ball_flight.cpp

@@ -54,7 +54,7 @@ game_content golden_content() {
 // Hole `index` of the fixture course, my ball on its tee.
 game_state teed_hole(const game_content& content, const std::size_t index) {
     game_state state = make_game_state(content, save_data{});
-    start_course(state, fixture_hub_course());
+    test_start_course(state, fixture_hub_course());
     tee_up(state, index, false);
     // Facing the pin, as the golden shots were frozen.
     state.player.yaw = yaw_towards(state.ball->position, pin_anchor_position(state, index));
@@ -311,7 +311,7 @@ TEST_CASE("golden shots land where they always have") {
     CHECK(ball_penalties > 0);
 }
 
-TEST_CASE("a ball that goes under water sinks to the floor, lies there, and goes back to where it was hit") {
+TEST_CASE("a ball that goes under water stays on the floor awaiting a relief choice") {
     game_state state = started_hole();
     hole_data hole = straight_hole(glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, 120.0f), 30.0f);
     hole.material_zones = {circle_zone(material_zone_type::water, glm::vec3(0.0f, 0.0f, 40.0f), 12.0f)};
@@ -327,9 +327,10 @@ TEST_CASE("a ball that goes under water sinks to the floor, lies there, and goes
     ball.velocity = glm::vec3(0.0f, -4.0f, 1.0f);
     const shot_result result = simulate_ball(ball, course, state.tuning);
 
-    CHECK(result.penalty_strokes == 1);
+    CHECK(result.penalty_strokes == 0);
     CHECK(!result.holed);
-    CHECK(result.rest_position == ball.position);  // the next shot is from where this one was
+    CHECK(result.lost);
+    CHECK(result.rest_position == result.trajectory.back());
     // It ends on the floor (under the water), after lying there for the linger.
     const auto above_floor = [&](const glm::vec3& point) { return point.y - sample_area(state.area, point).point.y; };
     const glm::vec3 last = result.trajectory.back();
@@ -1427,8 +1428,8 @@ struct shipped_bunker {
 std::optional<shipped_bunker> shipped_bunker_and_fairway() {
     shipped_bunker found{make_game_state(shipped_content(), save_data{})};
     const auto course = std::find_if(shipped_content().courses.begin(), shipped_content().courses.end(),
-                                     [](const course_definition& c) { return c.id == "kalo_golf_club"; });
-    if (course == shipped_content().courses.end() || !start_course(found.state, *course)) {
+                                     [](const course_definition& c) { return c.id == "longdawn"; });
+    if (course == shipped_content().courses.end() || !test_start_course(found.state, *course)) {
         return std::nullopt;
     }
     const auto zone = std::find_if(found.state.area.zones.begin(), found.state.area.zones.end(),

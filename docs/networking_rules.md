@@ -23,8 +23,9 @@ content loaded at startup before account/room subscriptions or commands. It
 is a 64-bit FNV-1a compatibility fingerprint, not authentication: sorted
 asset-relative paths and CRLF-normalized file texts, each length-framed in
 little-endian bytes. It covers every JSON under `play/tuning`,
-`play/progression`, `play/items`, `play/effects`, `interface/fonts`, `world/courses`, `world/hub` and `world/props` (hub collision bounds).
-Presentation and connection settings are excluded. Missing/empty views or a
+`play/progression`, `play/items`, `play/effects`, `interface/fonts`, `world/hub` and `world/props` (hub collision bounds).
+Courses use separate immutable package and profile digests; unrelated course
+updates do not change the core fingerprint. Presentation and connection settings are excluded. Missing/empty views or a
 different hash disconnect with `content_mismatch`; reconnects check again.
 
 **Offline always works.** Offline never needs a server, an account or Steam,
@@ -222,11 +223,24 @@ subscribes to the table: `my_round_history` holds one page
 request_id)` turns it, `my_history_page` says which request it answers, and
 the client keeps the pages it has read until the session ends.
 
-**Saves.** `src/game/save_data.h` is the offline save; any change to its shape
-bumps `current_save_version` (in the alpha an older save may be refused). Version 10
+**Saves.** `src/game/save_data.h` is the offline save. A save of any version
+from `oldest_readable_save_version` to `current_save_version` reads: a field
+added since reads as its default, so adding one needs no new version and keeps
+the player's progress. A change old saves cannot be read through (a field
+renamed, retyped or given a new meaning) bumps `current_save_version`, and
+raising `oldest_readable_save_version` is the owner's decision. The oldest
+readable version's save is frozen in `tests/fixtures/saves/`, and a test loads
+it. Version 10
 added `bodies`: offline knocked-out bodies with their place and real-time expiry.
-Version 11 added offline's own `statistics`, `achievements`, `title` and `rounds`.
-Parsing ignores unknown fields and refuses newer versions. Save on hole and
+Version 11 added offline's own `statistics`, `achievements`, `title` and `rounds`;
+version 13 the handicap's `handicap_differentials` (online on `golfer_progress`).
+Parsing ignores unknown fields and refuses newer versions.
+
+**The database keeps its progress through a module change.** Shape a table
+change so SpacetimeDB migrates it: a new table, or a column added at a
+table's end with `FIELD_Default` (existing rows take the default). A column in
+the middle, a removed or retyped column, or a changed key cannot migrate;
+replacing a database to make one is the owner's decision. Save on hole and
 course completion, leaving a round and clean exit; never mid-hole or transient
 state. An unreadable save is backed up, never overwritten. Settings live in
 `settings.json` next to the save, never in it. Online progress is never
@@ -236,7 +250,11 @@ Service on Linux).
 
 **Online tee times.** New connections and reconnects enter the hub
 (`practice_ground`) only; `join_course` never switches a member's course. Each
-course has one persistent uncapped room (`world_id = 1`). Both modes start at the
+course revision has one persistent uncapped room with an immutable world ID;
+  the scripted hub uses world 1. `course_revision_drain` permits one current and
+  one draining revision per logical course under the same core version. Existing
+  bookings keep their world, new bookings select the current catalog, and the
+  latest pending update waits for the old world to retire. Both modes start at the
 hub and choose a course only at its physical tee book: offline lists PLAY NOW, a
 transient choice that is never saved; online lists UTC tee times. Book, outbound
 bus and return bus go through mode_dispatch in both modes.
@@ -493,3 +511,17 @@ Expired rows are inert and removed when either golfer next daps; leaving the
 room removes the pair. Scoped teardown discards pending intents and pairs.
 During the animation, motion inputs are acknowledged as standing and
 incompatible shot/preparation/seat/bag/item actions are refused. No claimed pose is used.
+
+
+**Ball relief (protocol 50).** The ball row carries the shared relief
+context: previous stroke position, whether it was teed, whether relief is
+required and the last penalty-area crossing. It is updated from the final
+flight after contacts, not from a client's claim. `take_relief` carries the
+originating room, expected stroke count, selected rule and point. It lands
+a rested flight first, validates the rule with `game/relief.h`, and updates
+the ball and penalty in one transaction. It never places the golfer or
+changes their seat, equipment, effects, area or meshes. The client waits
+for the complete ball row; refusal re-adopts it. Native rule tests cover
+the same geometry used by the module. No XP is granted by a replay itself.
+The approach to address uses the existing numbered walking inputs; no
+client-claimed approach position is authoritative.

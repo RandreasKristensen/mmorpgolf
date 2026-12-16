@@ -21,7 +21,7 @@
 //                     Anything other than a recognised "off" value keeps vsync
 //                     on, which is the shipping default.
 //   MMORPGOLF_COURSE=id  boot straight into the course with this id (for example
-//                     `marienlyst_golfklub`) instead of the main menu. An id
+//                     `crappy_greens`) instead of the main menu. An id
 //                     that does not exist is ignored and the menu is shown.
 //   MMORPGOLF_WINDOW=WxH the window's starting size in pixels (3440x1440), to
 //                     check the picture at other aspects and sizes.

@@ -60,7 +60,7 @@ void adopt_bag_row(game_state& state) {
     }
     state.bag = row->place;
     apply_carried_clubs(state, inventory_of(*row));
-    state.bag_view.reset();
+    if (state.bag_view && !bag_in_reach(state)) { state.bag_view.reset(); }
     state.handling = row_handling(state, *row);
     state.bag_row_seen = *row;
     state.bag_expected.reset();

@@ -261,3 +261,29 @@ TEST_CASE("every hole's tee box is drawn on the course map at its tee, lying acr
     CHECK((boxes[0].second.x > boxes[0].second.y) == world_x_is_screen_x);
     CHECK((boxes[1].second.y > boxes[1].second.x) == world_x_is_screen_x);
 }
+
+TEST_CASE("left club icons sit at their map positions without mirroring at every aspect") {
+    render_data data;
+    data.course_map_outline = box_outline(glm::vec3(0.0f), glm::vec3(400.0f, 0.0f, 400.0f));
+    const glm::vec3 position(80.0f, 0.0f, 300.0f);
+    // A solid test icon makes its projected centre and pixel proportions exact.
+    pixel_icon icon;
+    icon.rows = {"x"};
+    const glm::vec3 color(0.123f, 0.456f, 0.789f);
+    icon.colors['x'] = color;
+    data.map_left_clubs.push_back({position, icon});
+    for (const overlay_grid grid : {overlay_grid{554, 416}, overlay_grid{640, 360}, overlay_grid{733, 314}}) {
+        const course_map_layout layout = make_course_map_layout(data, grid);
+        overlay_batch batch;
+        batch.grid = grid;
+        draw_course_map_marks(batch, shipped_text_assets(), layout, data, inks());
+        std::vector<glm::vec2> vertices;
+        for (const overlay_vertex& vertex : batch.vertices) {
+            if (glm::vec3(vertex.color) == color) { vertices.push_back(vertex.position); }
+        }
+        REQUIRE(vertices.size() == overlay_vertices_per_quad);
+        CHECK(glm::length((vertices[0] + vertices[2]) * 0.5f - map_point(layout, position)) < 0.00001f);
+        const glm::vec2 size = (vertices[2] - vertices[0]) * pixels_per_clip(grid);
+        CHECK(std::abs(size.x - size.y) < 0.0001f);
+    }
+}

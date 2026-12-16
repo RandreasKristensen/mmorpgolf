@@ -27,3 +27,7 @@ keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
 
 [profile.release]
 panic = "abort"
+
+[[bin]]
+name = "mmorpgolf-course-upload"
+path = "src/course_upload_main.rs"

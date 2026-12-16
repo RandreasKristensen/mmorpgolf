@@ -23,7 +23,7 @@ struct book_view {
     float openness = 0.0f;   // render_book::openness, rising while open
 };
 
-// K opens and shuts it, Q and E turn back and on, and a click with the
+// V toggles it, Esc shuts it, Q and E turn back and on, and a click with the
 // freed `cursor` (overlay clip space) on a bookmark or a corner; anything
 // but walking or driving shuts it. It rises and opens, and falls away, over
 // book_open_seconds. True when it turned to another spread this frame.

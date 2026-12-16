@@ -328,7 +328,6 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     tuning.swing.putt_downswing_seconds = swing.number("putt_downswing_seconds");
     tuning.swing.follow_seconds = swing.number("follow_seconds");
     tuning.swing.putt_follow_seconds = swing.number("putt_follow_seconds");
-    tuning.swing.finish_hold_seconds = swing.number("finish_hold_seconds");
     tuning.swing.finish_by_backswing = swing.curve("finish_by_backswing");
     tuning.swing.meter_full_seconds = swing.number("meter_full_seconds");
     tuning.swing.timing_window_seconds = swing.number("timing_window_seconds");
@@ -471,11 +470,6 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     tuning.camera.address_min_pitch_degrees = camera.number("address_min_pitch_degrees");
     tuning.camera.address_max_pitch_degrees = camera.number("address_max_pitch_degrees");
     tuning.camera.address_snap_seconds = camera.number("address_snap_seconds");
-    tuning.camera.follow_side_distance = camera.number("follow_side_distance");
-    tuning.camera.follow_back_distance = camera.number("follow_back_distance");
-    tuning.camera.follow_eye_height = camera.number("follow_eye_height");
-    tuning.camera.follow_look_height = camera.number("follow_look_height");
-    tuning.camera.follow_roll_meters = camera.number("follow_roll_meters");
     tuning.camera.transition_seconds = camera.number("transition_seconds");
     tuning.camera.transition_jump_distance = camera.number("transition_jump_distance");
     tuning.camera.viewmodel_fov_degrees = camera.number("viewmodel_fov_degrees");
@@ -583,6 +577,12 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     tuning.net.ride_correction_seconds = net.number("ride_correction_seconds");
 
     const section_reader server = section("server");
+    tuning.server.course_cache_mib = server.integer("course_cache_mib");
+    tuning.server.course_revision_check_seconds = server.number("course_revision_check_seconds");
+    if (tuning.server.course_cache_mib <= 0 || tuning.server.course_cache_mib > 512 ||
+        !(tuning.server.course_revision_check_seconds > 0.0f) || !std::isfinite(tuning.server.course_revision_check_seconds)) {
+        missing.push_back("server.course_cache_mib/course_revision_check_seconds (positive, cache at most 512 MiB)");
+    }
     tuning.server.motion_cell_meters = server.number("motion_cell_meters");
     if (!(tuning.server.motion_cell_meters > 0.0f) || !std::isfinite(tuning.server.motion_cell_meters)) {
         missing.push_back("server.motion_cell_meters (positive)");

@@ -37,6 +37,9 @@ struct game_input {
     int carried_steps = 0;
     int replacement_steps = 0;
     bool take_club = false;
+    // Carry-list actions while arranging the bag: choose a destination or return a club.
+    std::optional<std::size_t> bag_slot_clicked;
+    std::optional<std::size_t> bag_return_slot;
     // B: my bag off my cart onto my back, down at my feet, back up from the
     // ground, or onto my cart.
     bool move_bag = false;
@@ -47,6 +50,7 @@ struct game_input {
     bool interact_held = false;
     bool interact_released = false;
     bool drop_practice_ball = false;
+    int relief_steps = 0;
     // At address, steps of the backswing's cap this frame by the wheel:
     // positive longer.
     int backswing_steps = 0;
@@ -79,7 +83,7 @@ struct game_input {
     // The cursor is freed to point at things (core/effect_cursor.h): at a
     // cart's wheel my right hand lets go of it for the radio.
     bool pointing = false;
-    bool course_map_held = false;
+    bool toggle_course_map = false;  // press again, or cancel, to close
     bool scorecard_held = false;
     bool watch_held = false;
     // Start pacing a distance off on foot, or stop (game/pacing.h).

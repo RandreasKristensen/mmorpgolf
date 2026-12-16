@@ -13,10 +13,96 @@
 #include "net/online_config.h"
 
 #include "test_support.h"
+#include "game/content_files.h"
+#include "game/content_hash.h"
+#include "game/course_snapshot.h"
+#include <filesystem>
 
 #include <algorithm>
 #include <string>
 #include <vector>
+
+TEST_CASE("booked course transfer resumes verified pieces and admits only the complete pinned package") {
+    fake_bridge().reset();
+    fake_bridge().connected = true;
+    const auto catalog = load_runtime_courses(asset_root());
+    REQUIRE(catalog.value);
+    const auto source = catalog.value->front();
+    const auto bytes = read_text_file(std::filesystem::path(asset_root()) / "world/course_packages" / (source.package_revision + ".course"));
+    REQUIRE(bytes);
+    REQUIRE(bytes->size() > 65536);
+    const auto decoded = course_package::decode(course_package::bytes(bytes->begin(), bytes->end()));
+    REQUIRE(decoded.value);
+    const auto snapshot = course_package::decode_snapshot(*decoded.value, source.simulation_dependency);
+    REQUIRE(snapshot.value);
+    const auto manifest = snapshot.value->course.dump();
+    const std::filesystem::path root = std::filesystem::path(MMORPGOLF_RUNTIME_FIXTURES_DIR) / "transfer_case";
+    std::error_code error;
+    std::filesystem::remove_all(root, error);
+    REQUIRE(!error);
+    for (const auto* folder : simulation_content_folders) {
+        std::filesystem::create_directories((root / "assets" / folder).parent_path(), error);
+        REQUIRE(!error);
+        std::filesystem::copy(std::filesystem::path(asset_root()) / folder, root / "assets" / folder,
+            std::filesystem::copy_options::recursive, error);
+        REQUIRE(!error);
+    }
+    stdb_row metadata{};
+    metadata.course_revision = {fake_text(source.id), fake_text(source.package_revision), fake_text(manifest),
+        fake_text(source.profile_digest), fake_text(source.simulation_dependency), static_cast<std::uint32_t>(bytes->size()), 42};
+    const auto booked = row_event(STDB_TABLE_MY_BOOKED_COURSE, STDB_ROW_INSERT, metadata);
+    const auto feed = [&](course_transfer& transfer, const std::uint32_t index, const bool corrupt = false) {
+        auto part = bytes->substr(static_cast<std::size_t>(index) * 65536, 65536);
+        const auto digest = course_package::hex_digest(course_package::sha256(course_package::bytes(part.begin(), part.end())));
+        if (corrupt) part.front() ^= 1;
+        stdb_row row{};
+        row.course_chunk = {fake_text(source.package_revision), index, fake_text(part), fake_text(digest)};
+        CHECK(transfer.handle(nullptr, row_event(STDB_TABLE_MY_COURSE_CHUNKS, STDB_ROW_INSERT, row)));
+    };
+    course_transfer partial;
+    partial.configure((root / "assets").string(), root / "cache");
+    CHECK(partial.handle(nullptr, booked));
+    partial.update(nullptr);
+    REQUIRE(!fake_bridge().calls.empty());
+    CHECK(fake_bridge().calls.back().name == "stdb_request_course_transfer");
+    CHECK(fake_bridge().calls.back().number == 0);
+    feed(partial, 0);
+    CHECK(!std::filesystem::exists(root / "cache" / source.package_revision / "package.course"));
+    partial.reset(nullptr);
+    course_transfer resumed;
+    resumed.configure((root / "assets").string(), root / "cache");
+    CHECK(resumed.handle(nullptr, booked));
+    resumed.update(nullptr);
+    CHECK(fake_bridge().calls.back().name == "stdb_request_course_transfer");
+    CHECK(fake_bridge().calls.back().number == 1); // persisted piece is not fetched twice
+    const auto count = static_cast<std::uint32_t>((bytes->size() + 65535) / 65536);
+    for (std::uint32_t index = 1; index < count; ++index) { feed(resumed, index); resumed.update(nullptr); }
+    CHECK(resumed.error().empty());
+    CHECK(resumed.prepared(42) == nullptr);
+    CHECK(fake_bridge().calls.back().name == "stdb_confirm_course_package");
+    CHECK(read_text_file(root / "cache" / source.package_revision / "package.course") == bytes);
+    stdb_row admitted{};
+    admitted.course_admission = {42, fake_text(source.package_revision), fake_text(std::string(64, '0'))};
+    CHECK(resumed.handle(nullptr, row_event(STDB_TABLE_MY_COURSE_ADMISSION, STDB_ROW_INSERT, admitted)));
+    CHECK(resumed.prepared(42) == nullptr);
+    admitted.course_admission.profile_digest = fake_text(source.profile_digest);
+    CHECK(resumed.handle(nullptr, row_event(STDB_TABLE_MY_COURSE_ADMISSION, STDB_ROW_INSERT, admitted)));
+    REQUIRE(resumed.prepared(42));
+    CHECK(resumed.prepared(43) == nullptr);
+    CHECK(load_course_package((root / "assets").string(), *resumed.prepared(42)).value.has_value());
+    CHECK(std::filesystem::exists(resumed.prepared(42)->backdrop.sky));
+    CHECK(std::filesystem::exists(resumed.prepared(42)->backdrop.land));
+    CHECK(std::any_of(fake_bridge().calls.begin(), fake_bridge().calls.end(), [](const auto& call) { return call.name == "stdb_clear_course_transfer"; }));
+    resumed.reset(nullptr);
+    course_transfer damaged;
+    damaged.configure((root / "assets").string(), root / "damaged");
+    CHECK(damaged.handle(nullptr, booked));
+    damaged.update(nullptr);
+    feed(damaged, 0, true);
+    CHECK(damaged.error() == "course_integrity_failed");
+    CHECK(damaged.prepared(42) == nullptr);
+    CHECK(!std::filesystem::exists(root / "damaged" / source.package_revision / "package.course"));
+}
 
 namespace {
 // A client signed in and connected, with my_account received.
@@ -187,11 +273,11 @@ TEST_CASE("subscriptions go from protocol and content to my views to my rows to 
     const std::vector<std::uint32_t> both{5, 6};
     CHECK(fake_bridge().unsubscribed == both);
 
-    // Only the protocol and content views and the departure board (the next few groups) are global.
+    // Global views contain protocol/core hashes, the small course catalog and departure groups.
     for (std::size_t i = 2; i < subscriptions.size(); ++i) {
         for (const std::string& query : subscriptions[i]) {
             CHECK((query.find("WHERE") != std::string::npos || query.find("my_") != std::string::npos ||
-                   query.find("FROM departure_board") != std::string::npos));
+                   query.find("FROM departure_board") != std::string::npos || query.find("FROM course_catalog_entries") != std::string::npos));
         }
     }
 }
@@ -281,7 +367,8 @@ TEST_CASE("my progress rows become online progress, the first snapshot without d
     token.collected = stdb_collected{6, 8, fake_text("range_token"), true, 2, 3};
     queue_event(row_event(STDB_TABLE_MY_COLLECTED, STDB_ROW_INSERT, token));
     stdb_row golfer{};
-    golfer.golfer_progress = stdb_golfer_progress{8, 42, 0, 4};
+    const std::int32_t differentials[] = {184, 201, 176};
+    golfer.golfer_progress = stdb_golfer_progress{8, 42, 0, 4, differentials, 3};
     queue_event(row_event(STDB_TABLE_MY_GOLFER_PROGRESS, STDB_ROW_INSERT, golfer));
     queue_event(applied(self));
     client.update(state);
@@ -291,6 +378,7 @@ TEST_CASE("my progress rows become online progress, the first snapshot without d
     CHECK(skill_xp(progress.skills, "fitness") == 500);
     CHECK(progress.world_flags == std::vector<std::string>{"found_lost_ball"});
     CHECK(progress.holes_completed == 4);
+    CHECK((progress.handicap_differentials == std::vector<int>{184, 201, 176}));
     REQUIRE(progress.repeatable_collectibles.count("range_token") == 1U);
     CHECK(progress.repeatable_collectibles.at("range_token").claim_count == 2);
     CHECK(progress.repeatable_collectibles.at("range_token").claimed_at_holes_completed == 3);
@@ -407,7 +495,7 @@ TEST_CASE("menu actions call their reducers") {
     net_client client = connected_client(state, 42);
     fake_bridge().calls.clear();
     client.claim_name("Alpha");
-    client.join_course("kalo_par_3");
+    client.join_course("goldwood");
     client.leave_room();
     client.create_link_code();
     client.redeem_link_code("ab2c-d3ef");
@@ -415,7 +503,7 @@ TEST_CASE("menu actions call their reducers") {
                                             "stdb_create_link_code", "stdb_redeem_link_code"};
     CHECK(fake_bridge().call_names() == expected);
     CHECK(fake_bridge().calls[0].text == "Alpha");
-    CHECK(fake_bridge().calls[1].text == "kalo_par_3");
+    CHECK(fake_bridge().calls[1].text == "goldwood");
     CHECK(fake_bridge().calls[4].text == "ab2c-d3ef");
 }
 
@@ -1603,7 +1691,7 @@ TEST_CASE("a booking carries its cart or carry across the C bridge; the bus carr
     fake_bridge().calls.clear();
     for (const bool cart : {true, false}) {
         net_command book;
-        book.type = net_command_type::book_tee; book.room_id = 7; book.course_id = "kalo_par_3"; book.scheduled_at = 1800000000; book.takes_cart = cart;
+        book.type = net_command_type::book_tee; book.room_id = 7; book.course_id = "goldwood"; book.scheduled_at = 1800000000; book.takes_cart = cart;
         state.net_commands.push_back(book);
     }
     net_command bus;
@@ -1612,12 +1700,12 @@ TEST_CASE("a booking carries its cart or carry across the C bridge; the bus carr
     client.update(state);
     const auto& calls = fake_bridge().calls;
     REQUIRE(calls.size() == 3);
-    CHECK(calls[0].name == "stdb_book_tee"); CHECK(calls[0].text == "kalo_par_3"); CHECK(calls[0].flag); CHECK(calls[0].extra == 1800000000U);
+    CHECK(calls[0].name == "stdb_book_tee"); CHECK(calls[0].text == "goldwood"); CHECK(calls[0].flag); CHECK(calls[0].extra == 1800000000U);
     CHECK(calls[1].name == "stdb_book_tee"); CHECK(!calls[1].flag);
     CHECK(calls[2].name == "stdb_take_bus"); CHECK(calls[2].number == 9);
     // The row says what the booking chose.
     stdb_row booking{};
-    booking.tee_reservation = stdb_tee_reservation{9, 3, 0, true, false, 1, fake_text("kalo_par_3"), 1, 7, 1800000000, true};
+    booking.tee_reservation = stdb_tee_reservation{9, 3, 0, true, false, 1, fake_text("goldwood"), 1, 7, 1800000000, true};
     queue_event(row_event(STDB_TABLE_MY_TEE_RESERVATION, STDB_ROW_INSERT, booking));
     client.update(state);
     REQUIRE(state.online.reservation);
@@ -1648,8 +1736,8 @@ TEST_CASE("the departure board rows: names, order by time, replacement and teard
         row.departure = stdb_departure{slot, fake_text(course), at, fake_text(names)};
         return row;
     };
-    const auto later = departure(2, "kalo_par_3", 2000, "BO\nANNE");
-    const auto sooner = departure(5, "jelling_par_3", 1000, "CARL");
+    const auto later = departure(2, "goldwood", 2000, "BO\nANNE");
+    const auto sooner = departure(5, "big_hillside", 1000, "CARL");
     queue_event(row_event(STDB_TABLE_DEPARTURE_BOARD, STDB_ROW_INSERT, later));
     queue_event(row_event(STDB_TABLE_DEPARTURE_BOARD, STDB_ROW_INSERT, sooner));
     client.update(state);
@@ -1657,11 +1745,11 @@ TEST_CASE("the departure board rows: names, order by time, replacement and teard
     queue_event(applied(4));
     client.update(state);
     REQUIRE(state.online.departures.size() == 2);
-    CHECK(state.online.departures[0].slot_id == 5); CHECK(state.online.departures[0].course_id == "jelling_par_3");
+    CHECK(state.online.departures[0].slot_id == 5); CHECK(state.online.departures[0].course_id == "big_hillside");
     CHECK(state.online.departures[0].scheduled_at == 1000);
     CHECK((state.online.departures[1].names == std::vector<std::string>{"BO", "ANNE"}));
     // A group gaining a golfer arrives as a new row and the old one's delete, in either order.
-    const auto grown = departure(2, "kalo_par_3", 2000, "BO\nANNE\nDAN");
+    const auto grown = departure(2, "goldwood", 2000, "BO\nANNE\nDAN");
     queue_event(row_event(STDB_TABLE_DEPARTURE_BOARD, STDB_ROW_INSERT, grown));
     queue_event(row_event(STDB_TABLE_DEPARTURE_BOARD, STDB_ROW_DELETE, later));
     client.update(state);

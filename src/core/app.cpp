@@ -27,6 +27,7 @@
 #include "game/picture_loader.h"
 #include "game/save_manager.h"
 #include "game/radio_playlist.h"
+#include "game/relief_play.h"
 #include "game/settings.h"
 #include "game/text_ids.h"
 #include "game/world_sounds.h"
@@ -225,7 +226,7 @@ bool app::init(const startup_options& options) {
         return false;
     }
     text_ = std::move(*text);
-    // The title card stays up while the rest loads, instead of a black window.
+    // Keep the logo for the live menu background, once the scene is ready.
     renderer_.render_loading_screen(text_);
     window_.swap();
 
@@ -271,10 +272,16 @@ bool app::init(const startup_options& options) {
     const std::string pref_directory = pref_path();
     const std::filesystem::path save_root =
         pref_directory.empty() ? std::filesystem::path(asset_root) / "saves" : std::filesystem::path(pref_directory);
+#if MMORPGOLF_NET
+    if (online_) online_->configure_courses(asset_root, save_root / "cache" / "courses");
+#endif
     progress_saver_.path = save_file_path(save_root);
     settings_path_ = settings_file_path(save_root);
     music_folder_ = music_folder_path(save_root);
     menu_.music_folder = music_folder_.generic_u8string();
+    if (std::string error; !seed_music_folder(music_folder_, std::filesystem::path(asset_root) / shipped_music_path, error)) {
+        SDL_Log("Cannot put the shipped songs in the music folder %s: %s", music_folder_.u8string().c_str(), error.c_str());
+    }
     if (!pref_directory.empty()) { grass_cache_dir_ = std::filesystem::path(pref_directory) / "cache" / "grass"; }
     const bool review_run = !screenshot_path_.empty() || !options.benchmark_directory.empty();
     menu_.settings = review_run ? settings_values{} : load_settings(settings_path_, content_.settings);
@@ -505,6 +512,7 @@ void app::update_pause_menu(const float dt, frame_profile* profile) {
         carry_out(result.requests);
         if (result.quit) { running_ = false; }
         if (result.home && game_.kind == place_kind::course) { request_bus_travel(game_); }
+        if (result.relief) { open_relief(game_); }
     }
     set_text_input_enabled(window_.sdl_window(), wants_text_input(menu_));
 
@@ -681,6 +689,7 @@ void app::present_frame(render_data& data, frame_profile* profile) {
     show_mouse_cursor(data);
 
     renderer_.render(data, text_);
+    watch_scene_faults(data);
     if (god_.enabled && input_.key_f9.pressed) { capture_scene(data); }
     if (!screenshot_path_.empty() && ++frames_presented_ == screenshot_frame) {
         if (!save_screenshot(window_.sdl_window(), screenshot_path_, profile)) {

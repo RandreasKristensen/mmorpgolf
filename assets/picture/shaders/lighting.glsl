@@ -75,7 +75,7 @@ float sun_shadow(vec4 horizon_a, vec4 horizon_b) {
 // The light on a surface facing `normal` that sees `ao` (0..1) of the sky
 // and `sun` (0..1) of the sun.
 vec3 surface_light(vec3 normal, float ao, float sun) {
-    vec3 n = normalize(normal);
+    vec3 n = unit_or(normal, vec3(0.0, 1.0, 0.0));
     float wrapped = max((dot(n, sun_direction.xyz) + sun_wrap) / (1.0 + sun_wrap), 0.0);
     return hemisphere_light(n) * ao + sun_color.rgb * wrapped * sun;
 }
@@ -87,7 +87,7 @@ vec3 surface_light(vec3 normal, float ao) {
 // The same for a thin sheet seen from either side: it is lit on whichever
 // side faces the sun.
 vec3 two_sided_light(vec3 normal) {
-    vec3 n = normalize(normal);
+    vec3 n = unit_or(normal, vec3(0.0, 1.0, 0.0));
     return surface_light(dot(n, sun_direction.xyz) < 0.0 ? -n : n, 1.0);
 }
 
@@ -104,7 +104,7 @@ vec3 light_reaching(int i, vec3 world, out vec3 towards) {
 
 // The night lights on a surface at `world` facing `normal`.
 vec3 local_light(vec3 world, vec3 normal) {
-    vec3 n = normalize(normal);
+    vec3 n = unit_or(normal, vec3(0.0, 1.0, 0.0));
     vec3 sum = vec3(0.0);
     for (int i = 0; i < max_lights; ++i) {
         if (light_position[i].w <= 0.0) { continue; }
@@ -165,9 +165,9 @@ vec3 flat_light(float glow) {
 // spread over it and dim to keep their light (Beckmann's lobe, as wet.z sets
 // it, widened), so fine turf never glints sharper than it is.
 vec3 wet_gloss(vec3 world, vec3 normal, float sun, float fine) {
-    vec3 n = normalize(normal);
-    vec3 view = normalize(haze_eye.xyz - world);
-    float facing = max(dot(n, view), 0.0);
+    vec3 n = unit_or(normal, vec3(0.0, 1.0, 0.0));
+    vec3 view = unit_or(haze_eye.xyz - world, n);
+    float facing = clamp(dot(n, view), 0.0, 1.0);
     float fresnel = 0.04 + 0.96 * pow(1.0 - facing, 5.0);
     float power = max(2.0 / (2.0 / (wet.z + 2.0) + fine) - 2.0, 1.0);
     float keeps = (power + 2.0) / (wet.z + 2.0);
@@ -231,7 +231,8 @@ float haze_at(vec3 world) {
 // haze: brightest looking towards the sun.
 vec3 haze_sun_glow(vec3 way) {
     float g = air.y;
-    float turn = 1.0 + g * g - 2.0 * g * dot(way, sun_direction.xyz);
+    // Never 0, even for a phase as forward as a full 1.
+    float turn = max(1.0 + g * g - 2.0 * g * dot(way, sun_direction.xyz), 1.0e-6);
     return sun_color.rgb * (air.x * (1.0 - g * g) / (turn * sqrt(turn)));
 }
 
@@ -327,7 +328,7 @@ vec3 beam_air(int i, vec3 point, vec3 way) {
     vec3 towards;
     vec3 light = light_reaching(i, point, towards);
     float g = scatter.y;
-    float turn = 1.0 + g * g - 2.0 * g * dot(towards, way);
+    float turn = max(1.0 + g * g - 2.0 * g * dot(towards, way), 1.0e-6);
     return light * ((scatter.x + mist_at(point)) * (1.0 - g * g) / (4.0 * turn * sqrt(turn)) * (1.0 - haze_at(point)));
 }
 

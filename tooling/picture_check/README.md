@@ -6,8 +6,8 @@ is hidden; an OpenGL GPU is required. These are separate from `mmorpgolf-tests`.
 ```powershell
 cmake --build build/test --target mmorpgolf-picture-check --parallel 2
 ./build/test/mmorpgolf-picture-check
-./build/test/mmorpgolf-picture-check marienlyst_golfklub --grass
-./build/test/mmorpgolf-picture-check horsens_golfklub --water
+./build/test/mmorpgolf-picture-check crappy_greens --grass
+./build/test/mmorpgolf-picture-check wet_flats --water
 ```
 
 - Grass: exact bare-ground exclusion at bunkers, greens, fairways, tee tops and
@@ -64,7 +64,7 @@ cmake --build build/test --target mmorpgolf-picture-check --parallel 2
   balls standing in front of the course's start, five of them close, and (with water) fifteen on a pond's bank,
   under noon, low sun and night, through the game's whole renderer at 360 lines. The scene before picture
   processing is written as raw floats and a BMP to `build/<preset>/crowd_review/<label>_<view>_<case>.f32|bmp`
-  (one label a course: `--crowd=ry-before ry_golf_klub`); `--against` prints how many pixels differ from another
+  (one label a course: `--crowd=woods-before deep_woods`); `--against` prints how many pixels differ from another
   label's run and by how much. It is for a change to how figures, carts and gear are drawn: capture before, change,
   capture after, compare.
 - Dap review (`--dap=<label>` alone): two golfers 1.2 m apart in front of the course's start dap through the shared
@@ -120,16 +120,25 @@ cmake --build build/test --target mmorpgolf-picture-check --parallel 2
   wind and on a calm clear one, through the game's whole renderer at 360 lines. The scene goes to
   `build/<preset>/pond_review/<course>/<label>_<view>_<case>_scene.f32|bmp` and the TV picture to `..._tv.bmp`. It is
   for a change to how water or its banks are drawn: capture before, change, capture after, compare.
-- Blip sweep (`--blip-sweep`, `--hole=<n>` for one hole): hunts scene pixels that are not finite or, by day, past the
-  smear's threshold (`docs/todo/white_blip.md`). On each hole, eyes along the line of play and round the green look
-  towards the flag through many small turns, overcast, clear and at night, with trees, ponds and the placed world, about
-  a minute per hole per weather. Each faulty view is written as a capture to `build/<preset>/blip_sweep/<course>_<n>.json`.
+- Blip sweep (`--blip-sweep`, `--hole=<n>` for one hole): a new course's acceptance sweep (`docs/development.md`). On
+  each hole, eyes along the line of play and round the green look towards the flag through many small turns, overcast,
+  clear, at a low sun and on a floodlit night, with trees, ponds and the placed world, about a minute per hole per case.
+  A view with a scene pixel that is not finite fails it and is written as a capture to
+  `build/<preset>/blip_sweep/<course>_<n>.json`; one only past the smear's threshold by day goes to `blip_sweep/bright/`
+  and passes, for a person to tell a fault from the sun or the sky.
+- Faults (`--faults`, and in every full run): the scene fault check (`renderer/scene_fault_pass.h`) on a target in the
+  scene's format at the shipped picture's 16:9 and 21:9 sizes: NaN, +infinity and normalize(0) drawn into one pixel
+  are kept and counted there, -infinity and an overflow stored finite and not counted, each agreeing with a readback;
+  clean frames, a one-frame fault and repeated faults each read as their own frame; and the check's GPU and CPU time.
+  Then `guard_probe.frag` decodes every barely covered tree image texel's stored normal and takes `unit_or` towards
+  nothing: all finite and of unit length.
 - Captures (`--capture=<file>`, `--captures`): a view saved in play with F9 in god mode (`MMORPGOLF_GOD=1`; written to
   the game's pref directory, `captures/capture_<time>.json` beside the scene as `.f32`) is drawn again through the
   game's whole renderer with its course, camera, clock, weather and picture size, trees, ponds, props, fences and
   floodlights included. Its pixels that are not finite or past the camcorder's smear threshold are listed (the iris
-  metered from the scene) and fail it; with any, the view is drawn again without trees, without ponds and without
-  the placed world to say which drew them. `--captures` replays every capture kept in `captures/` here, so a fault
+  metered from the scene); one that is not finite fails it, and with any the view is drawn again without trees,
+  without ponds and without the placed world to say which drew them. A fault the game found itself in god mode is
+  saved as `captures/fault_<time>_<frame>.json`, the view of the frame that drew it, and replays the same way. `--captures` replays every capture kept in `captures/` here, so a fault
   seen once stays checked. Pictures go to `build/<preset>/picture_check/captures`.
 
 The program exits 1 on failure; output is `build/<preset>/picture_check/<course>`.
@@ -140,7 +149,7 @@ shipped scene line count, no vsync), build the same target in release:
 ```powershell
 cmake --preset release
 cmake --build build/release --target mmorpgolf-picture-check --parallel 2
-./build/release/mmorpgolf-picture-check marienlyst_golfklub --profile
+./build/release/mmorpgolf-picture-check crappy_greens --profile
 ```
 
 It warms up for 60 frames, measures 240 at the play camera, beside a pond

@@ -374,8 +374,11 @@ pip install requests  # optional; falls back to Python's standard library
 ### Usage
 
 ```bash
-# Search by course name — resolved through Nominatim, so this is fast now
+# Search by course name — resolved through Nominatim, so this is fast now.
+# A course already imported is found in .local/course_identity.json and keeps
+# its neutral id; a new one needs its invented name, whose slug becomes its id.
 py -3 osm_golf_convert.py "Marienlyst Golfklub"
+py -3 osm_golf_convert.py "Some New Golfklub" --display-name "Quiet Meadow"
 
 # See every course the name matches, with the --id to use for each
 py -3 osm_golf_convert.py "St Andrews" --list
@@ -458,7 +461,7 @@ which keeps a 2 m grid small. To add or refresh it on a course world that
 already exists, including a hand-made one (it needs `projection`):
 
 ```bash
-py -3 osm_golf_convert.py --ground-only marienlyst_golfklub
+py -3 osm_golf_convert.py --ground-only crappy_greens
 ```
 
 With `--no-elevation` the ground is written flat, every `ground.flat_cell_size`
@@ -484,6 +487,11 @@ good citizen:
   touches the file) above the cap, never the ones that run used or `contact_sheets/`
 
 A full 18-hole import is normally under ten requests.
+
+overpass-api.de answers generic clients (curl's and python-requests' default
+User-Agent) with "permanently banned"; the converter's own User-Agent is not
+banned. Send ad-hoc queries with an identifying User-Agent too. When the public
+instances are all at capacity, wait rather than add retries.
 
 ### Generator config
 
@@ -514,7 +522,7 @@ A full 18-hole import is normally under ten requests.
     "max_shortcut_count": 12
   },
   "courses": {
-    "marienlyst_golfklub": {
+    "crappy_greens": {
       "tree": {
         "trunk_height": 5.0,
         "leaf_radius": 4.7
@@ -742,7 +750,7 @@ Every import ends with a verification, and `verify_osm_import.py` runs the same
 checks on what is already in `assets/` (after a re-import or hand edits):
 
 ```bash
-py -3 verify_osm_import.py mollerup_golf_club
+py -3 verify_osm_import.py windfast
 py -3 verify_osm_import.py --all --quiet       # exit status 1 on any error
 ```
 
@@ -873,7 +881,7 @@ out from the published scorecard (pars and lengths) and from each green being
 a short walk from the next tee:
 
 ```json
-"mollerup_golf_club": {
+"windfast": {
   "holes": [
     {"line": "W1010266853", "par": 3},
     {"tee": "W1010269500", "green": "W1010266856", "par": 3},

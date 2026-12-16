@@ -6,4 +6,8 @@
 
 struct course_definition : place_definition {
     std::vector<std::string> holes;
+    std::string package_revision;
+    std::string profile_digest;
+    std::string package_file;
+    std::string simulation_dependency;
 };

@@ -51,20 +51,20 @@ bool foggy(const weather_kind kind) {
 
 TEST_CASE("the weather is the same at the same moment on the same course, and differs between courses") {
     const game_tuning& tuning = shipped_content().tuning;
-    const course_definition& here = course_named("marienlyst_golfklub");
+    const course_definition& here = course_named("crappy_greens");
     const std::int64_t now = 1800000000000;
     const weather_state a = weather_at(tuning.weather, tuning.wind, tuning.sky_clock, here, now);
     const weather_state b = weather_at(tuning.weather, tuning.wind, tuning.sky_clock, here, now);
     CHECK(a.kind == b.kind);
     CHECK(a.wind == b.wind);
     CHECK(a.wetness == b.wetness);
-    CHECK(course_weather_seed("marienlyst_golfklub") != course_weather_seed("kalo_golf_club"));
-    const weather_state there = weather_at(tuning.weather, tuning.wind, tuning.sky_clock, course_named("kalo_golf_club"), now);
+    CHECK(course_weather_seed("crappy_greens") != course_weather_seed("longdawn"));
+    const weather_state there = weather_at(tuning.weather, tuning.wind, tuning.sky_clock, course_named("longdawn"), now);
     CHECK(there.wind != a.wind);
 }
 
 TEST_CASE("every kind of weather comes round, mostly dry") {
-    const std::vector<weather_state> days = weather_over_days(course_named("marienlyst_golfklub"));
+    const std::vector<weather_state> days = weather_over_days(course_named("crappy_greens"));
     std::array<int, weather_kind_count> counts{};
     for (const weather_state& weather : days) {
         ++counts[static_cast<std::size_t>(weather.kind)];
@@ -79,7 +79,7 @@ TEST_CASE("every kind of weather comes round, mostly dry") {
 
 TEST_CASE("the weather's numbers move smoothly and push each other") {
     const weather_tuning& tuning = shipped_content().tuning.weather;
-    for (const char* const course : {"marienlyst_golfklub", "kalo_golf_club"}) {
+    for (const char* const course : {"crappy_greens", "longdawn"}) {
         const std::vector<weather_state> days = weather_over_days(course_named(course));
         int sun_showers = 0;
         for (std::size_t i = 0; i < days.size(); ++i) {
@@ -121,7 +121,7 @@ TEST_CASE("the weather's numbers move smoothly and push each other") {
 TEST_CASE("there is always some wind, sometimes strong") {
     const game_tuning& tuning = shipped_content().tuning;
     float strongest = 0.0f;
-    for (const weather_state& weather : weather_over_days(course_named("kalo_golf_club"))) {
+    for (const weather_state& weather : weather_over_days(course_named("longdawn"))) {
         CHECK(wind_speed(weather) >= tuning.wind.calm_speed - 0.001f);
         strongest = std::max(strongest, wind_speed(weather));
     }
@@ -129,7 +129,7 @@ TEST_CASE("there is always some wind, sometimes strong") {
 }
 
 TEST_CASE("the ground gets wetter in steady rain and dries in the sun") {
-    const std::vector<weather_state> days = weather_over_days(course_named("mollerup_golf_club"));
+    const std::vector<weather_state> days = weather_over_days(course_named("windfast"));
     const weather_tuning& tuning = shipped_content().tuning.weather;
     float wettest = 0.0f;
     int wetting = 0;
@@ -186,7 +186,7 @@ TEST_CASE("a round of 18 holes mostly sees at most three skies, and fog lies mos
     constexpr double round_real_hours = 2.0;
     const std::size_t round_samples =
         static_cast<std::size_t>(round_real_hours * tuning.sky_clock.game_days_per_real_day * 4.0);
-    for (const char* const course : {"marienlyst_golfklub", "kalo_golf_club", "mollerup_golf_club"}) {
+    for (const char* const course : {"crappy_greens", "longdawn", "windfast"}) {
         const std::vector<weather_state> days = weather_over_days(course_named(course));
         int rounds = 0;
         int calm_rounds = 0;
@@ -224,8 +224,8 @@ TEST_CASE("each kind of weather comes about as often as it should") {
     const game_tuning& tuning = shipped_content().tuning;
     const double ms_per_hour = 3600000.0 / tuning.sky_clock.game_days_per_real_day;
     constexpr int days = 140;
-    const char* const courses[] = {"marienlyst_golfklub", "kalo_golf_club", "mollerup_golf_club", "horsens_golfklub",
-                                   "himmerland_new_course"};
+    const char* const courses[] = {"crappy_greens", "longdawn", "windfast", "wet_flats",
+                                   "rolling_hills"};
     std::array<int, weather_kind_count> spells{};
     std::array<int, weather_kind_count> hours{};
     int fog_spells = 0;
@@ -336,7 +336,7 @@ TEST_CASE("the same course rains and blows more in winter than in summer, and on
         float fog = 0.0f;
     };
     const auto over = [&](const int month, const int day) {
-        course_definition course = course_named("kalo_golf_club");
+        course_definition course = course_named("longdawn");
         course.sky.month = month;
         course.sky.day = day;
         year_part sum;

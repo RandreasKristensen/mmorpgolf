@@ -69,14 +69,19 @@ TEST_CASE("Escape leaves submenus one step and never asks a question at main") {
 TEST_CASE("pause opens on RESUME and HOME and QUIT act without confirmation") {
     input_state enter, escape;
     enter.enter.pressed = true; escape.escape.pressed = true;
-    for (int choice = 0; choice < 3; ++choice) {
+    for (int choice = 0; choice < 4; ++choice) {
         startup_flow_state state; enter_playing(state); open_pause_menu(state);
         CHECK(state.pause_selection == 0);
         const auto menu = make_pause_menu_render_data(state, shipped_text_assets(), {});
-        CHECK(menu.title.empty()); REQUIRE(menu.tiles.size() == 4U); CHECK(menu.tiles[0].selected);
+        CHECK(menu.title.empty()); REQUIRE(menu.tiles.size() == 5U); CHECK(menu.tiles[0].selected);
+        CHECK(menu.tiles[3].title == "BALL RELIEF");
+        for (int tile = 0; tile < 5; ++tile) {
+            CHECK(startup_tile_at(menu.screen, 5, startup_tile_center(menu.screen, tile, 5)) == tile);
+        }
         state.pause_selection = choice;
         const auto result = update_pause_menu(state, enter, {}, {});
         CHECK(!state.pause_active); CHECK(result.home == (choice == 1)); CHECK(result.quit == (choice == 2));
+        CHECK(result.relief == (choice == 3));
     }
     startup_flow_state state; open_pause_menu(state);
     const auto result = update_pause_menu(state, escape, {}, {});

@@ -1,5 +1,6 @@
 #version 330 core
 
+#include "guarded.glsl"
 #include "lighting.glsl"
 #include "tree_pose.glsl"
 
@@ -37,7 +38,7 @@ void main() {
     float s = sin(a_instance_turn.x);
     vec3 world=tree_world_position(a_pos,a_instance_scale,a_instance_offset,a_instance_turn.x,u_time,u_wind);
     vec3 n = a_normal / a_instance_scale;
-    v_normal = normalize(vec3(c * n.x - s * n.z, n.y, s * n.x + c * n.z));
+    v_normal = unit_or(vec3(c * n.x - s * n.z, n.y, s * n.x + c * n.z), vec3(0.0, 1.0, 0.0));
     gl_Position = u_view_proj * vec4(world, 1.0);
     v_world = world;
     v_shadow = (u_shadow_view_proj * vec4(world, 1.0)).xyz * 0.5 + 0.5;

@@ -1,5 +1,8 @@
 #include "game/address_play.h"
+#include "game/relief_tee.h"
 #include "game/left_club_play.h"
+#include "game/walking.h"
+#include "game/effects.h"
 
 #include "game/address_view.h"
 #include "game/ball_hit_rules.h"
@@ -130,8 +133,10 @@ int swiped(float& progress, const float moved) {
 void stand_to_setup(game_state& state, frame_profile* profile) {
     const shot_setup& setup = state.address.setup;
     state.player.position = stance_at_address(state.area, setup, my_address_club(state), my_golfer_scale(state), state.tuning, profile).position;
-    // Heading along the line, the way I walk off; my figure faces the ball.
-    state.player.yaw = setup.aim_angle;
+    state.player.vertical = vertical_body{state.player.position.y, 0.0f, true};
+    state.player.yaw = address_facing_yaw(setup);
+    state.look.head_yaw = hand_sign(setup.hand) * state.address.look.yaw;
+    state.look.pitch = state.address.look.pitch;
     state.player.turn_rate = 0.0f;
 }
 
@@ -189,6 +194,11 @@ void launch_shot(game_state& state) {
     if (number) {
         state.shot_number = shot_number_popup{*number, 0.0f};
     }
+    const eye_view eye = my_address_eye(state);
+    state.address.eye_offset = eye.position - state.player.position;
+    state.address.posture = 1.0f;
+    state.look.head_yaw = wrap_angle(address_view_yaw(setup, state.address.look) - state.player.yaw);
+    state.look.pitch = state.address.look.pitch;
     play_shot(state, result);
     if (state.address.answer) {
         state.shot->source = *state.address.answer;
@@ -208,6 +218,8 @@ void launch_shot(game_state& state) {
     state.address.swing_elapsed.reset();
     state.address.follow_elapsed = 0.0f;
     state.address.answer.reset();
+    ball.relief = relief_after_shot(state.area, setup, result, teed_for_shot(ball.kind,ball.strokes,
+        ball.tee_mat ? static_cast<int>(*ball.tee_mat) : -1,ball.relief,setup.ball_start));
     ++ball.strokes;
     ball.place = ball_place::at_rest;
     push_club_hit(state, *club, result, setup.ball_start);
@@ -234,7 +246,7 @@ void start_swing(game_state& state) {
 
 void step_up_to_ball(game_state& state) {
     const club_definition* club = club_in_hand(state);
-    if (club == nullptr || !state.ball) {
+    if (club == nullptr || !state.ball || state.ball->relief.required) {
         return;
     }
     if (bag_on_back(state)) {
@@ -246,10 +258,12 @@ void step_up_to_ball(game_state& state) {
         push_world_word(state, text_hud_flag_in_hand, state.ball->position);
         return;
     }
+    const float aim = view_yaw(state);
+    leave_cart_at_once(state);
     if (state.ball->kind == ball_kind::warmup) { select_putter(state); club = club_in_hand(state); }
     const glm::vec3 ball = state.ball->position;
     address_state address;
-    address.setup = stock_setup(*club, lie_at(state.area, ball), ball, state.player.yaw, state.hand,
+    address.setup = stock_setup(*club, lie_at(state.area, ball), ball, aim, state.hand,
                                 natural_face_bias(*club, my_golfer(state).natural, state.tuning.golfer), state.tuning.setup);
     if (const std::optional<shot_setup>& kept = state.kept_setup;
         kept && kept->club_id == club->id && kept->ball_start == ball) {
@@ -260,10 +274,8 @@ void step_up_to_ball(game_state& state) {
     }
     address.look = target_look(state.tuning.camera);
     state.address = address;
-    state.mode = game_mode::addressing;
-    stand_to_setup(state, nullptr);
-    lay_spare_clubs(state);
-    refresh_shot_preview(state);
+    state.address.approaching = true;
+    stop_walking(state);
 }
 
 void update_addressing(game_state& state, const game_input& input, const float dt, frame_profile* profile) {
@@ -343,7 +355,7 @@ shot_preview preview_shot(const game_state& state, const shot_setup& setup) {
     shot_preview preview;
     preview.setup = setup;
     const club_definition* club = find_club(state.clubs, setup.club_id);
-    if (club == nullptr || !state.ball) {
+    if (club == nullptr || !state.ball || state.ball->relief.required) {
         return preview;
     }
     shot_course course = current_shot_course(state);

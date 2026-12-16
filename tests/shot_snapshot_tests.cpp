@@ -199,7 +199,7 @@ TEST_CASE("offline my shot meets my cart where it stands") {
     state.cart.pose.yaw = state.player.yaw + glm::half_pi<float>();
     address_looking_down(state);
     REQUIRE(state.mode == game_mode::addressing);
-    state.address.setup.aim_angle = state.player.yaw;
+    state.address.setup.aim_angle = yaw_towards(ball,state.cart.pose.position);
     state.address.setup.face_open = 0.0f;
     state.address.setup.backswing = 0.8f;
     start_swing_on_time(state);

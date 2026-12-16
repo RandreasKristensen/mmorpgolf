@@ -38,6 +38,7 @@
 #include "renderer/render_data.h"
 #include "renderer/render_mesh.h"
 #include "renderer/renderer.h"
+#include "renderer/scene_fault_watch.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -53,6 +54,9 @@
 #endif
 
 class benchmark_driver;
+
+// A repeated scene fault is logged, and in god mode captured, at most this often.
+inline constexpr double scene_fault_report_seconds = 10.0;
 
 class app {
 public:
@@ -128,6 +132,11 @@ private:
     // F9 in god mode: the view just drawn, saved to be drawn again
     // (renderer/scene_capture.h), with its faulty pixels (app_capture.cpp).
     void capture_scene(const render_data& data);
+    // The view `data` draws, as a capture records it.
+    scene_capture view_capture(const render_data& data) const;
+    // After each render: the frame's view kept for its scene fault check, and
+    // the finished checks logged, in god mode their views saved (app_capture.cpp).
+    void watch_scene_faults(const render_data& data);
 
     benchmark_driver* benchmark_ = nullptr;  // owned by run_benchmark for the duration of run
     window window_;
@@ -139,6 +148,7 @@ private:
     // Looking into my bag: its club heads at rest and the camera as last drawn,
     // and the cursor last frame, for the freed cursor to pick as it moves.
     std::vector<std::pair<std::size_t, glm::vec3>> bag_heads_;
+    std::vector<render_carried_club> bag_slots_;
     glm::mat4 bag_view_proj_{1.0f};
     std::optional<glm::vec2> bag_cursor_;
     book_view book_;  // the golfer's book (K)
@@ -177,6 +187,7 @@ private:
     god_menu_state god_;
     tape_tracking_state tape_tracking_;
     weather_presentation weather_shown_;  // the weather as drawn, faded in and out
+    scene_fault_watch scene_faults_{scene_fault_report_seconds};
     visual_tour tour_;  // assets/picture/visual_tour.json
     std::optional<tour_state> touring_;  // the visual tour, or the menus' backdrop
     std::uint64_t last_present_ticks_ = 0;  // SDL ticks of the last frame shown

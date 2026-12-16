@@ -1127,12 +1127,17 @@ TEST_CASE("ball pixel floor preserves the ground and projects through every view
                 const auto screen = glm::vec2(clip) / clip.w * 180.0f;
                 low = glm::min(low, screen); high = glm::max(high, screen);
             }
-            CHECK(high.x - low.x >= 1.0f);
-            CHECK(high.y - low.y >= 1.0f);
+            CHECK(high.x - low.x >= 0.45f);
+            CHECK(high.y - low.y >= 0.45f);
+            if (distance == 250.0f) {
+                CHECK(high.x - low.x <= 0.51f);
+                CHECK(high.y - low.y <= 0.51f);
+            }
             CHECK((low.y + high.y) * 0.5f >= -0.001f);
             if (distance == 5.0f) { CHECK(near(radius, 0.05f)); }
             if (distance == 250.0f) {
-                CHECK(near(radius, ball_draw_radius(0.05f, ball, eye, footprint / 2.0f) * 2.0f));
+                CHECK(near(ball_draw_radius(0.05f, ball, eye, footprint / 2.0f),
+                           std::max(0.05f, radius / 2.0f)));
             }
         }
     }

@@ -68,12 +68,16 @@ void app::update_round(const float dt, frame_profile* profile) {
     if (book_.open || book_.openness > 0.0f || keys.key_v.pressed) {
         book = make_book(game_, book_sources{text_, content_.skills, game_.course_names});
     }
-    if (update_book(book_, keys, cursor, game_, book, dt)) {
+    const bool book_was_open = book_.open;
+    input_state book_keys = keys;
+    if (game_.course_map_active) { book_keys.escape = {}; }
+    if (update_book(book_, book_keys, cursor, game_, book, dt)) {
         audio_.play(sound_book_page);
     }
     // Both hands hold the open book: the mouse's buttons are its.
     input_state played = god_.open ? without_god_menu_keys(keys) : keys;
-    if (book_.open) {
+    if (book_was_open || book_.open) {
+        if (!game_.course_map_active) { played.escape = {}; }
         played.mouse_left = {};
         played.mouse_right = {};
     }
@@ -85,7 +89,12 @@ void app::update_round(const float dt, frame_profile* profile) {
     // the view easing down. A click off every club takes none.
     if (game_.bag_view && cursor) {
         const bool moved = bag_cursor_ && glm::length(*cursor - *bag_cursor_) > 0.001f;
-        if (moved || keys.mouse_left.pressed) {
+        const auto& picture = renderer_.picture();
+        const auto slot = carried_club_slot_at({picture.ui_width, picture.ui_height}, bag_slots_, *cursor);
+        if (slot && played.mouse_left.pressed) { input.bag_slot_clicked = slot; }
+        if (slot && played.mouse_right.pressed) { input.bag_return_slot = slot; }
+        if (slot) { input.take_club = false; }
+        if (!slot && (moved || played.mouse_left.pressed)) {
             input.bag_pointed = bag_club_at(bag_view_proj_, bag_heads_, *cursor, aspect, game_.bag_view->highlighted);
         }
         if (keys.mouse_left.pressed && !input.bag_pointed) { input.take_club = false; }
@@ -106,6 +115,7 @@ void app::update_round(const float dt, frame_profile* profile) {
 
     render_data data = make_frame(dt, false, profile, benchmark_ ? benchmark_->camera() : std::nullopt);
     bag_heads_ = data.bag_heads;
+    bag_slots_ = game_.bag_view ? data.carried_clubs : std::vector<render_carried_club>{};
     if (!bag_heads_.empty()) {
         int width = 1;
         int height = 1;
@@ -116,7 +126,8 @@ void app::update_round(const float dt, frame_profile* profile) {
     }
     data.book = book_render(book_, book, cursor);
     data.mouse_on_clickable = cursor && (book_clickable_at(book_, book, *cursor) ||
-                                         (game_.bag_view && bag_club_at(bag_view_proj_, bag_heads_, *cursor, aspect, std::nullopt)));
+                                         (game_.bag_view && (bag_club_at(bag_view_proj_, bag_heads_, *cursor, aspect, std::nullopt) ||
+                                             carried_club_slot_at({renderer_.picture().ui_width, renderer_.picture().ui_height}, bag_slots_, *cursor))));
     data.effect_cursor = cursor;
     update_radio(data, dt);
     play_game_audio();
@@ -164,6 +175,11 @@ void app::run(const frame_profile_sink& sink) {
         }
         if (benchmark_) { input_ = benchmark_->keys(); }
         game_.local_unix_ms = unix_now_ms();
+        if (input_.escape.pressed && (look_tuning_.open || god_.open)) {
+            if (look_tuning_.open) { look_tuning_.open = false; }
+            else { god_.open = false; }
+            input_.escape.pressed = false;
+        }
         update_look(dt);
         run_god_menu(god_, sky_, game_, god_menu_keys_of(look_tuning_.open ? without_god_menu_keys(input_) : input_));
         sky_ = scrub_sky(sky_, god_.show_profiler && input_.key_t.is_down, dt);
@@ -172,7 +188,7 @@ void app::run(const frame_profile_sink& sink) {
             update_tour(dt, profile);
         } else if (menu_.flow != startup_flow::playing) {
             update_menu(dt, profile);
-        } else if (const play_frame frame = play_frame_for(game_, menu_.pause_active, input_.escape.pressed);
+        } else if (const play_frame frame = play_frame_for(game_, menu_.pause_active, input_.escape.pressed, book_.open);
                    frame.screen == play_screen::hub_menu) {
             update_hub_menu(dt, profile);
         } else if (frame.screen == play_screen::results) {
@@ -198,6 +214,9 @@ void app::run(const frame_profile_sink& sink) {
 #if MMORPGOLF_NET
         if (online_) {
             online_->update(game_);
+            if (online_->refresh_catalog(catalog_)) {
+                for (const auto& option : catalog_.courses) game_.course_names[option.course.id] = option.course.name;
+            }
             watch_online_round();
         }
 #endif

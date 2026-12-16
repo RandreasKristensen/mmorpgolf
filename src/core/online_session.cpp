@@ -13,6 +13,35 @@ constexpr std::int64_t micros_per_minute = 60LL * 1000000LL;
 
 online_session::online_session(net_client client) : net_(std::move(client)) {}
 
+bool online_session::refresh_catalog(startup_catalog& catalog) {
+    if (!installed_courses_) installed_courses_ = catalog.courses;
+    if (net_.status() != net_status::connected || !net_.course_catalog_ready()) {
+        if (!server_catalog_) return false;
+        catalog.courses = *installed_courses_;
+        server_catalog_ = false;
+        return true;
+    }
+    if (server_catalog_ && catalog_generation_ == net_.course_catalog_generation()) return false;
+    std::vector<startup_course_option> options;
+    for (const auto& [id, listing] : net_.course_catalog()) {
+        const auto installed = std::find_if(installed_courses_->begin(), installed_courses_->end(), [&](const auto& item) {
+            return item.course.id == id && item.course.package_revision == listing.course.package_revision;
+        });
+        if (installed != installed_courses_->end()) options.push_back(*installed);
+        else {
+            startup_course_option option;
+            option.course = listing.course;
+            option.total_par = listing.total_par;
+            option.length_meters = listing.length_meters;
+            options.push_back(std::move(option));
+        }
+    }
+    catalog.courses = std::move(options);
+    catalog_generation_ = net_.course_catalog_generation();
+    server_catalog_ = true;
+    return true;
+}
+
 void online_session::update(game_state& state) {
     refusals_.clear();
     net_.update(state);
@@ -112,6 +141,9 @@ online_round_status online_session::watch_round(const game_state& state) {
     if (!rejoining_) {
         if (in_course_room) {
             return {};
+        }
+        if (room && room->course_id == online_hub_course && state.kind == place_kind::course && state.online.room_ready) {
+            return {online_round_event::restart, {}}; // explicit server maintenance
         }
         // Taken out of the room while connected: this account signed in
         // somewhere else, which ends the room state here.

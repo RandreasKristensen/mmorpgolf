@@ -401,6 +401,7 @@ TEST_CASE("sync: others follow every small turn of my aim at my ball") {
     link.observer.online.balls[1] = room_ball{0, ball, 1};
     link.observer.online.bags[1] = room_bag{link.client.bag, club, {club}, std::nullopt, 0};
     step_up_to_ball(link.client);
+    for (int frame = 0; frame < 300 && link.client.address.approaching; ++frame) { link.tick(); }
     REQUIRE(link.client.mode == game_mode::addressing);
     link.run(0.6f);
     REQUIRE(remote_address_pose(link.observer, 1).has_value());

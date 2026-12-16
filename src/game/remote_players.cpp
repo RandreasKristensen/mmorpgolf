@@ -80,7 +80,8 @@ void follow(game_state& state, remote_avatar& avatar, const std::uint64_t accoun
     } else {
         avatar.vertical = vertical_body{};
     }
-    avatar.yaw = yaw;
+    avatar.yaw = known && !in_cart(motion.mode) ? wrap_angle(avatar.yaw + wrap_angle(yaw - avatar.yaw) * std::min(1.0f, dt / std::max(dt, tuning.remote_correction_seconds))) : yaw;
+    if (motion.mode == motion_mode::walk) { avatar.hit_swing_started_at = -1; }
     avatar.mode = motion.mode;
     const float crouch_seconds = state.tuning.green_read.crouch_seconds;
     const float crouch_change = crouch_seconds > 0.0f ? dt / crouch_seconds : 1.0f;
@@ -186,7 +187,14 @@ bool play_remote_shot(game_state& state, remote_shot& shot, const float dt) {
     }
     extend_flight_line(shot.trail, remote_shot_position(shot), state.tuning.flight_path);
     shot.trail.rested_seconds = std::max(0.0f, shot.elapsed - shot.result.duration);
-    return !flight_line_faded(shot.trail, state.tuning.flight_path);
+    const auto player = shot.source ? state.online.players.find(shot.source->account_id) : state.online.players.end();
+    const club_definition* struck_club = find_club(state.clubs, shot.input.club_id);
+    const auto avatar = shot.source ? state.remote_avatars.find(shot.source->account_id) : state.remote_avatars.end();
+    const bool held = avatar != state.remote_avatars.end() && avatar->second.hit_swing_started_at != -1 && struck_club && player != state.online.players.end() && player->second.motion &&
+        player->second.motion->mode == motion_mode::idle && horizontal_distance(player->second.motion->position,
+            stance_at_address(state.area, shot.input, struck_club->spec, golfer_scale_of(state, player->first), state.tuning).position)
+            <= state.tuning.net.motion_correction_distance;
+    return held || !flight_line_faded(shot.trail, state.tuning.flight_path);
 }
 
 shot_course room_shot_course(const game_state& state, const room_shot& shot) {
@@ -343,6 +351,7 @@ std::optional<remote_address> remote_address_pose(const game_state& state, const
         return std::nullopt;
     }
     const net_motion& motion = *player->second.motion;
+    if (motion.mode == motion_mode::idle && avatar->second.hit_swing_started_at == -1) { return std::nullopt; }
     const bool struck_motion = avatar->second.hit_swing_started_at != 0 &&
         motion.swing_started_at == avatar->second.hit_swing_started_at;
     // At impact the owner sends idle while watching the ball. That heartbeat
@@ -358,7 +367,7 @@ std::optional<remote_address> remote_address_pose(const game_state& state, const
             const bool at_stance = club != nullptr && horizontal_distance(motion.position,
                 stance_at_address(state.area, setup, club->spec, golfer_scale_of(state, account), state.tuning).position)
                 <= state.tuning.net.motion_correction_distance;
-            if (shot->second.elapsed < tempo.follow_seconds + tempo.hold_seconds && (struck_motion || at_stance)) {
+            if (struck_motion || at_stance) {
                 return remote_address{setup, swing_club_raise(swing_impact_seconds(tempo) + shot->second.elapsed, setup.backswing, tempo)};
             }
         }

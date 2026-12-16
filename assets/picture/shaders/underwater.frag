@@ -1,5 +1,6 @@
 #version 330 core
 
+#include "guarded.glsl"
 #include "lighting.glsl"
 
 // The scene seen from under a pond's surface, a copy of it read back: each
@@ -37,7 +38,7 @@ float caustic_pattern(vec2 ground, float cell) {
     vec2 q = ground / cell;
     float a = 1.0 - abs(sin(dot(q, vec2(0.9, 0.4)) * 3.1416 + u_time * 0.8 + sin(q.y * 2.1 + u_time * 0.5)));
     float b = 1.0 - abs(sin(dot(q, vec2(-0.5, 0.85)) * 3.1416 - u_time * 0.6 + sin(q.x * 1.7 - u_time * 0.4)));
-    return pow(a * b, 3.0) * 4.0;
+    return pow(max(a * b, 0.0), 3.0) * 4.0;
 }
 
 void main() {

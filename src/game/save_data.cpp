@@ -168,9 +168,10 @@ std::optional<save_data> parse_save_data(const std::string& text) {
 
     save_data save;
     save.version = json_int(*root, "version").value_or(0);
-    if (save.version != current_save_version) {
+    if (save.version < oldest_readable_save_version || save.version > current_save_version) {
         return std::nullopt;
     }
+    save.version = current_save_version;
     const auto club_value = root->find("clubs");
     const auto clubs = club_value != root->end() ? parse_club_holdings(*club_value) : std::nullopt;
     if (!clubs) { return std::nullopt; }
@@ -193,6 +194,13 @@ std::optional<save_data> parse_save_data(const std::string& text) {
     save.achievements = json_string_array(*root, "achievements");
     save.title = json_string(*root, "title").value_or("");
     save.rounds = rounds_from_json(*root);
+    if (const json* differentials = json_array(*root, "handicap_differentials")) {
+        for (const json& value : *differentials) {
+            if (const std::optional<int> differential = json_int(value)) {
+                save.handicap_differentials.push_back(*differential);
+            }
+        }
+    }
     if (const json* equipped = json_object(*root, "loadout")) {
         save.equipped = parse_loadout_from_text(equipped->dump()).value_or(loadout{});
     }
@@ -260,6 +268,7 @@ std::string save_data_to_json(const save_data& save) {
         rounds.push_back(json{{"course", round.course_id}, {"strokes", round.strokes}});
     }
     root["rounds"] = rounds;
+    root["handicap_differentials"] = save.handicap_differentials;
 
     return root.dump(2) + "\n";
 }

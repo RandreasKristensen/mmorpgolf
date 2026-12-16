@@ -7,7 +7,7 @@
     "OSM tee polygons are usually the whole teeing ground rather than one marker, so expect generated distances a little short of championship numbers."
   ],
   "courses": {
-    "himmerland_new_course": {
+    "rolling_hills": {
       "name": "Himmerland New Course",
       "osm": "way/105136582",
       "tees": "back (tee 68)",
@@ -37,7 +37,7 @@
         "18": {"par": 4, "metres": 420}
       }
     },
-    "horsens_golfklub": {
+    "wet_flats": {
       "name": "Horsens Golfklub",
       "osm": "way/87897258",
       "tees": "back (tee 64)",
@@ -67,7 +67,7 @@
         "18": {"par": 5, "metres": 510}
       }
     },
-    "horsens_par_3": {
+    "pretty_sunrise": {
       "name": "Horsens Par 3",
       "osm": "way/87897258",
       "tees": "yellow / red",
@@ -88,7 +88,7 @@
         "9": {"par": 3, "metres": 206}
       }
     },
-    "marienlyst_golfklub": {
+    "crappy_greens": {
       "name": "Marienlyst Golfklub",
       "osm": "way/1408711156",
       "tees": "single tee mat per hole",
@@ -107,7 +107,7 @@
         "6": {"par": 3, "metres": 76, "bearing_deg": 73}
       }
     },
-    "kalo_golf_club": {
+    "longdawn": {
       "name": "Kalø Golf Club",
       "osm": "way/96706717",
       "tees": "61 (back)",
@@ -138,7 +138,7 @@
         "18": {"par": 3, "metres": 159, "bearing_deg": 58}
       }
     },
-    "kalo_par_3": {
+    "goldwood": {
       "name": "Kalø Par 3",
       "osm": "way/96706717 (refs P1-P9)",
       "tees": "yellow/red",
@@ -160,7 +160,7 @@
         "9": {"par": 3, "metres": 126, "bearing_deg": 132}
       }
     },
-    "mollerup_golf_club": {
+    "windfast": {
       "name": "Mollerup Golf Club",
       "osm": "way/143371710",
       "tees": "57 (back)",
@@ -192,7 +192,7 @@
         "18": {"par": 4, "metres": 293, "bearing_deg": 26}
       }
     },
-    "mollerup_par_3": {
+    "landing_zone": {
       "name": "Mollerup Par 3",
       "osm": "way/1010269501",
       "tees": "single",
@@ -211,7 +211,7 @@
         "6": {"par": 3, "metres": 90, "bearing_deg": 74}
       }
     },
-    "jelling_golfklub": {
+    "flatwoods": {
       "name": "Jelling Golfklub",
       "osm": "relation/7918922",
       "tees": "blue",
@@ -241,7 +241,7 @@
         "18": {"par": 4, "metres": 299}
       }
     },
-    "jelling_par_3": {
+    "big_hillside": {
       "name": "Jelling Par 3",
       "osm": "way/1570910367",
       "tees": "single",
@@ -259,7 +259,7 @@
         "6": {"par": 3}
       }
     },
-    "odense_golfklub": {
+    "island_park": {
       "name": "Odense Golfklub",
       "osm": "way/44039647 (refs Holluf Park 1-18)",
       "tees": "58",
@@ -290,7 +290,7 @@
         "18": {"par": 4, "metres": 408}
       }
     },
-    "odense_pilebanen": {
+    "smalltown": {
       "name": "Odense Pilebanen",
       "osm": "way/44039647 (refs Pilebanen 1-9)",
       "tees": "39",
@@ -312,7 +312,7 @@
         "9": {"par": 3, "metres": 166}
       }
     },
-    "blommenslyst_golfklub": {
+    "leaky_springs": {
       "name": "Blommenslyst Golfklub",
       "osm": "way/157412476 (refs 1-18)",
       "tees": "58",
@@ -343,7 +343,7 @@
         "18": {"par": 5, "metres": 444}
       }
     },
-    "blommenslyst_9_holes": {
+    "smallmill": {
       "name": "Blommenslyst 9 Holes",
       "osm": "way/157412476 (refs P1-P9)",
       "tees": "yellow",
@@ -365,7 +365,7 @@
         "9": {"par": 3, "metres": 89}
       }
     },
-    "ry_golf_klub": {
+    "deep_woods": {
       "name": "Ry Golf Klub",
       "osm": "relation/2821476 (refs 1-18)",
       "tees": "yellow",
@@ -396,7 +396,7 @@
         "18": {"par": 3, "metres": 182}
       }
     },
-    "hedensted_golf_klub": {
+    "cold_york": {
       "name": "Hedensted Golf Klub",
       "osm": "way/139806272 (refs 1-18)",
       "tees": "yellow",
@@ -427,7 +427,7 @@
         "18": {"par": 4, "metres": 375}
       }
     },
-    "hedensted_pay_play": {
+    "wetfield": {
       "name": "Hedensted Pay & Play",
       "osm": "way/139806272 (refs P1-P9)",
       "tees": "37",

@@ -6,6 +6,7 @@
 // the game builds from the same files.
 
 #include "game/achievements.h"
+#include "game/course_package_loader.h"
 #include "game/club_definition.h"
 #include "game/hub_definition.h"
 #include "game/prop_loader.h"
@@ -79,3 +80,5 @@ const course_definition* find_server_course(const server_content& content, const
 std::optional<server_course> build_server_course(const content_files& files,
                                                  const server_content& content,
                                                  const std::string& course_id);
+
+server_course build_server_package(loaded_course_package source, const server_content& content);

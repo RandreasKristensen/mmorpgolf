@@ -106,6 +106,9 @@ struct course_world_definition {
     std::vector<tree_instance> trees;
     std::string id;
     std::string name;
+    // Owner design: courses short of a full 18 holes tee off raised turf mats
+    // instead of levelled fairway turf; the importer sets it.
+    bool tee_mats = false;
     // Where the course is on Earth (projection.origin_lat/lon): the sky over
     // it (game/sky_clock.h).
     float latitude_deg = 0.0f;

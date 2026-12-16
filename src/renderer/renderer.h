@@ -40,6 +40,7 @@
 #include "renderer/lighting_uniforms.h"
 #include "renderer/water_renderer.h"
 #include "renderer/reflection_pass.h"
+#include "renderer/scene_fault_pass.h"
 #include "renderer/weather_renderer.h"
 #include "renderer/overlay_pass.h"
 #include "renderer/picture_size.h"
@@ -96,6 +97,10 @@ public:
     std::uint64_t grass_decoded_bytes() const { return grass_renderer_.tiles().decoded_bytes(); }
     const grass_renderer& grass() const { return grass_renderer_; }
     bool limit_grass_tiles(const int layers) { return grass_renderer_.limit_tile_layers(layers); }
+    // The serial of the scene fault check the last render submitted, if it drew a scene and checked it.
+    std::optional<std::uint64_t> checked_frame() const { return checked_frame_; }
+    // The scene fault checks the GPU finished before the last render began, oldest first.
+    const std::vector<scene_fault_reading>& scene_fault_readings() const { return scene_fault_readings_; }
     // The scene before the camcorder, for tooling that compares it with the final picture.
     const framebuffer& scene_target() const { return scene_fbo_; }
     const framebuffer& eyepiece_target() const { return eyepiece_pass_.picture(); }
@@ -160,6 +165,9 @@ private:
     texture path_texture_{storage_};   // on the cart paths (terrain.frag)
     framebuffer scene_fbo_{storage_};
     camcorder_pass camcorder_pass_{storage_};
+    scene_fault_pass scene_faults_{storage_};
+    std::optional<std::uint64_t> checked_frame_;
+    std::vector<scene_fault_reading> scene_fault_readings_;
     eyepiece_pass eyepiece_pass_{storage_};
     bool eyepiece_masking_ = true;
     std::optional<glm::vec3> scene_clear_;

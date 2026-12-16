@@ -33,6 +33,8 @@ glm::mat4 club_in_bag_frame(const glm::mat4& bag_frame, const prop_model& bag, c
 // order: where it stands and how high its row stands), leant out of the
 // bag's middle with its toe pointing that way, lifted `club.lift` out.
 glm::mat4 bag_club_frame(const glm::mat4& bag_frame, const prop_model& bag, const prop_model& model, const render_bag_club& club);
+// The opening for a club in bag order, in the bag model's frame.
+glm::vec3 bag_slot(const prop_model& bag, std::size_t slot);
 // Every club standing in the bag whose frame is `bag_frame`.
 void append_bag_clubs(prop_batch& batch, const glm::mat4& bag_frame, const prop_model& bag,
                       const std::vector<render_bag_club>& clubs, const prop_catalog& props, const glow_floors& glow);

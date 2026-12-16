@@ -1,5 +1,7 @@
 #version 330 core
 
+#include "guarded.glsl"
+
 layout(location = 0) in vec3 a_pos;
 layout(location = 1) in vec4 a_normal;  // x, y, z as 10-bit signed normalized, w 1 on a pond's bed (renderer/terrain_vertex.h)
 layout(location = 2) in vec4 a_color_rough;  // linear colour, rough 0..1
@@ -39,7 +41,7 @@ void main() {
     if (u_lift_per_depth != 0.0) {
         gl_Position = u_mvp * vec4(a_pos + vec3(0.0, u_lift_per_depth * gl_Position.w, 0.0), 1.0);
     }
-    v_normal = normalize(mat3(transpose(inverse(u_model))) * a_normal.xyz);
+    v_normal = unit_or(mat3(transpose(inverse(u_model))) * a_normal.xyz, vec3(0.0, 1.0, 0.0));
     v_color = a_color_rough.rgb;
     bool bed = a_normal.w > 0.5;
     v_rough = bed ? 1.0 : a_color_rough.a;

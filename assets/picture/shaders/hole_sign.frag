@@ -1,5 +1,6 @@
 #version 330 core
 
+#include "guarded.glsl"
 #include "lighting.glsl"
 
 // A sign's face from its texture, wood elsewhere, lit like the terrain and

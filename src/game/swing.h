@@ -14,7 +14,6 @@ struct swing_tempo {
     float back_seconds = 0.0f;
     float down_seconds = 0.0f;
     float follow_seconds = 0.0f;  // impact to the finish
-    float hold_seconds = 0.0f;    // the finish held
     // A full swing's finish by backswing (swing_tuning::finish_by_backswing);
     // empty for a putt, whose through-stroke mirrors its backswing.
     tuning_curve finish;

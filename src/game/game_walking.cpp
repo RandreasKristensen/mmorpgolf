@@ -7,6 +7,7 @@
 #include "game/golf_bag.h"
 #include "game/carried_clubs.h"
 #include "game/my_balls.h"
+#include "game/relief_play.h"
 #include "game/hub_flow.h"
 #include "game/hub_session.h"
 #include "game/interactables.h"
@@ -69,6 +70,8 @@ void interact(game_state& state) {
         send_motion_now(state);
         record_collectible_claim(state, state.world.collectibles[near->index]);
         return;
+    case interactable_kind::retee:
+        open_relief(state); return;
     case interactable_kind::tee: {
         if (state.place.rules.stations) {
             send_motion_now(state);
@@ -94,8 +97,12 @@ void look_around(game_state& state, const game_input& input, const float dt) {
     if (state.ride) {
         state.look.head_yaw = wrap_angle(state.look.head_yaw + turn * dt + look_yaw);
     } else {
-        state.player.turn_rate = turn;
-        state.player.yaw = wrap_angle(state.player.yaw + turn * dt + look_yaw);
+        if (state.address.posture > 0.0f) {
+            state.look.head_yaw = wrap_angle(state.look.head_yaw + turn * dt + look_yaw);
+        } else {
+            state.player.turn_rate = turn;
+            state.player.yaw = wrap_angle(state.player.yaw + turn * dt + look_yaw);
+        }
     }
     const float pitch =
         state.look.pitch + (tuning.look_pitch_rate * look_pitch_direction(input) * arrows * dt + input.look_pitch) * slow;
@@ -105,7 +112,18 @@ void look_around(game_state& state, const game_input& input, const float dt) {
 }
 
 void update_walking(game_state& state, const game_input& input, const float dt, frame_profile* profile) {
+    if (state.ride) { state.address.posture = 0.0f; state.address.follow_elapsed.reset(); }
     look_around(state, input, dt);
+    const bool wants_step = input.forward_held || input.back_held || input.strafe_left_held || input.strafe_right_held;
+    const bool acting = wants_step || input.jump || input.interact || input.move_bag || input.watch_held || input.carried_steps != 0;
+    if (acting && state.address.posture > 0.0f) { state.address.follow_elapsed.reset(); }
+    if (!state.address.follow_elapsed) {
+        state.address.posture = std::max(0.0f, state.address.posture - dt / std::max(dt, state.tuning.camera.address_snap_seconds));
+    }
+    if (wants_step && !state.ride) {
+        state.player.yaw = view_yaw(state);
+        state.look.head_yaw = 0.0f;
+    }
     if (dap_holds_movement(state)) { stop_walking(state); return; }
     if (state.ride) {
         stop_walking(state);

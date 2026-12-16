@@ -1,5 +1,6 @@
 #version 330 core
 
+#include "guarded.glsl"
 #include "tree_view.glsl"
 
 // One view of a grown tree model in its unit frame, orthographic, for

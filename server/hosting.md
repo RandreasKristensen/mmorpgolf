@@ -5,7 +5,7 @@ Online mmorpgolf plays on a SpacetimeDB database. The official server is
 friends on the same network, or on any machine that runs SpacetimeDB.
 Offline play never needs a server.
 
-`mmorpgolf.wasm` is the server: the game's own rules and courses, built for
+`mmorpgolf.wasm` is the server: the game's own rules and scripted hub, built for
 SpacetimeDB. It decides shots, scores, XP and collectibles, and keeps every
 account's online progress on your server. Online and offline progress never
 mix. Each version of the game plays only on the server from the same release:
@@ -61,6 +61,21 @@ To update, publish the next release's `mmorpgolf.wasm` the same way: that update
 the database in place and keeps everyone's progress. A change that would have
 to delete data is refused; `--delete-data` on the publish starts the database
 over, empty.
+
+The server archive also contains every installed `course_packages/*.course`,
+the Rust SDK `mmorpgolf-course-upload.exe`, and `seed.py`. After publication,
+seed the course tables with Python 3 and the existing publisher login:
+
+```powershell
+python seed.py --server http://127.0.0.1:3000 --database mmorpgolf --packages course_packages --uploader ./mmorpgolf-course-upload.exe
+```
+
+Unchanged active packages are skipped. Uploads remain private until validation
+and activation finish. Ordinary replacements pin existing bookings and players
+to the draining revision; new bookings use the replacement. One further latest
+update can wait pending retirement. No GIS service or source account is needed.
+Client remote prefetch/admission and release validation remain under implementation;
+this command does not certify the full online course-update workflow.
 
 ## 3. Choose who may sign in
 

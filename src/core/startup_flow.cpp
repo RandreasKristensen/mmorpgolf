@@ -26,12 +26,13 @@ startup_menu_screen screen_for_flow(const startup_flow flow) {
 
 void add_menu_words(render_startup_menu& menu, const text_assets& text,
     const startup_catalog& catalog, const int selection, const bool pause) {
-    const std::array<const char*, 4> pause_keys{
-        text_menu_pause_resume, text_menu_pause_home, text_menu_main_quit, text_menu_main_settings};
+    const std::array<const char*, 5> pause_keys{
+        text_menu_pause_resume, text_menu_pause_home, text_menu_main_quit, text_menu_pause_relief, text_menu_main_settings};
+    const std::size_t words = pause ? 4U : 3U;
     const std::size_t count = pause ? pause_keys.size() : main_keys.size();
     for (std::size_t i = 0; i < count; ++i) {
         add_tile(menu, lookup_text(text, pause ? pause_keys[i] : main_keys[i]), "", static_cast<int>(i) == selection);
-        if (i >= 3 && i - 3 < catalog.menu_icons.size()) { menu.tiles.back().icon = catalog.menu_icons[i - 3]; }
+        if (i >= words && i - words < catalog.menu_icons.size()) { menu.tiles.back().icon = catalog.menu_icons[i - words]; }
     }
 }
 }
@@ -133,14 +134,15 @@ pause_menu_result update_pause_menu(startup_flow_state& state, const input_state
         return result;
     }
     if (input.escape.pressed) { result.sounds.push_back(ui_sound::back); state.pause_active = false; return result; }
-    const int hit = select_with_input(startup_menu_screen::pause, 1, state.pause_selection, 4, input, pointer, result.sounds);
+    const int hit = select_with_input(startup_menu_screen::pause, 1, state.pause_selection, 5, input, pointer, result.sounds);
     if (input.enter.pressed || input.space.pressed || hit >= 0) {
         result.sounds.push_back(ui_sound::select);
-        if (state.pause_selection == 3) {
+        if (state.pause_selection == 4) {
             state.pause_settings = true; state.settings_view = settings_view{};
         } else {
             result.home = state.pause_selection == 1;
             result.quit = state.pause_selection == 2;
+            result.relief = state.pause_selection == 3;
             state.pause_active = false;
         }
     }

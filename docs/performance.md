@@ -63,11 +63,11 @@ code reads them.
 | `MMORPGOLF_GOD=1` | The god menu can be opened with F1 (as `--god` does): hold the time of day, the weather, the wind and the wetness to try them. Arrows change a row, Backspace lets it run live again. In the visual tour, F2 opens the look panel. |
 
 ```pwrshl
-$env:MMORPGOLF_VSYNC = "0"; $env:MMORPGOLF_COURSE = "marienlyst_golfklub"
+$env:MMORPGOLF_VSYNC = "0"; $env:MMORPGOLF_COURSE = "crappy_greens"
 .\build\release\mmorpgolf.exe
 Remove-Item Env:MMORPGOLF_VSYNC, Env:MMORPGOLF_COURSE
 
-$env:MMORPGOLF_COURSE = "marienlyst_golfklub"; $env:MMORPGOLF_WINDOW = "3440x1440"; $env:MMORPGOLF_SCREENSHOT = "wide.bmp"
+$env:MMORPGOLF_COURSE = "crappy_greens"; $env:MMORPGOLF_WINDOW = "3440x1440"; $env:MMORPGOLF_SCREENSHOT = "wide.bmp"
 .\build\release\mmorpgolf.exe
 Remove-Item Env:MMORPGOLF_COURSE, Env:MMORPGOLF_WINDOW, Env:MMORPGOLF_SCREENSHOT
 ```
@@ -94,7 +94,7 @@ whole microseconds to keep the lines short.
 | `TSAMP` / `TTRI` | Terrain sample calls / triangles tested across them |
 | `CHUNK v/c R IDX` | Terrain chunks visible / culled, merged draw ranges, indices drawn |
 | `TREE` | `ON` when the instanced tree batch passed frustum culling |
-| `GPU SMAP` / `LMAP` / `TER` / `GRS` / `SHD` / `TRE` / `PRP` / `SKY` / `REF` / `WAT` / `WTR` / `SHF` / `BLM` / `SMR` / `CAM` / `EYE` / `TAPE` / `OVL` / `CRT` / `ZOOM` | GPU timestamp intervals, collected once available after at least two renders: the shadow map of trees, floodlights, players and carts (`shadow_map_pass`, 0 with the sun down) / the floodlights' shadow maps (`lamp_shadow_pass`, redrawn when a lamp, the casters or the crowns' wind pose changes) / terrain / the fixed world grass tufts / blob shadows (`blob_shadow_renderer`) / trees, signs, fence posts and floodlights / every model: carts, clubs and what is held, mine pinned to the camera too (`prop_renderer`) / the sky and land panorama behind them, its rainbow too (`backdrop_pass`) / the real scene mirrored at each visible water level (`reflection_pass`) / the ponds: the copy of the scene under them and their surfaces, or the picture seen from under one (`water_renderer`, 0 with no pond in view) / rain streaks and the wind's specks (`weather_renderer`, two line draws, 0 with neither) / the sun shafts taken out of the haze and the trees' shadows out of the nearest floodlights' beams (`sun_shaft_pass`, 0 with neither) / the camcorder's quarter-size copy, metering and bloom / its column smear / its recording of the picture (`camcorder_pass`) / the rangefinder's eyepiece (`eyepiece_pass`, 0 when not held up) / tape pass / overlay / TV pass / the eyepiece's zoomed view, the scene drawn again within the eyepiece at its zoom (0 when not held up). While paused only the tape, overlay and TV run |
+| `GPU SMAP` / `LMAP` / `TER` / `GRS` / `SHD` / `TRE` / `PRP` / `SKY` / `REF` / `WAT` / `WTR` / `SHF` / `BLM` / `SMR` / `CAM` / `EYE` / `TAPE` / `OVL` / `CRT` / `ZOOM` / `FLT` | GPU timestamp intervals, collected once available after at least two renders: the shadow map of trees, floodlights, players and carts (`shadow_map_pass`, 0 with the sun down) / the floodlights' shadow maps (`lamp_shadow_pass`, redrawn when a lamp, the casters or the crowns' wind pose changes) / terrain / the fixed world grass tufts / blob shadows (`blob_shadow_renderer`) / trees, signs, fence posts and floodlights / every model: carts, clubs and what is held, mine pinned to the camera too (`prop_renderer`) / the sky and land panorama behind them, its rainbow too (`backdrop_pass`) / the real scene mirrored at each visible water level (`reflection_pass`) / the ponds: the copy of the scene under them and their surfaces, or the picture seen from under one (`water_renderer`, 0 with no pond in view) / rain streaks and the wind's specks (`weather_renderer`, two line draws, 0 with neither) / the sun shafts taken out of the haze and the trees' shadows out of the nearest floodlights' beams (`sun_shaft_pass`, 0 with neither) / the camcorder's quarter-size copy, metering and bloom / its column smear / its recording of the picture (`camcorder_pass`) / the rangefinder's eyepiece (`eyepiece_pass`, 0 when not held up) / tape pass / overlay / TV pass / the eyepiece's zoomed view, the scene drawn again within the eyepiece at its zoom (0 when not held up) / the count of the scene's pixels that are not finite (`scene_fault_pass`, about 0.07 ms at 1920 x 1080 on an RTX 3050 Ti laptop, on the overlay's `BLM` line). While paused only the tape, overlay and TV run |
 
 The overlay text comes from `format_profile_overlay_lines` in
 `src/profiling/profiling.cpp`.
@@ -145,7 +145,7 @@ py -3 tooling/picture_check/full_app_benchmark.py --output build/release/benchma
 The runner freezes the executable and its assets, then starts a fresh offline app for each place and repeat.
 Defaults are 1920 x 1080, shipped picture settings, swap interval zero, three repeats and 10,000 measured
 milliseconds per view. Place and view order alternate between repeats. Use `--reverse` to reverse the
-first repeat. For a short diagnostic, add `--place marienlyst_golfklub --ms 500 --repeats 1`. `--date 01-15`
+first repeat. For a short diagnostic, add `--place crappy_greens --ms 500 --repeats 1`. `--date 01-15`
 dates the courses (`MMORPGOLF_GAME_TIME`), so their trees stand in that day's season; the hub always stands at
 midsummer.
 Linux uses `python3` and the release executable without an extension.
@@ -214,24 +214,24 @@ Each pair gives the **worst steady p95 / p99 in milliseconds** across that place
 
 | Place | Worst frame view | Frame | CPU | GPU | Steady / peak / GPU MiB | Result |
 |---|---|---:|---:|---:|---:|---|
-| blommenslyst_9_holes | play_40 | 33.4/35.6 | 33.3/35.5 | 16.9/18.3 | 440 / 450 / 112 | FAIL |
-| blommenslyst_golfklub | zoom_flag_night | 41.4/42.7 | 41.2/42.6 | 33.4/34.3 | 840 / 846 / 324 | FAIL |
-| hedensted_golf_klub | play_40 | 83.7/88.4 | 81.4/86.7 | 48.4/56.4 | 1330 / 1391 / 710 | FAIL |
-| hedensted_pay_play | play_40 | 56.5/61.1 | 56.3/60.9 | 22.2/24.8 | 607 / 615 / 218 | FAIL |
-| himmerland_new_course | zoom_flag_night | 41.9/43.8 | 41.7/43.7 | 37.1/37.8 | 1166 / 1207 / 545 | FAIL |
-| himmerland_par_3 | play_40 | 51.3/54.4 | 51.2/54.2 | 38.5/39.5 | 759 / 759 / 251 | FAIL |
-| horsens_golfklub | play_40 | 42.7/45.7 | 42.6/45.5 | 30.7/35.6 | 1046 / 1086 / 409 | FAIL |
-| horsens_par_3 | play_40 | 35.7/37.9 | 35.5/37.7 | 15.9/16.9 | 444 / 446 / 118 | FAIL |
-| jelling_golfklub | play_40 | 48.2/50.0 | 48.1/49.8 | 30.3/32.6 | 1147 / 1161 / 561 | FAIL |
-| jelling_par_3 | play_40 | 39.5/43.7 | 39.3/43.5 | 24.9/26.2 | 426 / 447 / 96 | FAIL |
-| kalo_golf_club | play_40 | 49.6/51.9 | 49.5/51.7 | 29.9/34.5 | 1062 / 1104 / 517 | FAIL |
-| kalo_par_3 | play_40 | 43.1/51.0 | 43.0/50.8 | 18.4/20.6 | 436 / 444 / 112 | FAIL |
-| marienlyst_golfklub | play_40 | 38.1/45.7 | 38.0/45.6 | 18.9/21.6 | 386 / 389 / 81 | FAIL |
-| mollerup_golf_club | play_40 | 86.0/104.3 | 85.3/104.1 | 59.0/70.6 | 903 / 918 / 381 | FAIL |
-| mollerup_par_3 | play_40 | 34.7/39.7 | 34.6/39.6 | 18.3/20.1 | 394 / 394 / 85 | FAIL |
-| odense_golfklub | play_40 | 45.6/48.9 | 44.4/47.7 | 24.7/31.2 | 950 / 950 / 377 | FAIL |
-| odense_pilebanen | play_40 | 54.2/61.6 | 53.7/61.3 | 21.2/23.7 | 701 / 702 / 271 | FAIL |
-| ry_golf_klub | pond | 64.9/69.5 | 64.8/69.3 | 65.0/69.0 | 1026 / 1028 / 442 | FAIL |
+| smallmill | play_40 | 33.4/35.6 | 33.3/35.5 | 16.9/18.3 | 440 / 450 / 112 | FAIL |
+| leaky_springs | zoom_flag_night | 41.4/42.7 | 41.2/42.6 | 33.4/34.3 | 840 / 846 / 324 | FAIL |
+| cold_york | play_40 | 83.7/88.4 | 81.4/86.7 | 48.4/56.4 | 1330 / 1391 / 710 | FAIL |
+| wetfield | play_40 | 56.5/61.1 | 56.3/60.9 | 22.2/24.8 | 607 / 615 / 218 | FAIL |
+| rolling_hills | zoom_flag_night | 41.9/43.8 | 41.7/43.7 | 37.1/37.8 | 1166 / 1207 / 545 | FAIL |
+| splash_city | play_40 | 51.3/54.4 | 51.2/54.2 | 38.5/39.5 | 759 / 759 / 251 | FAIL |
+| wet_flats | play_40 | 42.7/45.7 | 42.6/45.5 | 30.7/35.6 | 1046 / 1086 / 409 | FAIL |
+| pretty_sunrise | play_40 | 35.7/37.9 | 35.5/37.7 | 15.9/16.9 | 444 / 446 / 118 | FAIL |
+| flatwoods | play_40 | 48.2/50.0 | 48.1/49.8 | 30.3/32.6 | 1147 / 1161 / 561 | FAIL |
+| big_hillside | play_40 | 39.5/43.7 | 39.3/43.5 | 24.9/26.2 | 426 / 447 / 96 | FAIL |
+| longdawn | play_40 | 49.6/51.9 | 49.5/51.7 | 29.9/34.5 | 1062 / 1104 / 517 | FAIL |
+| goldwood | play_40 | 43.1/51.0 | 43.0/50.8 | 18.4/20.6 | 436 / 444 / 112 | FAIL |
+| crappy_greens | play_40 | 38.1/45.7 | 38.0/45.6 | 18.9/21.6 | 386 / 389 / 81 | FAIL |
+| windfast | play_40 | 86.0/104.3 | 85.3/104.1 | 59.0/70.6 | 903 / 918 / 381 | FAIL |
+| landing_zone | play_40 | 34.7/39.7 | 34.6/39.6 | 18.3/20.1 | 394 / 394 / 85 | FAIL |
+| island_park | play_40 | 45.6/48.9 | 44.4/47.7 | 24.7/31.2 | 950 / 950 / 377 | FAIL |
+| smalltown | play_40 | 54.2/61.6 | 53.7/61.3 | 21.2/23.7 | 701 / 702 / 271 | FAIL |
+| deep_woods | pond | 64.9/69.5 | 64.8/69.3 | 65.0/69.0 | 1026 / 1028 / 442 | FAIL |
 | practice_ground | plaza_40 | 40.4/44.3 | 40.1/44.1 | 21.6/24.6 | 462 / 462 / 112 | FAIL |
 
 In this baseline the CPU column still included GPU query waits inside submission; later runs exclude `query_read` from CPU time. Scene submission dominated the five most expensive CPU views. Mollerup play with 40 nearby figures, balls and carts reached 85.33 ms CPU p95, including 78.98 ms in scene submission. Ry pond reached 64.96 ms GPU p95, with 47.70 ms in the reflection pass and 23.31 ms drawing trees within that pass. CPU query polling at Ry pond reached 40.28 ms p95. These nested intervals overlap. Marienlyst's full and no-water play views both recorded zero captures. Disabling water changed complete-frame p95 by −0.36, +1.43 and −0.87 ms across the paired repeats.
@@ -280,7 +280,7 @@ in play), the cost of those extra instances. Dynamic upload bytes fall by only
 part of the stream; the rest belongs to the other section 5 boxes. Warm views
 perform no static uploads. Sun-map GPU time (`SMAP`) swung widely between runs
 (sweep 1.4 > 0.14 ms) under thermal throttling and is not claimed. Raw runs:
-`build/release/benchmarks/ab-{before,after}-{1,2}-{mollerup_golf_club,practice_ground}/`.
+`build/release/benchmarks/ab-{before,after}-{1,2}-{windfast,practice_ground}/`.
 
 ## Static props, casters and frame uploads (2026-11-19)
 
@@ -342,7 +342,7 @@ compare each view's props with what the previous build assembled and the
 sun's selected casters against the old per-triangle rule; the `--profile`
 check exercises entering a course again and a palette reload.
 
-Raw runs: `build/release/benchmarks/props-{before,final-1,final-2}-{mollerup_golf_club,practice_ground}/`.
+Raw runs: `build/release/benchmarks/props-{before,final-1,final-2}-{windfast,practice_ground}/`.
 
 ## Reflection candidates and conditional mirrors (2026-11-19)
 
@@ -509,7 +509,7 @@ MiB. The grass-only tile bake is 5.1 s at Hedensted cold (dense bake: 3.0 s); a 
 the file's index in 0.02 s. Warm views fetch 0 tiles on their own draws; walking fetches at most
 4 tiles (120 KB) a frame ahead of the eye. Without a usable cache file the field stays in memory
 (`grass_storage=memory` in the benchmark context): 101 MB at Hedensted, over the RAM gate. Raw:
-`build/release/benchmarks/ram-{cold,warm}-{hedensted_golf_klub,mollerup_golf_club}`.
+`build/release/benchmarks/ram-{cold,warm}-{cold_york,windfast}`.
 
 ## Stripe-free short turf and night lamp cap (2026-11-20)
 
@@ -521,7 +521,7 @@ their normals). Coverage is one float per terrain vertex (`turf`, 1 fairway, 2 g
 three; no new field. Greens are finer and calmer than fairways (`fibre_green_*` against
 `fibre_fairway_*` in `lighting.json`).
 
-Night shine, reproduced with `mmorpgolf-picture-check marienlyst_golfklub --turf=before --diagnose`
+Night shine, reproduced with `mmorpgolf-picture-check crappy_greens --turf=before --diagnose`
 (hole 1, 360 lines, lower half of the scene; mean luma / p99 / share of pixels at or above 0.9; a
 noon green is 0.50):
 
@@ -620,14 +620,14 @@ instead of the sun's map (and the numbers above were measured with it).
 
 Remaining tree cost: sun shadow maps in wind (1.8 ms, 1.2 M caster triangles, full
 models, redrawn every frame) and the zoomed rangefinder pass (whole models by the
-error bound). Raw runs: `build/release/benchmarks/trees-{a,c}-{ry_golf_klub,blommenslyst_golfklub,jelling_golfklub}/`.
+error bound). Raw runs: `build/release/benchmarks/trees-{a,c}-{deep_woods,leaky_springs,flatwoods}/`.
 
 ## Remaining recovery: shadow cache, terrain ranges, depth-first trees, crowd (2026-11-20)
 
 Section 10. Release, 1920 x 1080, `--ms 2000 --repeats 1`, steady p50 ms, one session (the GPU
 throttles: read ratios, not decimals). "Before" is the tree after the shadow-sampler fix
 below and before these changes (`build/release/benchmarks/s10-base-ry`); "after" is
-`s10-final-ry_golf_klub`.
+`s10-final-deep_woods`.
 
 **Sampler fix (visible change).** `tree.frag`, `tree_image.frag` and `grass_blade.frag` include
 `shadow_map_light.glsl`, but only the terrain, tee box and prop programs had `u_shadow_map` set,
@@ -714,24 +714,24 @@ steady p95 / p99 across its repeats (budgets 5 / 8 ms frame, 2.5 ms CPU, 3 ms GP
 
 | Place | Worst view | Frame p95/p99 ms, 2026-11-19 > now | CPU p95 | GPU p95 | Steady / GPU MiB | Budgets |
 |---|---|---|---:|---:|---|---|
-| blommenslyst_9_holes | play_40 | 33.4/35.6 > 26.0/33.2 | 33.3 > 23.8 | 16.9 > 9.6 | 433 / 83 | FAIL |
-| blommenslyst_golfklub | play_40 | 41.4/42.7 > 22.3/26.1 | 41.2 > 22.0 | 33.4 > 14.9 | 760 / 175 | FAIL |
-| hedensted_golf_klub | play_40 | 83.7/88.4 > 16.8/17.9 | 81.4 > 16.6 | 48.4 > 14.5 | 956 / 225 | FAIL |
-| hedensted_pay_play | zoom_flag_night | 56.5/61.1 > 14.6/16.1 | 56.3 > 14.5 | 22.2 > 14.7 | 514 / 108 | FAIL |
-| himmerland_new_course | zoom_flag_night | 41.9/43.8 > 16.6/55.6 | 41.7 > 16.5 | 37.1 > 16.7 | 1007 / 245 | FAIL |
-| himmerland_par_3 | zoom_flag_night | 51.3/54.4 > 15.4/16.9 | 51.2 > 15.3 | 38.5 > 15.2 | 721 / 165 | FAIL |
-| horsens_golfklub | play_40 | 42.7/45.7 > 14.3/15.1 | 42.6 > 14.1 | 30.7 > 12.1 | 1014 / 253 | FAIL |
-| horsens_par_3 | play_40 | 35.7/37.9 > 25.8/33.8 | 35.5 > 25.5 | 15.9 > 18.7 | 450 / 86 | FAIL |
-| jelling_golfklub | play_40 | 48.2/50.0 > 17.3/18.4 | 48.1 > 17.1 | 30.3 > 14.9 | 906 / 210 | FAIL |
-| jelling_par_3 | play_40 | 39.5/43.7 > 16.0/17.8 | 39.3 > 15.9 | 24.9 > 14.3 | 453 / 86 | FAIL |
-| kalo_golf_club | play_40 | 49.6/51.9 > 17.8/23.8 | 49.5 > 17.6 | 29.9 > 13.4 | 851 / 201 | FAIL |
-| kalo_par_3 | play_40 | 43.1/51.0 > 15.7/16.6 | 43.0 > 15.5 | 18.4 > 10.1 | 401 / 78 | FAIL |
-| marienlyst_golfklub | play_40 | 38.1/45.7 > 16.5/17.2 | 38.0 > 16.3 | 18.9 > 11.8 | 354 / 72 | FAIL |
-| mollerup_golf_club | play_40 | 86.0/104.3 > 20.8/22.6 | 85.3 > 20.6 | 59.0 > 12.1 | 736 / 168 | FAIL |
-| mollerup_par_3 | shot_rain | 34.7/39.7 > 33.4/34.1 | 34.6 > 33.2 | 18.3 > 9.9 | 386 / 76 | FAIL |
-| odense_golfklub | play | 45.6/48.9 > 45.8/47.0 | 44.4 > 45.7 | 24.7 > 12.5 | 732 / 191 | FAIL |
-| odense_pilebanen | play_40 | 54.2/61.6 > 12.5/13.7 | 53.7 > 12.3 | 21.2 > 10.8 | 438 / 104 | FAIL |
-| ry_golf_klub | zoom_flag_night | 64.9/69.5 > 19.2/20.8 | 64.8 > 19.1 | 65.0 > 19.0 | 833 / 218 | FAIL |
+| smallmill | play_40 | 33.4/35.6 > 26.0/33.2 | 33.3 > 23.8 | 16.9 > 9.6 | 433 / 83 | FAIL |
+| leaky_springs | play_40 | 41.4/42.7 > 22.3/26.1 | 41.2 > 22.0 | 33.4 > 14.9 | 760 / 175 | FAIL |
+| cold_york | play_40 | 83.7/88.4 > 16.8/17.9 | 81.4 > 16.6 | 48.4 > 14.5 | 956 / 225 | FAIL |
+| wetfield | zoom_flag_night | 56.5/61.1 > 14.6/16.1 | 56.3 > 14.5 | 22.2 > 14.7 | 514 / 108 | FAIL |
+| rolling_hills | zoom_flag_night | 41.9/43.8 > 16.6/55.6 | 41.7 > 16.5 | 37.1 > 16.7 | 1007 / 245 | FAIL |
+| splash_city | zoom_flag_night | 51.3/54.4 > 15.4/16.9 | 51.2 > 15.3 | 38.5 > 15.2 | 721 / 165 | FAIL |
+| wet_flats | play_40 | 42.7/45.7 > 14.3/15.1 | 42.6 > 14.1 | 30.7 > 12.1 | 1014 / 253 | FAIL |
+| pretty_sunrise | play_40 | 35.7/37.9 > 25.8/33.8 | 35.5 > 25.5 | 15.9 > 18.7 | 450 / 86 | FAIL |
+| flatwoods | play_40 | 48.2/50.0 > 17.3/18.4 | 48.1 > 17.1 | 30.3 > 14.9 | 906 / 210 | FAIL |
+| big_hillside | play_40 | 39.5/43.7 > 16.0/17.8 | 39.3 > 15.9 | 24.9 > 14.3 | 453 / 86 | FAIL |
+| longdawn | play_40 | 49.6/51.9 > 17.8/23.8 | 49.5 > 17.6 | 29.9 > 13.4 | 851 / 201 | FAIL |
+| goldwood | play_40 | 43.1/51.0 > 15.7/16.6 | 43.0 > 15.5 | 18.4 > 10.1 | 401 / 78 | FAIL |
+| crappy_greens | play_40 | 38.1/45.7 > 16.5/17.2 | 38.0 > 16.3 | 18.9 > 11.8 | 354 / 72 | FAIL |
+| windfast | play_40 | 86.0/104.3 > 20.8/22.6 | 85.3 > 20.6 | 59.0 > 12.1 | 736 / 168 | FAIL |
+| landing_zone | shot_rain | 34.7/39.7 > 33.4/34.1 | 34.6 > 33.2 | 18.3 > 9.9 | 386 / 76 | FAIL |
+| island_park | play | 45.6/48.9 > 45.8/47.0 | 44.4 > 45.7 | 24.7 > 12.5 | 732 / 191 | FAIL |
+| smalltown | play_40 | 54.2/61.6 > 12.5/13.7 | 53.7 > 12.3 | 21.2 > 10.8 | 438 / 104 | FAIL |
+| deep_woods | zoom_flag_night | 64.9/69.5 > 19.2/20.8 | 64.8 > 19.1 | 65.0 > 19.0 | 833 / 218 | FAIL |
 | practice_ground | plaza_40 | 40.4/44.3 > 12.7/14.7 | 40.1 > 12.6 | 21.6 > 8.9 | 385 / 92 | FAIL |
 
 Frame p95 fell 2-6x at most places (Hedensted 83.7 to 16.8 ms, Mollerup 86.0 to 20.8, Ry 64.9 to 19.2); the
@@ -984,8 +984,8 @@ before and after runs, failing the solo upload gate 26 > 4 and the CPU gate 19 >
 
 Pictures: `mmorpgolf-picture-check --crowd=<label>` (`crowd_review_check.h`) draws forty golfers with carts, bags, clubs
 and balls, five close ones and, at a pond, fifteen on its bank, at noon, low sun and night, and compares the scene
-before picture processing with another run exactly. Captured on the vertex path, then compared after (`ry_golf_klub`,
-`odense_golfklub`): 0-17 of 230,400 pixels differ in the standing views at Ry, 62-233 at Odense, 73-557 in the pond
+before picture processing with another run exactly. Captured on the vertex path, then compared after (`deep_woods`,
+`island_park`): 0-17 of 230,400 pixels differ in the standing views at Ry, 62-233 at Odense, 73-557 in the pond
 views (largest 0.77 of full scale on a high-contrast edge). Every difference is a single pixel or a handful along a
 silhouette (in the views examined, three a course, the largest connected group is 21 pixels, 9 elsewhere), and Odense's pixel counts are the same at low sun
 and at night, so it is geometry, not lighting. The cause is how the matrix times the vertex is rounded: the old build
@@ -1195,24 +1195,24 @@ Worst view per place, worst p95 across repeats (ms; `after-section-10` > now; RA
 
 | Place | Worst view now | Frame p95/p99 now | CPU p95 (worst view) | Steady / GPU MiB (before) |
 |---|---|---|---|---|
-| blommenslyst_9_holes | zoom_flag_night | 9.7/10.9 (26.0/33.2) | 23.8 > 6.1 | 264 / 57 (433 / 83) |
-| blommenslyst_golfklub | walk_windy_dusk | 14.0/35.5 (22.3/26.1) | 22.0 > 6.3 | 532 / 109 (760 / 175) |
-| hedensted_golf_klub | pond | 25.3/33.6 (16.8/17.9) | 16.6 > 6.8 | 734 / 150 (956 / 225) |
-| hedensted_pay_play | zoom_flag_night | 31.9/33.9 (14.6/16.1) | 14.5 > 9.4 | 375 / 73 (514 / 108) |
-| himmerland_new_course | zoom_flag_night | 18.8/32.2 (16.6/55.6) | 16.5 > 6.4 | 741 / 155 (1007 / 245) |
-| himmerland_par_3 | zoom_flag_night | 38.9/44.4 (15.4/16.9) | 15.3 > 4.4 | 483 / 111 (721 / 165) |
-| horsens_golfklub | pond | 23.8/34.3 (14.3/15.1) | 14.1 > 8.2 | 737 / 160 (1014 / 253) |
-| horsens_par_3 | zoom_flag_night | 27.6/29.9 (25.8/33.8) | 25.5 > 6.0 | 292 / 59 (450 / 86) |
-| jelling_golfklub | shot_rain | 22.6/29.3 (17.3/18.4) | 17.1 > 6.4 | 661 / 138 (906 / 210) |
-| jelling_par_3 | zoom_flag_night | 24.2/25.6 (16.0/17.8) | 15.9 > 18.1 | 278 / 58 (453 / 87) |
-| kalo_golf_club | zoom_flag_night | 24.9/26.3 (17.8/23.8) | 17.6 > 7.1 | 614 / 131 (851 / 201) |
-| kalo_par_3 | play_40 | 13.6/17.0 (15.7/16.6) | 15.5 > 5.2 | 280 / 54 (401 / 78) |
-| marienlyst_golfklub | zoom_flag_night | 16.1/19.5 (16.5/17.2) | 16.3 > 5.5 | 240 / 50 (354 / 72) |
-| mollerup_golf_club | zoom_flag_night | 19.1/21.1 (20.8/22.6) | 20.6 > 7.3 | 529 / 110 (736 / 168) |
-| mollerup_par_3 | zoom_flag_night | 11.0/12.9 (33.4/34.1) | 33.2 > 10.8 | 242 / 54 (386 / 76) |
-| odense_golfklub | zoom_flag_night | 23.6/26.2 (45.8/47.0) | 45.7 > 8.6 | 609 / 121 (732 / 191) |
-| odense_pilebanen | shot_rain | 18.0/21.0 (12.5/13.7) | 12.3 > 5.0 | 384 / 72 (438 / 104) |
-| ry_golf_klub | pond | 22.8/29.9 (19.2/20.8) | 19.1 > 6.3 | 671 / 144 (833 / 218) |
+| smallmill | zoom_flag_night | 9.7/10.9 (26.0/33.2) | 23.8 > 6.1 | 264 / 57 (433 / 83) |
+| leaky_springs | walk_windy_dusk | 14.0/35.5 (22.3/26.1) | 22.0 > 6.3 | 532 / 109 (760 / 175) |
+| cold_york | pond | 25.3/33.6 (16.8/17.9) | 16.6 > 6.8 | 734 / 150 (956 / 225) |
+| wetfield | zoom_flag_night | 31.9/33.9 (14.6/16.1) | 14.5 > 9.4 | 375 / 73 (514 / 108) |
+| rolling_hills | zoom_flag_night | 18.8/32.2 (16.6/55.6) | 16.5 > 6.4 | 741 / 155 (1007 / 245) |
+| splash_city | zoom_flag_night | 38.9/44.4 (15.4/16.9) | 15.3 > 4.4 | 483 / 111 (721 / 165) |
+| wet_flats | pond | 23.8/34.3 (14.3/15.1) | 14.1 > 8.2 | 737 / 160 (1014 / 253) |
+| pretty_sunrise | zoom_flag_night | 27.6/29.9 (25.8/33.8) | 25.5 > 6.0 | 292 / 59 (450 / 86) |
+| flatwoods | shot_rain | 22.6/29.3 (17.3/18.4) | 17.1 > 6.4 | 661 / 138 (906 / 210) |
+| big_hillside | zoom_flag_night | 24.2/25.6 (16.0/17.8) | 15.9 > 18.1 | 278 / 58 (453 / 87) |
+| longdawn | zoom_flag_night | 24.9/26.3 (17.8/23.8) | 17.6 > 7.1 | 614 / 131 (851 / 201) |
+| goldwood | play_40 | 13.6/17.0 (15.7/16.6) | 15.5 > 5.2 | 280 / 54 (401 / 78) |
+| crappy_greens | zoom_flag_night | 16.1/19.5 (16.5/17.2) | 16.3 > 5.5 | 240 / 50 (354 / 72) |
+| windfast | zoom_flag_night | 19.1/21.1 (20.8/22.6) | 20.6 > 7.3 | 529 / 110 (736 / 168) |
+| landing_zone | zoom_flag_night | 11.0/12.9 (33.4/34.1) | 33.2 > 10.8 | 242 / 54 (386 / 76) |
+| island_park | zoom_flag_night | 23.6/26.2 (45.8/47.0) | 45.7 > 8.6 | 609 / 121 (732 / 191) |
+| smalltown | shot_rain | 18.0/21.0 (12.5/13.7) | 12.3 > 5.0 | 384 / 72 (438 / 104) |
+| deep_woods | pond | 22.8/29.9 (19.2/20.8) | 19.1 > 6.3 | 671 / 144 (833 / 218) |
 | practice_ground | night_lamps | 16.0/16.5 (12.7/14.7) | 12.6 > 4.3 | 275 / 55 (385 / 92) |
 
 Memory fell as the packed vertex predicted: steady working set at most 740 MB (was 1,014), logical GPU at most 160 MiB
@@ -1272,8 +1272,8 @@ the floodlights' maps, `LMAP`), so expect a hitch on that frame only.
 
 ## Measured on the largest course
 
-`himmerland_new_course` (2026-10-26, the owner's machine): building the
-course takes about 1.1 s (`mmorpgolf-shot-lab --course himmerland_new_course
+`rolling_hills` (2026-10-26, the owner's machine): building the
+course takes about 1.1 s (`mmorpgolf-shot-lab --course rolling_hills
 --hole 1 --club driver`); a shot simulates in about 7 ms (the shot lab's 42
 shots of the whole bag at three backswings in 0.3 s more); walking costs
 about 0.03 ms of `update_game` a frame (the test preset, 3000 frames walking
@@ -1307,24 +1307,24 @@ A similar logical GPU texture payload is requested; driver storage may differ.
 
 | Course | Play p95 | Pond p95 | Sweep p95 | Grass MiB |
 |---|---:|---:|---:|---:|
-| `blommenslyst_9_holes` | 9.88 | 14.31 | 10.08 | 39.7 |
-| `blommenslyst_golfklub` | 17.80 | 26.30 | 18.69 | 138.3 |
-| `hedensted_golf_klub` | 18.57 | 22.97 | 53.82 | 470.7 |
-| `hedensted_pay_play` | 16.13 | 15.32 | 21.31 | 104.3 |
-| `himmerland_new_course` | 17.44 | 29.80 | 17.46 | 296.8 |
-| `himmerland_par_3` | 18.87 | 17.43 | 17.54 | 77.2 |
-| `horsens_golfklub` | 17.77 | 31.58 | 37.59 | 139.6 |
-| `horsens_par_3` | 10.49 | 13.20 | 10.80 | 42.0 |
-| `jelling_golfklub` | 19.24 | 26.51 | 33.42 | 337.5 |
-| `jelling_par_3` | 11.60 | 9.76 | 9.71 | 19.1 |
-| `kalo_golf_club` | 17.54 | 27.92 | 28.18 | 303.2 |
-| `kalo_par_3` | 10.31 | - | 9.78 | 43.9 |
-| `marienlyst_golfklub` | 11.81 | - | 11.55 | 20.1 |
-| `mollerup_golf_club` | 46.82 | 47.51 | 28.59 | 202.7 |
-| `mollerup_par_3` | 10.27 | 12.87 | 9.29 | 19.0 |
-| `odense_golfklub` | 24.37 | 31.63 | 24.29 | 190.8 |
-| `odense_pilebanen` | 14.04 | - | 22.19 | 175.3 |
-| `ry_golf_klub` | 20.71 | 17.73 | 21.00 | 223.8 |
+| `smallmill` | 9.88 | 14.31 | 10.08 | 39.7 |
+| `leaky_springs` | 17.80 | 26.30 | 18.69 | 138.3 |
+| `cold_york` | 18.57 | 22.97 | 53.82 | 470.7 |
+| `wetfield` | 16.13 | 15.32 | 21.31 | 104.3 |
+| `rolling_hills` | 17.44 | 29.80 | 17.46 | 296.8 |
+| `splash_city` | 18.87 | 17.43 | 17.54 | 77.2 |
+| `wet_flats` | 17.77 | 31.58 | 37.59 | 139.6 |
+| `pretty_sunrise` | 10.49 | 13.20 | 10.80 | 42.0 |
+| `flatwoods` | 19.24 | 26.51 | 33.42 | 337.5 |
+| `big_hillside` | 11.60 | 9.76 | 9.71 | 19.1 |
+| `longdawn` | 17.54 | 27.92 | 28.18 | 303.2 |
+| `goldwood` | 10.31 | - | 9.78 | 43.9 |
+| `crappy_greens` | 11.81 | - | 11.55 | 20.1 |
+| `windfast` | 46.82 | 47.51 | 28.59 | 202.7 |
+| `landing_zone` | 10.27 | 12.87 | 9.29 | 19.0 |
+| `island_park` | 24.37 | 31.63 | 24.29 | 190.8 |
+| `smalltown` | 14.04 | - | 22.19 | 175.3 |
+| `deep_woods` | 20.71 | 17.73 | 21.00 | 223.8 |
 
 Hedensted's sweep averaged 26.70 ms but reached p95 53.82 / p99 57.49 ms.
 Mollerup's pond averaged 42.78 ms, p95 47.51 / p99 49.38 ms. Those cases
@@ -1349,8 +1349,8 @@ Reproduce the probe (close competing GPU apps and avoid simultaneous builds):
 cmake --preset release
 cmake --build build/release --target mmorpgolf-picture-check --parallel 4
 ./build/release/mmorpgolf-picture-check --profile
-./build/release/mmorpgolf-picture-check horsens_golfklub --profile --isolate
-./build/release/mmorpgolf-picture-check horsens_golfklub --profile --night
+./build/release/mmorpgolf-picture-check wet_flats --profile --isolate
+./build/release/mmorpgolf-picture-check wet_flats --profile --night
 ```
 
 `--isolate` removes water, trees or grass only in diagnostic render data;

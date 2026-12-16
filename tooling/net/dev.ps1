@@ -1,14 +1,19 @@
 <#
 The local development server, on demand.
 
-  tooling\net\dev.ps1          bring it up for testing (what gb -m runs)
-  tooling\net\dev.ps1 -Down    stop it
+  tooling\net\dev.ps1              bring it up for testing (what gb -m runs)
+  tooling\net\dev.ps1 -Down        stop it
+  tooling\net\dev.ps1 -DeleteData  bring it up, replacing the database when
+                                  the changed module cannot migrate it
 
 Up: starts `spacetime start` hidden in the background when nothing listens
 on port 3000; builds the server module (quick when nothing changed);
 publishes it as `mmorpgolf` when the database is missing or the build changed
-since the last publish here (migrating it, else replacing the disposable
-local database), then regenerates the client bindings; and turns
+since the last publish here, migrating it, then regenerates the client
+bindings. A change SpacetimeDB cannot migrate stops here, keeping the
+database and its progress: make the change migratable (a new table, or a
+column added at a table's end with FIELD_Default), or pass -DeleteData to
+replace it on purpose. It also turns
 on anonymous logins and god commands (admin_set_config, as the publisher) keeping the issuer
 and client id from assets/play/online.json and the database's link secret (a new
 one for a new database). The database lives in SpacetimeDB's own data
@@ -20,6 +25,7 @@ CLI.
 [CmdletBinding()]
 param(
     [switch]$Down,
+    [switch]$DeleteData,
     [string]$Emsdk = $env:EMSDK
 )
 
@@ -179,10 +185,15 @@ function Publish-Module {
         return
     }
     Say ($(if ($exists) { "publishing the changed module" } else { "publishing $database" }))
-    # The local mmorpgolf database is disposable: try migration, then republish cleanly.
+    # Migrate, keeping the database's progress; replace it only when asked.
     $result = Invoke-Spacetime @("publish", $database, "--server", "local", "--bin-path", $wasm_path, "--yes=migrate")
     if (-not $result.ok) {
         $result.messages | ForEach-Object { Write-Host $_ }
+        if (-not $DeleteData) {
+            throw ("SpacetimeDB cannot migrate $database to the changed module, so it was left as it was, progress " +
+                   "and all. Make the change migratable (a new table, or a column added at a table's end with " +
+                   "FIELD_Default), or run tooling\net\dev.ps1 -DeleteData to replace the database on purpose.")
+        }
         Say "migration refused; replacing the disposable local database"
         $result = Invoke-Spacetime @("publish", $database, "--server", "local", "--bin-path", $wasm_path, "--delete-data", "--yes")
         if (-not $result.ok) {
@@ -232,4 +243,13 @@ Start-Server
 Build-Module
 Publish-Module
 Enable-Anonymous
+Say "compiling retained course packages"
+& python (Join-Path $repo_root "tooling\course_package\install_runtime.py") --assets (Join-Path $repo_root "assets")
+if ($LASTEXITCODE -ne 0) { throw "Course package compilation failed." }
+Say "building the SDK course uploader"
+$upload_target = Join-Path $repo_root "build\local_server\uploader"
+& cargo build --release --manifest-path (Join-Path $repo_root "net\client_bridge\Cargo.toml") --bin mmorpgolf-course-upload --target x86_64-pc-windows-gnu --target-dir $upload_target --jobs ([Math]::Max(1, [int]([Environment]::ProcessorCount / 4)))
+if ($LASTEXITCODE -ne 0) { throw "Course uploader build failed." }
+& python (Join-Path $repo_root "tooling\course_package\seed.py") --server "http://127.0.0.1:$server_port" --database $database --packages (Join-Path $repo_root "assets\world\course_packages") --uploader (Join-Path $upload_target "x86_64-pc-windows-gnu\release\mmorpgolf-course-upload.exe")
+if ($LASTEXITCODE -ne 0) { throw "Course table seeding failed." }
 Say "ready: --server http://localhost:$server_port --db $database --anonymous"

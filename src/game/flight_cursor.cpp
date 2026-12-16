@@ -187,7 +187,6 @@ flight_advance flight_stepper::advance(const flight_cursor& cursor) {
 flight_run start_run(const ball_state& launched, const shot_course& course, const bool recording) {
     flight_run run;
     run.cursor = start_flight(launched, course);
-    run.launch_position = launched.position;
     run.recording = recording;
     run.result.trajectory.push_back(launched.position);
     return run;
@@ -241,8 +240,8 @@ shot_result finish_run(const flight_run& run, const shot_course& course, const g
     result.lost = end.lost;
     result.duration = static_cast<float>(end.steps) * shot_step_seconds;
     result.holed = end.resting_cup && (course.practice || *end.resting_cup == course.hole.index);
-    result.rest_position = end.lost ? run.launch_position : end.ball.position;
-    result.penalty_strokes = (end.lost ? 1 : 0) + (end.hit_ball_on_green ? 2 : 0);
+    result.rest_position = end.ball.position;
+    result.penalty_strokes = end.hit_ball_on_green ? 2 : 0;
     result.deflected = end.deflected;
     result.replayed = false;
     if (end.resting_cup && !result.holed) {

@@ -25,6 +25,7 @@ enum class interactable_kind {
     spare_ball,   // one of my other balls at rest (index: its id): F plays it, held lifts it
     cup_ball,     // my ball in its cup, a spare too: F lifts it
     collectible,  // by index into world.collectibles
+    retee,        // the tee this ball was played from: opens relief choices
     tee,          // an unplayed hole's tee, by hole index
     bag,          // my bag, set down or on a cart: its club picker
     fallen_bag,   // my bag on a cart on its side or sunk: onto my back

@@ -228,7 +228,7 @@ TEST_CASE("the scene paints its sign faces again when the course loads again, no
     // The same course again with other map inks (the tour's F2 edit).
     colors.map.fairway = glm::vec3(0.9f, 0.1f, 0.1f);
     colors.map.rough = glm::vec3(0.1f, 0.1f, 0.9f);
-    REQUIRE(start_course(state, fixture_hub_course()));
+    REQUIRE(test_start_course(state, fixture_hub_course()));
     CHECK(refresh_scene_hole_signs(signs, state, catalog, text, colors, test_props(), ""));
     CHECK(signs.revision == first_upload + 1);
     CHECK(signs.terrain_revision == state.terrain_render_revision);

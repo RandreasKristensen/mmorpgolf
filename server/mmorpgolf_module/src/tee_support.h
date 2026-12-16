@@ -7,13 +7,14 @@ hub_clock cached_hub_clock() {
     const auto& content = *cached_content();
     return hub_clock{content.tuning.sky_clock, content.hub ? static_cast<double>(content.hub->sky.utc_offset_hours) : 0.0};
 }
-room_row course_room(ReducerContext& ctx, const std::string& course_id) {
+room_row course_room(ReducerContext& ctx, const std::string& course_id, std::uint32_t world_id = 0) {
+    if (world_id == 0) world_id = table_course_world(ctx, course_id);
     std::vector<room_candidate> rooms;
     for (const auto& room : ctx.db[room_course_id].filter(course_id)) {
         rooms.push_back({room.room_id, room.player_count, room.world_id});
     }
-    if (const auto chosen = choose_room(rooms, course_world_id)) { return *ctx.db[room_room_id].find(*chosen); }
-    return ctx.db[room].insert(room_row{0, course_id, 0, ctx.timestamp, course_world_id, static_cast<std::uint8_t>(course_id == online_hub_course ? place_kind::hub : place_kind::course)});
+    if (const auto chosen = choose_room(rooms, world_id)) { return *ctx.db[room_room_id].find(*chosen); }
+    return ctx.db[room].insert(room_row{0, course_id, 0, ctx.timestamp, world_id, static_cast<std::uint8_t>(course_id == online_hub_course ? place_kind::hub : place_kind::course)});
 }
 void release_slot_seat(ReducerContext& ctx, const tee_reservation_row& booking) {
     if (booking.completed) { return; }
@@ -51,7 +52,7 @@ bool at_hub_anchor(ReducerContext& ctx, const room_member_row& member, const std
                     const bool book) {
     if (member.room_id != room) { return false; }
     const auto joined = ctx.db[room_room_id].find(room);
-    const server_course* course = joined ? cached_course(joined->course_id) : nullptr;
+    const auto course = joined ? table_course(ctx, joined->course_id, joined->world_id) : nullptr;
     const auto mover = ctx.db[motion_state_account_id].find(member.account_id);
     if (!course || course->course.id != online_hub_course || !course->world.hub || !mover ||
         in_cart(static_cast<motion_mode>(mover->mode))) { return false; }
@@ -60,16 +61,19 @@ bool at_hub_anchor(ReducerContext& ctx, const room_member_row& member, const std
     return within_interact_reach(position_of(*mover), anchor.position, anchor.reach, cached_content()->tuning.server);
 }
 // A booked time's row, made on its first booking.
-tee_slot_row ensure_tee_slot(ReducerContext& ctx, const std::string& course_id, const std::int64_t scheduled) {
-    const std::string key = course_id + ":" + std::to_string(course_world_id) + ":" + std::to_string(scheduled);
+tee_slot_row ensure_tee_slot(ReducerContext& ctx, const std::string& course_id, const std::int64_t scheduled, const std::uint32_t world_id) {
+    const std::string key = course_id + ":" + std::to_string(world_id) + ":" + std::to_string(scheduled);
     if (const auto slot = ctx.db[tee_slot_key].find(key)) { return *slot; }
-    const room_row room = course_room(ctx, course_id);
-    return ctx.db[tee_slot].insert(tee_slot_row{0, key, course_id, course_world_id, room.room_id, scheduled, 0, false});
+    const room_row room = course_room(ctx, course_id, world_id);
+    return ctx.db[tee_slot].insert(tee_slot_row{0, key, course_id, world_id, room.room_id, scheduled, 0, false});
 }
 void enter_course(ReducerContext& ctx, const std::uint64_t account, const server_course& course, const bool takes_cart) {
     leave_room_state(ctx, account);
     ensure_loadout(ctx, account);
-    room_row joined = course_room(ctx, course.course.id);
+    const auto pinned_booking = ctx.db[tee_reservation_account_id].find(account);
+    const auto pinned_slot = pinned_booking ? ctx.db[tee_slot_slot_id].find(pinned_booking->slot_id) : std::optional<tee_slot_row>{};
+    const auto pinned_world = pinned_slot && pinned_slot->course_id == course.course.id ? pinned_slot->world_id : 0;
+    room_row joined = course_room(ctx, course.course.id, pinned_world);
     joined.player_count += 1;
     ctx.db[room_room_id].update(joined);
     const glm::vec3 spawn = anchor_on_terrain(course.area, course.hub ? course.hub->arrival : course.world.hole_starts.front().position);

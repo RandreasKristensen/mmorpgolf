@@ -35,7 +35,7 @@ int main(const int argc, char** argv) {
     if (!resolved.config) { std::fprintf(stderr, "%s\n", resolved.error.c_str()); return 2; }
     const bool timing = argc == 4 && std::string(argv[3]) == "--tee-book-timing";
     const bool hud = argc == 4 && std::string(argv[3]) == "--hud";
-    live_check run(std::move(*content.content)); run.course = argc == 4 && !timing && !hud ? argv[3] : "jelling_par_3"; run.server = server;
+    live_check run(std::move(*content.content)); run.course = argc == 4 && !timing && !hud ? argv[3] : "big_hillside"; run.server = server;
     if (hud) {
         const bool passed = run.connect(*resolved.config) && check_hud(run);
         std::printf("%s\n", passed ? "all live HUD checks passed" : "live HUD check failed"); return passed ? 0 : 1;

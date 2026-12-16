@@ -112,6 +112,10 @@ pub enum StdbTable {
     MyKnockoutNotice = 31,
     LeftClub = 40,
     FlagChangeEvent = 41,
+    CourseCatalog = 42,
+    MyBookedCourse = 43,
+    MyCourseChunks = 44,
+    MyCourseAdmission = 45,
 }
 
 #[repr(C)]
@@ -157,6 +161,9 @@ pub struct StdbGolferProgress {
     pub account_id: u64,
     pub scope_id: u32,
     pub holes_completed: i32,
+    /// Tenths, oldest first.
+    pub handicap_differentials: *const i32,
+    pub handicap_differentials_count: usize,
 }
 
 #[repr(C)]
@@ -360,6 +367,7 @@ pub struct StdbBall {
     pub in_cup: bool,
     pub kind: u8,
     pub tee_mat: i32,
+    pub relief: [f32; 10],
 }
 
 #[repr(C)]
@@ -753,7 +761,37 @@ pub struct StdbTeeBookStatus {
 
 #[repr(C)]
 #[derive(Clone, Copy)]
+pub struct StdbCourseRevision {
+    pub course_id: StdbString,
+    pub revision: StdbString,
+    pub manifest: StdbString,
+    pub profile_digest: StdbString,
+    pub core_dependency: StdbString,
+    pub encoded_size: u32,
+    pub world_id: u32,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct StdbCourseChunk {
+    pub revision: StdbString,
+    pub index: u32,
+    pub data: StdbString,
+    pub digest: StdbString,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct StdbCourseAdmission {
+    pub world_id: u32,
+    pub revision: StdbString,
+    pub profile_digest: StdbString,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
 pub union StdbRow {
+    pub course_revision: StdbCourseRevision,
+    pub course_chunk: StdbCourseChunk,
+    pub course_admission: StdbCourseAdmission,
     pub tee_slot: StdbTeeSlot,
     pub tee_reservation: StdbTeeReservation,
     pub departure: StdbDeparture,
@@ -838,7 +876,7 @@ pub fn layout() -> Vec<usize> {
               auth_token_endpoint, page_signed_in, page_failed, anonymous);
     describe!(out, StdbPlayer, account_id, display_name, online, hand, natural_shape, favourite_colour, title, height_cm);
     describe!(out, StdbGolferSkill, id, golfer_id, skill_id, xp);
-    describe!(out, StdbGolferProgress, golfer_id, account_id, scope_id, holes_completed);
+    describe!(out, StdbGolferProgress, golfer_id, account_id, scope_id, holes_completed, handicap_differentials, handicap_differentials_count);
     describe!(out, StdbCompletedCourse, id, golfer_id, course_id);
     describe!(out, StdbCollected, id, golfer_id, collectible_id, repeatable, claim_count, claimed_at_holes_completed);
     describe!(out, StdbWorldFlag, id, golfer_id, flag);
@@ -854,7 +892,7 @@ pub fn layout() -> Vec<usize> {
     describe!(out, StdbMotion, mode, x, y, z, yaw, speed, turn_rate, client_time, setup, crouched, watch_held, watch_changed_at, watch_from, gaze_yaw, gaze_pitch, swing_started_at, righting_owner);
     describe!(out, StdbAvatarMotion, account_id, room_id, motion, server_time_micros);
     describe!(out, StdbRideMotion, rider, owner, motion, server_time_micros);
-    describe!(out, StdbBall, account_id, room_id, hole, x, y, z, stroke_count, last_shot_at, in_cup, kind, tee_mat);
+    describe!(out, StdbBall, account_id, room_id, hole, x, y, z, stroke_count, last_shot_at, in_cup, kind, tee_mat, relief);
     describe!(out, StdbPracticeBall, id, account_id, room_id, x, y, z, in_cup, placed_at, shot_at);
     describe!(out, StdbGolfCart, owner, room_id, x, y, z, yaw, passenger, condition, driver, motion_id, lying_x, lying_y, lying_z, lying_w, fall_x, fall_y, fall_z, fall_yaw, fall_vx, fall_vz, fall_yaw_rate, fall_roll_rate, fell_at_ms);
     describe!(out, StdbShot, stroke, aim_angle, face_open, ball_position, backswing, strike_timing, club_id, shot_at, flags_out, flags_out_count);
@@ -888,6 +926,9 @@ pub fn layout() -> Vec<usize> {
     describe!(out, StdbTeeBookStatus, course_id, server_now, request_id);
     describe!(out, StdbBody, id, account_id, room_id, x, y, z, yaw, fell_at, expires_at, bag_on_back, colour, hand);
     describe!(out, StdbKnockoutNotice, at_micros);
+    describe!(out, StdbCourseRevision, course_id, revision, manifest, profile_digest, core_dependency, encoded_size, world_id);
+    describe!(out, StdbCourseChunk, revision, index, data, digest);
+    describe!(out, StdbCourseAdmission, world_id, revision, profile_digest);
     out.push(size_of::<StdbRow>());
     describe!(out, StdbEvent, kind, text, reducer, subscription, request, login_method, retrying, table, change, row);
     out.push(size_of::<StdbEventKind>());

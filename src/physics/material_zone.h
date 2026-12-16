@@ -30,6 +30,7 @@ struct material_zone {
     std::vector<glm::vec2> outline;
     glm::vec3 center{0.0f};
     glm::vec2 half_size{0.0f};
+    bool yellow_penalty_area = false;  // unmarked penalty areas are red (Rule 17.1d)
     float green_stimp_feet = 0.0f;  // zero inherits the place's green speed
 };
 

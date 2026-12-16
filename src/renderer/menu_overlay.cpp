@@ -127,7 +127,7 @@ void draw_startup_menu(overlay_batch& batch, const text_assets& text, const rend
         const ui_rect tile_box{startup_tile_center(menu.screen, static_cast<int>(i), tile_count),
             startup_tile_half_size(menu.screen, tile_count, static_cast<int>(i))};
         if (word_menu) {
-            if (i < 3U) {
+            if (i < (menu.screen == startup_menu_screen::pause ? 4U : 3U)) {
                 const text_style& label = find_text_style(text, style_tile_label);
                 draw_label(batch, text.font, tile.selected ? with_color(label, find_text_style(text, style_title).color) : label,
                     tile.title, tile_box);
@@ -206,11 +206,8 @@ void draw_startup_menu(overlay_batch& batch, const text_assets& text, const rend
 }
 
 void draw_loading_screen(overlay_batch& batch, const text_assets& text) {
-    // The title on its grass, as on the main menu, in the loading line's font pixel.
+    // No title logo until the live menu background is ready.
     const ui_rect loading_box{glm::vec2(0.0f, -0.40f), glm::vec2(0.70f, 0.045f)};
     const text_style& style = find_text_style(text, style_subtitle);
-    const int block = layout_text(text.font, style, lookup_text(text, text_menu_loading), loading_box, batch.grid).scale;
-    draw_menu_ground(batch, title_logo_box, block);
-    draw_menu_logo(batch, text, title_logo_box, block);
     draw_label(batch, text.font, style, lookup_text(text, text_menu_loading), loading_box);
 }

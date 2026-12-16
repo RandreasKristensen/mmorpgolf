@@ -9,15 +9,11 @@
 #include "physics/vector_math.h"
 
 #include <algorithm>
+#include <cmath>
 
-// Every way out of following a shot: I face what the shot camera was
-// watching, so the walking view takes over looking at my ball (or where it
-// was lost), never wherever I last faced.
-void stop_following(game_state& state, const glm::vec3& watched) {
+// Releasing control changes neither the eyes nor the body.
+void stop_following(game_state& state) {
     state.mode = game_mode::walking;
-    if (horizontal_distance(state.player.position, watched) > 0.0001f) {
-        state.player.yaw = yaw_towards(state.player.position, watched);
-    }
 }
 
 // Moves the ball along the playing shot; a holed shot completes the hole
@@ -27,10 +23,9 @@ void update_shot_playback(game_state& state, const float dt) {
         const club_definition* club = find_club(state.clubs, state.address.setup.club_id);
         *state.address.follow_elapsed += dt;
         const bool still = (state.mode == game_mode::walking || state.mode == game_mode::following_shot) &&
-            state.player.speed == 0.0f && state.player.turn_rate == 0.0f && !state.handling && !state.ride &&
+            state.player.speed == 0.0f && !state.handling && !state.ride &&
             !state.bag_view && !state.watch.held;
-        const swing_tempo tempo = club != nullptr ? swing_tempo_for(*club, state.tuning.swing) : swing_tempo{};
-        if (!still || club == nullptr || *state.address.follow_elapsed >= tempo.follow_seconds + tempo.hold_seconds) {
+        if (!still || club == nullptr) {
             state.address.follow_elapsed.reset();
         }
     }
@@ -56,9 +51,18 @@ void update_shot_playback(game_state& state, const float dt) {
     // The flight line is the shot's, drawn whichever way I look.
     extend_flight_line(state.my_flight_line, ball.position, state.tuning.flight_path);
     const bool following = state.mode == game_mode::following_shot;
-    if (following && shot.elapsed >= shot.follow_seconds && shot.elapsed < shot.result.duration) {
-        // Rolling out: I walk again, looking at my ball, which plays on.
-        stop_following(state, ball.position);
+    if (following) {
+        const glm::vec3 eye = state.player.position + state.address.eye_offset;
+        const glm::vec3 watched = shot.result.lost && shot.elapsed >= shot.result.duration && !shot.result.trajectory.empty()
+            ? shot.result.trajectory.back() : ball.position;
+        const glm::vec3 delta = watched - eye;
+        const float level = horizontal_distance(eye, watched);
+        if (level > 0.0001f) {
+            const float blend = std::min(1.0f, dt / std::max(dt, state.tuning.camera.address_snap_seconds));
+            const float yaw = yaw_towards(eye, watched);
+            state.look.head_yaw = wrap_angle(state.look.head_yaw + wrap_angle(yaw - view_yaw(state)) * blend);
+            state.look.pitch += (std::atan2(delta.y, level) - state.look.pitch) * blend;
+        }
     }
     if (shot.elapsed < shot.result.duration) {
         return;
@@ -92,9 +96,10 @@ void update_shot_playback(game_state& state, const float dt) {
         }
         push_world_word(state, shot.result.lost ? text_hud_water_penalty : text_hud_ball_hit_penalty, consequence);
     }
+    if (shot.source) { ball.relief = relief_after_shot(state.area, shot.source->record.setup, shot.result, ball.relief.previous_teed); }
     state.shot.reset();
     if (following) {
-        stop_following(state, watched);
+        stop_following(state);
     }
     if (holed) {
         push_audio_event(state, audio_event_type::ball_cup, ball.position);

@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include <glm/mat4x4.hpp>
 #include <glm/vec2.hpp>
@@ -88,6 +89,10 @@ public:
     // `defines` (whole #define lines) go into both stages after #version.
     bool load_from_files(const std::string& vertex_path, const std::string& fragment_path,
                          const std::string& defines = std::string());
+    // A vertex stage alone, its outputs `captured` written in that order to the
+    // buffer bound for transform feedback: drawn with the rasterizer off, it
+    // leaves a result in a buffer with no pixel to read back.
+    bool load_captured(const std::string& vertex_path, const std::vector<const char*>& captured);
     void shutdown();
     void use() const;
 

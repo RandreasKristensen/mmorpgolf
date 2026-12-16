@@ -208,6 +208,9 @@ try {
     }
     New-Item -ItemType Directory -Path $server_stage_dir | Out-Null
     Copy-Item (Join-Path $module_dir "build\lib.wasm") (Join-Path $server_stage_dir "mmorpgolf.wasm")
+    Copy-Item (Join-Path $build_dir "client_bridge\x86_64-pc-windows-gnu\release\mmorpgolf-course-upload.exe") (Join-Path $server_stage_dir "mmorpgolf-course-upload.exe")
+    Copy-Item (Join-Path $repo_root "assets\world\course_packages") (Join-Path $server_stage_dir "course_packages") -Recurse
+    Copy-Item (Join-Path $repo_root "tooling\course_package\seed.py") (Join-Path $server_stage_dir "seed.py")
     Copy-Item (Join-Path $repo_root "server\hosting.md") (Join-Path $server_stage_dir "README.md")
     Copy-Item (Join-Path $repo_root "LICENSE") (Join-Path $server_stage_dir "LICENSE.txt")
     Copy-Item (Join-Path $stage_dir "THIRD_PARTY.txt") (Join-Path $server_stage_dir "THIRD_PARTY.txt")

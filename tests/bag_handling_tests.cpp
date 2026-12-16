@@ -18,31 +18,6 @@ glm::vec3 point_in(const glm::mat4& frame, const prop_model& model, const char* 
 }
 }
 
-TEST_CASE("handling a club keeps walking and turning without opening another picker") {
-    game_state state = started_hole();
-    state.mode = game_mode::walking;
-    state.player.position = bag_position(state) - yaw_direction(state.cart.pose.yaw) * 0.5f;
-    open_bag_view(state);
-    game_input choose;
-    choose.bag_steps = -1;
-    update_game(state, choose, 0.02f);
-    const glm::vec3 before = state.player.position;
-    game_input moving;
-    moving.forward_held = true;
-    moving.look_yaw = 0.1f;
-    moving.interact = true;
-    update_game(state, moving, 0.02f);
-    REQUIRE(state.handling.has_value());
-    REQUIRE(state.handling->kind == handling_kind::club);
-    CHECK(horizontal_distance(state.player.position, before) > 0.001f);
-    const float yaw = state.player.yaw;
-    const glm::vec3 swapping = state.player.position;
-    update_game(state, moving, 0.02f);
-    CHECK(state.player.yaw != yaw);
-    CHECK(horizontal_distance(state.player.position, swapping) > 0.001f);
-    CHECK(!state.bag_view.has_value());
-}
-
 TEST_CASE("a handled club is inserted grip first and withdrawn by the head before turning in the picture") {
     game_state state = started_game(fixture_hub_course());
     const prop_catalog& props = test_props();
@@ -143,5 +118,7 @@ TEST_CASE("remote handling follows walking without restarting and uses the local
     update_remote_players(state, 0.1f);
     REQUIRE(state.remote_avatars.at(2).handling.has_value());
     CHECK(state.remote_avatars.at(2).handling->elapsed > 0.09f);
-    CHECK(state.remote_avatars.at(2).yaw == 0.5f);
+    // The turn blends in over the correction time.
+    update_remote_players(state, state.tuning.net.remote_correction_seconds);
+    CHECK(near(state.remote_avatars.at(2).yaw, 0.5f, 0.0001f));
 }

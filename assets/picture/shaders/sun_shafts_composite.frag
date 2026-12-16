@@ -6,6 +6,7 @@
 // far as its own counting most, so a trunk's edge keeps the shade of the air
 // in front of it, not of the air behind.
 
+#include "guarded.glsl"
 #include "lighting.glsl"
 #include "scene_ray.glsl"
 

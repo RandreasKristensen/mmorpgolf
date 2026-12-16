@@ -59,6 +59,7 @@ pub struct TeeSlotRowIxCols {
     pub departed: __sdk::__query_builder::IxCol<TeeSlotRow, bool>,
     pub key: __sdk::__query_builder::IxCol<TeeSlotRow, String>,
     pub slot_id: __sdk::__query_builder::IxCol<TeeSlotRow, u64>,
+    pub world_id: __sdk::__query_builder::IxCol<TeeSlotRow, u32>,
 }
 
 impl __sdk::__query_builder::HasIxCols for TeeSlotRow {
@@ -69,6 +70,7 @@ impl __sdk::__query_builder::HasIxCols for TeeSlotRow {
             departed: __sdk::__query_builder::IxCol::new(table_name, "departed"),
             key: __sdk::__query_builder::IxCol::new(table_name, "key"),
             slot_id: __sdk::__query_builder::IxCol::new(table_name, "slot_id"),
+            world_id: __sdk::__query_builder::IxCol::new(table_name, "world_id"),
         }
     }
 }

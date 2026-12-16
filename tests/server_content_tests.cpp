@@ -6,6 +6,8 @@
 #include "game/shot_simulation.h"
 #include "game/tuning_loader.h"
 #include "server_content.h"
+#include "course_memory.h"
+#include "immutable_cache.h"
 
 #include "server_test_support.h"
 
@@ -19,6 +21,44 @@
 #include <vector>
 
 #include <glm/trigonometric.hpp>
+
+TEST_CASE("course cache evicts the least recently used unborrowed revision") {
+    immutable_cache<std::string> cache;
+    auto a = cache.insert("a", "original geometry", 100, 1000);
+    REQUIRE(a);
+    const auto one = cache.retained_bytes();
+    a.reset();
+    auto b = cache.insert("b", "replacement geometry", 100, one * 2);
+    REQUIRE(b);
+    REQUIRE(cache.find("a")); // a is most recently used, b remains borrowed
+    auto c = cache.insert("c", "third geometry", 100, one * 2);
+    REQUIRE(c);
+    CHECK(!(cache.find("a")));
+    CHECK(*b == "replacement geometry");
+    CHECK(!(cache.insert("d", "capacity failure", 100, one * 2)));
+    CHECK(cache.retained_bytes() <= one * 2);
+    b.reset();
+    CHECK(cache.insert("d", "fourth geometry", 100, one * 2));
+    CHECK(!(cache.find("b")));
+    CHECK(*c == "third geometry");
+    CHECK(!(cache.insert("oversize", "huge", 10000, one * 2)));
+}
+
+TEST_CASE("server course accounting includes nested allocation capacities") {
+    server_course course;
+    const auto empty = server_course_bytes(course);
+    course.area.ground.vertices.reserve(100);
+    course.area.ground.spatial_index.cell_triangles.reserve(300);
+    course.area.solids_grid.cells.resize(2);
+    course.area.solids_grid.cells[1].reserve(200);
+    course.world.zones.resize(1);
+    course.world.zones.front().outline.reserve(500);
+    course.holes.resize(1);
+    course.holes.front().trees.resize(1);
+    course.holes.front().trees.front().species.reserve(250);
+    CHECK(server_course_bytes(course) >= empty + 100 * sizeof(terrain_vertex) +
+        500 * sizeof(glm::vec2) + 500 * sizeof(std::uint32_t) + 250);
+}
 
 namespace {
 bool same_shot(const shot_result& a, const shot_result& b) {
@@ -164,7 +204,7 @@ TEST_CASE("content hash: shipped files match the server and game fingerprints") 
     CHECK(!load_simulation_content_hash(fixture_root()));
 }
 
-TEST_CASE("content hash: rules, equipment, progression, fonts and every course file matter") {
+TEST_CASE("content hash: core rules, equipment, progression and fonts matter; course revisions are independent") {
     content_files files{{"play/tuning/ball.json", "{}"}, {"play/progression/skills.json", "[]"},
                         {"play/items/default_loadout.json", "{}"}, {"play/items/club/driver.json", "{}"},
                         {"interface/fonts/font.json", "{}"}, {"world/courses/test/course.json", "{}"},
@@ -173,15 +213,15 @@ TEST_CASE("content hash: rules, equipment, progression, fonts and every course f
     for (const auto& [path, text] : files) {
         content_files changed = files;
         changed[path] = "{\"changed\":true}";
-        CHECK(simulation_content_hash(changed) != hash);
+        CHECK((simulation_content_hash(changed) != hash) == (path.rfind("world/courses/", 0) != 0));
         changed = files;
         changed.erase(path);
-        CHECK(simulation_content_hash(changed) != hash);
+        CHECK((simulation_content_hash(changed) != hash) == (path.rfind("world/courses/", 0) != 0));
         changed.emplace(path + ".json", text);
-        CHECK(simulation_content_hash(changed) != hash);
+        CHECK((simulation_content_hash(changed) != hash) == (path.rfind("world/courses/", 0) != 0));
     }
     files.emplace("world/courses/added/holes/h01.json", "{}");
-    CHECK(simulation_content_hash(files) != hash);
+    CHECK(simulation_content_hash(files) == hash);
     files.erase("world/courses/added/holes/h01.json");
     for (const char* path : {"picture/lighting.json", "sound/sounds.json", "interface/text/en.json", "play/online.json",
                              "world/courses/test/backdrops/a.png", "world/courses_extra/test.json"}) {

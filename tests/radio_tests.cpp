@@ -134,6 +134,31 @@ TEST_CASE("a missing or empty music folder has no songs and no error") {
     CHECK(list_music_files(folder.path()).empty());
 }
 
+TEST_CASE("a new music folder starts with the shipped songs in rand, and a deleted one stays deleted") {
+    const music_folder shipped;
+    shipped.add("ours.ogg");
+    const music_folder root;
+    const std::filesystem::path player = root.path() / "music";
+    std::string error;
+    REQUIRE(seed_music_folder(player, shipped.path(), error));
+    CHECK(names(list_music_files(player), player) == std::vector<std::string>{"rand/ours.ogg"});
+
+    std::filesystem::remove_all(player / "rand");
+    REQUIRE(seed_music_folder(player, shipped.path(), error));
+    CHECK(list_music_files(player).empty());
+}
+
+TEST_CASE("the game ships a song the radio can play") {
+    const std::vector<std::filesystem::path> songs = list_music_files(std::filesystem::path(asset_root()) / shipped_music_path);
+    REQUIRE(!songs.empty());
+    for (const std::filesystem::path& song : songs) {
+        std::ifstream file(song, std::ios::binary);
+        std::string head(4, ' ');
+        file.read(head.data(), static_cast<std::streamsize>(head.size()));
+        CHECK(head == "OggS");
+    }
+}
+
 TEST_CASE("a song's name is its file name without extension") {
     CHECK(song_display_name("music/Album/My Song.mp3") == "My Song");
 }

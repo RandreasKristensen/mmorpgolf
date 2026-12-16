@@ -104,7 +104,7 @@ TEST_CASE("my figure follows through impact to a held finish in mirrors and shad
             const club_definition& club = *find_club(state.clubs, id);
             const swing_tempo tempo = swing_tempo_for(club, state.tuning.swing);
             for (const float since : {0.5f * tempo.follow_seconds, tempo.follow_seconds,
-                                      tempo.follow_seconds + 0.5f * tempo.hold_seconds}) {
+                                      tempo.follow_seconds + 0.5f * tempo.follow_seconds}) {
                 state.address.follow_elapsed = since;
                 const render_data data = frame_for(state);
                 REQUIRE(data.my_figure);
@@ -127,9 +127,9 @@ TEST_CASE("my figure follows through impact to a held finish in mirrors and shad
                     }
                 }
             }
-            state.address.follow_elapsed = tempo.follow_seconds + tempo.hold_seconds;
+            state.address.follow_elapsed = tempo.follow_seconds + tempo.follow_seconds;
             REQUIRE(frame_for(state).my_figure);
-            CHECK(!frame_for(state).my_figure->swing);
+            CHECK(frame_for(state).my_figure->swing.has_value());
         }
     }
 }
@@ -492,7 +492,7 @@ TEST_CASE("my figure and wristwatch cast shadows on foot, at address and from a 
                                   prop_model_vertex_count(test_props().at("wristwatch")) + watch_strap_vertex_count() +
                                   prop_model_vertex_count(test_props().at(data.my_figure->carried_club_model)));
 
-    step_up_to_ball(state);
+    step_up_to_ball(state); finish_approach(state);
     data = frame_for(state);
     REQUIRE(data.my_figure.has_value());
     REQUIRE(data.my_figure->swing.has_value());
@@ -747,7 +747,7 @@ TEST_CASE("another player at their ball is drawn from their row as their own gam
                                      [](const club_definition& club) { return club.club_class == "driver"; });
     REQUIRE(driver != golfer.clubs.end());
     golfer.selected_club = static_cast<std::size_t>(driver - golfer.clubs.begin());
-    step_up_to_ball(golfer);
+    step_up_to_ball(golfer); finish_approach(golfer);
     REQUIRE(golfer.mode == game_mode::addressing);
     const shot_setup stock = golfer.address.setup;
     shot_setup turned = stock;
@@ -1263,14 +1263,18 @@ TEST_CASE("the down view shows the actual club face and ball position without se
             game_state turned = state;
             turned.address.setup.face_open += glm::radians(5.0f) * turn;
             const render_data turned_data = frame_for(turned);
-            const glm::vec3 turned_toe = glm::vec3(face(turned_data) * glm::vec4(-1.0f, -1.0f, 0.0f, 1.0f));
+            const glm::mat4 turned_face = face(turned_data);
+            const glm::vec3 turned_toe = glm::vec3(turned_face * glm::vec4(-1.0f, -1.0f, 0.0f, 1.0f));
+            const glm::vec3 turned_heel = glm::vec3(turned_face * glm::vec4(1.0f, -1.0f, 0.0f, 1.0f));
             for (const float aspect : aspects) {
                 for (const glm::vec3& point : {data.ball_position, toe, heel, feet[0], feet[1]}) {
                     const std::optional<glm::vec2> seen = scene_pixel(data, aspect, point);
                     REQUIRE(seen.has_value());
                     CHECK(in_picture(*seen, aspect));
                 }
-                const glm::vec2 moved = *scene_pixel(data, aspect, turned_toe) - *scene_pixel(data, aspect, toe);
+                // The face turns about the ball contact, so the toe is measured from the heel.
+                const glm::vec2 moved = (*scene_pixel(data, aspect, turned_toe) - *scene_pixel(data, aspect, turned_heel)) -
+                    (*scene_pixel(data, aspect, toe) - *scene_pixel(data, aspect, heel));
                 const glm::vec2 ball = *scene_pixel(data, aspect, data.ball_position);
                 const glm::vec2 target_side =
                     *scene_pixel(data, aspect, data.ball_position + yaw_direction(state.address.setup.aim_angle) * 0.3f) - ball;
@@ -1613,7 +1617,7 @@ TEST_CASE("my bag is drawn where it is: behind my cart's driver's seat, stood on
 
 TEST_CASE("a water reflection contains my physical figure through the shared world path") {
     auto state=started_hole();
-    step_up_to_ball(state);
+    step_up_to_ball(state); finish_approach(state);
     auto scene=frame_for(state);
     scene.smoking=render_item_use{"cigarette",1};
     scene.drinking=render_item_use{"beer",2};
@@ -1674,7 +1678,7 @@ std::vector<vertex_key> sorted_keys(const prop_frame& frame, const prop_view vie
 
 TEST_CASE("one prop upload serves the main view, the mirrored view and the sun's shadow with what each used to build") {
     game_state state = started_hole();
-    step_up_to_ball(state);
+    step_up_to_ball(state); finish_approach(state);
     render_data data = frame_for(state);
     REQUIRE(data.my_figure.has_value());
     REQUIRE(data.my_club.has_value());

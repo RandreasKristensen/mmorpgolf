@@ -287,10 +287,11 @@ TEST_CASE("online holing out keeps the view on the cup, and where I turned befor
     const glm::vec3 cup = pin_anchor_position(state, *state.ball->hole);
     const glm::vec3 stance = state.player.position;
     state.player.yaw = wrap_angle(state.player.yaw + 1.0f);
+    const float body_yaw = state.player.yaw;
     state.ball->strokes = 1;
     play_shot(state, shot_result{cup, true, 0.05f, {state.ball->position, cup}, {}});
     play_out_shot(state);
-    CHECK(near(state.player.yaw, yaw_towards(state.player.position, cup), 0.0001f));
+    CHECK(near(state.player.yaw, body_yaw, 0.0001f));
 
     state.player.yaw = wrap_angle(state.player.yaw + 0.3f);
     const float yaw = state.player.yaw;
@@ -730,9 +731,10 @@ TEST_CASE("another player addresses their ball as set up, waits at the top for t
     REQUIRE(address);
     CHECK(near(address->club_raise, -(tempo.finish.points.empty() ? input.backswing : tempo.finish.at(input.backswing)), 0.001f));
     player.motion->mode = motion_mode::walk;
+    wait(state, 0.02f);
     CHECK(!remote_address_pose(state, other));
     player.motion->mode = motion_mode::idle;
-    wait(state, tempo.hold_seconds);
+    wait(state, tempo.follow_seconds);
     CHECK(!remote_address_pose(state, other));
 
     // Their next address shows the club again (the server clears the takeback start).
@@ -1406,7 +1408,9 @@ TEST_CASE("online my bag and club start as my row has them; moves and clubs are 
     const net_command* taken = find_command(state, net_command_type::take_club);
     REQUIRE(taken != nullptr);
     CHECK(taken->club_id == state.clubs[state.selected_club].id);
+    CHECK(state.bag_view.has_value());
     refuse(state, "take_club", "bag_out_of_reach");
+    CHECK(state.bag_view.has_value());
     CHECK(state.clubs[state.selected_club].id == iron.id);
     CHECK(!state.handling.has_value());
 }

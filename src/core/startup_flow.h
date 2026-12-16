@@ -199,6 +199,7 @@ struct startup_menu_result {
 struct pause_menu_result {
     bool home = false;
     bool quit = false;
+    bool relief = false;
     std::vector<online_request> requests;
     std::vector<ui_sound> sounds;
     bool settings_changed = false;

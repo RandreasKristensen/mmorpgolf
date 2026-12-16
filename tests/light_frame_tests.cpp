@@ -107,6 +107,49 @@ TEST_CASE("a ball on the ground lies in its own shadow however low the sun") {
     }
 }
 
+TEST_CASE("a ball resting in a bunker lies in its own shadow, on its floor and its faces, wherever the sun is") {
+    const game_state game = started_game(fixture_hub_course());
+    const float radius = 0.1f;
+    int bunkers = 0;
+    for (const material_zone& zone : game.area.zones) {
+        if (zone.type != material_zone_type::bunker) {
+            continue;
+        }
+        ++bunkers;
+        for (const glm::vec2 across : {glm::vec2(0.0f), glm::vec2(0.5f, 0.0f), glm::vec2(-0.5f, 0.0f),
+                                       glm::vec2(0.0f, 0.7f), glm::vec2(0.0f, -0.7f)}) {
+            const glm::vec3 spot = zone.center + glm::vec3(across.x * zone.half_size.x, 0.0f, across.y * zone.half_size.y);
+            for (const float elevation : {30.0f, 12.0f, 3.0f}) {
+                for (const float azimuth : {0.0f, 90.0f, 180.0f, 270.0f}) {
+                    render_data data = lit_frame(sun_at(elevation, azimuth), 1.0f, 0.0f);
+                    data.show_ball = true;
+                    data.ball_position = above_ground(game, spot, radius);
+                    add_frame_lights(data, game, fixture_palette(), tree_shadow_cache{});
+                    const render_blob_shadow& blob = data.blob_shadows[0];
+                    const glm::vec3 contact = data.ball_position - world_up * radius;
+                    CHECK(horizontal_distance(contact, blob.base) < 0.6f * blob.radius * blob.stretch);
+                }
+            }
+        }
+    }
+    CHECK(bunkers > 0);
+}
+
+TEST_CASE("a blob cast high over ground falling away from the sun lands where the sun's ray meets it") {
+    const game_state game = started_game(fixture_hub_course());
+    for (const material_zone& zone : game.area.zones) {
+        if (zone.type != material_zone_type::bunker) {
+            continue;
+        }
+        for (const float azimuth : {0.0f, 90.0f, 180.0f, 270.0f}) {
+            const glm::vec3 sun = sun_at(20.0f, azimuth);
+            const glm::vec3 caster = above_ground(game, zone.center, 2.0f);
+            const terrain_sample cast = cast_blob_onto_ground(game.area, caster, sun, 1.0f, 5.0f);
+            CHECK(near(glm::normalize(caster - cast.point), sun, 0.02f));
+        }
+    }
+}
+
 TEST_CASE("a cart casts a cart's blob over whoever sits in it, and players on foot cast theirs") {
     game_state game = started_game(fixture_hub_course());
     game.ride = cart_ride{};  // at my cart's wheel

@@ -502,7 +502,7 @@ TEST_CASE("driving every shipped course's cart roads at full throttle never tips
     std::vector<std::string> tipped;
     for (const course_definition& course : shipped_content().courses) {
         game_state state = make_game_state(shipped_content(), save_data{});
-        REQUIRE(start_course(state, course));
+        REQUIRE(test_start_course(state, course));
         for (const course_world_cart_road& road : state.world.cart_roads) {
             for (const std::vector<glm::vec3>& stretch : road_stretches(road.polyline)) {
                 if (stretch.size() < 2) {

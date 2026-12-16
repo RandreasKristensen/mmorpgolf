@@ -84,6 +84,27 @@ std::vector<std::filesystem::path> list_music_files(const std::filesystem::path&
     return files;
 }
 
+bool seed_music_folder(const std::filesystem::path& music_folder, const std::filesystem::path& shipped_folder,
+                       std::string& error) {
+    std::error_code code;
+    if (std::filesystem::exists(music_folder, code) || code) {
+        return true;
+    }
+    const std::filesystem::path seeded = music_folder / "rand";
+    std::filesystem::create_directories(seeded, code);
+    for (const std::filesystem::path& song : list_music_files(shipped_folder)) {
+        if (code) {
+            break;
+        }
+        std::filesystem::copy_file(song, seeded / song.filename(), code);
+    }
+    if (code) {
+        error = code.message();
+        return false;
+    }
+    return true;
+}
+
 bool natural_less(const std::string& a, const std::string& b) {
     std::size_t i = 0;
     std::size_t j = 0;

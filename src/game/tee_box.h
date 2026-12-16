@@ -21,7 +21,7 @@ struct tee_box {
     float half_length = 0.0f;  // down the hole
     float backing = 0.0f;
     float pile = 0.0f;
-    bool grass = false;  // natural turf; nine-hole courses use mats
+    bool grass = false;  // natural turf; a course world with tee_mats uses mats
 };
 
 // The box for `hole` (already placed in course coordinates), centred on its

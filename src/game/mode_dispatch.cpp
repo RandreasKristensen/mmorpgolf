@@ -472,6 +472,12 @@ void record_hole_completed(game_state& state) {
             pars.push_back(hole.par);
         }
         state.save = apply_round_statistics(state.save, state.place.id, *state.round, pars, state.achievements);
+        std::vector<rated_hole> rated;
+        for (std::size_t i = 0; i < state.holes.size() && i < state.course_holes.size(); ++i) {
+            rated.push_back(rated_hole{state.holes[i].par, polyline_length(line_of_play(state.course_holes[i])) *
+                                                               state.tuning.scale.meters_per_world_unit});
+        }
+        state.save = apply_round_handicap(state.save, rated, *state.round, offline_rounds_attested);
     }
     state.save_requested = true;
 }
@@ -558,7 +564,7 @@ const std::optional<tee_reservation_info>& active_booking(const game_state& stat
 bool request_tee_action(game_state& state, net_command command) {
     if (!is_online(state)) {
         if (command.type == net_command_type::book_tee) {
-            for (const auto& course : load_courses(state.asset_root).value.value_or(std::vector<course_definition>{})) {
+            for (const auto& course : load_runtime_courses(state.asset_root).value.value_or(std::vector<course_definition>{})) {
                 if (course.id == command.course_id) {
                     tee_reservation_info choice; choice.course_id = course.id;
                     choice.takes_cart = command.takes_cart && course.carts;

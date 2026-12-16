@@ -9,6 +9,7 @@ use spacetimedb_sdk::__codegen::{self as __sdk, __lib, __sats, __ws};
 pub mod accept_dap_reducer;
 pub mod account_login_row_type;
 pub mod achievement_row_type;
+pub mod activate_course_revision_reducer;
 pub mod admin_set_config_reducer;
 pub mod avatar_motion_row_type;
 pub mod ball_contact_event_row_type;
@@ -17,6 +18,7 @@ pub mod ball_flight_row_type;
 pub mod ball_row_type;
 pub mod ball_table;
 pub mod ball_tally_row_type;
+pub mod begin_course_upload_reducer;
 pub mod board_cart_reducer;
 pub mod body_expiry_row_type;
 pub mod body_row_type;
@@ -28,8 +30,20 @@ pub mod cart_settle_row_type;
 pub mod cart_tow_row_type;
 pub mod claim_collectible_reducer_reducer;
 pub mod claim_name_reducer;
+pub mod cleanup_course_upload_reducer;
+pub mod clear_course_transfer_reducer;
 pub mod collected_row_type;
 pub mod completed_course_row_type;
+pub mod confirm_course_package_reducer;
+pub mod course_admission_row_type;
+pub mod course_catalog_entries_table;
+pub mod course_catalog_row_type;
+pub mod course_chunk_row_type;
+pub mod course_deploy_row_type;
+pub mod course_drain_run_row_type;
+pub mod course_revision_row_type;
+pub mod course_transfer_row_type;
+pub mod course_world_row_type;
 pub mod create_link_code_reducer;
 pub mod dap_offer_row_type;
 pub mod dap_offer_table;
@@ -75,14 +89,20 @@ pub mod link_code_row_type;
 pub mod link_code_view_type;
 pub mod link_status_type;
 pub mod loadout_mount_type;
+pub mod maintain_course_step_reducer;
 pub mod motion_state_row_type;
 pub mod move_run_row_type;
 pub mod my_account_table;
 pub mod my_achievements_table;
 pub mod my_avatar_motion_table;
+pub mod my_booked_course_table;
 pub mod my_collected_table;
 pub mod my_completed_courses_table;
+pub mod my_course_admission_table;
+pub mod my_course_chunks_table;
+pub mod my_course_deployment_table;
 pub mod my_course_records_table;
+pub mod my_course_upload_table;
 pub mod my_golf_carts_table;
 pub mod my_golfer_progress_table;
 pub mod my_history_page_table;
@@ -114,6 +134,7 @@ pub mod practice_ball_row_type;
 pub mod practice_ball_table;
 pub mod redeem_link_code_reducer;
 pub mod release_cart_reducer;
+pub mod request_course_transfer_reducer;
 pub mod return_to_hub_reducer;
 pub mod ride_motion_row_type;
 pub mod ride_motion_table;
@@ -124,6 +145,7 @@ pub mod room_table;
 pub mod round_history_row_type;
 pub mod running_effect_row_type;
 pub mod running_effect_table;
+pub mod seal_course_step_reducer;
 pub mod select_carried_club_reducer;
 pub mod server_config_row_type;
 pub mod server_content_hash_table;
@@ -131,6 +153,7 @@ pub mod server_content_info_type;
 pub mod server_protocol_info_type;
 pub mod server_protocol_table;
 pub mod session_row_type;
+pub mod set_course_maintenance_reducer;
 pub mod set_golfer_reducer;
 pub mod shot_event_row_type;
 pub mod shot_event_table;
@@ -139,6 +162,7 @@ pub mod snapshot_row_entry_type;
 pub mod start_booked_round_reducer;
 pub mod take_bus_reducer;
 pub mod take_club_reducer;
+pub mod take_relief_reducer;
 pub mod take_shot_reducer;
 pub mod take_wheel_reducer;
 pub mod tee_book_status_row_type;
@@ -151,6 +175,7 @@ pub mod tee_start_row_type;
 pub mod tee_up_reducer;
 pub mod update_motion_reducer;
 pub mod update_ride_reducer;
+pub mod upload_course_chunk_reducer;
 pub mod use_item_reducer;
 pub mod world_flag_row_type;
 pub mod xp_award_row_type;
@@ -160,6 +185,7 @@ pub mod xp_rollup_run_row_type;
 pub use accept_dap_reducer::accept_dap;
 pub use account_login_row_type::AccountLoginRow;
 pub use achievement_row_type::AchievementRow;
+pub use activate_course_revision_reducer::activate_course_revision;
 pub use admin_set_config_reducer::admin_set_config;
 pub use avatar_motion_row_type::AvatarMotionRow;
 pub use ball_contact_event_row_type::BallContactEventRow;
@@ -168,6 +194,7 @@ pub use ball_flight_row_type::BallFlightRow;
 pub use ball_row_type::BallRow;
 pub use ball_table::*;
 pub use ball_tally_row_type::BallTallyRow;
+pub use begin_course_upload_reducer::begin_course_upload;
 pub use board_cart_reducer::board_cart;
 pub use body_expiry_row_type::BodyExpiryRow;
 pub use body_row_type::BodyRow;
@@ -179,8 +206,20 @@ pub use cart_settle_row_type::CartSettleRow;
 pub use cart_tow_row_type::CartTowRow;
 pub use claim_collectible_reducer_reducer::claim_collectible_reducer;
 pub use claim_name_reducer::claim_name;
+pub use cleanup_course_upload_reducer::cleanup_course_upload;
+pub use clear_course_transfer_reducer::clear_course_transfer;
 pub use collected_row_type::CollectedRow;
 pub use completed_course_row_type::CompletedCourseRow;
+pub use confirm_course_package_reducer::confirm_course_package;
+pub use course_admission_row_type::CourseAdmissionRow;
+pub use course_catalog_entries_table::*;
+pub use course_catalog_row_type::CourseCatalogRow;
+pub use course_chunk_row_type::CourseChunkRow;
+pub use course_deploy_row_type::CourseDeployRow;
+pub use course_drain_run_row_type::CourseDrainRunRow;
+pub use course_revision_row_type::CourseRevisionRow;
+pub use course_transfer_row_type::CourseTransferRow;
+pub use course_world_row_type::CourseWorldRow;
 pub use create_link_code_reducer::create_link_code;
 pub use dap_offer_row_type::DapOfferRow;
 pub use dap_offer_table::*;
@@ -226,14 +265,20 @@ pub use link_code_row_type::LinkCodeRow;
 pub use link_code_view_type::LinkCodeView;
 pub use link_status_type::LinkStatus;
 pub use loadout_mount_type::LoadoutMount;
+pub use maintain_course_step_reducer::maintain_course_step;
 pub use motion_state_row_type::MotionStateRow;
 pub use move_run_row_type::MoveRunRow;
 pub use my_account_table::*;
 pub use my_achievements_table::*;
 pub use my_avatar_motion_table::*;
+pub use my_booked_course_table::*;
 pub use my_collected_table::*;
 pub use my_completed_courses_table::*;
+pub use my_course_admission_table::*;
+pub use my_course_chunks_table::*;
+pub use my_course_deployment_table::*;
 pub use my_course_records_table::*;
+pub use my_course_upload_table::*;
 pub use my_golf_carts_table::*;
 pub use my_golfer_progress_table::*;
 pub use my_history_page_table::*;
@@ -265,6 +310,7 @@ pub use practice_ball_row_type::PracticeBallRow;
 pub use practice_ball_table::*;
 pub use redeem_link_code_reducer::redeem_link_code;
 pub use release_cart_reducer::release_cart;
+pub use request_course_transfer_reducer::request_course_transfer;
 pub use return_to_hub_reducer::return_to_hub;
 pub use ride_motion_row_type::RideMotionRow;
 pub use ride_motion_table::*;
@@ -275,6 +321,7 @@ pub use room_table::*;
 pub use round_history_row_type::RoundHistoryRow;
 pub use running_effect_row_type::RunningEffectRow;
 pub use running_effect_table::*;
+pub use seal_course_step_reducer::seal_course_step;
 pub use select_carried_club_reducer::select_carried_club;
 pub use server_config_row_type::ServerConfigRow;
 pub use server_content_hash_table::*;
@@ -282,6 +329,7 @@ pub use server_content_info_type::ServerContentInfo;
 pub use server_protocol_info_type::ServerProtocolInfo;
 pub use server_protocol_table::*;
 pub use session_row_type::SessionRow;
+pub use set_course_maintenance_reducer::set_course_maintenance;
 pub use set_golfer_reducer::set_golfer;
 pub use shot_event_row_type::ShotEventRow;
 pub use shot_event_table::*;
@@ -290,6 +338,7 @@ pub use snapshot_row_entry_type::SnapshotRowEntry;
 pub use start_booked_round_reducer::start_booked_round;
 pub use take_bus_reducer::take_bus;
 pub use take_club_reducer::take_club;
+pub use take_relief_reducer::take_relief;
 pub use take_shot_reducer::take_shot;
 pub use take_wheel_reducer::take_wheel;
 pub use tee_book_status_row_type::TeeBookStatusRow;
@@ -302,6 +351,7 @@ pub use tee_start_row_type::TeeStartRow;
 pub use tee_up_reducer::tee_up;
 pub use update_motion_reducer::update_motion;
 pub use update_ride_reducer::update_ride;
+pub use upload_course_chunk_reducer::upload_course_chunk;
 pub use use_item_reducer::use_item;
 pub use world_flag_row_type::WorldFlagRow;
 pub use xp_award_row_type::XpAwardRow;
@@ -320,12 +370,24 @@ pub enum Reducer {
         expected_room: u64,
         asker: u64,
     },
+    ActivateCourseRevision {
+        course_id: String,
+        revision: String,
+        expected_revision: String,
+        expected_pending: String,
+    },
     AdminSetConfig {
         auth_issuer: String,
         auth_audience: String,
         allow_anonymous: bool,
         server_secret: String,
         allow_god: bool,
+    },
+    BeginCourseUpload {
+        course_id: String,
+        revision: String,
+        core_dependency: String,
+        encoded_size: u32,
     },
     BoardCart {
         expected_room: u64,
@@ -348,6 +410,15 @@ pub enum Reducer {
     },
     ClaimName {
         name: String,
+    },
+    CleanupCourseUpload {
+        revision: String,
+    },
+    ClearCourseTransfer,
+    ConfirmCoursePackage {
+        world_id: u32,
+        revision: String,
+        profile_digest: String,
     },
     CreateLinkCode,
     GiveUpHole {
@@ -382,6 +453,9 @@ pub enum Reducer {
     },
     LeaveWheel {
         expected_room: u64,
+    },
+    MaintainCourseStep {
+        course_id: String,
     },
     OfferDap {
         expected_room: u64,
@@ -429,12 +503,24 @@ pub enum Reducer {
     ReleaseCart {
         expected_room: u64,
     },
+    RequestCourseTransfer {
+        revision: String,
+        first: u32,
+        count: u32,
+    },
     ReturnToHub {
         room_id: u64,
+    },
+    SealCourseStep {
+        revision: String,
     },
     SelectCarriedClub {
         expected_room: u64,
         club_id: String,
+    },
+    SetCourseMaintenance {
+        course_id: String,
+        enabled: bool,
     },
     SetGolfer {
         hand: u8,
@@ -455,6 +541,14 @@ pub enum Reducer {
         expected_room: u64,
         club_id: String,
         replacement: u32,
+    },
+    TakeRelief {
+        expected_room: u64,
+        stroke: i32,
+        choice: u8,
+        x: f32,
+        y: f32,
+        z: f32,
     },
     TakeShot {
         expected_room: u64,
@@ -511,6 +605,12 @@ pub enum Reducer {
         turn_rate: f32,
         client_time: f64,
     },
+    UploadCourseChunk {
+        revision: String,
+        index: u32,
+        data: Vec<u8>,
+        digest: String,
+    },
     UseItem {
         expected_room: u64,
         item_id: String,
@@ -525,12 +625,17 @@ impl __sdk::Reducer for Reducer {
     fn reducer_name(&self) -> &'static str {
         match self {
             Reducer::AcceptDap { .. } => "accept_dap",
+            Reducer::ActivateCourseRevision { .. } => "activate_course_revision",
             Reducer::AdminSetConfig { .. } => "admin_set_config",
+            Reducer::BeginCourseUpload { .. } => "begin_course_upload",
             Reducer::BoardCart { .. } => "board_cart",
             Reducer::BookTee { .. } => "book_tee",
             Reducer::CancelTee { .. } => "cancel_tee",
             Reducer::ClaimCollectibleReducer { .. } => "claim_collectible",
             Reducer::ClaimName { .. } => "claim_name",
+            Reducer::CleanupCourseUpload { .. } => "cleanup_course_upload",
+            Reducer::ClearCourseTransfer => "clear_course_transfer",
+            Reducer::ConfirmCoursePackage { .. } => "confirm_course_package",
             Reducer::CreateLinkCode => "create_link_code",
             Reducer::GiveUpHole { .. } => "give_up_hole",
             Reducer::GodStrike { .. } => "god_strike",
@@ -541,6 +646,7 @@ impl __sdk::Reducer for Reducer {
             Reducer::LeaveGroup { .. } => "leave_group",
             Reducer::LeaveRoom { .. } => "leave_room",
             Reducer::LeaveWheel { .. } => "leave_wheel",
+            Reducer::MaintainCourseStep { .. } => "maintain_course_step",
             Reducer::OfferDap { .. } => "offer_dap",
             Reducer::OpenRoundHistory { .. } => "open_round_history",
             Reducer::OpenTeeBook { .. } => "open_tee_book",
@@ -551,17 +657,22 @@ impl __sdk::Reducer for Reducer {
             Reducer::PlayBall { .. } => "play_ball",
             Reducer::RedeemLinkCode { .. } => "redeem_link_code",
             Reducer::ReleaseCart { .. } => "release_cart",
+            Reducer::RequestCourseTransfer { .. } => "request_course_transfer",
             Reducer::ReturnToHub { .. } => "return_to_hub",
+            Reducer::SealCourseStep { .. } => "seal_course_step",
             Reducer::SelectCarriedClub { .. } => "select_carried_club",
+            Reducer::SetCourseMaintenance { .. } => "set_course_maintenance",
             Reducer::SetGolfer { .. } => "set_golfer",
             Reducer::StartBookedRound { .. } => "start_booked_round",
             Reducer::TakeBus { .. } => "take_bus",
             Reducer::TakeClub { .. } => "take_club",
+            Reducer::TakeRelief { .. } => "take_relief",
             Reducer::TakeShot { .. } => "take_shot",
             Reducer::TakeWheel { .. } => "take_wheel",
             Reducer::TeeUp { .. } => "tee_up",
             Reducer::UpdateMotion { .. } => "update_motion",
             Reducer::UpdateRide { .. } => "update_ride",
+            Reducer::UploadCourseChunk { .. } => "upload_course_chunk",
             Reducer::UseItem { .. } => "use_item",
             _ => unreachable!(),
         }
@@ -576,6 +687,19 @@ impl __sdk::Reducer for Reducer {
                 expected_room: expected_room.clone(),
                 asker: asker.clone(),
             }),
+            Reducer::ActivateCourseRevision {
+                course_id,
+                revision,
+                expected_revision,
+                expected_pending,
+            } => __sats::bsatn::to_vec(
+                &activate_course_revision_reducer::ActivateCourseRevisionArgs {
+                    course_id: course_id.clone(),
+                    revision: revision.clone(),
+                    expected_revision: expected_revision.clone(),
+                    expected_pending: expected_pending.clone(),
+                },
+            ),
             Reducer::AdminSetConfig {
                 auth_issuer,
                 auth_audience,
@@ -588,6 +712,17 @@ impl __sdk::Reducer for Reducer {
                 allow_anonymous: allow_anonymous.clone(),
                 server_secret: server_secret.clone(),
                 allow_god: allow_god.clone(),
+            }),
+            Reducer::BeginCourseUpload {
+                course_id,
+                revision,
+                core_dependency,
+                encoded_size,
+            } => __sats::bsatn::to_vec(&begin_course_upload_reducer::BeginCourseUploadArgs {
+                course_id: course_id.clone(),
+                revision: revision.clone(),
+                core_dependency: core_dependency.clone(),
+                encoded_size: encoded_size.clone(),
             }),
             Reducer::BoardCart {
                 expected_room,
@@ -628,6 +763,23 @@ impl __sdk::Reducer for Reducer {
             Reducer::ClaimName { name } => {
                 __sats::bsatn::to_vec(&claim_name_reducer::ClaimNameArgs { name: name.clone() })
             }
+            Reducer::CleanupCourseUpload { revision } => {
+                __sats::bsatn::to_vec(&cleanup_course_upload_reducer::CleanupCourseUploadArgs {
+                    revision: revision.clone(),
+                })
+            }
+            Reducer::ClearCourseTransfer => {
+                __sats::bsatn::to_vec(&clear_course_transfer_reducer::ClearCourseTransferArgs {})
+            }
+            Reducer::ConfirmCoursePackage {
+                world_id,
+                revision,
+                profile_digest,
+            } => __sats::bsatn::to_vec(&confirm_course_package_reducer::ConfirmCoursePackageArgs {
+                world_id: world_id.clone(),
+                revision: revision.clone(),
+                profile_digest: profile_digest.clone(),
+            }),
             Reducer::CreateLinkCode => {
                 __sats::bsatn::to_vec(&create_link_code_reducer::CreateLinkCodeArgs {})
             }
@@ -686,6 +838,11 @@ impl __sdk::Reducer for Reducer {
             Reducer::LeaveWheel { expected_room } => {
                 __sats::bsatn::to_vec(&leave_wheel_reducer::LeaveWheelArgs {
                     expected_room: expected_room.clone(),
+                })
+            }
+            Reducer::MaintainCourseStep { course_id } => {
+                __sats::bsatn::to_vec(&maintain_course_step_reducer::MaintainCourseStepArgs {
+                    course_id: course_id.clone(),
                 })
             }
             Reducer::OfferDap {
@@ -770,9 +927,25 @@ impl __sdk::Reducer for Reducer {
                     expected_room: expected_room.clone(),
                 })
             }
+            Reducer::RequestCourseTransfer {
+                revision,
+                first,
+                count,
+            } => __sats::bsatn::to_vec(
+                &request_course_transfer_reducer::RequestCourseTransferArgs {
+                    revision: revision.clone(),
+                    first: first.clone(),
+                    count: count.clone(),
+                },
+            ),
             Reducer::ReturnToHub { room_id } => {
                 __sats::bsatn::to_vec(&return_to_hub_reducer::ReturnToHubArgs {
                     room_id: room_id.clone(),
+                })
+            }
+            Reducer::SealCourseStep { revision } => {
+                __sats::bsatn::to_vec(&seal_course_step_reducer::SealCourseStepArgs {
+                    revision: revision.clone(),
                 })
             }
             Reducer::SelectCarriedClub {
@@ -782,6 +955,12 @@ impl __sdk::Reducer for Reducer {
                 expected_room: expected_room.clone(),
                 club_id: club_id.clone(),
             }),
+            Reducer::SetCourseMaintenance { course_id, enabled } => {
+                __sats::bsatn::to_vec(&set_course_maintenance_reducer::SetCourseMaintenanceArgs {
+                    course_id: course_id.clone(),
+                    enabled: enabled.clone(),
+                })
+            }
             Reducer::SetGolfer {
                 hand,
                 natural,
@@ -817,6 +996,21 @@ impl __sdk::Reducer for Reducer {
                 expected_room: expected_room.clone(),
                 club_id: club_id.clone(),
                 replacement: replacement.clone(),
+            }),
+            Reducer::TakeRelief {
+                expected_room,
+                stroke,
+                choice,
+                x,
+                y,
+                z,
+            } => __sats::bsatn::to_vec(&take_relief_reducer::TakeReliefArgs {
+                expected_room: expected_room.clone(),
+                stroke: stroke.clone(),
+                choice: choice.clone(),
+                x: x.clone(),
+                y: y.clone(),
+                z: z.clone(),
             }),
             Reducer::TakeShot {
                 expected_room,
@@ -923,6 +1117,17 @@ impl __sdk::Reducer for Reducer {
                 turn_rate: turn_rate.clone(),
                 client_time: client_time.clone(),
             }),
+            Reducer::UploadCourseChunk {
+                revision,
+                index,
+                data,
+                digest,
+            } => __sats::bsatn::to_vec(&upload_course_chunk_reducer::UploadCourseChunkArgs {
+                revision: revision.clone(),
+                index: index.clone(),
+                data: data.clone(),
+                digest: digest.clone(),
+            }),
             Reducer::UseItem {
                 expected_room,
                 item_id,
@@ -942,6 +1147,7 @@ pub struct DbUpdate {
     ball: __sdk::TableUpdate<BallRow>,
     ball_contact_event: __sdk::TableUpdate<BallContactEventRow>,
     body: __sdk::TableUpdate<BodyRow>,
+    course_catalog_entries: __sdk::TableUpdate<CourseCatalogRow>,
     dap_offer: __sdk::TableUpdate<DapOfferRow>,
     dap_pair: __sdk::TableUpdate<DapRow>,
     departure_board: __sdk::TableUpdate<DepartureView>,
@@ -954,9 +1160,14 @@ pub struct DbUpdate {
     my_account: __sdk::TableUpdate<PlayerRow>,
     my_achievements: __sdk::TableUpdate<AchievementRow>,
     my_avatar_motion: __sdk::TableUpdate<AvatarMotionRow>,
+    my_booked_course: __sdk::TableUpdate<CourseCatalogRow>,
     my_collected: __sdk::TableUpdate<CollectedRow>,
     my_completed_courses: __sdk::TableUpdate<CompletedCourseRow>,
+    my_course_admission: __sdk::TableUpdate<CourseAdmissionRow>,
+    my_course_chunks: __sdk::TableUpdate<CourseChunkRow>,
+    my_course_deployment: __sdk::TableUpdate<CourseDeployRow>,
     my_course_records: __sdk::TableUpdate<GolferCourseRow>,
+    my_course_upload: __sdk::TableUpdate<CourseRevisionRow>,
     my_golf_carts: __sdk::TableUpdate<GolfCartRow>,
     my_golfer_progress: __sdk::TableUpdate<GolferProgressRow>,
     my_history_page: __sdk::TableUpdate<HistoryPageRow>,
@@ -999,6 +1210,9 @@ impl TryFrom<__ws::v2::TransactionUpdate> for DbUpdate {
                 "body" => db_update
                     .body
                     .append(body_table::parse_table_update(table_update)?),
+                "course_catalog_entries" => db_update.course_catalog_entries.append(
+                    course_catalog_entries_table::parse_table_update(table_update)?,
+                ),
                 "dap_offer" => db_update
                     .dap_offer
                     .append(dap_offer_table::parse_table_update(table_update)?),
@@ -1035,15 +1249,30 @@ impl TryFrom<__ws::v2::TransactionUpdate> for DbUpdate {
                 "my_avatar_motion" => db_update
                     .my_avatar_motion
                     .append(my_avatar_motion_table::parse_table_update(table_update)?),
+                "my_booked_course" => db_update
+                    .my_booked_course
+                    .append(my_booked_course_table::parse_table_update(table_update)?),
                 "my_collected" => db_update
                     .my_collected
                     .append(my_collected_table::parse_table_update(table_update)?),
                 "my_completed_courses" => db_update.my_completed_courses.append(
                     my_completed_courses_table::parse_table_update(table_update)?,
                 ),
+                "my_course_admission" => db_update
+                    .my_course_admission
+                    .append(my_course_admission_table::parse_table_update(table_update)?),
+                "my_course_chunks" => db_update
+                    .my_course_chunks
+                    .append(my_course_chunks_table::parse_table_update(table_update)?),
+                "my_course_deployment" => db_update.my_course_deployment.append(
+                    my_course_deployment_table::parse_table_update(table_update)?,
+                ),
                 "my_course_records" => db_update
                     .my_course_records
                     .append(my_course_records_table::parse_table_update(table_update)?),
+                "my_course_upload" => db_update
+                    .my_course_upload
+                    .append(my_course_upload_table::parse_table_update(table_update)?),
                 "my_golf_carts" => db_update
                     .my_golf_carts
                     .append(my_golf_carts_table::parse_table_update(table_update)?),
@@ -1200,6 +1429,10 @@ impl __sdk::DbUpdate for DbUpdate {
         diff.tee_slot = cache
             .apply_diff_to_table::<TeeSlotRow>("tee_slot", &self.tee_slot)
             .with_updates_by_pk(|row| &row.slot_id);
+        diff.course_catalog_entries = cache.apply_diff_to_table::<CourseCatalogRow>(
+            "course_catalog_entries",
+            &self.course_catalog_entries,
+        );
         diff.departure_board =
             cache.apply_diff_to_table::<DepartureView>("departure_board", &self.departure_board);
         diff.my_account = cache.apply_diff_to_table::<PlayerRow>("my_account", &self.my_account);
@@ -1207,14 +1440,28 @@ impl __sdk::DbUpdate for DbUpdate {
             cache.apply_diff_to_table::<AchievementRow>("my_achievements", &self.my_achievements);
         diff.my_avatar_motion = cache
             .apply_diff_to_table::<AvatarMotionRow>("my_avatar_motion", &self.my_avatar_motion);
+        diff.my_booked_course = cache
+            .apply_diff_to_table::<CourseCatalogRow>("my_booked_course", &self.my_booked_course);
         diff.my_collected =
             cache.apply_diff_to_table::<CollectedRow>("my_collected", &self.my_collected);
         diff.my_completed_courses = cache.apply_diff_to_table::<CompletedCourseRow>(
             "my_completed_courses",
             &self.my_completed_courses,
         );
+        diff.my_course_admission = cache.apply_diff_to_table::<CourseAdmissionRow>(
+            "my_course_admission",
+            &self.my_course_admission,
+        );
+        diff.my_course_chunks =
+            cache.apply_diff_to_table::<CourseChunkRow>("my_course_chunks", &self.my_course_chunks);
+        diff.my_course_deployment = cache.apply_diff_to_table::<CourseDeployRow>(
+            "my_course_deployment",
+            &self.my_course_deployment,
+        );
         diff.my_course_records = cache
             .apply_diff_to_table::<GolferCourseRow>("my_course_records", &self.my_course_records);
+        diff.my_course_upload = cache
+            .apply_diff_to_table::<CourseRevisionRow>("my_course_upload", &self.my_course_upload);
         diff.my_golf_carts =
             cache.apply_diff_to_table::<GolfCartRow>("my_golf_carts", &self.my_golf_carts);
         diff.my_golfer_progress = cache.apply_diff_to_table::<GolferProgressRow>(
@@ -1270,6 +1517,9 @@ impl __sdk::DbUpdate for DbUpdate {
                 "body" => db_update
                     .body
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
+                "course_catalog_entries" => db_update
+                    .course_catalog_entries
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 "dap_offer" => db_update
                     .dap_offer
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
@@ -1306,14 +1556,29 @@ impl __sdk::DbUpdate for DbUpdate {
                 "my_avatar_motion" => db_update
                     .my_avatar_motion
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
+                "my_booked_course" => db_update
+                    .my_booked_course
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 "my_collected" => db_update
                     .my_collected
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 "my_completed_courses" => db_update
                     .my_completed_courses
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
+                "my_course_admission" => db_update
+                    .my_course_admission
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
+                "my_course_chunks" => db_update
+                    .my_course_chunks
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
+                "my_course_deployment" => db_update
+                    .my_course_deployment
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 "my_course_records" => db_update
                     .my_course_records
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
+                "my_course_upload" => db_update
+                    .my_course_upload
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 "my_golf_carts" => db_update
                     .my_golf_carts
@@ -1412,6 +1677,9 @@ impl __sdk::DbUpdate for DbUpdate {
                 "body" => db_update
                     .body
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
+                "course_catalog_entries" => db_update
+                    .course_catalog_entries
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 "dap_offer" => db_update
                     .dap_offer
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
@@ -1448,14 +1716,29 @@ impl __sdk::DbUpdate for DbUpdate {
                 "my_avatar_motion" => db_update
                     .my_avatar_motion
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
+                "my_booked_course" => db_update
+                    .my_booked_course
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 "my_collected" => db_update
                     .my_collected
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 "my_completed_courses" => db_update
                     .my_completed_courses
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
+                "my_course_admission" => db_update
+                    .my_course_admission
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
+                "my_course_chunks" => db_update
+                    .my_course_chunks
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
+                "my_course_deployment" => db_update
+                    .my_course_deployment
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 "my_course_records" => db_update
                     .my_course_records
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
+                "my_course_upload" => db_update
+                    .my_course_upload
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 "my_golf_carts" => db_update
                     .my_golf_carts
@@ -1550,6 +1833,7 @@ pub struct AppliedDiff<'r> {
     ball: __sdk::TableAppliedDiff<'r, BallRow>,
     ball_contact_event: __sdk::TableAppliedDiff<'r, BallContactEventRow>,
     body: __sdk::TableAppliedDiff<'r, BodyRow>,
+    course_catalog_entries: __sdk::TableAppliedDiff<'r, CourseCatalogRow>,
     dap_offer: __sdk::TableAppliedDiff<'r, DapOfferRow>,
     dap_pair: __sdk::TableAppliedDiff<'r, DapRow>,
     departure_board: __sdk::TableAppliedDiff<'r, DepartureView>,
@@ -1562,9 +1846,14 @@ pub struct AppliedDiff<'r> {
     my_account: __sdk::TableAppliedDiff<'r, PlayerRow>,
     my_achievements: __sdk::TableAppliedDiff<'r, AchievementRow>,
     my_avatar_motion: __sdk::TableAppliedDiff<'r, AvatarMotionRow>,
+    my_booked_course: __sdk::TableAppliedDiff<'r, CourseCatalogRow>,
     my_collected: __sdk::TableAppliedDiff<'r, CollectedRow>,
     my_completed_courses: __sdk::TableAppliedDiff<'r, CompletedCourseRow>,
+    my_course_admission: __sdk::TableAppliedDiff<'r, CourseAdmissionRow>,
+    my_course_chunks: __sdk::TableAppliedDiff<'r, CourseChunkRow>,
+    my_course_deployment: __sdk::TableAppliedDiff<'r, CourseDeployRow>,
     my_course_records: __sdk::TableAppliedDiff<'r, GolferCourseRow>,
+    my_course_upload: __sdk::TableAppliedDiff<'r, CourseRevisionRow>,
     my_golf_carts: __sdk::TableAppliedDiff<'r, GolfCartRow>,
     my_golfer_progress: __sdk::TableAppliedDiff<'r, GolferProgressRow>,
     my_history_page: __sdk::TableAppliedDiff<'r, HistoryPageRow>,
@@ -1610,6 +1899,11 @@ impl<'r> __sdk::AppliedDiff<'r> for AppliedDiff<'r> {
             event,
         );
         callbacks.invoke_table_row_callbacks::<BodyRow>("body", &self.body, event);
+        callbacks.invoke_table_row_callbacks::<CourseCatalogRow>(
+            "course_catalog_entries",
+            &self.course_catalog_entries,
+            event,
+        );
         callbacks.invoke_table_row_callbacks::<DapOfferRow>("dap_offer", &self.dap_offer, event);
         callbacks.invoke_table_row_callbacks::<DapRow>("dap_pair", &self.dap_pair, event);
         callbacks.invoke_table_row_callbacks::<DepartureView>(
@@ -1646,6 +1940,11 @@ impl<'r> __sdk::AppliedDiff<'r> for AppliedDiff<'r> {
             &self.my_avatar_motion,
             event,
         );
+        callbacks.invoke_table_row_callbacks::<CourseCatalogRow>(
+            "my_booked_course",
+            &self.my_booked_course,
+            event,
+        );
         callbacks.invoke_table_row_callbacks::<CollectedRow>(
             "my_collected",
             &self.my_collected,
@@ -1656,9 +1955,29 @@ impl<'r> __sdk::AppliedDiff<'r> for AppliedDiff<'r> {
             &self.my_completed_courses,
             event,
         );
+        callbacks.invoke_table_row_callbacks::<CourseAdmissionRow>(
+            "my_course_admission",
+            &self.my_course_admission,
+            event,
+        );
+        callbacks.invoke_table_row_callbacks::<CourseChunkRow>(
+            "my_course_chunks",
+            &self.my_course_chunks,
+            event,
+        );
+        callbacks.invoke_table_row_callbacks::<CourseDeployRow>(
+            "my_course_deployment",
+            &self.my_course_deployment,
+            event,
+        );
         callbacks.invoke_table_row_callbacks::<GolferCourseRow>(
             "my_course_records",
             &self.my_course_records,
+            event,
+        );
+        callbacks.invoke_table_row_callbacks::<CourseRevisionRow>(
+            "my_course_upload",
+            &self.my_course_upload,
             event,
         );
         callbacks.invoke_table_row_callbacks::<GolfCartRow>(
@@ -2425,6 +2744,7 @@ impl __sdk::SpacetimeModule for RemoteModule {
         ball_table::register_table(client_cache);
         ball_contact_event_table::register_table(client_cache);
         body_table::register_table(client_cache);
+        course_catalog_entries_table::register_table(client_cache);
         dap_offer_table::register_table(client_cache);
         dap_pair_table::register_table(client_cache);
         departure_board_table::register_table(client_cache);
@@ -2437,9 +2757,14 @@ impl __sdk::SpacetimeModule for RemoteModule {
         my_account_table::register_table(client_cache);
         my_achievements_table::register_table(client_cache);
         my_avatar_motion_table::register_table(client_cache);
+        my_booked_course_table::register_table(client_cache);
         my_collected_table::register_table(client_cache);
         my_completed_courses_table::register_table(client_cache);
+        my_course_admission_table::register_table(client_cache);
+        my_course_chunks_table::register_table(client_cache);
+        my_course_deployment_table::register_table(client_cache);
         my_course_records_table::register_table(client_cache);
+        my_course_upload_table::register_table(client_cache);
         my_golf_carts_table::register_table(client_cache);
         my_golfer_progress_table::register_table(client_cache);
         my_history_page_table::register_table(client_cache);
@@ -2470,6 +2795,7 @@ impl __sdk::SpacetimeModule for RemoteModule {
         "ball",
         "ball_contact_event",
         "body",
+        "course_catalog_entries",
         "dap_offer",
         "dap_pair",
         "departure_board",
@@ -2482,9 +2808,14 @@ impl __sdk::SpacetimeModule for RemoteModule {
         "my_account",
         "my_achievements",
         "my_avatar_motion",
+        "my_booked_course",
         "my_collected",
         "my_completed_courses",
+        "my_course_admission",
+        "my_course_chunks",
+        "my_course_deployment",
         "my_course_records",
+        "my_course_upload",
         "my_golf_carts",
         "my_golfer_progress",
         "my_history_page",

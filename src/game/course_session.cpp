@@ -22,24 +22,13 @@ void face(game_state& state, const float yaw) {
 
 // What lives for one ball's hole: its shot and the address over it.
 void end_ball_play(game_state& state) {
+    state.relief.reset();
     state.shot.reset();
     state.mode = game_mode::walking;
     state.address = address_state{};
     state.my_flight_line = flight_line{};
     state.online_hole = online_hole_state{};
     state.ball_correction.reset();
-}
-
-std::optional<std::vector<hole_data>> load_course_holes(const std::string& asset_root, const course_definition& course) {
-    std::vector<hole_data> holes;
-    for (std::size_t i = 0; i < course.holes.size(); ++i) {
-        std::optional<hole_data> hole = load_hole_from_file(course_hole_path(asset_root, course, i));
-        if (!hole) {
-            return std::nullopt;
-        }
-        holes.push_back(std::move(*hole));
-    }
-    return holes;
 }
 
 std::vector<course_hole> place_holes(const course_world_definition& world, const std::vector<hole_data>& holes) {
@@ -53,26 +42,26 @@ std::vector<course_hole> place_holes(const course_world_definition& world, const
 }
 
 bool start_course(game_state& state, const course_definition& course) {
-    std::optional<std::vector<hole_data>> holes = load_course_holes(state.asset_root, course);
-    if (!holes || holes->empty()) {
-        return false;
-    }
+    auto loaded = load_course_package(state.asset_root, course);
+    if (!loaded.value) { return false; }
+    auto holes = std::move(loaded.value->holes);
+    const auto& world = loaded.value->world;
 
-    const std::optional<course_world_definition> world =
-        load_course_world_from_file(course_world_file_path(state.asset_root, course), course);
-    if (!world) {
-        return false;
-    }
+    return start_loaded_course(state, course, std::move(holes), world);
+}
 
+bool start_loaded_course(game_state& state, const course_definition& course,
+                         std::vector<hole_data> holes, const course_world_definition& world) {
+    if (holes.empty() || world.hole_starts.size() != holes.size()) return false;
     state.kind = place_kind::course;
     state.hub.reset();
     state.results_dismissed = false;
     state.place = course;
-    state.area = build_course_area(*holes, *world, state.tuning, bus_ground_pad(*world, state.hub_props));
-    place_hub_scene(state.area, *world, state.hub_props, state.tuning);
-    state.world = *world;
-    state.holes = place_holes(*world, *holes);
-    state.course_holes = std::move(*holes);
+    state.area = build_course_area(holes, world, state.tuning, bus_ground_pad(world, state.hub_props));
+    place_hub_scene(state.area, world, state.hub_props, state.tuning);
+    state.world = world;
+    state.holes = place_holes(world, holes);
+    state.course_holes = std::move(holes);
     state.flags_out.clear();
     mark_terrain_render_dirty(state);
     state.round = start_round(state.course_holes.size());
@@ -93,7 +82,6 @@ bool start_course(game_state& state, const course_definition& course) {
     state.drinking.reset();
     state.walk_meters_pending = 0.0f;
     state.cart_meters_pending = 0.0f;
-    state.shot_start_position = glm::vec3(0.0f);
     state.player.position = anchor_on_terrain(state.area, state.world.hole_starts.front().position);
     face(state, yaw_towards(state.player.position, state.holes.front().pin_position));
     park_cart(state);
@@ -156,7 +144,9 @@ void complete_current_hole(game_state& state) {
             record_hole_completed(state);
         }
     }
+    const address_state held = state.address;
     end_ball_play(state);
+    state.address = held;
     // The ball stays in the cup until it is picked up, into the next round too.
     ball.place = ball_place::in_cup;
     if (ball.hole) { ball.position = lying_in_cup(state, *ball.hole, ball.position); }

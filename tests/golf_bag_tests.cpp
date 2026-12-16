@@ -150,12 +150,11 @@ TEST_CASE("clubs change only at my bag, within reach, in its picker: up the list
 
     update_game(state, bag_steps(-3), 0.016f);
     update_game(state, interact_input(), 0.016f);
-    CHECK(!state.bag_view);
+    CHECK(state.bag_view.has_value());
     CHECK(club_label(state) == "4H");
     finish_handling(state);
 
-    // Escape closes it with the club in hand kept.
-    update_game(state, interact_input(), 0.016f);
+    // Escape closes the still-open setup with the club in hand kept.
     REQUIRE(state.bag_view.has_value());
     update_game(state, bag_steps(2), 0.016f);
     game_input escape;

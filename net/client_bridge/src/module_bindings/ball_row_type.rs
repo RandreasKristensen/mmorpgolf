@@ -20,6 +20,7 @@ pub struct BallRow {
     pub kind: u8,
     pub tee_mat: i32,
     pub placed_at: i64,
+    pub relief: Vec<f32>,
 }
 
 impl __sdk::InModule for BallRow {
@@ -43,6 +44,7 @@ pub struct BallRowCols {
     pub kind: __sdk::__query_builder::Col<BallRow, u8>,
     pub tee_mat: __sdk::__query_builder::Col<BallRow, i32>,
     pub placed_at: __sdk::__query_builder::Col<BallRow, i64>,
+    pub relief: __sdk::__query_builder::Col<BallRow, Vec<f32>>,
 }
 
 impl __sdk::__query_builder::HasCols for BallRow {
@@ -62,6 +64,7 @@ impl __sdk::__query_builder::HasCols for BallRow {
             kind: __sdk::__query_builder::Col::new(table_name, "kind"),
             tee_mat: __sdk::__query_builder::Col::new(table_name, "tee_mat"),
             placed_at: __sdk::__query_builder::Col::new(table_name, "placed_at"),
+            relief: __sdk::__query_builder::Col::new(table_name, "relief"),
         }
     }
 }

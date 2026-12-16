@@ -343,7 +343,8 @@ every skill's icon and level (tooltips with the XP), the statistics, the
 passport's stamps and the best rounds, the achievements and every round
 played. Every planned skill already has its icon
 (`assets/interface/icons/pixel/`). Still to come: the clubs' yardages,
-Handicap, Rep, Golf Swing as the derived score, the rules pages, the
+Rep, Golf Swing as the derived score (its badge shows the Golf Swing
+level until then; the Handicap Index is beside it), the rules pages, the
 level-up and the XP drops' new form, and drawing it held in the golfer's
 hands rather than over the view.
 
@@ -408,10 +409,11 @@ inch of height from 5'9".
   bunkers, not repairing divots and pitch marks. Courses can require a Rep
   to enter, so a golfer can lock themselves out by behaving badly. Divots and
   pitch marks do not exist in the game yet.
-- **Handicap** is the real World Handicap System. Its Course Rating and
-  Slope are ours, computed for every course from what it is, as the real
-  USGA Course Rating System does: length, par, bunkers and water,
-  elevation, green speed, rough length and other obstacles. As in real
+- **Handicap** is the real World Handicap System, built on length-only
+  ratings (`docs/gameplay_rules.md` "Handicap"). Still to come: its Course
+  Rating and Slope computed from the rest of what a course is, as the real
+  USGA Course Rating System does: bunkers and water, elevation, green
+  speed, rough length and other obstacles. As in real
   golf (WHS Rule 2.1), a round counts only when played with at least one
   other person, a group member or a caddy, who can attest it; at most 5
   holes of 18 (2 of 9) may be played alone. A solo online round does not
@@ -419,7 +421,7 @@ inch of height from 5'9".
 - **Offline** is a separate playthrough: every skill, the handicap and Rep
   are its own, and online play never touches them. A golfer can get a
   handicap offline, playing alone; since no one else is there, solo rounds
-  count offline (a departure from WHS Rule 2.1, to be named in code).
+  count offline (a departure from WHS Rule 2.1, `offline_rounds_attested`).
 
 ## 13. Strength
 

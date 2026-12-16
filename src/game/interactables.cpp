@@ -81,6 +81,10 @@ std::vector<interactable> interactables_in_reach(const game_state& state) {
     for (std::size_t i = 0; i < starts.size() && i < state.holes.size(); ++i) {
         const float distance = horizontal_distance(me, starts[i].position);
         const bool my_balls_hole = state.ball && state.ball->hole == i;
+        if (my_balls_hole && state.ball->relief.available && !shot_playing(state) &&
+            distance <= starts[i].interaction_radius && state.ball->place != ball_place::in_cup) {
+            found.push_back(interactable{interactable_kind::retee, i, distance, {}});
+        }
         // Not while my ball still moves: it is played only once it rests.
         const bool open = !shot_playing(state) &&
             (state.round && !hole_played(*state.round, i) && !my_balls_hole);
@@ -97,7 +101,9 @@ std::vector<interactable> interactables_in_reach(const game_state& state) {
             const float distance = horizontal_distance(me, mat.position);
             if (distance <= mat.reach && !(is_online(state) &&
                 tee_in_use(state.online.balls, state.online.account_id, static_cast<int>(i), true))) {
-                found.push_back({interactable_kind::tee, i, distance, {}});
+                const bool retry = state.ball && state.ball->tee_mat == i && state.ball->relief.available &&
+                    state.ball->place != ball_place::in_cup;
+                found.push_back({retry ? interactable_kind::retee : interactable_kind::tee, i, distance, {}});
             }
         }
     }

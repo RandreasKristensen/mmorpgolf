@@ -1,5 +1,6 @@
 #version 330 core
 
+#include "guarded.glsl"
 #include "tree_view.glsl"
 #include "tree_pose.glsl"
 
@@ -31,7 +32,7 @@ void main() {
     float s = sin(a_instance_turn.x);
     vec3 to_eye = u_eye - a_instance_offset;
     vec3 eye_unit = vec3(c * to_eye.x + s * to_eye.z, to_eye.y, -s * to_eye.x + c * to_eye.z) / a_instance_scale;
-    vec3 view = normalize(eye_unit - u_box_centre);
+    vec3 view = unit_or(eye_unit - u_box_centre, vec3(0.0, 1.0, 0.0));
     vec3 right;
     vec3 up;
     tree_view_axes(view, right, up);
@@ -47,7 +48,9 @@ void main() {
     v_tint = a_instance_turn.y;
 
     // The grid view nearest the eye's direction.
-    float turns = atan(view.z, view.x) * 0.15915494 * float(u_azimuths);
+    // Straight above or below, any azimuth will do.
+    vec2 around = unit_or(view.xz, vec2(1.0, 0.0));
+    float turns = atan(around.y, around.x) * 0.15915494 * float(u_azimuths);
     float elevation = asin(clamp(view.y, -1.0, 1.0));
     int nearest = 0;
     for (int k = 1; k < u_elevations; ++k) {

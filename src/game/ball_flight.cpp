@@ -68,7 +68,6 @@ ball_flight resume_flight(const ball_flight& flight, const int from_step, const 
     const flight_checkpoint& at = flight.checkpoints[checkpoint];
     flight_run run;
     run.cursor = at.cursor;
-    run.launch_position = flight.checkpoints.front().cursor.ball.position;
     run.recording = true;
     run.checkpoints.assign(flight.checkpoints.begin(), flight.checkpoints.begin() + static_cast<std::ptrdiff_t>(checkpoint));
     run.boxes.assign(flight.boxes.begin(), flight.boxes.begin() + start / flight_chunk_steps);

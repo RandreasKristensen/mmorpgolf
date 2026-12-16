@@ -46,7 +46,10 @@ inline std::optional<club_choice> choose_bag_club(const club_inventory& clubs, c
         if (index < choice.clubs.selected) { --choice.clubs.selected; }
         choice.clubs.selected = choice.clubs.carried.empty() ? 0 :
             std::min(choice.clubs.selected, choice.clubs.carried.size() - 1);
-    } else if (choice.clubs.carried.size() < static_cast<std::size_t>(capacity)) {
+    } else if (replacement >= choice.clubs.carried.size()) {
+        if (replacement >= static_cast<std::size_t>(capacity)) {
+            return std::nullopt;
+        }
         choice.clubs.selected = choice.clubs.carried.size();
         choice.clubs.carried.push_back(id);
         choice.taken = id;

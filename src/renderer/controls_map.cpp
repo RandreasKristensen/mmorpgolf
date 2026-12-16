@@ -17,7 +17,7 @@ enum class help_control_icon {
     swing,
     space,
     shift,
-    key_z,
+    key_m,
     tab,
     caps_lock,
     escape,
@@ -84,8 +84,8 @@ void draw_help_control_icon(overlay_batch& batch,
         draw_key_button(batch, center, small_half);
         draw_shift_icon(batch, center, small_half);
         break;
-    case help_control_icon::key_z:
-        draw_key_cap(batch, text, text_controls_key_z, center, small_half);
+    case help_control_icon::key_m:
+        draw_key_cap(batch, text, text_controls_key_m, center, small_half);
         break;
     case help_control_icon::tab:
         draw_key_cap(batch, text, text_controls_key_tab, center, small_half);
@@ -151,7 +151,7 @@ void draw_controls_map(overlay_batch& batch, const text_assets& text) {
             {help_control_icon::shift, glm::vec2(-0.66f, -0.73f), -0.68f, text_help_shift},
         }},
         {0.45f, 0.84f, {
-            {help_control_icon::key_z, glm::vec2(0.30f, 0.46f), 0.51f, text_help_key_z},
+            {help_control_icon::key_m, glm::vec2(0.30f, 0.46f), 0.51f, text_help_key_m},
             {help_control_icon::tab, glm::vec2(0.30f, 0.34f), 0.39f, text_help_tab},
             {help_control_icon::caps_lock, glm::vec2(0.30f, 0.22f), 0.27f, text_help_caps_lock},
             {help_control_icon::key_c, glm::vec2(0.30f, 0.10f), 0.15f, text_help_key_c},

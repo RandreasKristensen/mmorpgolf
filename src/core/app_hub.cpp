@@ -15,6 +15,13 @@ bool app::arrive_at_place(const std::string& place_id) {
     show_loading_screen();
     const std::string destination = place_id;
     const auto start = std::chrono::steady_clock::now();
+#if MMORPGOLF_NET
+    if (is_online(game_) && destination != online_hub_course) {
+        if (!online_ || !game_.online.room || !game_.online.room_ready) return false;
+        const auto pinned = online_->prepared_course(game_.online.room->world_id);
+        if (!pinned || pinned->id != destination || !start_course(game_, *pinned)) return false;
+    } else
+#endif
     if (!enter_place_saving(game_, destination, progress_saver_)) { return false; }
     course_load_ms_ = elapsed_milliseconds(start);
     tee_book_ = tee_book_state{};

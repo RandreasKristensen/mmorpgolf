@@ -261,7 +261,7 @@ TEST_CASE("settings open from the main menu and the in-round menu, and are kept 
 
     enter_playing(state);
     open_pause_menu(state);
-    state.pause_selection = 3;
+    state.pause_selection = 4;
     input_state accept;
     accept.enter.pressed = true;
     pause_menu_result result = update_pause_menu(state, accept, menu_pointer{}, catalog);

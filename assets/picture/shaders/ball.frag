@@ -1,5 +1,6 @@
 #version 330 core
 
+#include "guarded.glsl"
 #include "lighting.glsl"
 
 // The ball: lit, never darker than its glow floor, faded into the haze like

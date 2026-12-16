@@ -250,7 +250,7 @@ game_state online_hub(const std::int64_t now, const std::vector<std::int64_t>& t
     state.play = play_mode::online;
     state.online.server_now = now;
     for (const std::int64_t at : times) {
-        departure_info departure; departure.slot_id = static_cast<std::uint64_t>(at); departure.course_id = "jelling_par_3";
+        departure_info departure; departure.slot_id = static_cast<std::uint64_t>(at); departure.course_id = "big_hillside";
         departure.scheduled_at = at; departure.names = {"ANNE"};
         state.online.departures.push_back(departure);
     }

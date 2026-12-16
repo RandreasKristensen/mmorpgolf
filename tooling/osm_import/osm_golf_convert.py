@@ -153,6 +153,9 @@ DEFAULT_CONFIG = {
         # Owner decision: paths are 3 m wide (about 10 ft), wider than the
         # 8 ft reference, so a cart has room either side.
         "width_meters": 3.0,
+        # A course config's choice: false keeps only the mapped paths, as a
+        # small par-3 course has, and makes none.
+        "made": True,
         "clearance_meters": {
             "fairway": [12.2, 18.3],
             "green": [12.2, 18.3],
@@ -3210,6 +3213,10 @@ def course_world_to_json(course_id: str,
             }
         ]
     }
+    # Owner design: short courses tee off raised turf mats unless the
+    # course's config chooses otherwise.
+    if world_config.get("tee_mats", len(hole_starts) < FULL_COURSE_HOLES):
+        world["tee_mats"] = True
     if stop is not None:
         world["bus_stop"] = osm_bus_stop.stop_json(stop)
     return world
@@ -3348,6 +3355,35 @@ def slugify(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", ascii_only).strip("_")
 
 
+FULL_COURSE_HOLES = 18
+COURSE_IDENTITY = Path(__file__).resolve().parent / ".local" / "course_identity.json"
+
+
+def public_course_id(source_id: str, real_name: str, display_name: str | None,
+                     path: Path | None = None) -> str:
+    """The neutral id a course is shipped under: its invented name's slug.
+
+    Real names stay in the private identity lookup (content rules), which
+    maps each source course to its public id. A course new to the lookup is
+    added under `display_name`, which it then needs."""
+    path = path or COURSE_IDENTITY
+    lookup = {"schema_version": 2, "courses": []}
+    if path.exists():
+        lookup = json.loads(path.read_text(encoding="utf-8"))
+    for entry in lookup["courses"]:
+        if entry["source_id"] == source_id:
+            return entry["public_id"]
+    if not display_name:
+        raise ValueError(f"{real_name} has no public id yet: give it an invented name with --display-name")
+    public_id = slugify(display_name)
+    if any(entry["public_id"] == public_id for entry in lookup["courses"]):
+        raise ValueError(f"public id {public_id} is taken: choose another --display-name")
+    lookup["courses"].append({"public_id": public_id, "source_id": source_id, "real_name": real_name})
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(lookup, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return public_id
+
+
 def _project_root() -> Path:
     return Path(__file__).resolve().parent.parent.parent
 
@@ -3404,8 +3440,11 @@ Examples:
                          "several, e.g. P for par-3 holes P1-P9 or 'Pay & Play' for 'Pay & Play - 1' "
                          "(default: plain numbers)")
     ap.add_argument("--course-name", metavar="NAME",
-                    help="Name (and id) for the imported course instead of the OSM name, "
+                    help="Source name for the imported course instead of the OSM name, "
                          "e.g. \"Kalø Par 3\" with --ref-prefix P")
+    ap.add_argument("--display-name", metavar="NAME",
+                    help="Invented name players see for a course imported for the first time; "
+                         "its slug becomes the course's public id and folder")
     ap.add_argument("--ground-only", metavar="COURSE_ID",
                     help="Only (re)write the ground grid of an existing course world, fitted to "
                          "the course map's paper round its holes; reads the course and its holes "
@@ -3433,12 +3472,18 @@ Examples:
     print("→ Locating course on OSM...", file=sys.stderr)
     course_el, course_name = _find_course(args)
     course_name = args.course_name or course_name
-    course_id = slugify(course_name)
+    try:
+        course_id = public_course_id(slugify(course_name), course_name, args.display_name)
+    except ValueError as e:
+        print(f"\n{e}", file=sys.stderr)
+        sys.exit(1)
     config = load_generation_config(args.config, course_id)
     print(f"  Found: {course_name}  (id: {course_id})", file=sys.stderr)
-    # What players see: the course's invented name (content rules: no real
-    # club names), else the mapped one for a course not yet given one.
-    shown_name = str(config.get("display_name", course_name))
+    # What players see: the course's invented name, never the real one (content rules).
+    shown_name = config.get("display_name") or args.display_name
+    if not shown_name:
+        print(f"\nAdd \"display_name\" to courses.{course_id} in {args.config}.", file=sys.stderr)
+        sys.exit(1)
 
     # ── 2. Fetch golf elements ────────────────────────────────────────────────
     print("→ Fetching golf elements...", file=sys.stderr)

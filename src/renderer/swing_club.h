@@ -21,13 +21,11 @@
 #include <glm/mat4x4.hpp>
 #include <glm/vec3.hpp>
 
-// Where a club model's head is from its grip, from its points: the face's
-// middle down the shaft, out from the shaft's line and ahead of it, and the
+// The drawn face's centre and heel-to-toe direction from the grip, and the
 // lofted head's corners, the lowest of which rests on the ground at address.
 struct club_fit {
-    float shaft_length = 0.0f;
-    float face_from_shaft = 0.0f;
-    float face_ahead = 0.0f;
+    glm::vec3 face_from_grip{0.0f};
+    glm::vec3 face_across{1.0f, 0.0f, 0.0f};
     std::vector<glm::vec3> head_corners;  // from the grip, in the model's frame
     glm::vec3 face_normal{0.0f, 0.0f, 1.0f};  // the lofted head's
 };

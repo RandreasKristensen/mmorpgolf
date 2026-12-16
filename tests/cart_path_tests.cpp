@@ -667,7 +667,7 @@ TEST_CASE("nothing a cart stops at stands within a cart path's clearance on any 
     std::vector<std::string> in_lane;
     for (const course_definition& course : shipped_content().courses) {
         game_state state = make_game_state(shipped_content(), save_data{});
-        REQUIRE(start_course(state, course));
+        REQUIRE(test_start_course(state, course));
         const float clearance = state.tuning.cart_path.clearance;
         for (const solid& thing : state.area.solids) {
             if (thing.stops_cart && !thing.walkable && solid_past_paths(state.area, thing) < clearance - 0.001f) {
@@ -795,7 +795,7 @@ TEST_CASE("every shipped course has a sign behind each green but the last, junct
     const text_assets& text = shipped_text_assets();
     for (const course_definition& course : shipped_content().courses) {
         game_state state = make_game_state(shipped_content(), save_data{});
-        REQUIRE(start_course(state, course));
+        REQUIRE(test_start_course(state, course));
         for (std::size_t i = 0; i + 1 < state.holes.size(); ++i) {
             const glm::vec3& pin = state.holes[i].pin_position;
             const auto tee_sign = std::find_if(state.area.signs.begin(), state.area.signs.end(),
@@ -890,7 +890,7 @@ TEST_CASE("every shipped course's drawn cart paths lie on their walkable top, no
     std::vector<std::string> sunk;
     for (const course_definition& course : shipped_content().courses) {
         game_state state = make_game_state(shipped_content(), save_data{});
-        REQUIRE(start_course(state, course));
+        REQUIRE(test_start_course(state, course));
         const render_static_mesh drawn = with_cart_paths(render_static_mesh{}, state.area, glm::vec3(0.4f), ground_light_bake{});
         std::size_t off_top = 0;
         for (const render_terrain_vertex& vertex : drawn.vertices) {

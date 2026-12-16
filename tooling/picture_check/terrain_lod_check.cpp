@@ -8,6 +8,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <memory>
 #include <optional>
 
 #include <glm/geometric.hpp>
@@ -68,21 +69,21 @@ terrain_lod_check_result check_terrain_lod(const check_course& course, const gam
     full.terrain_lod.mirror_max_error_pixels = 0.0f;
     lighting_palette loosest = palette;
     loosest.terrain_lod.mirror_max_error_pixels = loosest_error_pixels;
-    picture_rig oracle;
-    picture_rig shipped;
-    picture_rig coarse;
+    const auto oracle = std::make_unique<picture_rig>();
+    const auto shipped = std::make_unique<picture_rig>();
+    const auto coarse = std::make_unique<picture_rig>();
     const auto shut_down = [&] {
-        oracle.shutdown();
-        shipped.shutdown();
-        coarse.shutdown();
+        oracle->shutdown();
+        shipped->shutdown();
+        coarse->shutdown();
     };
-    if (!oracle.init(window, course, content, full, asset_root, check_window_height, check_lines) ||
-        !shipped.init(window, course, content, palette, asset_root, check_window_height, check_lines) ||
-        !coarse.init(window, course, content, loosest, asset_root, check_window_height, check_lines)) {
+    if (!oracle->init(window, course, content, full, asset_root, check_window_height, check_lines) ||
+        !shipped->init(window, course, content, palette, asset_root, check_window_height, check_lines) ||
+        !coarse->init(window, course, content, loosest, asset_root, check_window_height, check_lines)) {
         shut_down();
         return result;
     }
-    const std::optional<glm::vec3> pond = largest_pond(oracle.water());
+    const std::optional<glm::vec3> pond = largest_pond(oracle->water());
     if (!pond) {
         shut_down();
         return result;
@@ -103,7 +104,7 @@ terrain_lod_check_result check_terrain_lod(const check_course& course, const gam
             camera.trees = true;
             camera.ponds = true;
             rig_capture pictures[3];
-            picture_rig* rigs[3] = {&oracle, &shipped, &coarse};
+            picture_rig* rigs[3] = {oracle.get(), shipped.get(), coarse.get()};
             for (int i = 0; i < 3; ++i) {
                 rigs[i]->set_conditions(13.0f, false, shown_target(game.weather));
                 for (int frame = 0; frame < 4; ++frame) { pictures[i] = rigs[i]->capture(camera); }

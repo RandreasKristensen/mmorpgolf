@@ -282,6 +282,11 @@ parsed<course_world_definition> parse_world_from_text(const std::string& text, c
     }
     world.id = json_string(*root, "id").value_or("");
     world.name = json_string(*root, "name").value_or(world.id);
+    const std::optional<bool> tee_mats = json_bool_or(*root, "tee_mats", false);
+    if (!tee_mats) {
+        return {std::nullopt, "tee_mats: not true or false"};
+    }
+    world.tee_mats = *tee_mats;
 
     if (course) {
         world.day_of_year = day_of_year(course->sky.month, course->sky.day);

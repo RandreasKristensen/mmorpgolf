@@ -10,6 +10,7 @@
 
 #include <array>
 #include "game/gear_paint.h"
+#include "game/golf_cart.h"
 #include "game/group_round.h"
 #include "game/loadout.h"
 #include "game/social_dap.h"
@@ -52,6 +53,13 @@ render_remote_avatar shown_avatar(const game_state& game, const std::uint64_t ac
     shown.yaw = avatar.yaw;
     shown.seated = in_cart(avatar.mode);
     shown.at_wheel = avatar.mode == motion_mode::cart;
+    if (shown.seated) {
+        // My own cart is drawn as owner 0.
+        const std::uint64_t cart = shown.at_wheel ? account : cart_ridden_by(game, account).value_or(0);
+        shown.seat_cart = cart == game.online.account_id ? 0 : cart;
+        shown.look_back = seat_look_pose_at(avatar.look, game.tuning.cart.look_back);
+        shown.head_yaw = player.motion ? wrap_angle(player.motion->gaze_yaw - avatar.yaw) : 0.0f;
+    }
     shown.player_id = account;
     shown.scale = golfer_scale_of(game, account);
     shown.group_id = player.group_id;

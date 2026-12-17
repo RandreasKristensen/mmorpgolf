@@ -1,15 +1,14 @@
 #include "renderer/shadow_map_pass.h"
 
+#include "game/lighting_fields.h"
 #include "renderer/gl_loader.h"
-#include "renderer/shadow_map_fit.h"
+#include "renderer/shadow_map_schedule.h"
 
 #include <SDL3/SDL.h>
 
-#include <cmath>
+#include <algorithm>
 #include <cstddef>
 
-#include <glm/geometric.hpp>
-#include <glm/trigonometric.hpp>
 #include <glm/vec4.hpp>
 
 namespace {
@@ -23,26 +22,30 @@ constexpr GLuint instance_offset_location = 3;
 constexpr GLuint instance_scale_location = 4;
 }
 
-bool shadow_map_pass::init(const std::string& vertex_path, const std::string& fragment_path, const shadow_style& style) {
+bool shadow_map_pass::init(const std::string& vertex_path, const std::string& fragment_path, const shadow_style& style,
+                           const int previous_unit, const int moving_unit) {
     shutdown();
     style_ = style;
+    previous_unit_ = previous_unit;
+    moving_unit_ = moving_unit;
     if (!shader_.load_from_files(vertex_path, fragment_path) ||
         !tree_shader_.load_from_files(vertex_path, fragment_path, "#define TREE_CASTER\n") ||
         !model_shader_.load_from_files(vertex_path, fragment_path, "#define MODEL_CASTER\n") || !meshes_.init()) {
         return false;
     }
-    glGenTextures(1, &depth_texture_);
-    glBindTexture(GL_TEXTURE_2D, depth_texture_);
-    storage_.texture_image(depth_texture_, GL_DEPTH_COMPONENT24, style.map_resolution, style.map_resolution, GL_DEPTH_COMPONENT,
-                 GL_UNSIGNED_INT, nullptr);
-    // Linear with a comparison: each tap is already a 2x2 soft test.
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+    for (unsigned int* texture : {&depth_texture_, &previous_texture_, &moving_texture_}) {
+        glGenTextures(1, texture);
+        glBindTexture(GL_TEXTURE_2D, *texture);
+        // Linear with a comparison: each tap is already a 2x2 soft test.
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+    }
     glBindTexture(GL_TEXTURE_2D, 0);
+    allocate_maps();
 
     glGenBuffers(1, &pole_buffer_);
     glBindBuffer(GL_UNIFORM_BUFFER, pole_buffer_);
@@ -79,18 +82,45 @@ bool shadow_map_pass::init(const std::string& vertex_path, const std::string& fr
     return complete;
 }
 
+void shadow_map_pass::allocate_maps() {
+    resolution_ = std::min(style_.map_resolution << quality_, max_shadow_map_resolution);
+    for (const unsigned int texture : {depth_texture_, previous_texture_, moving_texture_}) {
+        glBindTexture(GL_TEXTURE_2D, texture);
+        storage_.texture_image(texture, GL_DEPTH_COMPONENT24, resolution_, resolution_, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr);
+    }
+    glBindTexture(GL_TEXTURE_2D, 0);
+    drawn_ = drawn_map{};
+    moving_ = moving_map{};
+    schedule_.forget();
+}
+
+void shadow_map_pass::set_quality(const int quality) {
+    if (quality == quality_) {
+        return;
+    }
+    quality_ = quality;
+    if (depth_texture_ != 0) {
+        allocate_maps();
+    }
+}
+
 void shadow_map_pass::shutdown() {
     if (fbo_ != 0) {
         glDeleteFramebuffers(1, &fbo_);
         fbo_ = 0;
     }
     storage_.delete_texture(depth_texture_);
+    storage_.delete_texture(previous_texture_);
+    storage_.delete_texture(moving_texture_);
     storage_.delete_buffer(pole_buffer_);
     poles_.clear();
     poles_fit_ = true;
     static_buffer_.shutdown();
     static_held_ = false;
     drawn_ = drawn_map{};
+    moving_ = moving_map{};
+    schedule_.forget();
+    plan_ = shadow_map_plan{};
     for (unsigned int* vao : {&models_vao_, &static_vao_}) {
         if (*vao != 0) {
             glDeleteVertexArrays(1, vao);
@@ -115,54 +145,81 @@ void shadow_map_pass::draw(tree_renderer& tree_batch, floodlight_renderer& flood
         strength_ = 0.0f;
         return;
     }
-    // The held map keeps its sun while the sun has turned too little to show, and while the camera has stayed
-    // on the texel grid it was centred on.
-    const bool sun_held = drawn_.valid && glm::length(towards_sun - drawn_.towards_sun) <= glm::radians(style_.map_sun_degrees);
-    const shadow_map_fit fit = fit_shadow_map(towards_sun, eye, style_.map_extent, style_.map_resolution);
-    const shadow_map_fit same_sun = fit_shadow_map(drawn_.towards_sun, eye, style_.map_extent, style_.map_resolution);
-    const bool held = sun_held && same_sun.corner == drawn_.corner &&
-        std::abs(same_sun.depth_middle - drawn_.depth_middle) <= style_.map_extent;
+    eye_ = eye;
+    plan_ = schedule_.update(towards_sun, eye, tree_batch.motion_time(), style_, resolution_);
     const std::uint64_t floodlights_revision = floodlights != nullptr ? floodlights->revision : 0;
+    const bool still_held = !plan_.refit && drawn_.valid && drawn_.trees == tree_batch.trees_revision() &&
+        drawn_.tree_models == tree_batch.model_revision() && drawn_.floodlights == floodlights_revision &&
+        drawn_.static_casters == static_epoch_ && drawn_.static_models == models.static_revision &&
+        drawn_.pose.within(tree_batch.motion_time(), tree_batch.motion_wind(), tree_batch.pose_reach(), pose_tolerance_meters());
+
+    // The moving casters' map follows the camera texel by texel at the held sun.
     const auto moving = [&](const auto& visit) { each_moving(figures, models, visit); };
-    if (held && drawn_.trees == tree_batch.trees_revision() && drawn_.tree_models == tree_batch.model_revision() &&
-        drawn_.floodlights == floodlights_revision && drawn_.static_casters == static_epoch_ &&
-        drawn_.static_models == models.static_revision && drawn_.moving.within(moving, pose_tolerance_meters()) &&
-        drawn_.pose.within(tree_batch.motion_time(), tree_batch.motion_wind(), tree_batch.pose_reach(), pose_tolerance_meters())) {
+    bool any_moving = false;
+    moving([&](const glm::vec3&) { any_moving = true; });
+    const shadow_map_fit moving_fit = fit_shadow_map(plan_.sun, eye, style_.map_moving_extent, resolution_);
+    const float moving_tolerance = style_.map_moving_extent / static_cast<float>(resolution_) * style_.map_pose_texels;
+    const bool moving_held = !any_moving ||
+        (moving_.valid && moving_fit.view_proj == moving_.fit.view_proj && moving_.moving.within(moving, moving_tolerance));
+    moving_.shown = any_moving;
+    if (still_held && moving_held) {
         return;
     }
-    view_proj_ = fit.view_proj;
-    world_from_map_ = fit.world_from_map;
-    depth_bias_ = depth_bias_meters / fit.depth_range;
-    drawn_.valid = true;
-    drawn_.towards_sun = towards_sun;
-    drawn_.corner = fit.corner;
-    drawn_.depth_middle = fit.depth_middle;
-    drawn_.trees = tree_batch.trees_revision();
-    drawn_.tree_models = tree_batch.model_revision();
-    drawn_.floodlights = floodlights_revision;
-    drawn_.static_casters = static_epoch_;
-    drawn_.static_models = models.static_revision;
-    drawn_.moving.hold(moving);
-    drawn_.pose.remember(tree_batch.motion_time(), tree_batch.motion_wind());
 
     const profile_pass_scope pass(profile, profile_pass::sun_shadow);
     timers.begin(gpu_profile_stage::shadow_map);
     glBindFramebuffer(GL_FRAMEBUFFER, fbo_);
-    glViewport(0, 0, style_.map_resolution, style_.map_resolution);
+    glViewport(0, 0, resolution_, resolution_);
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_TRUE);
-    glClear(GL_DEPTH_BUFFER_BIT);
     shader_.set_profile(profile);
     tree_shader_.set_profile(profile);
-    shader_.use();
+    model_shader_.set_profile(profile);
+    if (!still_held) {
+        depth_bias_ = depth_bias_meters / plan_.current.depth_range;
+        drawn_.valid = true;
+        drawn_.trees = tree_batch.trees_revision();
+        drawn_.tree_models = tree_batch.model_revision();
+        drawn_.floodlights = floodlights_revision;
+        drawn_.static_casters = static_epoch_;
+        drawn_.static_models = models.static_revision;
+        drawn_.pose.remember(tree_batch.motion_time(), tree_batch.motion_wind());
+        draw_map(depth_texture_, plan_.current, tree_batch, floodlight_batch, floodlights, models, eye, profile);
+        if (plan_.previous) {
+            draw_map(previous_texture_, *plan_.previous, tree_batch, floodlight_batch, floodlights, models, eye, profile);
+        }
+    }
+    if (!moving_held) {
+        moving_.valid = true;
+        moving_.fit = moving_fit;
+        moving_.moving.hold(moving);
+        draw_moving_map(figures, models, profile);
+    }
+    timers.end();
+}
+
+void shadow_map_pass::draw_map(const unsigned int texture, const shadow_map_fit& fit, tree_renderer& tree_batch,
+                               floodlight_renderer& floodlight_batch, const render_floodlights* floodlights,
+                               const prop_caster_source& models, const glm::vec3& eye, frame_profile* profile) {
+    view_proj_ = fit.view_proj;
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, texture, 0);
+    glClear(GL_DEPTH_BUFFER_BIT);
     tree_shader_.use();
     tree_batch.draw_casters(tree_shader_, view_proj_, profile);
     shader_.use();
     floodlight_batch.draw_casters(floodlights, shader_, view_proj_, profile);
-    draw_figures(figures, profile);
-    draw_instances(figures, models, profile);
+    draw_static_models(models, profile);
     draw_static_casters(eye, profile);
-    timers.end();
+}
+
+void shadow_map_pass::draw_moving_map(const marker_caster_source& figures, const prop_caster_source& models,
+                                      frame_profile* profile) {
+    view_proj_ = moving_.fit.view_proj;
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, moving_texture_, 0);
+    glClear(GL_DEPTH_BUFFER_BIT);
+    shader_.use();
+    draw_figures(figures, profile);
+    draw_moving_models(figures, models, profile);
 }
 
 void shadow_map_pass::set_static_casters(const std::vector<glm::vec3>& corners, frame_profile* profile) {
@@ -195,20 +252,28 @@ void shadow_map_pass::draw_vertices(const unsigned int buffer, const std::size_t
     glBindVertexArray(0);
 }
 
-void shadow_map_pass::draw_instances(const marker_caster_source& figures, const prop_caster_source& models, frame_profile* profile) {
-    model_shader_.set_profile(profile);
+void shadow_map_pass::draw_static_models(const prop_caster_source& models, frame_profile* profile) {
     model_shader_.use();
     model_shader_.set_mat4("u_view_proj", view_proj_);
     for (const prop_mesh mesh : all_prop_meshes) {
         const std::size_t m = static_cast<std::size_t>(mesh);
         meshes_.draw(models.static_buffer, mesh, models.static_runs[m].first, models.static_runs[m].count, profile);
-        if (models.frame_batch == nullptr) {
-            continue;
-        }
-        const std::size_t base = models.frame_batch->joined_first(false, mesh);
-        for (int i = 0; i < models.frame[m].count; ++i) {
-            const prop_range& run = models.frame[m].run[static_cast<std::size_t>(i)];
-            meshes_.draw(models.frame_buffer, mesh, base + run.first, run.count, profile);
+    }
+    shader_.use();
+}
+
+void shadow_map_pass::draw_moving_models(const marker_caster_source& figures, const prop_caster_source& models,
+                                         frame_profile* profile) {
+    model_shader_.use();
+    model_shader_.set_mat4("u_view_proj", view_proj_);
+    if (models.frame_batch != nullptr) {
+        for (const prop_mesh mesh : all_prop_meshes) {
+            const std::size_t m = static_cast<std::size_t>(mesh);
+            const std::size_t base = models.frame_batch->joined_first(false, mesh);
+            for (int i = 0; i < models.frame[m].count; ++i) {
+                const prop_range& run = models.frame[m].run[static_cast<std::size_t>(i)];
+                meshes_.draw(models.frame_buffer, mesh, base + run.first, run.count, profile);
+            }
         }
     }
     if (figures.batch != nullptr) {
@@ -280,10 +345,26 @@ bool shadow_map_pass::set_flagsticks(const std::vector<shadow_flagstick>& poles,
 void shadow_map_pass::bind(const shader_program& receiver, const int unit) const {
     glActiveTexture(static_cast<GLenum>(GL_TEXTURE0 + unit));
     glBindTexture(GL_TEXTURE_2D, depth_texture_);
+    glActiveTexture(static_cast<GLenum>(GL_TEXTURE0 + previous_unit_));
+    glBindTexture(GL_TEXTURE_2D, plan_.previous ? previous_texture_ : depth_texture_);
+    glActiveTexture(static_cast<GLenum>(GL_TEXTURE0 + moving_unit_));
+    glBindTexture(GL_TEXTURE_2D, moving_texture_);
     glActiveTexture(GL_TEXTURE0);
     receiver.set_int("u_shadow_map", unit);
-    receiver.set_mat4("u_shadow_view_proj", view_proj_);
-    receiver.set_mat4("u_shadow_to_world", world_from_map_);
-    receiver.set_vec4("u_shadow", glm::vec4(strength_, style_.map_softness / static_cast<float>(style_.map_resolution),
+    receiver.set_int("u_shadow_map_previous", previous_unit_);
+    receiver.set_int("u_shadow_map_moving", moving_unit_);
+    receiver.set_mat4("u_shadow_view_proj", plan_.current.view_proj);
+    receiver.set_mat4("u_shadow_to_world", plan_.current.world_from_map);
+    receiver.set_mat4("u_shadow_previous", plan_.previous ? shadow_map_between(plan_.current, *plan_.previous) : glm::mat4(1.0f));
+    receiver.set_vec4("u_shadow", glm::vec4(strength_, style_.map_softness / static_cast<float>(resolution_),
                                            depth_bias_, style_.map_edge_fade));
+    receiver.set_mat4("u_shadow_moving", moving_.shown ? shadow_map_between(plan_.current, moving_.fit) : glm::mat4(1.0f));
+    receiver.set_vec4("u_shadow_moving_look",
+                      glm::vec4(moving_.shown ? depth_bias_meters / moving_.fit.depth_range : 0.0f,
+                                style_.map_softness / static_cast<float>(resolution_), style_.map_edge_fade, moving_.shown ? 1.0f : 0.0f));
+    receiver.set_float("u_shadow_normal_offset", style_.map_normal_offset_texels * style_.map_extent / static_cast<float>(resolution_));
+    // The ground it reaches is centred on the camera, not on the map's square, so its fade moves with the camera.
+    const glm::vec3 eye = shadow_map_coords(plan_.current, eye_);
+    receiver.set_vec4("u_shadow_reach", glm::vec4(eye.x, eye.y, 0.5f - style_.map_recenter_meters / style_.map_extent,
+                                                  plan_.previous_share));
 }

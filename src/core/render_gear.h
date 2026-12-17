@@ -45,6 +45,9 @@ void add_carts_and_bags(render_data& data, const game_state& game, const prop_ca
 // Every figure at a wheel (mine, and others' at their own cart's) holding
 // that cart's wheel as drawn in `data.carts`.
 void hold_wheels(render_data& data, const prop_catalog& props, float eye_height);
+// Every seated figure's wrists resting on its seat back's top, should it look
+// back (render_remote_avatar::seat_back_wrists), on its cart as drawn.
+void reach_seat_backs(render_data& data, const prop_catalog& props);
 
 // `owner`'s bag (`bag_model`) or club being handled as `handling` has it:
 // what moves, into data.handled_props, and `figure` (theirs) reaching for it.

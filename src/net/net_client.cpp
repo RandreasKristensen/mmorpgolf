@@ -28,7 +28,8 @@ bool gameplay_reducer(const std::string& reducer) {
                              reducer_offer_dap, reducer_accept_dap, reducer_use_item, reducer_place_practice_ball, reducer_pick_up_ball, reducer_play_ball, reducer_give_up_hole, "start_booked_round",
                              reducer_leave_group, reducer_take_wheel, reducer_leave_wheel, reducer_board_cart,
                              reducer_leave_cart, reducer_hold_cart, reducer_release_cart, reducer_handle_flag, reducer_god_strike,
-                             reducer_place_bag, reducer_take_club, reducer_select_carried_club, reducer_pick_up_clubs, reducer_set_golfer}) {
+                             reducer_place_bag, reducer_take_club, reducer_select_carried_club, reducer_pick_up_clubs, reducer_set_golfer,
+                             reducer_set_cart_radio, reducer_listen_cart_radio, reducer_leave_cart_radio}) {
         if (reducer == name) {
             return true;
         }
@@ -180,6 +181,11 @@ std::vector<std::size_t> stdb_header_layout() {
               offsetof(stdb_lightning_strike, x), offsetof(stdb_lightning_strike, y), offsetof(stdb_lightning_strike, z)});
     describe(sizeof(stdb_dap), {offsetof(stdb_dap, id), offsetof(stdb_dap, room_id), offsetof(stdb_dap, first), offsetof(stdb_dap, second), offsetof(stdb_dap, started_at), offsetof(stdb_dap, first_x), offsetof(stdb_dap, first_y), offsetof(stdb_dap, first_z), offsetof(stdb_dap, second_x), offsetof(stdb_dap, second_y), offsetof(stdb_dap, second_z)});
     describe(sizeof(stdb_dap_offer), {offsetof(stdb_dap_offer, asker), offsetof(stdb_dap_offer, room_id), offsetof(stdb_dap_offer, target), offsetof(stdb_dap_offer, expires_at)});
+    describe(sizeof(stdb_cart_radio), {offsetof(stdb_cart_radio, cart_owner), offsetof(stdb_cart_radio, room_id),
+        offsetof(stdb_cart_radio, controller), offsetof(stdb_cart_radio, track), offsetof(stdb_cart_radio, playing),
+        offsetof(stdb_cart_radio, position_ms), offsetof(stdb_cart_radio, anchored_at_ms), offsetof(stdb_cart_radio, revision)});
+    describe(sizeof(stdb_radio_listener), {offsetof(stdb_radio_listener, account_id), offsetof(stdb_radio_listener, room_id),
+        offsetof(stdb_radio_listener, cart_owner), offsetof(stdb_radio_listener, has_track)});
     describe(sizeof(stdb_item_in_use), {offsetof(stdb_item_in_use, id), offsetof(stdb_item_in_use, room_id),
         offsetof(stdb_item_in_use, account_id), offsetof(stdb_item_in_use, item_id), offsetof(stdb_item_in_use, used_at)});
     describe(sizeof(stdb_left_club), {offsetof(stdb_left_club, id), offsetof(stdb_left_club, account_id),
@@ -533,6 +539,14 @@ void net_client::send_commands(game_state& state) {
             stdb_offer_dap(client, command.room_id, command.target_account); break;
         case net_command_type::accept_dap:
             stdb_accept_dap(client, command.room_id, command.target_account); break;
+        case net_command_type::set_cart_radio:
+            stdb_set_cart_radio(client, command.room_id, command.cart_owner, command.radio.revision, command.radio.track.data(),
+                command.radio.track.size(), command.radio.playing, command.radio.position_ms, command.radio.anchored_at_ms);
+            break;
+        case net_command_type::listen_cart_radio:
+            stdb_listen_cart_radio(client, command.room_id, command.cart_owner, !command.radio.track.empty()); break;
+        case net_command_type::leave_cart_radio:
+            stdb_leave_cart_radio(client, command.room_id, command.cart_owner); break;
         case net_command_type::use_item:
             stdb_use_item(client, room_id_, command.item_id.data(), command.item_id.size());
             break;
@@ -1003,6 +1017,8 @@ void net_client::subscribe_room(const std::uint64_t room_id) {
             "SELECT * FROM left_club WHERE room_id = " + id,
             "SELECT * FROM dap_pair WHERE room_id = " + id,
             "SELECT * FROM dap_offer WHERE room_id = " + id,
+            "SELECT * FROM cart_radio WHERE room_id = " + id,
+            "SELECT * FROM radio_listener WHERE room_id = " + id,
             // Mine alone: the cart I ride in as its driver sends it.
             "SELECT * FROM ride_motion WHERE rider = " + std::to_string(account_id_),
             // Room members' names and what they have equipped.

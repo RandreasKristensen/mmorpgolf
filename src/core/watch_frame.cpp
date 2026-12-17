@@ -7,13 +7,23 @@
 #include "game/shot_simulation.h"
 #include "game/watch_action.h"
 #include "physics/vector_math.h"
+#include "renderer/figure_arms.h"
 #include "renderer/watch_pose.h"
+
+#include <glm/trigonometric.hpp>
 
 #include <cmath>
 
 void add_watches(render_data& data, const game_state& game) {
+    dap_hand_size fist = golfer_hand_size(game.tuning);
+    fist.curl_radians = glm::radians(game.tuning.player.watch.fist_curl_degrees);
+    const float ball_radius = game.tuning.scale.ball_visual_radius_meters;
+    const auto add_hands = [&](render_remote_avatar& figure) {
+        figure.hands = figure_hands(figure, game.tuning.camera.walking_eye_height * figure.scale, ball_radius, fist);
+    };
     if (data.my_figure) {
         data.my_figure->watch = watch_pose_for(*data.my_figure, my_watch_eye(game), my_watch_raise(game), game.tuning);
+        add_hands(*data.my_figure);
     }
     for (auto& figure : data.remote_avatars) {
         const auto player = game.online.players.find(figure.player_id);
@@ -33,5 +43,6 @@ void add_watches(render_data& data, const game_state& game) {
         }
         const float raised = motion ? watch_raise_at(motion->watch, game.online.server_now, game.tuning.player.watch) : 0.0f;
         figure.watch = watch_pose_for(figure, eye, raised, game.tuning);
+        add_hands(figure);
     }
 }

@@ -20,7 +20,8 @@ std::string shader_file(const std::string& dir, const char* name) {
 }
 
 bool sun_shaft_pass::init(const std::string& shader_dir, const unsigned int screen_vao, const shaft_style& style,
-                          const int shadow_map_unit, const int lamp_map_unit) {
+                          const int shadow_map_unit, const int shadow_map_previous_unit,
+                          const int shadow_map_moving_unit, const int lamp_map_unit) {
     screen_vao_ = screen_vao;
     style_ = style;
     shadow_map_unit_ = shadow_map_unit;
@@ -49,6 +50,8 @@ bool sun_shaft_pass::init(const std::string& shader_dir, const unsigned int scre
             program.use();
             program.set_int("u_depth", depth_unit);
             program.set_int("u_shadow_map", shadow_map_unit_);
+            program.set_int("u_shadow_map_previous", shadow_map_previous_unit);
+            program.set_int("u_shadow_map_moving", shadow_map_moving_unit);
             program.set_int("u_lamp_shadow_map", lamp_map_unit_);
             program.set_float("u_reach", style_.reach_meters);
         }

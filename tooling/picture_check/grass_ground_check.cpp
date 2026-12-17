@@ -22,7 +22,7 @@ grass_check_result check_grass_ground_views(const check_course& course,const lig
     if(!diagnostic.init(path("grass_blade.vert"),path("grass_blade.frag"),"#define GRASS_DEBUG_RINGS\n") ||
        !roots.init(path("grass_blade.vert"),path("grass_blade.frag"),"#define GRASS_DEBUG_ROOTS\n") ||
        !blades.init(path("grass_blade.vert"),path("grass_blade.frag")) ||
-       !lighting.init() || !shadows.init(path("shadow_map.vert"),path("shadow_map.frag"),palette.shadows) ||
+       !lighting.init() || !shadows.init(path("shadow_map.vert"), path("shadow_map.frag"), palette.shadows, 11, 12) ||
        !picture.init(900,600,{framebuffer_color::exact,framebuffer_depth::drawn,false,false})) { return result; }
     sky_controls sky;sky.pinned_hour=12;
     const auto light=make_render_lighting(course.game,palette,sky,0);

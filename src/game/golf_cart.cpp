@@ -672,6 +672,7 @@ void update_cart(game_state& state, const game_input& input, const float dt, fra
     const float hand_change = hand_seconds > 0.0f ? dt / hand_seconds : 1.0f;
     const bool letting_go = input.pointing && !state.ride->step && state.ride->seat == cart_seat::driver;
     state.ride->hand_off_wheel = clamp01(state.ride->hand_off_wheel + (letting_go ? hand_change : -hand_change));
+    state.ride->look = step_seat_look(state.ride->look, state.ride->step ? 0.0f : state.look.head_yaw, dt, state.tuning.cart.look_back);
     if (state.ride->step) {
         play_step(state, *cart, dt, profile);
     } else if (input.interact) {

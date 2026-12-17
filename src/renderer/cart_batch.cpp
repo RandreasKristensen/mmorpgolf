@@ -21,12 +21,12 @@
 namespace {
 constexpr float no_glow = 0.0f;
 
-constexpr std::size_t wheel_rim_segments = 12;
 constexpr std::size_t wheel_spoke_count = 3;
-// Besides its model's parts: the wheels, steering column, the steering
-// wheel's rim and spokes; hub caps and the steering wheel's hub.
-constexpr std::size_t cylinder_count = 4 + 1 + wheel_rim_segments + wheel_spoke_count;
+// Besides its model's parts: the wheels, steering column and the steering
+// wheel's spokes; hub caps and the steering wheel's hub; its rim.
+constexpr std::size_t cylinder_count = 4 + 1 + wheel_spoke_count;
 constexpr std::size_t sphere_count = 4 + 1;
+constexpr std::size_t torus_count = 1;
 
 // The wheels' hubs in the cart's frame, from its model: right rear, left
 // rear, right front, left front. A tyre's radius is its hub's height.
@@ -60,17 +60,21 @@ constexpr float wheel_full_turn_degrees = 110.0f;
 // the cart's left (its nine o'clock) towards the top.
 constexpr std::array<float, 2> wheel_grip_degrees{30.0f, 150.0f};
 
-// A point of the steering wheel's rim in the cart's frame, `angle` round from
-// its left as held straight, the wheel turned as `steer` has it; and the
-// direction its column runs, from the dash to the driver.
+// The direction the steering column runs, from the dash to the driver; the
+// wheel's face's upward direction; and a point of its rim in the cart's frame,
+// `angle` round from its left as held straight, the wheel turned as `steer` has it.
+const glm::vec3 wheel_side(1.0f, 0.0f, 0.0f);
 glm::vec3 wheel_towards_driver() {
     const float lean = glm::radians(wheel_lean_degrees);
     return glm::vec3(0.0f, std::sin(lean), -std::cos(lean));
 }
-glm::vec3 wheel_rim_point(const prop_model& model, const float steer, const float angle) {
+glm::vec3 wheel_rise() {
     const float lean = glm::radians(wheel_lean_degrees);
-    const glm::vec3 side(1.0f, 0.0f, 0.0f);
-    const glm::vec3 rise(0.0f, std::cos(lean), std::sin(lean));
+    return glm::vec3(0.0f, std::cos(lean), std::sin(lean));
+}
+glm::vec3 wheel_rim_point(const prop_model& model, const float steer, const float angle) {
+    const glm::vec3 side = wheel_side;
+    const glm::vec3 rise = wheel_rise();
     const float turn = -glm::clamp(steer, -1.0f, 1.0f) * glm::radians(wheel_full_turn_degrees);
     return model.point("steering_wheel") + (side * std::cos(angle + turn) + rise * std::sin(angle + turn)) * wheel_radius;
 }
@@ -87,7 +91,7 @@ std::array<glm::vec3, 2> cart_wheel_grips(const render_cart& cart, const prop_mo
 
 std::size_t cart_vertex_count(const prop_model& model) {
     return prop_model_vertex_count(model) + cylinder_count * prop_mesh_vertex_count(prop_mesh::cylinder) +
-           sphere_count * prop_mesh_vertex_count(prop_mesh::sphere);
+           sphere_count * prop_mesh_vertex_count(prop_mesh::sphere) + torus_count * prop_mesh_vertex_count(prop_mesh::torus);
 }
 
 glm::mat4 cart_frame(const render_cart& cart) {
@@ -223,13 +227,15 @@ void append_cart_model(prop_batch& batch, const render_cart& cart, const prop_mo
     // dash, turned as the cart steers.
     const glm::vec3 hub = model.point("steering_wheel");
     rod(hub - wheel_towards_driver() * wheel_column_length, hub, wheel_column_radius, trim);
+    // Its rim is one torus round the column, so it has no joints to gap.
+    glm::mat4 rim(1.0f);
+    rim[0] = glm::vec4(wheel_side * wheel_radius, 0.0f);
+    rim[1] = glm::vec4(wheel_towards_driver() * wheel_radius, 0.0f);
+    rim[2] = glm::vec4(wheel_rise() * wheel_radius, 0.0f);
+    rim[3] = glm::vec4(hub, 1.0f);
+    batch.append_torus(frame * rim, wheel_rim_radius / wheel_radius, rubber, no_glow);
     const auto rim_point = [&](const float angle) { return wheel_rim_point(model, cart.steer, angle); };
     const float pi = glm::pi<float>();
-    const float rim_step = 2.0f * pi / static_cast<float>(wheel_rim_segments);
-    for (std::size_t i = 0; i < wheel_rim_segments; ++i) {
-        rod(rim_point(rim_step * static_cast<float>(i)), rim_point(rim_step * static_cast<float>(i + 1)), wheel_rim_radius,
-            rubber);
-    }
     // Held straight, its spokes run out to either side and down.
     for (const float angle : std::array<float, wheel_spoke_count>{0.0f, pi, 1.5f * pi}) {
         rod(hub, rim_point(angle), wheel_spoke_radius, trim);

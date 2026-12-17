@@ -150,6 +150,8 @@ bool room_rows::apply(const stdb_event& event,
     case STDB_TABLE_AVATAR_MOTION: room = row.avatar_motion.room_id; break;
     case STDB_TABLE_DAP: room = row.dap.room_id; break;
     case STDB_TABLE_DAP_OFFER: room = row.dap_offer.room_id; break;
+    case STDB_TABLE_CART_RADIO: room = row.cart_radio.room_id; break;
+    case STDB_TABLE_RADIO_LISTENER: room = row.radio_listener.room_id; break;
     case STDB_TABLE_BALL: room = row.ball.room_id; break;
     case STDB_TABLE_PRACTICE_BALL: room = row.practice_ball.room_id; break;
     case STDB_TABLE_BODY: room = row.body.room_id; break;
@@ -301,6 +303,17 @@ bool room_rows::apply(const stdb_event& event,
         apply_change(dap_offers_, o.asker, change, room_dap_offer{o.asker, o.target, o.room_id, o.expires_at});
         break;
     }
+    case STDB_TABLE_CART_RADIO: {
+        const auto& r = row.cart_radio;
+        apply_change(radios_, r.cart_owner, change, radio_session{r.cart_owner, r.controller, text_of(r.track), r.playing,
+            r.position_ms, r.anchored_at_ms, r.revision});
+        break;
+    }
+    case STDB_TABLE_RADIO_LISTENER: {
+        const auto& l = row.radio_listener;
+        apply_change(radio_listeners_, l.account_id, change, radio_listener{l.account_id, l.cart_owner, l.has_track});
+        break;
+    }
     case STDB_TABLE_ITEM_IN_USE: {
         // Mine played as I used it.
         const stdb_item_in_use& use = row.item_in_use;
@@ -358,6 +371,8 @@ void room_rows::publish(game_state& state) {
     state.online.item_uses = item_uses_;
     state.online.daps = daps_;
     state.online.dap_offers = dap_offers_;
+    state.online.radios = radios_;
+    state.online.radio_listeners = radio_listeners_;
     state.online.balls = balls_;
     state.online.spare_balls = spares_;
     state.online.bodies = bodies_;
@@ -395,6 +410,8 @@ void room_rows::clear(game_state& state) {
     motions_.clear();
     daps_.clear(); state.online.daps.clear(); state.dap_pending.reset();
     dap_offers_.clear(); state.online.dap_offers.clear();
+    radios_.clear(); state.online.radios.clear();
+    radio_listeners_.clear(); state.online.radio_listeners.clear();
     balls_.clear();
     spares_.clear();
     bodies_.clear();

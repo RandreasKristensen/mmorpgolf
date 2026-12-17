@@ -9,6 +9,7 @@
 
 #include "test_support.h"
 
+#include <algorithm>
 #include <map>
 #include <optional>
 #include <string>
@@ -20,6 +21,7 @@
 #include <glm/mat3x3.hpp>
 #include <glm/matrix.hpp>
 #include <glm/vec4.hpp>
+#include <glm/vector_relational.hpp>
 
 namespace {
 // A model of the trinket kind (it needs only its hang point) with `rest`.
@@ -299,4 +301,38 @@ TEST_CASE("the corners an instance is tracked by move at least as far as any of 
         CHECK(vertex_moved > 0.0f);
         CHECK(corner_moved >= vertex_moved - 0.00001f);
     }
+}
+
+TEST_CASE("a torus is one closed ring whose tube is its instance's, inside the corners it is tracked by") {
+    const canonical_meshes meshes;
+    const float ring = 0.19f;
+    const float tube = 0.017f;
+    const glm::vec3 centre(2.0f, 1.0f, -3.0f);
+    const glm::mat4 model = glm::scale(glm::translate(glm::mat4(1.0f), centre), glm::vec3(ring));
+    prop_batch batch;
+    batch.append_torus(model, tube / ring, glm::vec3(1.0f), 0.0f);
+    const std::vector<prop_vertex> vertices = batch.opaque_vertices();
+    REQUIRE(vertices.size() == prop_mesh_vertex_count(prop_mesh::torus));
+    const auto corners = placed_corners(batch.instances(false, prop_mesh::torus).front(), prop_mesh::torus);
+    glm::vec3 low = corners[0];
+    glm::vec3 high = corners[0];
+    for (const glm::vec3& corner : corners) {
+        low = glm::min(low, corner);
+        high = glm::max(high, corner);
+    }
+    float least_y = 1.0f;
+    float most_y = -1.0f;
+    for (const prop_vertex& vertex : vertices) {
+        // The nearest point of its ring is its tube away, along its normal.
+        const glm::vec3 local = vertex.position - centre;
+        const glm::vec3 on_ring = glm::normalize(glm::vec3(local.x, 0.0f, local.z)) * ring;
+        CHECK(near(glm::length(local - on_ring), tube, 0.00001f));
+        CHECK(near(vertex.normal, glm::normalize(local - on_ring), 0.0001f));
+        CHECK(glm::all(glm::greaterThanEqual(vertex.position, low - glm::vec3(0.00001f))));
+        CHECK(glm::all(glm::lessThanEqual(vertex.position, high + glm::vec3(0.00001f))));
+        least_y = std::min(least_y, local.y);
+        most_y = std::max(most_y, local.y);
+    }
+    CHECK(near(least_y, -tube, 0.00001f));
+    CHECK(near(most_y, tube, 0.00001f));
 }

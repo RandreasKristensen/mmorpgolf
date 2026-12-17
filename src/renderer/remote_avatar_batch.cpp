@@ -2,15 +2,17 @@
 
 #include "physics/vector_math.h"
 #include "renderer/camera_local.h"
+#include "renderer/figure_arms.h"
 #include "renderer/figure_shape.h"
 #include "renderer/primitive_mesh.h"
 #include "renderer/swing_club.h"
-#include "renderer/swing_pose.h"
 
+#include <cmath>
 
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
 
+#include <glm/gtc/constants.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/trigonometric.hpp>
 
@@ -99,20 +101,21 @@ private:
 };
 
 // Torso, neck, head and cap, bent forward `bend` radians from the hips
-// (figure_shape.h). Seen from its own eyes none of it is drawn: they would
-// stand between the eyes and the ball.
-void append_upper_body(const figure_painter& figure, const float bend, const figure_view view, const glm::vec3& shirt,
-                       const glm::vec3& cap, const glm::vec3& skin) {
+// (figure_shape.h), the torso turned `twist` and the head `head_yaw` on the
+// seat (radians, left positive). Seen from its own eyes none of it is drawn:
+// they would stand between the eyes and the ball.
+void append_upper_body(const figure_painter& figure, const float bend, const float twist, const float head_yaw,
+                       const figure_view view, const glm::vec3& shirt, const glm::vec3& cap, const glm::vec3& skin) {
     if (view == figure_view::own_eyes) {
         return;
     }
-    const glm::vec3 tilt(bend, 0.0f, 0.0f);
+    const glm::vec3 tilt(bend, twist, 0.0f);
     figure.cylinder(bent_at_hips(glm::vec3(0.0f, 0.63f, 0.0f), bend), tilt, glm::vec3(0.15f, 0.36f, 0.11f), shirt);
     figure.cylinder(bent_at_hips(glm::vec3(0.0f, 0.83f, 0.0f), bend), tilt, glm::vec3(0.04f, 0.06f, 0.04f), skin);
     figure.sphere(bent_at_hips(glm::vec3(0.0f, figure_head_height, 0.0f), bend), figure_head_radius, skin);
     figure.cylinder(bent_at_hips(glm::vec3(0.0f, 0.965f, 0.0f), bend), tilt, glm::vec3(0.09f, 0.04f, 0.09f), cap);
-    figure.panel(bent_at_hips(glm::vec3(0.0f, 0.95f, 0.11f), bend), glm::vec3(glm::radians(90.0f) + bend, 0.0f, 0.0f),
-                 glm::vec2(0.07f, 0.05f), cap);
+    const glm::vec3 brim(0.11f * std::sin(head_yaw), 0.95f, 0.11f * std::cos(head_yaw));
+    figure.panel(bent_at_hips(brim, bend), glm::vec3(glm::radians(90.0f) + bend, head_yaw, 0.0f), glm::vec2(0.07f, 0.05f), cap);
 }
 
 // Short sleeves: the upper arm in the shirt, the forearm bare.
@@ -120,29 +123,12 @@ struct arm_colors {
     glm::vec3 sleeve{0.0f};
     glm::vec3 skin{0.0f};
 };
-// An arm bent at its elbow (world points); from its own eyes the forearm alone.
-void append_bent_arm(const figure_painter& figure, const glm::vec3& shoulder, const glm::vec3& elbow, const glm::vec3& wrist,
-                     const arm_colors& colors, const figure_view view) {
-    if (view == figure_view::whole) { figure.limb(figure.local(shoulder), figure.local(elbow), figure_arm_radius, colors.sleeve); }
-    figure.limb(figure.local(elbow), figure.local(wrist), figure_arm_radius, colors.skin);
-    figure.sphere(figure.local(elbow), figure_arm_radius, colors.skin);
-}
-// A straight arm (figure frame), its elbow halfway; from its own eyes the forearm alone.
-void append_straight_arm(const figure_painter& figure, const glm::vec3& shoulder, const glm::vec3& hand,
-                         const arm_colors& colors, const figure_view view) {
-    const glm::vec3 elbow = 0.5f * (shoulder + hand);
-    if (view == figure_view::whole) { figure.limb(shoulder, elbow, figure_arm_radius, colors.sleeve); }
-    figure.limb(elbow, hand, figure_arm_radius, colors.skin);
-}
-void append_watch_arm(const figure_painter& figure, const watch_pose& watch, const arm_colors& colors, const figure_view view) {
-    append_bent_arm(figure, watch.hand.shoulder, watch.hand.elbow, watch.hand.wrist, colors, view);
-}
-void append_arms(const figure_painter& figure, const glm::vec3& left_hand, const glm::vec3& right_hand,
-    const arm_colors& colors, const watch_pose* watch, const figure_view view) {
-    if (watch && watch->raised > 0.0f && !watch->right) { append_watch_arm(figure, *watch, colors, view); }
-    else { append_straight_arm(figure, figure_shoulder, left_hand, colors, view); }
-    if (watch && watch->raised > 0.0f && watch->right) { append_watch_arm(figure, *watch, colors, view); }
-    else { append_straight_arm(figure, mirrored(figure_shoulder), right_hand, colors, view); }
+// An arm (world points): bent at a ball elbow, or straight with its elbow
+// halfway. From its own eyes the forearm alone.
+void append_arm(const figure_painter& figure, const figure_arm& arm, const arm_colors& colors, const figure_view view) {
+    if (view == figure_view::whole) { figure.limb(figure.local(arm.shoulder), figure.local(arm.elbow), figure_arm_radius, colors.sleeve); }
+    figure.limb(figure.local(arm.elbow), figure.local(arm.wrist), figure_arm_radius, colors.skin);
+    if (arm.bent) { figure.sphere(figure.local(arm.elbow), figure_arm_radius, colors.skin); }
 }
 }
 
@@ -174,9 +160,14 @@ void append_remote_avatar(world_marker_batch& batch, const render_remote_avatar&
     const glm::vec3 cap = avatar.group_id != 0 ? group_highlight(clothes, avatar.group_id) : clothes.cap;
     // Over the ball (addressing or swinging) the golfer is bent at the hips.
     const float bend = avatar.seated ? 0.0f : avatar.swing ? avatar.swing->bend_radians : avatar.push ? figure_push_bend_radians : 0.0f;
-    append_upper_body(figure, bend, view, shirt, cap, clothes.skin);
-    const watch_pose* watch = avatar.watch ? &*avatar.watch : nullptr;
+    // Seated, the head follows the view, at most a quarter turn past the shoulders.
+    const float twist = avatar.seated ? avatar.look_back.twist : 0.0f;
+    const float head = avatar.seated ? glm::clamp(avatar.head_yaw, twist - glm::half_pi<float>(), twist + glm::half_pi<float>()) : 0.0f;
+    append_upper_body(figure, bend, twist, head, view, shirt, cap, clothes.skin);
     const arm_colors arms{shirt, clothes.skin};
+    const auto append_arms = [&]() {
+        for (const figure_arm& arm : figure_arms(avatar, eye_height, ball_radius)) { append_arm(figure, arm, arms, view); }
+    };
 
     const bool whole = view == figure_view::whole;
     if (avatar.seated) {
@@ -187,22 +178,7 @@ void append_remote_avatar(world_marker_batch& batch, const render_remote_avatar&
             figure.limb(side(seated_knee), side(seated_foot), leg_radius, clothes.trousers);
             figure.sphere(side(seated_shoe), shoe_radius, clothes.shoes);
         }
-        if (!avatar.wheel_hands) {
-            append_arms(figure, figure_lap_hand, mirrored(figure_lap_hand), arms, watch, view);
-            return;
-        }
-        // Holding the wheel, the elbows down and out.
-        for (const std::size_t i : {std::size_t{0}, std::size_t{1}}) {
-            const bool right = i == 1U;
-            if (watch && watch->raised > 0.0f && watch->right == right) {
-                append_watch_arm(figure, *watch, arms, view);
-                continue;
-            }
-            const glm::vec3 shoulder = figure.world(right ? mirrored(figure_shoulder) : figure_shoulder);
-            const glm::vec3 wrist = (*avatar.wheel_hands)[i];
-            const glm::vec3 out = figure.world_direction(glm::vec3(right ? -1.0f : 1.0f, -1.0f, 0.0f));
-            append_bent_arm(figure, shoulder, figure_elbow(shoulder, wrist, out, h), wrist, arms, view);
-        }
+        append_arms();
         return;
     }
 
@@ -233,34 +209,7 @@ void append_remote_avatar(world_marker_batch& batch, const render_remote_avatar&
         }
         feet.sphere(side(shoe), shoe_radius, clothes.shoes);
     }
-    if (avatar.dap) {
-        // The right hand out to the partner's, the arm bent at the elbow; the left hanging.
-        if (watch && watch->raised > 0.0f && !watch->right) { append_watch_arm(figure, *watch, arms, view); }
-        else { append_straight_arm(figure, figure_shoulder, figure_hanging_hand, arms, view); }
-        append_bent_arm(figure, avatar.dap->shoulder, avatar.dap->elbow, avatar.dap->wrist, arms, view);
-    } else if (avatar.reach) {
-        // The golfer's hand out to it, the other hanging.
-        const glm::vec3 hand = figure.local(*avatar.reach);
-        if (avatar.left_handed) {
-            append_arms(figure, hand, mirrored(figure_hanging_hand), arms, watch, view);
-        } else {
-            append_arms(figure, figure_hanging_hand, hand, arms, watch, view);
-        }
-    } else if (avatar.push) {
-        // Both hands out from the leaning shoulders.
-        for (const bool right : {false, true}) {
-            const glm::vec3 shoulder = bent_at_hips(right ? mirrored(figure_shoulder) : figure_shoulder, bend);
-            append_straight_arm(figure, shoulder, shoulder + figure_push_reach, arms, view);
-        }
-    } else if (avatar.swing) {
-        const auto posed = swing_arms_at(avatar.position, avatar.yaw, *avatar.swing, eye_height, ball_radius);
-        for (std::size_t i = 0; i < posed.size(); ++i) {
-            if (watch && watch->raised > 0.0f && i == (watch->right ? 1U : 0U)) { append_watch_arm(figure, *watch, arms, view); continue; }
-            append_bent_arm(figure, posed[i].shoulder, posed[i].elbow, posed[i].wrist, arms, view);
-        }
-    } else {
-        append_arms(figure, figure_hanging_hand, mirrored(figure_hanging_hand), arms, watch, view);
-    }
+    append_arms();
 }
 
 void pose_for_dap(render_remote_avatar& figure, const dap_hand_pose& pose, const glm::vec3& feet) {

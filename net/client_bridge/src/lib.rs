@@ -226,6 +226,33 @@ pub unsafe extern "C" fn stdb_open_round_history(client: *mut StdbClient, before
 
 text_reducer!(stdb_claim_name, "claim_name", |conn, text, done| conn.reducers.claim_name_then(text, done));
 #[no_mangle]
+pub unsafe extern "C" fn stdb_set_cart_radio(
+    client: *mut StdbClient,
+    expected_room: u64,
+    cart_owner: u64,
+    base_revision: u64,
+    track: *const c_char,
+    track_len: usize,
+    playing: bool,
+    position_ms: i64,
+    at_ms: i64,
+) {
+    let track = StdbString { data: track, len: track_len }.to_string();
+    if let Some(c) = self::client(client) {
+        c.call("set_cart_radio", |conn, done| {
+            conn.reducers.set_cart_radio_then(expected_room, cart_owner, base_revision, track, playing, position_ms, at_ms, done)
+        });
+    }
+}
+#[no_mangle]
+pub unsafe extern "C" fn stdb_listen_cart_radio(client: *mut StdbClient, expected_room: u64, cart_owner: u64, has_track: bool) {
+    if let Some(c) = self::client(client) { c.call("listen_cart_radio", |conn, done| conn.reducers.listen_cart_radio_then(expected_room, cart_owner, has_track, done)); }
+}
+#[no_mangle]
+pub unsafe extern "C" fn stdb_leave_cart_radio(client: *mut StdbClient, expected_room: u64, cart_owner: u64) {
+    if let Some(c) = self::client(client) { c.call("leave_cart_radio", |conn, done| conn.reducers.leave_cart_radio_then(expected_room, cart_owner, done)); }
+}
+#[no_mangle]
 pub unsafe extern "C" fn stdb_use_item(client: *mut StdbClient, expected_room: u64, text: *const c_char, len: usize) {
     let text = StdbString { data: text, len }.to_string();
     if let Some(c) = self::client(client) {

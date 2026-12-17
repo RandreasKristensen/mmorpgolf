@@ -433,6 +433,12 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     tuning.cart.door_push_seconds = cart.number("door_push_seconds");
     tuning.cart.scoot_seconds = cart.number("scoot_seconds");
     tuning.cart.hand_off_wheel_seconds = cart.number("hand_off_wheel_seconds");
+    tuning.cart.look_back.back_degrees = cart.number("look_back_degrees");
+    tuning.cart.look_back.forward_degrees = cart.number("look_forward_degrees");
+    tuning.cart.look_back.cross_degrees = cart.number("look_cross_degrees");
+    tuning.cart.look_back.twist_degrees = cart.number("look_twist_degrees");
+    tuning.cart.look_back.turn_seconds = cart.number("look_turn_seconds");
+    tuning.cart.look_back.plant_seconds = cart.number("look_plant_seconds");
     tuning.cart.fall.restitution = cart.number("fall_restitution");
     tuning.cart.fall.friction = cart.number("fall_friction");
     tuning.cart.fall.rest_speed = cart.number("fall_rest_speed");
@@ -559,6 +565,7 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     tuning.net.motion_min_interval_seconds = net.number("motion_min_interval_seconds");
     tuning.net.motion_correction_distance = net.number("motion_correction_distance");
     tuning.net.motion_correction_yaw = net.number("motion_correction_yaw");
+    tuning.net.seated_gaze_send_radians = net.number("seated_gaze_send_radians");
     tuning.net.contact_send_meters = net.number("contact_send_meters");
     tuning.net.contact_send_interval_seconds = net.number("contact_send_interval_seconds");
     tuning.net.contact_prediction_hold_seconds = net.number("contact_prediction_hold_seconds");
@@ -575,6 +582,10 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     }
     tuning.net.ride_motion_interval_seconds = net.number("ride_motion_interval_seconds");
     tuning.net.ride_correction_seconds = net.number("ride_correction_seconds");
+    tuning.net.radio_update_seconds = net.number("radio_update_seconds");
+    tuning.net.radio_min_update_seconds = net.number("radio_min_update_seconds");
+    tuning.net.radio_drift_seconds = net.number("radio_drift_seconds");
+    tuning.net.radio_correction_seconds = net.number("radio_correction_seconds");
 
     const section_reader server = section("server");
     tuning.server.course_cache_mib = server.integer("course_cache_mib");
@@ -615,6 +626,8 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     tuning.server.max_motion_gap_seconds = server.number("max_motion_gap_seconds");
     tuning.server.interact_slack = server.number("interact_slack");
     tuning.server.shot_time_slack_seconds = server.number("shot_time_slack_seconds");
+    tuning.server.radio_time_slack_seconds = server.number("radio_time_slack_seconds");
+    tuning.server.radio_max_track_hours = server.number("radio_max_track_hours");
     tuning.server.timing_slack_seconds = server.number("timing_slack_seconds");
     tuning.server.contact_rewind_seconds = server.number("contact_rewind_seconds");
     if (!(tuning.server.contact_rewind_seconds > 0.0f)) {

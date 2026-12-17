@@ -9,6 +9,7 @@
 // instance of a canonical mesh (world_marker_batch.h), never a placed vertex. GL-free.
 
 #include "game/gear_paint.h"
+#include "game/seat_look.h"
 #include "renderer/bag_club.h"
 #include "renderer/dap_pose.h"
 #include "renderer/held_props.h"
@@ -30,10 +31,21 @@ struct render_remote_avatar {
     float yaw = 0.0f;          // see yaw_direction in physics/vector_math.h
     bool seated = false;    // in a cart's seat, `position` under it
     bool at_wheel = false;  // seated in the driver's seat
-    // At the wheel: where the left and right hands hold it (cart_wheel_grips).
+    // At the wheel: where the left and right hands hold it (cart_wheel_grips),
+    // its hub and the way its face looks, away from the driver.
     std::optional<std::array<glm::vec3, 2>> wheel_hands;
+    glm::vec3 wheel_hub{0.0f};
+    glm::vec3 wheel_away{0.0f};
     // How far the right hand has let go of the wheel for the lap (cart_ride::hand_off_wheel).
     float hand_off_wheel = 0.0f;
+    // Seated: whose cart (render_cart::owner), looking back over a shoulder
+    // (game/seat_look.h) with the head turned `head_yaw` from the body's
+    // facing (radians, left positive), and where each arm's wrist rests on
+    // the seat back's top (left, right; reach_seat_backs in core/render_gear.h).
+    std::uint64_t seat_cart = 0;
+    seat_look_pose look_back{};
+    float head_yaw = 0.0f;
+    std::optional<std::array<glm::vec3, 2>> seat_back_wrists;
     std::uint64_t player_id = 0;  // picks the tint
     float scale = 1.0f;  // their height over the standard golfer's (game/body_shape.h)
     std::uint64_t group_id = 0;   // 0: none
@@ -65,6 +77,9 @@ struct render_remote_avatar {
     // Pushing at a tipped cart: leaning in, hands out to it, at this world
     // point of its side (pose_for_push turns the figure to it).
     std::optional<glm::vec3> push;
+    // The hands at their arms' ends that no other path draws (left, right;
+    // renderer/figure_arms.h figure_hands): everyone's hands are always seen.
+    std::array<std::optional<dap_hand_pose>, 2> hands;
 };
 
 struct render_remote_ball {

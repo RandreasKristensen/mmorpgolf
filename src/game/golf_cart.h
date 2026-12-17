@@ -23,6 +23,7 @@
 
 #include "game/cart_seats.h"
 #include "game/game_input.h"
+#include "game/seat_look.h"
 #include "physics/body_collision.h"
 #include "physics/cart_dynamics.h"
 #include "physics/cart_fall.h"
@@ -89,6 +90,8 @@ struct cart_ride {
     // At the wheel, how far my right hand has let go of it for the radio:
     // 0 on the rim, 1 in my lap (cart.hand_off_wheel_seconds).
     float hand_off_wheel = 0.0f;
+    // Looking back over a shoulder from the seat, as shown (game/seat_look.h).
+    seat_look look{};
 };
 
 // A cart seat's door I stand at: whose cart, which side's door, and the

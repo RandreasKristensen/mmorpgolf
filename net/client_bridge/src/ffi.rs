@@ -116,6 +116,8 @@ pub enum StdbTable {
     MyBookedCourse = 43,
     MyCourseChunks = 44,
     MyCourseAdmission = 45,
+    CartRadio = 46,
+    RadioListener = 47,
 }
 
 #[repr(C)]
@@ -530,6 +532,28 @@ pub struct StdbDapOffer {
 
 #[repr(C)]
 #[derive(Clone, Copy)]
+pub struct StdbCartRadio {
+    pub cart_owner: u64,
+    pub room_id: u64,
+    pub controller: u64,
+    pub track: StdbString,
+    pub playing: bool,
+    pub position_ms: i64,
+    pub anchored_at_ms: i64,
+    pub revision: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct StdbRadioListener {
+    pub account_id: u64,
+    pub room_id: u64,
+    pub cart_owner: u64,
+    pub has_track: bool,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
 pub struct StdbFlagChange {
     pub room_id: u64,
     pub account_id: u64,
@@ -823,6 +847,8 @@ pub union StdbRow {
     pub left_club: StdbLeftClub,
     pub dap: StdbDap,
     pub dap_offer: StdbDapOffer,
+    pub cart_radio: StdbCartRadio,
+    pub radio_listener: StdbRadioListener,
     pub link_code: StdbLinkCode,
     pub link_status: StdbLinkStatus,
     pub server_protocol: StdbServerProtocol,
@@ -908,6 +934,8 @@ pub fn layout() -> Vec<usize> {
     describe!(out, StdbLightningStrike, room_id, account_id, x, y, z);
     describe!(out, StdbDap, id, room_id, first, second, started_at, first_x, first_y, first_z, second_x, second_y, second_z);
     describe!(out, StdbDapOffer, asker, room_id, target, expires_at);
+    describe!(out, StdbCartRadio, cart_owner, room_id, controller, track, playing, position_ms, anchored_at_ms, revision);
+    describe!(out, StdbRadioListener, account_id, room_id, cart_owner, has_track);
     describe!(out, StdbItemInUse, id, room_id, account_id, item_id, used_at);
     describe!(out, StdbLeftClub, id, account_id, room_id, club_id, x, y, z, yaw);
     describe!(out, StdbLoadoutMount, mount, item_id);

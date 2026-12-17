@@ -100,7 +100,9 @@ typedef enum stdb_table {
     STDB_TABLE_COURSE_CATALOG = 42,
     STDB_TABLE_MY_BOOKED_COURSE = 43,
     STDB_TABLE_MY_COURSE_CHUNKS = 44,
-    STDB_TABLE_MY_COURSE_ADMISSION = 45
+    STDB_TABLE_MY_COURSE_ADMISSION = 45,
+    STDB_TABLE_CART_RADIO = 46,
+    STDB_TABLE_RADIO_LISTENER = 47
 } stdb_table;
 
 typedef enum stdb_row_change {
@@ -480,6 +482,26 @@ typedef struct stdb_dap_offer {
     int64_t expires_at;
 } stdb_dap_offer;
 
+// A cart's shared radio (game/radio_share.h): the song's SHA-256 in hex
+// (empty: none), at `position_ms` into it at `anchored_at_ms` (server clock).
+typedef struct stdb_cart_radio {
+    uint64_t cart_owner;
+    uint64_t room_id;
+    uint64_t controller;
+    stdb_string track;
+    bool playing;
+    int64_t position_ms;
+    int64_t anchored_at_ms;
+    uint64_t revision;
+} stdb_cart_radio;
+
+typedef struct stdb_radio_listener {
+    uint64_t account_id;
+    uint64_t room_id;
+    uint64_t cart_owner;
+    bool has_track;
+} stdb_radio_listener;
+
 typedef struct stdb_item_in_use {
     uint64_t id;
     uint64_t room_id;
@@ -680,6 +702,8 @@ typedef union stdb_row {
     stdb_left_club left_club;
     stdb_dap dap;
     stdb_dap_offer dap_offer;
+    stdb_cart_radio cart_radio;
+    stdb_radio_listener radio_listener;
     stdb_link_code link_code;
     stdb_link_status link_status;
     stdb_server_protocol server_protocol;
@@ -794,6 +818,12 @@ void stdb_offer_dap(stdb_client* client, uint64_t expected_room, uint64_t target
 // my_history_page answers with `request_id`.
 void stdb_open_round_history(stdb_client* client, uint64_t before_id, uint64_t request_id);
 void stdb_accept_dap(stdb_client* client, uint64_t expected_room, uint64_t asker);
+// The radio in `cart_owner`'s cart: set as it plays now (from `base_revision`,
+// the row I saw), listened to (`has_track`: I have its song) or left.
+void stdb_set_cart_radio(stdb_client* client, uint64_t expected_room, uint64_t cart_owner, uint64_t base_revision,
+                         const char* track, size_t track_len, bool playing, int64_t position_ms, int64_t at_ms);
+void stdb_listen_cart_radio(stdb_client* client, uint64_t expected_room, uint64_t cart_owner, bool has_track);
+void stdb_leave_cart_radio(stdb_client* client, uint64_t expected_room, uint64_t cart_owner);
 void stdb_use_item(stdb_client* client, uint64_t expected_room, const char* item_id, size_t len);
 void stdb_claim_collectible(stdb_client* client, uint64_t expected_room, const char* collectible_id, size_t len);
 void stdb_create_link_code(stdb_client* client);

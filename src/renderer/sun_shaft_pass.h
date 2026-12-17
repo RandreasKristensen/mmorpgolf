@@ -40,10 +40,10 @@ public:
 
     // `shader_dir` holds the shaft shaders and crt.vert; `screen_vao` is a
     // full-screen quad owned by the caller; the shadow map is bound to
-    // `shadow_map_unit` and the lamps' maps to `lamp_map_unit` while the
-    // shafts step through them.
+    // `shadow_map_unit` (the map it fades from to `shadow_map_previous_unit`, the moving casters' to
+    // `shadow_map_moving_unit`) and the lamps' maps to `lamp_map_unit` while the shafts step through them.
     bool init(const std::string& shader_dir, unsigned int screen_vao, const shaft_style& style, int shadow_map_unit,
-              int lamp_map_unit);
+              int shadow_map_previous_unit, int shadow_map_moving_unit, int lamp_map_unit);
     void shutdown();
     // Its half-size target for a scene `width` x `height`, whose colour
     // texture `scene_color` it takes the shafts out of.

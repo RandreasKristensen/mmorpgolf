@@ -1,5 +1,7 @@
 #include "audio/radio_stream.h"
 
+#include "game/radio_share.h"
+
 #include <SDL3/SDL.h>
 #include <SDL3_mixer/SDL_mixer.h>
 
@@ -14,11 +16,12 @@ void SDLCALL song_stopped(void* const ended, MIX_Track*) {
     static_cast<std::atomic<bool>*>(ended)->store(true);
 }
 
-// On the feed's worker thread. SDL3_mixer documents loading as thread safe;
-// unlike predecoding, this keeps the file's bytes and decodes while playing.
-radio_song load_song(MIX_Mixer* const mixer, const std::filesystem::path& path) {
+// On the feed's worker thread, from the bytes it read and hashed. SDL3_mixer
+// documents loading as thread safe; unlike predecoding, this keeps its own
+// copy of the file's bytes and decodes while playing.
+radio_song load_song(MIX_Mixer* const mixer, const std::vector<std::uint8_t>& bytes, const std::filesystem::path& path) {
     const std::string name = path.u8string();
-    SDL_IOStream* const io = SDL_IOFromFile(name.c_str(), "rb");
+    SDL_IOStream* const io = SDL_IOFromConstMem(bytes.data(), bytes.size());
     if (io == nullptr) {
         SDL_Log("radio song could not be opened: %s - %s", name.c_str(), SDL_GetError());
         return nullptr;
@@ -58,8 +61,9 @@ bool radio_stream::init(MIX_Mixer* const mixer, MIX_Group* const group, warn_fun
     if (group != nullptr) {
         MIX_SetTrackGroup(track_.get(), group);
     }
-    feed_ = std::make_unique<radio_feed>([mixer](const std::filesystem::path& path) { return load_song(mixer, path); },
-                                         random_seed());
+    feed_ = std::make_unique<radio_feed>(
+        [mixer](const std::vector<std::uint8_t>& bytes, const std::filesystem::path& path) { return load_song(mixer, bytes, path); },
+        random_seed());
     return true;
 }
 
@@ -91,9 +95,9 @@ void radio_stream::set_position(const std::optional<glm::vec3>& position) {
     position_ = position;
 }
 
-void radio_stream::set_folder(const std::filesystem::path& folder) {
+void radio_stream::set_folder(const std::filesystem::path& folder, const std::filesystem::path& hash_cache) {
     if (feed_) {
-        feed_->set_folder(folder);
+        feed_->set_folder(folder, hash_cache);
     }
 }
 
@@ -146,7 +150,12 @@ void radio_stream::seek_by(const float seconds) {
 
 radio_state radio_stream::state() const {
     radio_state state;
-    if (feed_) {
+    if (feed_ && feed_->following()) {
+        state.following = true;
+        state.playing = follow_wanted_.has_value();
+        state.mix = feed_->mix();
+        state.song_name = feed_->followed_name();
+    } else if (feed_) {
         state.playing = feed_->playing();
         state.mix = feed_->mix();
         state.no_songs = feed_->no_songs();
@@ -165,6 +174,95 @@ void radio_stream::halt() {
     MIX_SetTrackStoppedCallback(track_.get(), nullptr, nullptr);
     MIX_StopTrack(track_.get(), 0);
     ended_.store(false);
+    follow_on_track_ = nullptr;
+}
+
+radio_now radio_stream::now() const {
+    radio_now now;
+    if (!feed_ || feed_->following()) { return now; }
+    now.track = feed_->on_air_track();
+    now.on_air = !now.track.empty() && track_ && MIX_TrackPlaying(track_.get());
+    if (now.on_air) {
+        now.position_seconds =
+            static_cast<float>(MIX_TrackFramesToMS(track_.get(), MIX_GetTrackPlaybackPosition(track_.get()))) / 1000.0f;
+    }
+    return now;
+}
+
+void radio_stream::follow(const std::optional<std::string>& track) {
+    if (!feed_) { return; }
+    if (!track) {
+        if (feed_->following()) {
+            feed_->unfollow();
+            halt();
+            follow_wanted_.reset();
+        }
+        return;
+    }
+    feed_->follow(*track);
+}
+
+void radio_stream::set_follow_position(const std::optional<float>& seconds, const float dt, const net_tuning& tuning) {
+    follow_wanted_ = seconds;
+    since_correction_ += dt;
+    follow_tuning_ = tuning;
+}
+
+bool radio_stream::has_followed_track() const {
+    if (!feed_) { return false; }
+    const radio_follow state = feed_->follow_state();
+    return state == radio_follow::loading || state == radio_follow::ready;
+}
+
+// Following: the followed song from where the shared timeline has it, searched
+// back to it when it drifts too far, silent while paused or past its end.
+void radio_stream::keep_with_timeline() {
+    const radio_song song = feed_->followed_song();
+    MIX_Track* const track = track_.get();
+    if (follow_on_track_ != nullptr && follow_on_track_ == song.get() && !MIX_TrackPlaying(track)) {
+        follow_ended_at_ = follow_wanted_;
+        follow_on_track_ = nullptr;
+    }
+    if (follow_on_track_ != nullptr && follow_on_track_ != song.get()) { halt(); }
+    if (!song || !follow_wanted_) {
+        if (follow_on_track_ != nullptr) { halt(); }
+        if (!song) { follow_ended_at_.reset(); }
+        return;
+    }
+    auto* const audio = static_cast<MIX_Audio*>(song.get());
+    const float wanted = *follow_wanted_;
+    // Ended by itself: it starts again only when the timeline goes back into it.
+    if (follow_ended_at_ && wanted >= *follow_ended_at_ - 1.0f) { return; }
+    follow_ended_at_.reset();
+    const Sint64 length = MIX_GetAudioDuration(audio);
+    if (length >= 0 && wanted * 1000.0f >= static_cast<float>(MIX_AudioFramesToMS(audio, length))) {
+        if (follow_on_track_ != nullptr) { halt(); }
+        return;
+    }
+    if (follow_on_track_ == nullptr) {
+        halt();
+        apply_placement();
+        const SDL_PropertiesID options = SDL_CreateProperties();
+        SDL_SetNumberProperty(options, MIX_PROP_PLAY_START_MILLISECOND_NUMBER, static_cast<Sint64>(wanted * 1000.0f));
+        const bool started = MIX_SetTrackAudio(track, audio) && MIX_SetTrackStoppedCallback(track, song_stopped, &ended_) &&
+            MIX_PlayTrack(track, options);
+        SDL_DestroyProperties(options);
+        if (!started) {
+            warn_("radio_follow", std::string("followed radio song could not be played: ") + SDL_GetError());
+            feed_->on_air_failed();
+            return;
+        }
+        follow_on_track_ = song.get();
+        since_correction_ = 0.0f;
+        return;
+    }
+    const float measured = static_cast<float>(MIX_TrackFramesToMS(track, MIX_GetTrackPlaybackPosition(track))) / 1000.0f;
+    if (const std::optional<float> to = radio_correction(measured, wanted, since_correction_, follow_tuning_)) {
+        if (!MIX_SetTrackPlaybackPosition(track, MIX_TrackMSToFrames(track, static_cast<Sint64>(*to * 1000.0f)))) {
+            warn_("radio_seek", std::string("radio song could not be searched: ") + SDL_GetError());
+        }
+        since_correction_ = 0.0f;
+    }
 }
 
 void radio_stream::start(const radio_song& song) {
@@ -200,5 +298,6 @@ void radio_stream::update() {
     } else if (step.start) {
         start(step.start);
     }
+    if (feed_->following()) { keep_with_timeline(); }
     apply_placement();
 }

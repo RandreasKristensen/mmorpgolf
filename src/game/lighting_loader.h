@@ -358,20 +358,29 @@ struct shadow_style {
     float tree_radius_share = 0.0f;
     float foot_share = 0.0f;
     float pole_radius = 0.0f;  // a floodlight pole's blob at its foot
-    // The shadow map: map_resolution texels square over map_extent
-    // metres of ground, centred on the camera position; map_strength of the sun the shadow takes away (faded in like
-    // the blobs), its edge blurred over map_softness texels, and faded out
-    // over the outer map_edge_fade of the map.
+    // The shadow map: map_resolution texels square at the lowest shadow quality (each step doubles it,
+    // renderer/shadow_map_pass.h) over map_extent metres of ground round the camera; map_strength of the sun the
+    // shadow takes away (faded in like the blobs), its edge blurred over map_softness texels, and faded out over
+    // the outer map_edge_fade of the ground it reaches round the camera, which is map_recenter_meters short of
+    // the map's edge.
     int map_resolution = 0;
     float map_extent = 0.0f;
     float map_strength = 0.0f;
     float map_softness = 0.0f;
     float map_edge_fade = 0.0f;
+    // A model's surface looks itself up this many texels out along its normal (prop.vert), so it never shades itself.
+    float map_normal_offset_texels = 0.0f;
     // The map of the swaying trees is drawn again once a crown has moved this many of its texels (a calm day never).
     float map_pose_texels = 0.0f;
-    // ... and once the sun has turned this many degrees (a 40 m caster's shadow under a sun 5 degrees up is 460 m
-    // long: 0.02 degrees shifts its end a quarter of a texel).
+    // The map's sun steps once the real one has turned this many degrees, and the map fades from the old sun's
+    // to the new over map_fade_seconds (renderer/shadow_map_schedule.h).
     float map_sun_degrees = 0.0f;
+    float map_fade_seconds = 0.0f;
+    // The map's square moves once the camera has gone this far across the sun from where it was centred.
+    float map_recenter_meters = 0.0f;
+    // The moving casters (figures, carts, flags) cast from a map of their own, as many texels across this many
+    // metres round the camera, drawn whenever they move (renderer/shadow_map_pass.h); none casts beyond it.
+    float map_moving_extent = 0.0f;
 };
 
 // The sun's shafts in the haze (renderer/sun_shaft_pass.h): the shadows of

@@ -123,8 +123,12 @@ inline constexpr bounded_field<shadow_style> shadow_fields[] = {
     {"map_strength", &shadow_style::map_strength, 0.0f, 1.0f},
     {"map_softness", &shadow_style::map_softness, 0.0f, 8.0f},
     {"map_edge_fade", &shadow_style::map_edge_fade, 0.01f, 1.0f},
+    {"map_normal_offset_texels", &shadow_style::map_normal_offset_texels, 0.0f, 4.0f},
     {"map_pose_texels", &shadow_style::map_pose_texels, 0.0f, 4.0f},
     {"map_sun_degrees", &shadow_style::map_sun_degrees, 0.0f, 5.0f},
+    {"map_fade_seconds", &shadow_style::map_fade_seconds, 0.0f, 60.0f},
+    {"map_recenter_meters", &shadow_style::map_recenter_meters, 0.0f, 1000.0f},
+    {"map_moving_extent", &shadow_style::map_moving_extent, 4.0f, 2000.0f},
 };
 
 inline constexpr int min_shadow_map_resolution = 64;

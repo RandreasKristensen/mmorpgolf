@@ -2,6 +2,7 @@
 
 #include "physics/vector_math.h"
 #include "renderer/camera_local.h"
+#include "renderer/figure_arms.h"
 #include "renderer/figure_shape.h"
 #include "renderer/remote_avatar_batch.h"
 
@@ -128,29 +129,14 @@ watch_pose watch_pose_for(const render_remote_avatar& figure, const eye_view& ey
     const float raised, const game_tuning& tuning) {
     const float height = tuning.camera.walking_eye_height * figure.scale;
     const float h = height * figure_height_scale;
-    const bool right = figure.left_handed;
-    const float side = right ? -1.0f : 1.0f;
     const glm::vec3 feet = figure.position - world_up * (figure.seated ? 0.0f : figure_crouch_drop * figure.crouch * h);
-    std::optional<swing_arm_pose> rest;
-    if (figure.swing) {
-        rest = swing_arms_at(figure.position, figure.yaw, *figure.swing, height,
-            tuning.scale.ball_visual_radius_meters)[right ? 1U : 0U];
-    } else if (figure.seated) {
-        const glm::vec3 left = yaw_left(yaw_direction(figure.yaw));
-        const glm::vec3 front = yaw_direction(figure.yaw);
-        swing_arm_pose arm;
-        arm.shoulder = feet + left * (side * figure_shoulder.x * h) + world_up * (figure_shoulder.y * h);
-        if (figure.wheel_hands) {
-            arm.wrist = (*figure.wheel_hands)[right ? 1U : 0U];
-            arm.elbow = figure_elbow(arm.shoulder, arm.wrist, left * side - world_up, h);
-        } else {
-            const glm::vec3& hand = figure_lap_hand;
-            arm.wrist = feet + (left * (side * hand.x) + world_up * hand.y + front * hand.z) * h;
-            arm.elbow = (arm.shoulder + arm.wrist) * 0.5f;
-        }
-        arm.radius = figure_arm_radius * h;
-        rest = arm;
-    }
+    // It rises from the arm as drawn.
+    const figure_arm arm = figure_arms(figure, height, tuning.scale.ball_visual_radius_meters, false)[figure.left_handed ? 1U : 0U];
+    swing_arm_pose rest;
+    rest.shoulder = arm.shoulder;
+    rest.elbow = arm.elbow;
+    rest.wrist = arm.wrist;
+    rest.radius = figure_arm_radius * h;
     return watch_pose_at(feet, figure.yaw, height, eye, figure.left_handed, raised,
         tuning.scale.meters_per_world_unit, tuning.player.watch, golfer_hand_size(tuning), rest);
 }

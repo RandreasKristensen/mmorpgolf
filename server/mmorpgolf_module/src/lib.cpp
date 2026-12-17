@@ -43,6 +43,7 @@
 #include "game/my_balls.h"
 #include "tee_rules.h"
 #include "game/dap_rules.h"
+#include "game/radio_share.h"
 #include "progress_rollup.h"
 #include "game/server_errors.h"
 #include "game/green_flags.h"
@@ -390,6 +391,7 @@ FIELD_Index(avatar_motion, room_id)
 FIELD_Index(avatar_motion, area_key)
 
 #include "dap_schema.h"
+#include "radio_schema.h"
 #include "knockout_schema.h"
 #include "flight_schema.h"
 #include "lightning_schema.h"
@@ -1270,6 +1272,7 @@ void set_down_bags_from(ReducerContext& ctx, const std::uint64_t room_id, const 
 }
 
 #include "dap_support.h"
+#include "radio_support.h"
 #include "statistics_support.h"
 
 // Cancels every tow pending for `owner`'s cart.
@@ -1309,6 +1312,7 @@ void refresh_righting(ReducerContext& ctx, std::uint64_t room_id, std::uint64_t 
 void leave_room_state(ReducerContext& ctx, const std::uint64_t account_id) {
     erase_daps(ctx, account_id);
     erase_dap_offers(ctx, account_id);
+    erase_radios_of(ctx, account_id);
     land_flight_of(ctx, account_id, false);
     std::optional<room_member_row> member = ctx.db[room_member_account_id].find(account_id);
     if (!member) {
@@ -3597,6 +3601,7 @@ SPACETIMEDB_REDUCER(pick_up_ball, ReducerContext ctx, std::uint64_t expected_roo
 }
 
 #include "dap_reducers.h"
+#include "radio_reducers.h"
 
 // A body has lain its time: it goes, whoever it was.
 SPACETIMEDB_REDUCER(expire_body, ReducerContext ctx, body_expiry_row expiry) {

@@ -145,7 +145,8 @@ std::optional<shadow_style> parse_shadows(const json& root) {
     const json* object = json_object(root, "shadows");
     shadow_style shadows;
     if (object == nullptr || !read_bounded(*object, shadow_fields, shadows) ||
-        !(shadows.sun_fade_start_deg < shadows.sun_fade_full_deg)) {
+        !(shadows.sun_fade_start_deg < shadows.sun_fade_full_deg) || !(shadows.map_recenter_meters < 0.5f * shadows.map_extent) ||
+        shadows.map_moving_extent > shadows.map_extent) {
         return std::nullopt;
     }
     const std::optional<int> resolution = json_int(*object, "map_resolution");

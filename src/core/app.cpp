@@ -26,6 +26,7 @@
 #include "game/net_types.h"
 #include "game/picture_loader.h"
 #include "game/save_manager.h"
+#include "game/radio_index.h"
 #include "game/radio_playlist.h"
 #include "game/relief_play.h"
 #include "game/settings.h"
@@ -278,6 +279,7 @@ bool app::init(const startup_options& options) {
     progress_saver_.path = save_file_path(save_root);
     settings_path_ = settings_file_path(save_root);
     music_folder_ = music_folder_path(save_root);
+    music_hashes_ = music_hash_cache_path(save_root);
     menu_.music_folder = music_folder_.generic_u8string();
     if (std::string error; !seed_music_folder(music_folder_, std::filesystem::path(asset_root) / shipped_music_path, error)) {
         SDL_Log("Cannot put the shipped songs in the music folder %s: %s", music_folder_.u8string().c_str(), error.c_str());
@@ -336,7 +338,7 @@ bool app::init(const startup_options& options) {
         audio_.init();
     }
     audio_.load_manifest(std::filesystem::path(asset_root) / sounds_path);
-    audio_.radio().set_folder(music_folder_);
+    audio_.radio().set_folder(music_folder_, music_hashes_);
     apply_settings(false);
     const bool on_course = menu_.flow == startup_flow::playing || menu_.flow == startup_flow::touring;
     audio_.start_ambience(on_course ? sound_ambience_course_day : sound_ambience_menu_vcr);
@@ -427,6 +429,7 @@ void app::apply_settings(const bool write) {
     // load_game_content refuses settings without fullscreen.
     window_.set_fullscreen(setting_value(menu_.settings, *find_setting(content_.settings, setting_fullscreen)) != 0);
     renderer_.set_tape_wear(setting_fraction(menu_.settings, *find_setting(content_.settings, setting_tape_wear)));
+    renderer_.set_shadow_quality(setting_value(menu_.settings, *find_setting(content_.settings, setting_shadow_quality)));
     if (write && !write_settings(settings_path_, menu_.settings, content_.settings)) {
         SDL_Log("Failed to write settings %s", settings_path_.string().c_str());
     }

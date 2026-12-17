@@ -96,6 +96,7 @@ set(MMORPGOLF_SHARED_SOURCES
   src/physics/wind.cpp
   src/game/bag_place.cpp
   src/game/dap_rules.cpp
+  src/game/radio_share.cpp
   src/game/my_balls_rules.cpp
   src/game/hub_loader.cpp
   src/game/hub_scene.cpp

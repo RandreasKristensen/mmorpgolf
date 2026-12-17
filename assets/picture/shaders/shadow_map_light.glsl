@@ -1,13 +1,27 @@
-// Reading the shadow map of trees, floodlights, players and carts
-// (renderer/shadow_map_pass.h), for the ground and tee boxes it falls on and
+// Reading the shadow maps of trees, floodlights, players and carts
+// (renderer/shadow_map_pass.h), for the ground and tee boxes they fall on and
 // the haze it darkens, and the poles of the flagsticks' own exact shadows.
 // x: how much sun their shadow takes away, 0 with no map; y: its taps'
-// spread, in map widths; z: its depth bias; w: the share of the map's
-// half-width its edge fades over.
+// spread, in map widths; z: its depth bias; w: the share of its reach its
+// edge fades over.
+// While the map's sun steps (renderer/shadow_map_schedule.h) the old sun's
+// map fades out: it is read too, through u_shadow_previous, and mixed in by
+// u_shadow_reach.w; with no fade it is this map again, at no share. The
+// moving casters cast from a map of their own round the camera, read through
+// u_shadow_moving; a point takes the darker of the two.
 
 uniform sampler2DShadow u_shadow_map;
+uniform sampler2DShadow u_shadow_map_previous;
 uniform vec4 u_shadow;
 uniform mat4 u_shadow_to_world;  // the map's coordinates (0..1, and depth) to the world
+uniform mat4 u_shadow_previous;  // the map's coordinates to the same point's on the previous sun's map
+// xy: the camera on the map; z: how far round it the map reaches, in map widths; w: the previous map's share.
+uniform vec4 u_shadow_reach;
+uniform sampler2DShadow u_shadow_map_moving;
+uniform mat4 u_shadow_moving;  // the map's coordinates to the same point's on the moving casters' map
+// x: its depth bias; y: its taps' spread, in its widths; z: the share of its half-width its edge fades over;
+// w: 1 while it holds any caster.
+uniform vec4 u_shadow_moving_look;
 
 // A flagstick's pole is far thinner than a texel of the map, so the map never
 // holds it; its shadow is worked out here instead (renderer/flagstick_shadow.h
@@ -95,22 +109,33 @@ float flagstick_cover(vec3 point) {
     return cover;
 }
 
+// How much sun `map`'s casters let through to `coords`, 0..1: four soft taps
+// `spread` apart on a turned square, each already a 2x2 filtered test, `bias` short of the depth.
+float shadow_map_lit(sampler2DShadow map, vec3 coords, float bias, float spread) {
+    float depth = coords.z - bias;
+    return 0.25 * (texture(map, vec3(coords.xy + vec2(-0.4, -1.0) * spread, depth)) +
+                   texture(map, vec3(coords.xy + vec2(1.0, -0.4) * spread, depth)) +
+                   texture(map, vec3(coords.xy + vec2(-1.0, 0.4) * spread, depth)) +
+                   texture(map, vec3(coords.xy + vec2(0.4, 1.0) * spread, depth)));
+}
+
 // How much sun the map's casters let through to `coords` (where on the map, and
-// the depth there, 0..1), 0..1: four soft taps on a turned square, each
-// already a 2x2 filtered test.
+// the depth there, 0..1), 0..1, fading out towards the edge of its reach.
 float shadow_map_taps(vec3 coords) {
     if (u_shadow.x <= 0.0) {
         return 1.0;
     }
-    vec2 from_middle = abs(coords.xy * 2.0 - 1.0);
-    float inside = (1.0 - smoothstep(1.0 - u_shadow.w, 1.0, max(from_middle.x, from_middle.y))) *
+    vec2 from_eye = abs(coords.xy - u_shadow_reach.xy) / u_shadow_reach.z;
+    float inside = (1.0 - smoothstep(1.0 - u_shadow.w, 1.0, max(from_eye.x, from_eye.y))) *
         step(0.0, coords.z) * step(coords.z, 1.0);
-    float depth = coords.z - u_shadow.z;
-    float spread = u_shadow.y;
-    float lit = 0.25 * (texture(u_shadow_map, vec3(coords.xy + vec2(-0.4, -1.0) * spread, depth)) +
-                        texture(u_shadow_map, vec3(coords.xy + vec2(1.0, -0.4) * spread, depth)) +
-                        texture(u_shadow_map, vec3(coords.xy + vec2(-1.0, 0.4) * spread, depth)) +
-                        texture(u_shadow_map, vec3(coords.xy + vec2(0.4, 1.0) * spread, depth)));
+    vec3 previous = (u_shadow_previous * vec4(coords, 1.0)).xyz;
+    float lit = mix(shadow_map_lit(u_shadow_map, coords, u_shadow.z, u_shadow.y),
+                    shadow_map_lit(u_shadow_map_previous, previous, u_shadow.z, u_shadow.y), u_shadow_reach.w);
+    vec3 moving = (u_shadow_moving * vec4(coords, 1.0)).xyz;
+    vec2 from_middle = abs(moving.xy * 2.0 - 1.0);
+    float moving_inside = u_shadow_moving_look.w * (1.0 - smoothstep(1.0 - u_shadow_moving_look.z, 1.0, max(from_middle.x, from_middle.y))) *
+        step(0.0, moving.z) * step(moving.z, 1.0);
+    lit = min(lit, mix(1.0, shadow_map_lit(u_shadow_map_moving, moving, u_shadow_moving_look.x, u_shadow_moving_look.y), moving_inside));
     return 1.0 - u_shadow.x * inside * (1.0 - lit);
 }
 

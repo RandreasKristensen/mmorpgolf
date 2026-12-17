@@ -42,6 +42,8 @@ pub enum Row {
     LeftClub(LeftClubRow),
     Dap(DapRow),
     DapOffer(DapOfferRow),
+    CartRadio(CartRadioRow),
+    RadioListener(RadioListenerRow),
     PlayerLoadout(PlayerLoadoutRow),
     RunningEffect(RunningEffectRow),
     PlayerBag(PlayerBagRow),
@@ -460,6 +462,25 @@ fn row_to_c(arena: &mut Arena, row: &Row) -> (StdbTable, StdbRow) {
         }
         Row::Dap(r) => (StdbTable::Dap, StdbRow { dap: StdbDap { id: r.id, room_id: r.room_id, first: r.first, second: r.second, started_at: r.started_at, first_x: r.first_x, first_y: r.first_y, first_z: r.first_z, second_x: r.second_x, second_y: r.second_y, second_z: r.second_z } }),
         Row::DapOffer(r) => (StdbTable::DapOffer, StdbRow { dap_offer: StdbDapOffer { asker: r.asker, room_id: r.room_id, target: r.target, expires_at: r.expires_at } }),
+        Row::CartRadio(r) => (
+            StdbTable::CartRadio,
+            StdbRow {
+                cart_radio: StdbCartRadio {
+                    cart_owner: r.cart_owner,
+                    room_id: r.room_id,
+                    controller: r.controller,
+                    track: arena.text(&r.track),
+                    playing: r.playing,
+                    position_ms: r.position_ms,
+                    anchored_at_ms: r.anchored_at_ms,
+                    revision: r.revision,
+                },
+            },
+        ),
+        Row::RadioListener(r) => (
+            StdbTable::RadioListener,
+            StdbRow { radio_listener: StdbRadioListener { account_id: r.account_id, room_id: r.room_id, cart_owner: r.cart_owner, has_track: r.has_track } },
+        ),
         Row::BallContactEvent(r) => (
             StdbTable::BallContactEvent,
             StdbRow {

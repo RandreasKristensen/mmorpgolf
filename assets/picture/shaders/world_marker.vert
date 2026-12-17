@@ -13,6 +13,7 @@
 #ifdef INSTANCED
 #include "mesh_instance.glsl"
 layout(location = 0) in vec3 a_local;
+layout(location = 1) in vec3 a_normal;
 #else
 layout(location = 0) in vec3 a_pos;
 layout(location = 1) in vec3 a_color;
@@ -32,7 +33,7 @@ out vec3 v_world;
 
 void main() {
 #ifdef INSTANCED
-    vec3 a_pos = instance_world(a_local);
+    vec3 a_pos = instance_world(a_local, a_normal);
 #ifdef BALL
     float radius = length(a_axis_x);
     float drawn = max(radius, 0.5 * length(a_origin - u_ball_view.xyz) * u_ball_view.w);

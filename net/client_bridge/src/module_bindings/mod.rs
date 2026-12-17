@@ -25,6 +25,8 @@ pub mod body_row_type;
 pub mod body_table;
 pub mod book_tee_reducer;
 pub mod cancel_tee_reducer;
+pub mod cart_radio_row_type;
+pub mod cart_radio_table;
 pub mod cart_right_row_type;
 pub mod cart_settle_row_type;
 pub mod cart_tow_row_type;
@@ -73,6 +75,7 @@ pub mod item_in_use_table;
 pub mod item_use_row_type;
 pub mod join_course_reducer;
 pub mod knockout_notice_row_type;
+pub mod leave_cart_radio_reducer;
 pub mod leave_cart_reducer;
 pub mod leave_group_reducer;
 pub mod leave_room_reducer;
@@ -88,6 +91,7 @@ pub mod link_code_expiry_row_type;
 pub mod link_code_row_type;
 pub mod link_code_view_type;
 pub mod link_status_type;
+pub mod listen_cart_radio_reducer;
 pub mod loadout_mount_type;
 pub mod maintain_course_step_reducer;
 pub mod motion_state_row_type;
@@ -132,6 +136,8 @@ pub mod player_row_type;
 pub mod player_table;
 pub mod practice_ball_row_type;
 pub mod practice_ball_table;
+pub mod radio_listener_row_type;
+pub mod radio_listener_table;
 pub mod redeem_link_code_reducer;
 pub mod release_cart_reducer;
 pub mod request_course_transfer_reducer;
@@ -153,6 +159,7 @@ pub mod server_content_info_type;
 pub mod server_protocol_info_type;
 pub mod server_protocol_table;
 pub mod session_row_type;
+pub mod set_cart_radio_reducer;
 pub mod set_course_maintenance_reducer;
 pub mod set_golfer_reducer;
 pub mod shot_event_row_type;
@@ -201,6 +208,8 @@ pub use body_row_type::BodyRow;
 pub use body_table::*;
 pub use book_tee_reducer::book_tee;
 pub use cancel_tee_reducer::cancel_tee;
+pub use cart_radio_row_type::CartRadioRow;
+pub use cart_radio_table::*;
 pub use cart_right_row_type::CartRightRow;
 pub use cart_settle_row_type::CartSettleRow;
 pub use cart_tow_row_type::CartTowRow;
@@ -249,6 +258,7 @@ pub use item_in_use_table::*;
 pub use item_use_row_type::ItemUseRow;
 pub use join_course_reducer::join_course;
 pub use knockout_notice_row_type::KnockoutNoticeRow;
+pub use leave_cart_radio_reducer::leave_cart_radio;
 pub use leave_cart_reducer::leave_cart;
 pub use leave_group_reducer::leave_group;
 pub use leave_room_reducer::leave_room;
@@ -264,6 +274,7 @@ pub use link_code_expiry_row_type::LinkCodeExpiryRow;
 pub use link_code_row_type::LinkCodeRow;
 pub use link_code_view_type::LinkCodeView;
 pub use link_status_type::LinkStatus;
+pub use listen_cart_radio_reducer::listen_cart_radio;
 pub use loadout_mount_type::LoadoutMount;
 pub use maintain_course_step_reducer::maintain_course_step;
 pub use motion_state_row_type::MotionStateRow;
@@ -308,6 +319,8 @@ pub use player_row_type::PlayerRow;
 pub use player_table::*;
 pub use practice_ball_row_type::PracticeBallRow;
 pub use practice_ball_table::*;
+pub use radio_listener_row_type::RadioListenerRow;
+pub use radio_listener_table::*;
 pub use redeem_link_code_reducer::redeem_link_code;
 pub use release_cart_reducer::release_cart;
 pub use request_course_transfer_reducer::request_course_transfer;
@@ -329,6 +342,7 @@ pub use server_content_info_type::ServerContentInfo;
 pub use server_protocol_info_type::ServerProtocolInfo;
 pub use server_protocol_table::*;
 pub use session_row_type::SessionRow;
+pub use set_cart_radio_reducer::set_cart_radio;
 pub use set_course_maintenance_reducer::set_course_maintenance;
 pub use set_golfer_reducer::set_golfer;
 pub use shot_event_row_type::ShotEventRow;
@@ -444,6 +458,10 @@ pub enum Reducer {
     LeaveCart {
         expected_room: u64,
     },
+    LeaveCartRadio {
+        expected_room: u64,
+        cart_owner: u64,
+    },
     LeaveGroup {
         room_id: u64,
         reservation_id: u64,
@@ -453,6 +471,11 @@ pub enum Reducer {
     },
     LeaveWheel {
         expected_room: u64,
+    },
+    ListenCartRadio {
+        expected_room: u64,
+        cart_owner: u64,
+        has_track: bool,
     },
     MaintainCourseStep {
         course_id: String,
@@ -517,6 +540,15 @@ pub enum Reducer {
     SelectCarriedClub {
         expected_room: u64,
         club_id: String,
+    },
+    SetCartRadio {
+        expected_room: u64,
+        cart_owner: u64,
+        base_revision: u64,
+        track: String,
+        playing: bool,
+        position_ms: i64,
+        at_ms: i64,
     },
     SetCourseMaintenance {
         course_id: String,
@@ -643,9 +675,11 @@ impl __sdk::Reducer for Reducer {
             Reducer::HoldCart { .. } => "hold_cart",
             Reducer::JoinCourse { .. } => "join_course",
             Reducer::LeaveCart { .. } => "leave_cart",
+            Reducer::LeaveCartRadio { .. } => "leave_cart_radio",
             Reducer::LeaveGroup { .. } => "leave_group",
             Reducer::LeaveRoom { .. } => "leave_room",
             Reducer::LeaveWheel { .. } => "leave_wheel",
+            Reducer::ListenCartRadio { .. } => "listen_cart_radio",
             Reducer::MaintainCourseStep { .. } => "maintain_course_step",
             Reducer::OfferDap { .. } => "offer_dap",
             Reducer::OpenRoundHistory { .. } => "open_round_history",
@@ -661,6 +695,7 @@ impl __sdk::Reducer for Reducer {
             Reducer::ReturnToHub { .. } => "return_to_hub",
             Reducer::SealCourseStep { .. } => "seal_course_step",
             Reducer::SelectCarriedClub { .. } => "select_carried_club",
+            Reducer::SetCartRadio { .. } => "set_cart_radio",
             Reducer::SetCourseMaintenance { .. } => "set_course_maintenance",
             Reducer::SetGolfer { .. } => "set_golfer",
             Reducer::StartBookedRound { .. } => "start_booked_round",
@@ -823,6 +858,13 @@ impl __sdk::Reducer for Reducer {
                     expected_room: expected_room.clone(),
                 })
             }
+            Reducer::LeaveCartRadio {
+                expected_room,
+                cart_owner,
+            } => __sats::bsatn::to_vec(&leave_cart_radio_reducer::LeaveCartRadioArgs {
+                expected_room: expected_room.clone(),
+                cart_owner: cart_owner.clone(),
+            }),
             Reducer::LeaveGroup {
                 room_id,
                 reservation_id,
@@ -840,6 +882,15 @@ impl __sdk::Reducer for Reducer {
                     expected_room: expected_room.clone(),
                 })
             }
+            Reducer::ListenCartRadio {
+                expected_room,
+                cart_owner,
+                has_track,
+            } => __sats::bsatn::to_vec(&listen_cart_radio_reducer::ListenCartRadioArgs {
+                expected_room: expected_room.clone(),
+                cart_owner: cart_owner.clone(),
+                has_track: has_track.clone(),
+            }),
             Reducer::MaintainCourseStep { course_id } => {
                 __sats::bsatn::to_vec(&maintain_course_step_reducer::MaintainCourseStepArgs {
                     course_id: course_id.clone(),
@@ -954,6 +1005,23 @@ impl __sdk::Reducer for Reducer {
             } => __sats::bsatn::to_vec(&select_carried_club_reducer::SelectCarriedClubArgs {
                 expected_room: expected_room.clone(),
                 club_id: club_id.clone(),
+            }),
+            Reducer::SetCartRadio {
+                expected_room,
+                cart_owner,
+                base_revision,
+                track,
+                playing,
+                position_ms,
+                at_ms,
+            } => __sats::bsatn::to_vec(&set_cart_radio_reducer::SetCartRadioArgs {
+                expected_room: expected_room.clone(),
+                cart_owner: cart_owner.clone(),
+                base_revision: base_revision.clone(),
+                track: track.clone(),
+                playing: playing.clone(),
+                position_ms: position_ms.clone(),
+                at_ms: at_ms.clone(),
             }),
             Reducer::SetCourseMaintenance { course_id, enabled } => {
                 __sats::bsatn::to_vec(&set_course_maintenance_reducer::SetCourseMaintenanceArgs {
@@ -1147,6 +1215,7 @@ pub struct DbUpdate {
     ball: __sdk::TableUpdate<BallRow>,
     ball_contact_event: __sdk::TableUpdate<BallContactEventRow>,
     body: __sdk::TableUpdate<BodyRow>,
+    cart_radio: __sdk::TableUpdate<CartRadioRow>,
     course_catalog_entries: __sdk::TableUpdate<CourseCatalogRow>,
     dap_offer: __sdk::TableUpdate<DapOfferRow>,
     dap_pair: __sdk::TableUpdate<DapRow>,
@@ -1185,6 +1254,7 @@ pub struct DbUpdate {
     player_bag: __sdk::TableUpdate<PlayerBagRow>,
     player_loadout: __sdk::TableUpdate<PlayerLoadoutRow>,
     practice_ball: __sdk::TableUpdate<PracticeBallRow>,
+    radio_listener: __sdk::TableUpdate<RadioListenerRow>,
     ride_motion: __sdk::TableUpdate<RideMotionRow>,
     room: __sdk::TableUpdate<RoomRow>,
     room_member: __sdk::TableUpdate<RoomMemberRow>,
@@ -1210,6 +1280,9 @@ impl TryFrom<__ws::v2::TransactionUpdate> for DbUpdate {
                 "body" => db_update
                     .body
                     .append(body_table::parse_table_update(table_update)?),
+                "cart_radio" => db_update
+                    .cart_radio
+                    .append(cart_radio_table::parse_table_update(table_update)?),
                 "course_catalog_entries" => db_update.course_catalog_entries.append(
                     course_catalog_entries_table::parse_table_update(table_update)?,
                 ),
@@ -1324,6 +1397,9 @@ impl TryFrom<__ws::v2::TransactionUpdate> for DbUpdate {
                 "practice_ball" => db_update
                     .practice_ball
                     .append(practice_ball_table::parse_table_update(table_update)?),
+                "radio_listener" => db_update
+                    .radio_listener
+                    .append(radio_listener_table::parse_table_update(table_update)?),
                 "ride_motion" => db_update
                     .ride_motion
                     .append(ride_motion_table::parse_table_update(table_update)?),
@@ -1381,6 +1457,9 @@ impl __sdk::DbUpdate for DbUpdate {
         diff.body = cache
             .apply_diff_to_table::<BodyRow>("body", &self.body)
             .with_updates_by_pk(|row| &row.id);
+        diff.cart_radio = cache
+            .apply_diff_to_table::<CartRadioRow>("cart_radio", &self.cart_radio)
+            .with_updates_by_pk(|row| &row.cart_owner);
         diff.dap_offer = cache
             .apply_diff_to_table::<DapOfferRow>("dap_offer", &self.dap_offer)
             .with_updates_by_pk(|row| &row.asker);
@@ -1413,6 +1492,9 @@ impl __sdk::DbUpdate for DbUpdate {
         diff.practice_ball = cache
             .apply_diff_to_table::<PracticeBallRow>("practice_ball", &self.practice_ball)
             .with_updates_by_pk(|row| &row.id);
+        diff.radio_listener = cache
+            .apply_diff_to_table::<RadioListenerRow>("radio_listener", &self.radio_listener)
+            .with_updates_by_pk(|row| &row.account_id);
         diff.ride_motion = cache
             .apply_diff_to_table::<RideMotionRow>("ride_motion", &self.ride_motion)
             .with_updates_by_pk(|row| &row.rider);
@@ -1517,6 +1599,9 @@ impl __sdk::DbUpdate for DbUpdate {
                 "body" => db_update
                     .body
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
+                "cart_radio" => db_update
+                    .cart_radio
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 "course_catalog_entries" => db_update
                     .course_catalog_entries
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
@@ -1630,6 +1715,9 @@ impl __sdk::DbUpdate for DbUpdate {
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 "practice_ball" => db_update
                     .practice_ball
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
+                "radio_listener" => db_update
+                    .radio_listener
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 "ride_motion" => db_update
                     .ride_motion
@@ -1677,6 +1765,9 @@ impl __sdk::DbUpdate for DbUpdate {
                 "body" => db_update
                     .body
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
+                "cart_radio" => db_update
+                    .cart_radio
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 "course_catalog_entries" => db_update
                     .course_catalog_entries
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
@@ -1791,6 +1882,9 @@ impl __sdk::DbUpdate for DbUpdate {
                 "practice_ball" => db_update
                     .practice_ball
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
+                "radio_listener" => db_update
+                    .radio_listener
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 "ride_motion" => db_update
                     .ride_motion
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
@@ -1833,6 +1927,7 @@ pub struct AppliedDiff<'r> {
     ball: __sdk::TableAppliedDiff<'r, BallRow>,
     ball_contact_event: __sdk::TableAppliedDiff<'r, BallContactEventRow>,
     body: __sdk::TableAppliedDiff<'r, BodyRow>,
+    cart_radio: __sdk::TableAppliedDiff<'r, CartRadioRow>,
     course_catalog_entries: __sdk::TableAppliedDiff<'r, CourseCatalogRow>,
     dap_offer: __sdk::TableAppliedDiff<'r, DapOfferRow>,
     dap_pair: __sdk::TableAppliedDiff<'r, DapRow>,
@@ -1871,6 +1966,7 @@ pub struct AppliedDiff<'r> {
     player_bag: __sdk::TableAppliedDiff<'r, PlayerBagRow>,
     player_loadout: __sdk::TableAppliedDiff<'r, PlayerLoadoutRow>,
     practice_ball: __sdk::TableAppliedDiff<'r, PracticeBallRow>,
+    radio_listener: __sdk::TableAppliedDiff<'r, RadioListenerRow>,
     ride_motion: __sdk::TableAppliedDiff<'r, RideMotionRow>,
     room: __sdk::TableAppliedDiff<'r, RoomRow>,
     room_member: __sdk::TableAppliedDiff<'r, RoomMemberRow>,
@@ -1899,6 +1995,7 @@ impl<'r> __sdk::AppliedDiff<'r> for AppliedDiff<'r> {
             event,
         );
         callbacks.invoke_table_row_callbacks::<BodyRow>("body", &self.body, event);
+        callbacks.invoke_table_row_callbacks::<CartRadioRow>("cart_radio", &self.cart_radio, event);
         callbacks.invoke_table_row_callbacks::<CourseCatalogRow>(
             "course_catalog_entries",
             &self.course_catalog_entries,
@@ -2051,6 +2148,11 @@ impl<'r> __sdk::AppliedDiff<'r> for AppliedDiff<'r> {
         callbacks.invoke_table_row_callbacks::<PracticeBallRow>(
             "practice_ball",
             &self.practice_ball,
+            event,
+        );
+        callbacks.invoke_table_row_callbacks::<RadioListenerRow>(
+            "radio_listener",
+            &self.radio_listener,
             event,
         );
         callbacks.invoke_table_row_callbacks::<RideMotionRow>(
@@ -2744,6 +2846,7 @@ impl __sdk::SpacetimeModule for RemoteModule {
         ball_table::register_table(client_cache);
         ball_contact_event_table::register_table(client_cache);
         body_table::register_table(client_cache);
+        cart_radio_table::register_table(client_cache);
         course_catalog_entries_table::register_table(client_cache);
         dap_offer_table::register_table(client_cache);
         dap_pair_table::register_table(client_cache);
@@ -2782,6 +2885,7 @@ impl __sdk::SpacetimeModule for RemoteModule {
         player_bag_table::register_table(client_cache);
         player_loadout_table::register_table(client_cache);
         practice_ball_table::register_table(client_cache);
+        radio_listener_table::register_table(client_cache);
         ride_motion_table::register_table(client_cache);
         room_table::register_table(client_cache);
         room_member_table::register_table(client_cache);
@@ -2795,6 +2899,7 @@ impl __sdk::SpacetimeModule for RemoteModule {
         "ball",
         "ball_contact_event",
         "body",
+        "cart_radio",
         "course_catalog_entries",
         "dap_offer",
         "dap_pair",
@@ -2833,6 +2938,7 @@ impl __sdk::SpacetimeModule for RemoteModule {
         "player_bag",
         "player_loadout",
         "practice_ball",
+        "radio_listener",
         "ride_motion",
         "room",
         "room_member",

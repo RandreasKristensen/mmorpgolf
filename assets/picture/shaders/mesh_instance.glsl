@@ -1,7 +1,7 @@
-// A canonical mesh (a unit cylinder, sphere or quad) placed by one instance
-// (renderer/mesh_instance.h, renderer/instance_meshes.h): the matrix's columns,
-// colour and alpha, and the glow floor. Every program that draws instances
-// includes this and reads the same attribute slots.
+// A canonical mesh placed by one instance (renderer/mesh_instance.h,
+// renderer/instance_meshes.h): the matrix's columns, colour and alpha, the glow
+// floor and the tube. Every program that draws instances includes this and
+// reads the same attribute slots.
 
 layout(location = 3) in vec3 a_axis_x;
 layout(location = 4) in vec3 a_axis_y;
@@ -9,9 +9,12 @@ layout(location = 5) in vec3 a_axis_z;
 layout(location = 6) in vec3 a_origin;
 layout(location = 7) in vec4 a_tint;
 layout(location = 8) in float a_glow;
+layout(location = 9) in float a_tube;
 
-// A mesh position in the world.
-vec3 instance_world(vec3 local) {
+// A mesh vertex in the world: out along its normal by the tube (a torus's;
+// 0 for every other mesh), then placed.
+vec3 instance_world(vec3 local, vec3 normal) {
+    local += normal * a_tube;
     return a_axis_x * local.x + a_axis_y * local.y + a_axis_z * local.z + a_origin;
 }
 

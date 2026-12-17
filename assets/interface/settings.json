@@ -82,6 +82,20 @@
       "tab": "screen"
     },
     {
+      "id": "shadow_quality",
+      "label": "menu.settings.shadow_quality",
+      "values": [
+        "menu.settings.quality_low",
+        "menu.settings.quality_medium",
+        "menu.settings.quality_high"
+      ],
+      "min": 0,
+      "max": 2,
+      "step": 1,
+      "default": 1,
+      "tab": "screen"
+    },
+    {
       "id": "cursor_size",
       "label": "menu.settings.cursor_size",
       "values": [

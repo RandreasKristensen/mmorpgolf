@@ -6,6 +6,7 @@
 // A glow below zero names a slot of this frame's glow floors (a static
 // model's, so night glow is never baked into it); zero up is the floor itself.
 
+#include "guarded.glsl"
 #include "mesh_instance.glsl"
 
 layout(location = 0) in vec3 a_pos;
@@ -16,6 +17,9 @@ uniform mat4 u_view_proj;
 uniform vec4 u_glow_floors[2];
 // World to the shadow map (renderer/shadow_map_pass.h).
 uniform mat4 u_shadow_view_proj;
+// Metres out along its normal a surface looks itself up on the map, so a texel's
+// depth across a model's face never shades the face itself.
+uniform float u_shadow_normal_offset;
 
 out vec3 v_world;
 out vec3 v_normal;
@@ -25,12 +29,13 @@ flat out float v_glow;
 out vec3 v_shadow;  // where on the shadow map, and its depth there, 0..1
 
 void main() {
-    vec3 world = instance_world(a_pos);
+    vec3 world = instance_world(a_pos, a_normal);
     gl_Position = u_view_proj * vec4(world, 1.0);
     v_world = world;
     v_normal = instance_normal(a_normal);
     v_color = a_tint.rgb;
     v_alpha = a_tint.a;
     v_glow = a_glow < 0.0 ? u_glow_floors[int(-a_glow - 1.0) / 4][int(-a_glow - 1.0) % 4] : a_glow;
-    v_shadow = (u_shadow_view_proj * vec4(world, 1.0)).xyz * 0.5 + 0.5;
+    vec3 out_from = world + unit_or(v_normal, vec3(0.0, 1.0, 0.0)) * u_shadow_normal_offset;
+    v_shadow = (u_shadow_view_proj * vec4(out_from, 1.0)).xyz * 0.5 + 0.5;
 }

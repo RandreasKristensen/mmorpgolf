@@ -109,6 +109,32 @@ std::vector<float> make_dome_vertices(const int latitude_segments, const int lon
     return vertices;
 }
 
+std::vector<float> make_torus_vertices(const int ring_segments, const int tube_segments) {
+    std::vector<float> vertices;
+    vertices.reserve(static_cast<std::size_t>(ring_segments) * static_cast<std::size_t>(tube_segments) * 36);
+    // At `ring` round the ring and `tube` round the tube (0 outward, then up).
+    const auto vertex = [&vertices](const float ring, const float tube) {
+        const glm::vec3 out(std::cos(ring), 0.0f, std::sin(ring));
+        append_mesh_vertex(vertices, out, out * std::cos(tube) + glm::vec3(0.0f, std::sin(tube), 0.0f));
+    };
+    for (int i = 0; i < ring_segments; ++i) {
+        const float r0 = 2.0f * glm::pi<float>() * static_cast<float>(i) / static_cast<float>(ring_segments);
+        const float r1 = 2.0f * glm::pi<float>() * static_cast<float>(i + 1) / static_cast<float>(ring_segments);
+        for (int j = 0; j < tube_segments; ++j) {
+            const float t0 = 2.0f * glm::pi<float>() * static_cast<float>(j) / static_cast<float>(tube_segments);
+            const float t1 = 2.0f * glm::pi<float>() * static_cast<float>(j + 1) / static_cast<float>(tube_segments);
+            // Wound as the cylinder's and sphere's sides are.
+            vertex(r0, t0);
+            vertex(r1, t1);
+            vertex(r0, t1);
+            vertex(r0, t0);
+            vertex(r1, t0);
+            vertex(r1, t1);
+        }
+    }
+    return vertices;
+}
+
 std::vector<float> make_xy_quad_vertices() {
     std::vector<float> vertices;
     const glm::vec3 normal(0.0f, 0.0f, 1.0f);

@@ -233,6 +233,16 @@ void stdb_leave_wheel(stdb_client*, uint64_t) { record("stdb_leave_wheel"); }
 
 void stdb_offer_dap(stdb_client*, uint64_t, const uint64_t target) { record("stdb_offer_dap", {}, static_cast<std::int64_t>(target)); }
 void stdb_accept_dap(stdb_client*, uint64_t, const uint64_t asker) { record("stdb_accept_dap", {}, static_cast<std::int64_t>(asker)); }
+void stdb_set_cart_radio(stdb_client*, uint64_t, const uint64_t cart_owner, uint64_t, const char* track, const size_t len, bool,
+                         int64_t, int64_t) {
+    record("stdb_set_cart_radio", text_of(track, len), static_cast<std::int64_t>(cart_owner));
+}
+void stdb_listen_cart_radio(stdb_client*, uint64_t, const uint64_t cart_owner, bool) {
+    record("stdb_listen_cart_radio", {}, static_cast<std::int64_t>(cart_owner));
+}
+void stdb_leave_cart_radio(stdb_client*, uint64_t, const uint64_t cart_owner) {
+    record("stdb_leave_cart_radio", {}, static_cast<std::int64_t>(cart_owner));
+}
 
 void stdb_board_cart(stdb_client*, uint64_t, const uint64_t owner) {
     record("stdb_board_cart", {}, static_cast<std::int64_t>(owner));

@@ -7,6 +7,7 @@
     "motion_min_interval_seconds": 0.25,
     "motion_correction_distance": 1.0,
     "motion_correction_yaw": 0.35,
+    "seated_gaze_send_radians": 0.5,
     "contact_send_meters": 30.0,
     "contact_send_interval_seconds": 0.05,
     "contact_prediction_hold_seconds": 0.75,
@@ -18,7 +19,11 @@
     "tee_book_refresh_seconds": 60.0,
     "tee_book_list_timeout_seconds": 10.0,
     "ride_motion_interval_seconds": 0.05,
-    "ride_correction_seconds": 0.12
+    "ride_correction_seconds": 0.12,
+    "radio_update_seconds": 5.0,
+    "radio_min_update_seconds": 0.25,
+    "radio_drift_seconds": 0.25,
+    "radio_correction_seconds": 4.0
   },
   "server": {
     "course_cache_mib": 512,
@@ -45,6 +50,8 @@
     "max_motion_gap_seconds": 3.5,
     "interact_slack": 2.0,
     "shot_time_slack_seconds": 2.0,
+    "radio_time_slack_seconds": 2.0,
+    "radio_max_track_hours": 6.0,
     "timing_slack_seconds": 0.25,
     "contact_rewind_seconds": 0.25,
     "step_start_tolerance": 0.5,

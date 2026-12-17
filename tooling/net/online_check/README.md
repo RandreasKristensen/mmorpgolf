@@ -50,6 +50,16 @@ without modifying gameplay rows or the clock. Capacity unlocks and laid-club
 save/pickup rules have native coverage; this mode does not claim live evidence
 for higher-level inventories.
 
+`mmorpgolf-online-check <server> <database> --radio` is a separate run on a
+fresh disposable database with its courses seeded (`tooling/course_package/seed.py`,
+as `dev.ps1` does). Two golfers book one time (the driver with a cart), take the
+bus, walk into the driver's and passenger's doors, and share the cart radio:
+playing starts it, the passenger listens from the driver's place in the song,
+a pause and a new song reach them, next takes it over (the driver listens on),
+a stale takeover is refused silently, and turning it off ends it for both. Both
+clients share one machine's clock, and no sound plays: SDL_mixer's seek accuracy
+and hearing it in time need a game run (`gb -m`).
+
 Coverage: protocol/content/name handshake, hub-only entry, scoped book/clock with
 slot rows only for booked times,
 book/change/cancel, the cart or carry stored with each booking (changed by booking the same time again, and what each round starts with), the

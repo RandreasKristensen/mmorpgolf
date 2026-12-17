@@ -27,6 +27,8 @@ inline constexpr const char* setting_field_of_view = "field_of_view";  // the ga
 inline constexpr const char* setting_mouse_sensitivity = "mouse_sensitivity";  // percent of the tuning's mouse look
 inline constexpr const char* setting_fullscreen = "fullscreen";  // 0 windowed, 1 borderless fullscreen
 inline constexpr const char* setting_tape_wear = "tape_wear";    // from a fresh tape (min) to a worn one (max)
+// 0 the shadow map's lowest resolution; each step doubles it (renderer/shadow_map_pass.h).
+inline constexpr const char* setting_shadow_quality = "shadow_quality";
 inline constexpr const char* setting_interact_prompt = "interact_prompt";  // 0 off, 1 the F key shown when F would act
 inline constexpr const char* setting_handedness = "handedness";  // 0 right-handed, 1 left-handed
 // 0 any, else the paint my bag and cart wear (game/gear_paint.h).

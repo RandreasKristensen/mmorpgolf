@@ -86,6 +86,8 @@ void follow(game_state& state, remote_avatar& avatar, const std::uint64_t accoun
     const float crouch_seconds = state.tuning.green_read.crouch_seconds;
     const float crouch_change = crouch_seconds > 0.0f ? dt / crouch_seconds : 1.0f;
     avatar.crouch = clamp01(avatar.crouch + (on_foot && motion.crouched ? crouch_change : -crouch_change));
+    avatar.look = in_cart(motion.mode)
+        ? step_seat_look(avatar.look, wrap_angle(motion.gaze_yaw - avatar.yaw), dt, state.tuning.cart.look_back) : seat_look{};
     tick_item_use(avatar.smoking, state.items, dt);
     tick_item_use(avatar.drinking, state.items, dt);
 }

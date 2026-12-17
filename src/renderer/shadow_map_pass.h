@@ -11,6 +11,14 @@
 // into the sun the land lets through (lighting.glsl's sun_shadow). Chunky and
 // soft on purpose: a camcorder never saw a crisp shadow edge. With the sun
 // down the pass is skipped and the ground sees no cast shadow.
+// The map's sun and square are held (shadow_map_schedule.h) so its texels only
+// move when the sun steps; while it fades from the old sun's map a second
+// texture holds that one, drawn whenever the current one is. The moving
+// casters (figures, carts, flags) are not in it: they cast from a third, as
+// many texels over map_moving_extent round the camera at the held sun, drawn
+// whenever one of them moves, so they cast smoothly and never redraw the
+// trees; receivers take the darker of the two. The shadow quality setting
+// doubles both maps' texels per step.
 // The flagsticks' poles are never drawn into the map (a pole is thinner than a
 // texel): the pass holds every standing pole of the area in a uniform block
 // (set_flagsticks) and each receiver works its shadow out exactly
@@ -30,6 +38,7 @@
 #include "renderer/mesh_instance.h"
 #include "renderer/prop_frame.h"
 #include "renderer/shader.h"
+#include "renderer/shadow_map_schedule.h"
 #include "renderer/tree_pose_drift.h"
 #include "renderer/tree_renderer.h"
 #include "renderer/world_marker_batch.h"
@@ -71,16 +80,22 @@ public:
           shader_(storage),
           tree_shader_(storage), model_shader_(storage), meshes_(storage), static_buffer_(storage) {}
 
-    bool init(const std::string& vertex_path, const std::string& fragment_path, const shadow_style& style);
+    // The previous sun's map is bound to `previous_unit` and the moving casters' to `moving_unit` by bind.
+    bool init(const std::string& vertex_path, const std::string& fragment_path, const shadow_style& style, int previous_unit,
+              int moving_unit);
     void shutdown();
+    // The shadow quality setting, 0 lowest: the map is map_resolution << quality texels across (at most
+    // max_shadow_map_resolution). Kept through init.
+    void set_quality(int quality);
     // Uploads the static casters (sign and fence triangle corners) (replacing any held).
     void set_static_casters(const std::vector<glm::vec3>& corners, frame_profile* profile);
     bool static_casters_held() const { return static_held_; }
     // This frame's map of `tree_batch`'s trees, `floodlights`, `figures` and `models`, for the sun `towards_sun` casting
     // `sun_share` (0..1, render_shadows) of its shadow, centred on `eye`.
-    // The map is drawn again only when it can look different: the sun's fit, the trees, floodlights, static
-    // casters changed, the sun turned more than map_sun_degrees, the camera left its texel, or a crown or a moving caster
-    // has moved more than map_pose_texels of a map texel from where it was drawn.
+    // The map is drawn again only when it can look different: the map's sun stepped or its square moved
+    // (shadow_map_schedule.h), the trees, floodlights or static casters changed, or a crown has moved more than
+    // map_pose_texels of a map texel from where it was drawn; the moving casters' map when the camera has left
+    // its texel or a moving caster has moved that share of one of its texels.
     // Leaves its framebuffer bound when it draws: the caller binds its own.
     void draw(tree_renderer& tree_batch, floodlight_renderer& floodlight_batch, const render_floodlights* floodlights,
               const marker_caster_source& figures, const prop_caster_source& models, const glm::vec3& towards_sun, float sun_share,
@@ -90,30 +105,34 @@ public:
     // upload only when they differ from the held ones. False, and the first max_shadow_flagsticks only held,
     // when there are more than the block holds.
     bool set_flagsticks(const std::vector<shadow_flagstick>& poles, float radius, frame_profile* profile);
-    // Binds the map to `unit` and tells `receiver` (any shader including
-    // shadow_map_light.glsl, in use) which unit it is on and how to read it; with no map this frame it shades nothing.
+    // Binds the map to `unit`, the previous sun's (or this one again) and the moving casters' to the init's units, and tells
+    // `receiver` (any shader including shadow_map_light.glsl, in use) which units they are on and how to read them;
+    // with no map this frame it shades nothing.
     void bind(const shader_program& receiver, int unit) const;
     // How much of the sun this frame's map takes away where it shades, 0
     // with no map.
     float strength() const { return strength_; }
     const shadow_style& style() const { return style_; }
     // How far a crown may sway before a map of it is stale, in metres.
-    float pose_tolerance_meters() const { return style_.map_extent / static_cast<float>(style_.map_resolution) * style_.map_pose_texels; }
+    float pose_tolerance_meters() const { return style_.map_extent / static_cast<float>(resolution_) * style_.map_pose_texels; }
 
 private:
     // What the held map was drawn from.
     struct drawn_map {
         bool valid = false;
-        glm::vec3 towards_sun{0.0f, 1.0f, 0.0f};
-        glm::vec2 corner{0.0f};
-        float depth_middle = 0.0f;
         std::uint64_t trees = 0;
         std::uint64_t tree_models = 0;
         std::uint64_t floodlights = 0;
         std::uint64_t static_casters = 0;
         std::uint64_t static_models = 0;
-        caster_motion moving;
         tree_pose_drift pose;
+    };
+    // What the held moving casters' map was drawn from; `shown` while it holds any.
+    struct moving_map {
+        bool valid = false;
+        bool shown = false;
+        shadow_map_fit fit;
+        caster_motion moving;
     };
     // Calls `visit` with every position the map's moving casters are tracked by: the vertices of the figures'
     // triangles, and the corners of every instance's mesh (placed_corners), the models' and the figures'.
@@ -154,8 +173,13 @@ private:
     void draw_figures(const marker_caster_source& figures, frame_profile* profile);
     void draw_vertices(unsigned int buffer, std::size_t first, std::size_t count, frame_profile* profile);
     static bool has_instances(const prop_caster_source& models);
-    void draw_instances(const marker_caster_source& figures, const prop_caster_source& models, frame_profile* profile);
+    void draw_static_models(const prop_caster_source& models, frame_profile* profile);
+    void draw_moving_models(const marker_caster_source& figures, const prop_caster_source& models, frame_profile* profile);
     void draw_static_casters(const glm::vec3& eye, frame_profile* profile);
+    void draw_map(unsigned int texture, const shadow_map_fit& fit, tree_renderer& tree_batch, floodlight_renderer& floodlight_batch,
+                  const render_floodlights* floodlights, const prop_caster_source& models, const glm::vec3& eye, frame_profile* profile);
+    void draw_moving_map(const marker_caster_source& figures, const prop_caster_source& models, frame_profile* profile);
+    void allocate_maps();
 
     shader_program shader_;
     shader_program tree_shader_;
@@ -168,11 +192,20 @@ private:
     bool static_held_ = false;
     std::uint64_t static_epoch_ = 0;
     drawn_map drawn_;
+    shadow_map_schedule schedule_;
+    shadow_map_plan plan_;
+    moving_map moving_;
+    glm::vec3 eye_{0.0f};
     shadow_style style_;
+    int quality_ = 0;
+    int resolution_ = 0;
+    int previous_unit_ = 0;
+    int moving_unit_ = 0;
     unsigned int fbo_ = 0;
     unsigned int depth_texture_ = 0;
-    glm::mat4 view_proj_{1.0f};
-    glm::mat4 world_from_map_{1.0f};
+    unsigned int previous_texture_ = 0;
+    unsigned int moving_texture_ = 0;
+    glm::mat4 view_proj_{1.0f};  // the map being drawn's
     unsigned int pole_buffer_ = 0;  // the flagstick_shadows block, on flagstick_shadow_binding
     std::vector<shadow_flagstick> poles_;
     float pole_radius_ = 0.0f;

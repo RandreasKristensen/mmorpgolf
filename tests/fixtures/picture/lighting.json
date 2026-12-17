@@ -91,8 +91,12 @@
     "map_strength": 0.9,
     "map_softness": 0.375,
     "map_edge_fade": 0.2,
+    "map_normal_offset_texels": 1.0,
     "map_pose_texels": 0.25,
-    "map_sun_degrees": 0.02
+    "map_sun_degrees": 0.25,
+    "map_fade_seconds": 2.0,
+    "map_recenter_meters": 12,
+    "map_moving_extent": 64
   },
   "shafts": {
     "steps": 16,

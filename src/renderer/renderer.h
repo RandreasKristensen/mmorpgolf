@@ -71,9 +71,12 @@ struct renderer_cull_stats {
 
 class renderer {
 public:
-    // Texture units of the sun's and the lamps' shadow maps.
+    // Texture units of the sun's and the lamps' shadow maps, of the sun's map it fades from and of the moving
+    // casters' map.
     static constexpr int shadow_map_unit = 4;
     static constexpr int lamp_map_unit = 5;
+    static constexpr int shadow_map_previous_unit = 11;
+    static constexpr int shadow_map_moving_unit = 12;
     // `asset_root` is where shaders/, textures/ and course backdrops are read
     // from; `palette` says what the scene's things are, what the sky shows
     // and how the shadow map is drawn (lighting.json); `props` are every
@@ -119,6 +122,8 @@ public:
     const picture_size& picture() const { return picture_; }
     // The tape wear setting, 0 fresh .. 1 worn.
     void set_tape_wear(float wear) { tape_pass_.set_wear(wear); }
+    // The shadow quality setting, 0 lowest (shadow_map_pass::set_quality).
+    void set_shadow_quality(int quality) { shadow_map_pass_.set_quality(quality); }
 
 private:
     // A non-indexed position+normal mesh (unit primitives).

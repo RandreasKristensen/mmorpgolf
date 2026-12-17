@@ -17,6 +17,7 @@ constexpr GLuint axis_z_location = 5;
 constexpr GLuint origin_location = 6;
 constexpr GLuint tint_location = 7;
 constexpr GLuint glow_location = 8;
+constexpr GLuint tube_location = 9;
 
 void instance_attribute(const GLuint location, const GLint size, const std::size_t offset, const std::size_t first) {
     glEnableVertexAttribArray(location);
@@ -26,8 +27,8 @@ void instance_attribute(const GLuint location, const GLint size, const std::size
 }
 }
 
-// Uploaded as raw floats: the matrix's columns, colour and alpha, glow.
-static_assert(sizeof(mesh_instance) == 17 * sizeof(float), "mesh_instance must be seventeen packed floats");
+// Uploaded as raw floats: the matrix's columns, colour and alpha, glow, tube.
+static_assert(sizeof(mesh_instance) == 18 * sizeof(float), "mesh_instance must be eighteen packed floats");
 static_assert(offsetof(mesh_instance, color) == 12 * sizeof(float), "mesh_instance::color must follow the matrix");
 static_assert(offsetof(mesh_instance, alpha) == 15 * sizeof(float), "mesh_instance::alpha must follow colour");
 static_assert(std::is_standard_layout<mesh_instance>::value, "mesh_instance must be standard layout");
@@ -83,6 +84,7 @@ void instance_meshes::draw(const unsigned int instances, const prop_mesh mesh, c
     instance_attribute(origin_location, 3, offsetof(mesh_instance, origin), first);
     instance_attribute(tint_location, 4, offsetof(mesh_instance, color), first);
     instance_attribute(glow_location, 1, offsetof(mesh_instance, glow), first);
+    instance_attribute(tube_location, 1, offsetof(mesh_instance, tube), first);
     const std::size_t m = static_cast<std::size_t>(mesh);
     glDrawArraysInstanced(GL_TRIANGLES, first_vertex_[m], vertex_count_[m], static_cast<GLsizei>(count));
     record_draw_call(profile);

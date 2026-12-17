@@ -25,6 +25,13 @@ std::vector<float> make_sphere_vertices(int latitude_segments, int longitude_seg
 // z = 0 facing +Z: a rounded body with one flat face.
 std::vector<float> make_dome_vertices(int latitude_segments, int longitude_segments);
 
+// Unit torus's centre line: a ring of radius 1 round +Y in the XZ plane. Each
+// vertex is on the ring with its normal the tube's outward direction there, so
+// a placement moves it out along its normal by the tube's radius (the
+// instance's tube, mesh_instance.h): any tube on one mesh. `ring_segments`
+// round the ring, `tube_segments` round the tube.
+std::vector<float> make_torus_vertices(int ring_segments, int tube_segments);
+
 // Two triangles covering [-1, 1] in XY at z = 0, facing +Z.
 std::vector<float> make_xy_quad_vertices();
 // Two triangles covering [-1, 1] in XZ at y = 0, facing +Y.
@@ -45,3 +52,5 @@ inline constexpr int primitive_sphere_longitude_segments = 12;
 // Finer: a dome is a large curved body seen up close (a wood's head).
 inline constexpr int primitive_dome_latitude_segments = 6;
 inline constexpr int primitive_dome_longitude_segments = 20;
+inline constexpr int primitive_torus_ring_segments = 24;
+inline constexpr int primitive_torus_tube_segments = 8;

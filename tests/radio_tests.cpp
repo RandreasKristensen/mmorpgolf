@@ -275,12 +275,12 @@ TEST_CASE("the radio feed lists the folder, loads the song and the one after it,
     folder.add("2 b.mp3");
     std::atomic<int> loads{0};
     radio_feed feed(
-        [&loads](const std::filesystem::path&) {
+        [&loads](const std::vector<std::uint8_t>&, const std::filesystem::path&) {
             ++loads;
             return std::make_shared<int>(1);
         },
         1);
-    feed.set_folder(folder.path());
+    feed.set_folder(folder.path(), folder.path() / "hashes.txt");
     feed.play();
     REQUIRE(wait_for_songs(feed));
     CHECK(feed.song_name() == "1 a");
@@ -305,14 +305,14 @@ TEST_CASE("a slow loader never stalls the frame's update") {
     folder.add("b.mp3");
     std::atomic<bool> finish{false};
     radio_feed feed(
-        [&finish](const std::filesystem::path&) {
+        [&finish](const std::vector<std::uint8_t>&, const std::filesystem::path&) {
             for (int i = 0; i < 400 && !finish; ++i) {
                 std::this_thread::sleep_for(std::chrono::milliseconds(5));
             }
             return std::make_shared<int>(1);
         },
         1);
-    feed.set_folder(folder.path());
+    feed.set_folder(folder.path(), folder.path() / "hashes.txt");
     feed.play();
     REQUIRE(wait_for_songs(feed));
 
@@ -337,20 +337,20 @@ TEST_CASE("songs that fail to open are skipped, and a folder where all fail ends
     folder.add("c.mp3");
     std::atomic<int> loads{0};
     radio_feed feed(
-        [&loads](const std::filesystem::path& path) -> radio_song {
+        [&loads](const std::vector<std::uint8_t>&, const std::filesystem::path& path) -> radio_song {
             ++loads;
             return path.stem() == "b" ? std::make_shared<int>(1) : nullptr;
         },
         1);
-    feed.set_folder(folder.path());
+    feed.set_folder(folder.path(), folder.path() / "hashes.txt");
     feed.play();
     REQUIRE(wait_for_songs(feed));
     REQUIRE(update_until_started(feed).start);
     CHECK(feed.song_name() == "b");
     CHECK(!feed.no_songs());
 
-    radio_feed failing([&loads](const std::filesystem::path&) -> radio_song { return nullptr; }, 1);
-    failing.set_folder(folder.path());
+    radio_feed failing([&loads](const std::vector<std::uint8_t>&, const std::filesystem::path&) -> radio_song { return nullptr; }, 1);
+    failing.set_folder(folder.path(), folder.path() / "hashes.txt");
     failing.play();
     loads = 0;
     for (int i = 0; i < 300 && !failing.no_songs(); ++i) {
@@ -364,8 +364,8 @@ TEST_CASE("songs that fail to open are skipped, and a folder where all fail ends
 
 TEST_CASE("an empty music folder says there are no songs") {
     const music_folder folder;
-    radio_feed feed([](const std::filesystem::path&) -> radio_song { return nullptr; }, 1);
-    feed.set_folder(folder.path());
+    radio_feed feed([](const std::vector<std::uint8_t>&, const std::filesystem::path&) -> radio_song { return nullptr; }, 1);
+    feed.set_folder(folder.path(), folder.path() / "hashes.txt");
     feed.play();
     REQUIRE(wait_for_songs(feed));
     CHECK(feed.no_songs());

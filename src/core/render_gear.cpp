@@ -22,6 +22,7 @@
 #include <utility>
 
 #include <glm/common.hpp>
+#include <glm/geometric.hpp>
 #include <glm/gtc/constants.hpp>
 #include <glm/vec4.hpp>
 
@@ -334,6 +335,9 @@ void hold_wheels(render_data& data, const prop_catalog& props, const float eye_h
         const auto model = cart != data.carts.end() ? props.find(cart->model) : props.end();
         if (model == props.end()) { return; }
         std::array<glm::vec3, 2> hands = cart_wheel_grips(*cart, model->second);
+        figure.wheel_hub = glm::vec3(cart_frame(*cart) * glm::vec4(model->second.point("steering_wheel"), 1.0f));
+        // The grips lie either side of the hub on its face: across them is its normal.
+        figure.wheel_away = safe_normalize(glm::cross(hands[0] - figure.wheel_hub, hands[1] - figure.wheel_hub), yaw_direction(figure.yaw));
         // The right hand off the wheel towards my lap, clear of the radio.
         const float h = eye_height * figure.scale * figure_height_scale;
         const glm::vec3 front = yaw_direction(figure.yaw);
@@ -344,4 +348,26 @@ void hold_wheels(render_data& data, const prop_catalog& props, const float eye_h
     };
     if (data.my_figure) { hold(*data.my_figure, 0); }
     for (render_remote_avatar& figure : data.remote_avatars) { hold(figure, figure.player_id); }
+}
+
+void reach_seat_backs(render_data& data, const prop_catalog& props) {
+    const auto reach = [&](render_remote_avatar& figure) {
+        if (!figure.seated) { return; }
+        const auto cart = std::find_if(data.carts.begin(), data.carts.end(),
+            [&figure](const render_cart& drawn) { return drawn.owner == figure.seat_cart; });
+        const auto model = cart != data.carts.end() ? props.find(cart->model) : props.end();
+        if (model == props.end()) { return; }
+        // The model's points are the driver's; the passenger's seat mirrors them.
+        glm::vec3 left = model->second.point("seat_back_left_wrist");
+        glm::vec3 right = model->second.point("seat_back_right_wrist");
+        if (!figure.at_wheel) {
+            const glm::vec3 driver_left = left;
+            left = glm::vec3(-right.x, right.y, right.z);
+            right = glm::vec3(-driver_left.x, driver_left.y, driver_left.z);
+        }
+        const glm::mat4 frame = cart_frame(*cart);
+        figure.seat_back_wrists = std::array<glm::vec3, 2>{glm::vec3(frame * glm::vec4(left, 1.0f)), glm::vec3(frame * glm::vec4(right, 1.0f))};
+    };
+    if (data.my_figure) { reach(*data.my_figure); }
+    for (render_remote_avatar& figure : data.remote_avatars) { reach(figure); }
 }

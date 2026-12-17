@@ -20,6 +20,8 @@ namespace {
 constexpr int picture_width = 900;
 constexpr int picture_height = 600;
 constexpr int shadow_unit = 4;
+constexpr int shadow_previous_unit = 11;
+constexpr int shadow_moving_unit = 12;
 constexpr std::size_t most_ponds = 4;
 constexpr int banks_per_pond = 4;
 // How far outside the outline the eye stands, and how high above the ground.
@@ -79,7 +81,7 @@ grass_check_result check_grass_pond_views(const check_course& course, const ligh
     timers.init();
     const auto path = [&](const char* name) { return check_shader_path(root, name); };
     if (!roots.init(path("grass_blade.vert"), path("grass_blade.frag"), "#define GRASS_DEBUG_ROOTS\n") || !lighting.init() ||
-        !shadows.init(path("shadow_map.vert"), path("shadow_map.frag"), palette.shadows) ||
+        !shadows.init(path("shadow_map.vert"), path("shadow_map.frag"), palette.shadows, shadow_previous_unit, shadow_moving_unit) ||
         !picture.init(picture_width, picture_height, {framebuffer_color::exact, framebuffer_depth::drawn, false, false})) {
         std::fprintf(stderr, "grass pond check: cannot set up GL\n");
         return result;

@@ -90,6 +90,11 @@ render_remote_avatar my_figure(const game_state& game, const render_data& data, 
     me.seated = game.ride && !game.ride->step;
     me.at_wheel = me.seated && game.ride->seat == cart_seat::driver;
     me.hand_off_wheel = me.at_wheel ? game.ride->hand_off_wheel : 0.0f;
+    if (me.seated) {
+        me.seat_cart = game.ride->owner;
+        me.look_back = seat_look_pose_at(game.ride->look, game.tuning.cart.look_back);
+        me.head_yaw = game.look.head_yaw;
+    }
     me.swing = data.my_club;
     if (!me.swing && game.address.follow_elapsed) {
         const club_definition* struck = find_club(game.clubs, game.address.setup.club_id);
@@ -471,6 +476,7 @@ render_data make_render_data(const game_state& game,
     add_lying_bodies(data, game);
     add_online_render_data(data, game, text, props, fits);
     hold_wheels(data, props, game.tuning.camera.walking_eye_height);
+    reach_seat_backs(data, props);
     add_watches(data, game);
     return data;
 }

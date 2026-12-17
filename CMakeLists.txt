@@ -259,6 +259,10 @@ mmorpgolf_library(mmorpgolf-game
     src/game/pacing.cpp
     src/game/sight_line.cpp
     src/game/radio_playlist.cpp
+    src/game/radio_share.cpp
+    src/game/radio_index.cpp
+    src/game/shared_radio.cpp
+    src/game/seat_look.cpp
     src/game/remote_players.cpp
     src/game/ride_sync.cpp
     src/game/reward_rules.cpp
@@ -399,10 +403,12 @@ mmorpgolf_library(mmorpgolf-render-data
     src/renderer/marker_scene.cpp
     src/renderer/caster_index.cpp
     src/renderer/shadow_map_fit.cpp
+    src/renderer/shadow_map_schedule.cpp
     src/renderer/tee_mat_batch.cpp
     src/renderer/swing_club.cpp
     src/renderer/swing_pose.cpp
     src/renderer/watch_pose.cpp
+    src/renderer/figure_arms.cpp
     src/renderer/shader_source.cpp
     src/renderer/sky_visibility.cpp
     src/renderer/terrain_palette.cpp
@@ -739,6 +745,7 @@ if (MMORPGOLF_NET)
         tooling/net/online_check/booking_checks.cpp
         tooling/net/online_check/practice_checks.cpp
         tooling/net/online_check/hud_checks.cpp
+        tooling/net/online_check/radio_checks.cpp
         tooling/net/online_check/social_checks.cpp
         tooling/net/online_check/round_checks.cpp
         tooling/net/online_check/tee_book_timing.cpp)
@@ -824,6 +831,8 @@ if (MMORPGOLF_BUILD_TESTS)
         tests/menu_backdrop_tests.cpp
         tests/hud_snapshots_tests.cpp
     tests/watch_tests.cpp
+    tests/seat_look_tests.cpp
+    tests/radio_share_tests.cpp
     tests/club_inventory_tests.cpp
     tests/bag_view_tests.cpp
         tests/hud_frame_tests.cpp
@@ -929,6 +938,7 @@ if (MMORPGOLF_BUILD_TESTS)
         tests/lamp_shadow_tests.cpp
         tests/look_tuning_tests.cpp
         tests/shadow_map_tests.cpp
+        tests/shadow_map_schedule_tests.cpp
         tests/shot_simulation_tests.cpp
         tests/sky_clock_tests.cpp
         tests/water_light_tests.cpp

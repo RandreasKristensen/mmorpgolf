@@ -49,7 +49,5 @@ shadow_map_fit fit_shadow_map(const glm::vec3& towards_sun, const glm::vec3& eye
     const glm::dvec3 map_origin = to_world * glm::dvec3(left, bottom, static_cast<double>(middle.z) + reach);
     fit.world_from_map = glm::mat4(glm::vec4(map_x, 0.0f), glm::vec4(map_y, 0.0f), glm::vec4(map_z, 0.0f), glm::vec4(map_origin, 1.0f));
     fit.depth_range = 2.0f * reach;
-    fit.corner = glm::vec2(left, bottom);
-    fit.depth_middle = middle.z;
     return fit;
 }

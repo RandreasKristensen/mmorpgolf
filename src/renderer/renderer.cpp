@@ -86,9 +86,9 @@ bool renderer::init(SDL_Window* window, const std::string& asset_root, const pic
         cup_renderer_.init(path("world_marker.vert"), path("lit_flat.frag")) &&
         prop_renderer_.init(path("prop.vert"), path("prop.frag")) &&
         blob_shadow_renderer_.init(path("blob_shadow.vert"), path("blob_shadow.frag")) &&
-        shadow_map_pass_.init(path("shadow_map.vert"), path("shadow_map.frag"), palette.shadows) &&
+        shadow_map_pass_.init(path("shadow_map.vert"), path("shadow_map.frag"), palette.shadows, shadow_map_previous_unit, shadow_map_moving_unit) &&
         lamp_shadow_pass_.init(path("shadow_map.vert"), path("shadow_map.frag"), palette.shafts) &&
-        sun_shaft_pass_.init(path(""), screen_vao_, palette.shafts, shadow_map_unit, lamp_map_unit) &&
+        sun_shaft_pass_.init(path(""), screen_vao_, palette.shafts, shadow_map_unit, shadow_map_previous_unit, shadow_map_moving_unit, lamp_map_unit) &&
         hole_sign_renderer_.init(path("hole_sign.vert"), path("hole_sign.frag")) &&
         watch_display_.init(path("hole_sign.vert"), path("hole_sign.frag")) &&
         club_stamps_.init(path("hole_sign.vert"), path("hole_sign.frag")) &&

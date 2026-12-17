@@ -822,7 +822,8 @@ TEST_CASE("runtime course packages validate all retained courses before entry") 
         CHECK(loaded.value->world.ground.cell_size == authored_world->ground.cell_size);
         const auto author = load_course(asset_root(), std::filesystem::path(course.world).parent_path().generic_string());
         REQUIRE(author);
-        CHECK(course.weather_seed == course_weather_seed(author->id));
+        REQUIRE(author->weather_seed);  // pinned when the courses took neutral names
+        CHECK(course.weather_seed == author->weather_seed);
         const auto& tuning = shipped_content().tuning;
         const auto before = weather_at(tuning.weather, tuning.wind, tuning.sky_clock, *author, 1800000000000);
         const auto after = weather_at(tuning.weather, tuning.wind, tuning.sky_clock, course, 1800000000000);

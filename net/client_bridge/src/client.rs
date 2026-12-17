@@ -254,6 +254,8 @@ impl StdbClient {
         watch!(body, Body);
         watch_keyed!(dap_pair, Dap);
         watch_keyed!(dap_offer, DapOffer);
+        watch_keyed!(cart_radio, CartRadio);
+        watch_keyed!(radio_listener, RadioListener);
         watch!(my_golf_carts, GolfCart);
         watch_keyed!(player_loadout, PlayerLoadout);
         watch_keyed!(running_effect, RunningEffect);

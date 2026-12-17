@@ -525,3 +525,31 @@ for the complete ball row; refusal re-adopts it. Native rule tests cover
 the same geometry used by the module. No XP is granted by a replay itself.
 The approach to address uses the existing numbered walking inputs; no
 client-claimed approach position is authoritative.
+
+**Shared cart radios (protocol 53, owner decision 2026-12-16).** Players listen
+along to a cart's radio only with an identical music file: the Public room-scoped
+`cart_radio` row (keyed by the cart's owner) holds the controller, the song
+file's SHA-256 (`game/radio_index.h` hashes the music folder on the radio's
+worker thread, cached in `music_hashes.txt` beside the settings by size and write
+time), playing or not, the position at an anchor on the server's clock and a
+revision; `radio_listener` rows (one per account) say who listens and whether
+they have the song. No paths, names, folder contents or audio ever leave a
+machine. `set_cart_radio(expected_room, cart_owner, base_revision, track, playing,
+position_ms, at_ms)` is free for the controller; anyone else must sit in the cart
+and name the revision they saw (`check_radio_change`: taking over makes the old
+controller a listener), the anchor is the controller's estimate of the server
+clock within `server.radio_time_slack_seconds`, never in the future, positions
+past `server.radio_max_track_hours` and malformed hashes are refused.
+`listen_cart_radio` joins from a seat in the cart, or updates `has_track`;
+`leave_cart_radio` ends the radio for everyone from its controller, or stops
+listening. Leaving the room ends the radios of one's cart or control and one's
+listening. Client policy (`game/shared_radio.h`): my radio playing in the cart I
+sit in, with no shared radio, starts one; play/stop on another's joins or leaves;
+back/next takes it over; mix and volume stay local. Radio refusals are never
+shown: the radio stays as the server has it, and nothing is resent by itself for
+`net.radio_update_seconds`. A listener plays only the file with those exact
+bytes (checked again when read; lacking it, the radio is silent and reads STOP), from `radio_position_at` the
+estimated server time, searched back to the timeline only past
+`net.radio_drift_seconds` and at most every `net.radio_correction_seconds`; the
+controller sends changes at once and its timeline every `net.radio_update_seconds`
+or on drift. Internal times are never shown; the solo/offline radio is unchanged.

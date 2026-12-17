@@ -3,6 +3,7 @@
 #include "core/app.h"
 #include "core/cart_radio.h"
 #include "game/golf_cart.h"
+#include "game/shared_radio.h"
 #include "game/settings.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -40,6 +41,8 @@ void app::open_music_folder() const {
 }
 
 void app::stop_radio() {
+    leave_shared_radio(game_);
+    audio_.radio().follow(std::nullopt);
     audio_.radio().stop();
     audio_.radio().set_position(std::nullopt);
     radio_cart_.reset();
@@ -81,7 +84,27 @@ void app::update_radio(render_data& data, const float dt) {
         }
     };
 
-    if (control && input_.mouse_left.pressed) {
+    // Online, my own cart is drawn as owner 0; shared radios name accounts.
+    const std::uint64_t me = game_.online.account_id;
+    const auto account_of = [me](const std::uint64_t owner) { return owner == 0 ? me : owner; };
+
+    // A shared radio another controls (game/shared_radio.h): play joins or
+    // leaves listening, back or next takes it over; mix and volume are mine.
+    shared_press press = shared_press::mine;
+    if (control && input_.mouse_left.pressed &&
+        (*control == radio_control::play || *control == radio_control::next || *control == radio_control::back)) {
+        press = press_shared_radio(game_, account_of(game_.ride->owner), *control != radio_control::play);
+    }
+    if (press == shared_press::listening) {
+        radio_cart_ = game_.ride->owner;
+        radio.stop();
+    } else if (press == shared_press::taking_over) {
+        radio_cart_ = game_.ride->owner;
+        radio.follow(std::nullopt);
+        radio.play();
+    }
+
+    if (control && input_.mouse_left.pressed && press != shared_press::listening) {
         radio_cart_ = game_.ride->owner;
         const setting_definition& volume = *find_setting(content_.settings, setting_radio_volume);
         switch (*control) {
@@ -89,7 +112,7 @@ void app::update_radio(render_data& data, const float dt) {
             if (radio.state().playing) {
                 radio.stop();
             } else {
-                radio.set_folder(music_folder_);
+                radio.set_folder(music_folder_, music_hashes_);
                 radio.play();
             }
             break;
@@ -123,6 +146,25 @@ void app::update_radio(render_data& data, const float dt) {
             radio.seek_by(step.seek_seconds);
         }
         radio_hold_ = step.hold;
+    }
+
+    // Listening along, my radio follows the shared one; else it is my own.
+    const radio_state own = radio.state();
+    const radio_now now = radio.now();
+    my_radio mine;
+    if (radio_cart_) { mine.cart = account_of(*radio_cart_); }
+    mine.playing = own.playing && !own.following;
+    mine.track = now.track;
+    mine.on_air = now.on_air;
+    mine.position_seconds = now.position_seconds;
+    mine.has_followed_track = radio.has_followed_track();
+    const radio_steer steer = update_shared_radio(game_, mine, dt);
+    if (steer.follow) {
+        radio.follow(steer.follow);
+        radio.set_follow_position(steer.follow_seconds, dt, game_.tuning.net);
+        radio_cart_ = steer.cart == me ? 0 : steer.cart;
+    } else {
+        radio.follow(std::nullopt);
     }
 
     // Heard from the cart it plays from while that cart is in the world.

@@ -1918,3 +1918,34 @@ TEST_CASE("a lightning strike row of my room is a strike for the sky, and anothe
     client.update(state);
     CHECK(state.online.strikes.empty());
 }
+
+TEST_CASE("shared radio rows and commands cross the paired C bridge, room scoped, and leave with the room") {
+    game_state state=started_hole(); state.play=play_mode::online; auto client=connected_client(state,42);
+    queue_event(member_row(42,7,STDB_ROW_INSERT)); client.update(state);
+    CHECK(any_query_contains(fake_bridge().subscriptions.back(),"FROM cart_radio WHERE room_id = 7"));
+    CHECK(any_query_contains(fake_bridge().subscriptions.back(),"FROM radio_listener WHERE room_id = 7"));
+    const std::string track(64,'c');
+    stdb_row radio{}; radio.cart_radio=stdb_cart_radio{9,7,9,fake_text(track),true,1500,99000,3};
+    stdb_row listener{}; listener.radio_listener=stdb_radio_listener{42,7,9,true};
+    stdb_row elsewhere{}; elsewhere.cart_radio=stdb_cart_radio{11,8,11,fake_text(track),true,0,0,1};
+    queue_event(row_event(STDB_TABLE_CART_RADIO,STDB_ROW_INSERT,radio));
+    queue_event(row_event(STDB_TABLE_RADIO_LISTENER,STDB_ROW_INSERT,listener));
+    queue_event(row_event(STDB_TABLE_CART_RADIO,STDB_ROW_INSERT,elsewhere));
+    queue_event(applied(static_cast<std::uint32_t>(fake_bridge().subscriptions.size()))); client.update(state);
+    REQUIRE(state.online.radios.size()==1U);
+    CHECK(state.online.radios.at(9).track==track);
+    CHECK(state.online.radios.at(9).position_ms==1500);
+    CHECK(state.online.radios.at(9).revision==3U);
+    REQUIRE(state.online.radio_listeners.count(42)==1U);
+    CHECK(state.online.radio_listeners.at(42).cart_owner==9U);
+    net_command set; set.type=net_command_type::set_cart_radio; set.room_id=7; set.cart_owner=9; set.radio.track=track;
+    net_command listen=set; listen.type=net_command_type::listen_cart_radio;
+    net_command leave=set; leave.type=net_command_type::leave_cart_radio;
+    fake_bridge().calls.clear(); state.net_commands={set,listen,leave}; client.update(state);
+    REQUIRE(fake_bridge().calls.size()==3U);
+    CHECK(fake_bridge().calls[0].name=="stdb_set_cart_radio"); CHECK(fake_bridge().calls[0].text==track); CHECK(fake_bridge().calls[0].number==9);
+    CHECK(fake_bridge().calls[1].name=="stdb_listen_cart_radio");
+    CHECK(fake_bridge().calls[2].name=="stdb_leave_cart_radio");
+    queue_event(member_row(42,8,STDB_ROW_UPDATE)); client.update(state);
+    CHECK(state.online.radios.empty()); CHECK(state.online.radio_listeners.empty());
+}

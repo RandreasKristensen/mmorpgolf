@@ -16,6 +16,7 @@
 #include "game/green_flags.h"
 #include "game/loadout.h"
 #include "game/movement_step.h"
+#include "game/radio_share.h"
 #include "game/save_data.h"
 #include "game/sent_setup.h"
 #include "game/spare_ball.h"
@@ -137,7 +138,10 @@ enum class net_command_type {
     ride_motion,
     take_wheel,
     leave_wheel,
-    open_round_history
+    open_round_history,
+    set_cart_radio,
+    listen_cart_radio,
+    leave_cart_radio
 };
 
 // The server's reducers that net_commands call, by name: a refusal
@@ -158,6 +162,9 @@ inline constexpr const char* reducer_leave_group = "leave_group";
 inline constexpr const char* reducer_take_wheel = "take_wheel";
 inline constexpr const char* reducer_leave_wheel = "leave_wheel";
 inline constexpr const char* reducer_board_cart = "board_cart";
+inline constexpr const char* reducer_set_cart_radio = "set_cart_radio";
+inline constexpr const char* reducer_listen_cart_radio = "listen_cart_radio";
+inline constexpr const char* reducer_leave_cart_radio = "leave_cart_radio";
 inline constexpr const char* reducer_leave_cart = "leave_cart";
 inline constexpr const char* reducer_hold_cart = "hold_cart";
 inline constexpr const char* reducer_release_cart = "release_cart";
@@ -229,6 +236,10 @@ struct net_command {
     std::uint64_t ball_id = 0;     // play_ball: the spare to play; pick_up_ball: the spare to lift, 0 the ball in play
     std::uint64_t before_id = 0;   // open_round_history: the rounds before this row (0: the newest)
     std::uint64_t request_id = 0;  // open_round_history: my number for the request
+    // set_cart_radio (cart_owner: whose cart): the radio as it plays now,
+    // changed from `radio.revision`; listen_cart_radio: radio.track empty
+    // when I lack its song.
+    radio_session radio;
 };
 
 // Where the connection to the server is.
@@ -246,7 +257,7 @@ enum class net_status {
 // only on a server with the same, else asks for an update
 // (net_failure_outdated_game). Bump it with every change to the module's
 // tables, views or reducers; the server_protocol view itself never changes.
-inline constexpr std::uint32_t protocol_version = 52;
+inline constexpr std::uint32_t protocol_version = 53;
 inline constexpr const char* online_hub_course = "practice_ground";
 
 // The failure ids the bridge and the client give (src/net/stdb_bridge.h,
@@ -516,6 +527,9 @@ struct room_dap_offer {
 };
 
 struct online_view {
+    // My room's shared cart radios by cart owner, and who listens to which, by account.
+    std::map<std::uint64_t, radio_session> radios;
+    std::map<std::uint64_t, radio_listener> radio_listeners;
     std::map<std::uint64_t, room_dap> daps;
     std::map<std::uint64_t, room_dap_offer> dap_offers;
     net_status status = net_status::signed_out;

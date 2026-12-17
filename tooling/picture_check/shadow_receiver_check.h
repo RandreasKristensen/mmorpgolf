@@ -2,7 +2,8 @@
 
 // Every shader that reads the sun's shadow map must be told its texture unit.
 // After the game's whole renderer has drawn a frame, each linked program with
-// a `u_shadow_map` must hold the shadow unit. Trees and rough in sun and low
+// a `u_shadow_map` must hold the shadow unit, its `u_shadow_map_previous` the
+// unit of the map it fades from and its `u_shadow_map_moving` the moving casters'. Trees and rough in sun and low
 // sun are drawn into `out` for a person to look at (`shadow_<case>_<side>.bmp`).
 
 #include "check_support.h"

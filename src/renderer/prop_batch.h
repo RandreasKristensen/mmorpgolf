@@ -47,12 +47,14 @@ public:
     void clear();
     // Unit `mesh` placed by `model`; blended when `alpha` is below 1.
     void append(prop_mesh mesh, const glm::mat4& model, const glm::vec3& color, float glow, float alpha = 1.0f);
+    // A torus placed by `model` (its ring of radius 1 round y), its tube `tube` round in the same units.
+    void append_torus(const glm::mat4& model, float tube, const glm::vec3& color, float glow, float alpha = 1.0f);
     void append_stamp(const prop_stamp& stamp) { stamps_.push_back(stamp); }
     const std::vector<prop_stamp>& stamps() const { return stamps_; }
 
     // The opaque or blended instances of one mesh, in the order they were appended.
     const std::vector<mesh_instance>& instances(bool blended, prop_mesh mesh) const { return lists_[blended ? 1 : 0][mesh_index(mesh)]; }
-    // The lists joined, as uploaded: opaque cylinders, spheres, quads, then the blended ones. `joined_first`
+    // The lists joined, as uploaded: the opaque ones mesh by mesh, then the blended ones. `joined_first`
     // is where one list starts in it.
     void join(std::vector<mesh_instance>& out) const;
     std::size_t joined_first(bool blended, prop_mesh mesh) const;

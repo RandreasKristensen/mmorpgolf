@@ -10,6 +10,7 @@
 layout(location = 0) in vec3 a_pos;
 #ifdef MODEL_CASTER
 #include "mesh_instance.glsl"
+layout(location = 1) in vec3 a_normal;
 #else
 layout(location = 3) in vec3 a_instance_offset;
 layout(location = 4) in vec3 a_instance_scale;
@@ -34,7 +35,7 @@ invariant gl_Position;  // the trees' depth pass (tree_renderer.h) must match tr
 
 void main() {
 #ifdef MODEL_CASTER
-    vec3 world = instance_world(a_pos);
+    vec3 world = instance_world(a_pos, a_normal);
 #else
     vec3 world = a_instance_offset + a_pos * a_instance_scale;
 #endif

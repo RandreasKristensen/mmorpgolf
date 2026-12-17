@@ -41,6 +41,13 @@ void append_watch(prop_batch& batch, const render_remote_avatar& avatar, const p
     }
 }
 
+// The hands at an avatar's arms' ends that nothing else holds (figure_arms.h).
+void append_hands(prop_batch& batch, const render_remote_avatar& avatar, const scene_colors& colors) {
+    for (const std::optional<dap_hand_pose>& hand : avatar.hands) {
+        if (hand) { append_dap_hand(batch, *hand, colors.figures.skin, remote_tint(colors.figures, avatar.player_id), false); }
+    }
+}
+
 // The club an avatar addresses or swings, and its hands on the grip.
 void append_swing(prop_batch& batch, const render_remote_avatar& avatar, const render_data& data, const prop_catalog& props,
                   const scene_colors& colors) {
@@ -62,6 +69,7 @@ void append_in_hand(prop_batch& batch, const render_remote_avatar& avatar, const
         append_held_props(batch, *holder, colors.glow);
     }
     append_watch(batch, avatar, props, colors, std::nullopt);
+    append_hands(batch, avatar, colors);
 }
 }
 
@@ -95,9 +103,12 @@ void prop_frame::build(const render_data& data, const prop_catalog& props, const
         append_in_hand(batch_, avatar, data, props, colors);
     }
     close(others_held);
-    // My view alone: my watch as I read it. My body is the figure everyone sees
-    // (world_marker_batch's my_body), so its arms are not drawn here.
-    if (data.my_figure) { append_watch(batch_, *data.my_figure, props, colors, data.camera_position); }
+    // My view alone: my watch as I read it and my hands. My body is the figure
+    // everyone sees (world_marker_batch's my_body), so its arms are not drawn here.
+    if (data.my_figure) {
+        append_watch(batch_, *data.my_figure, props, colors, data.camera_position);
+        append_hands(batch_, *data.my_figure, colors);
+    }
     close(mine_in_view);
     // Every view: my figure's gear and the club over my ball, as anyone's.
     if (data.my_figure) {
@@ -112,6 +123,7 @@ void prop_frame::build(const render_data& data, const prop_catalog& props, const
             append_held_props(batch_, *holder, colors.glow);
         }
         append_watch(batch_, mirrored, props, colors, std::nullopt);
+        append_hands(batch_, mirrored, colors);
     }
     close(mine_in_mirror);
 }

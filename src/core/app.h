@@ -161,6 +161,7 @@ private:
     progress_saver progress_saver_;
     std::filesystem::path settings_path_;
     std::filesystem::path music_folder_;  // the cart radio's songs (game/radio_playlist.h)
+    std::filesystem::path music_hashes_;  // their hashes (game/radio_index.h)
     std::filesystem::path grass_cache_dir_;  // empty: the grass field stays in memory
 
     // Presentation state, never read by game logic.

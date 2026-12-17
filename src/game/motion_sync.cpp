@@ -26,8 +26,14 @@ bool moving(const net_motion& motion) {
     return direction(motion.speed, still_speed) != 0 || direction(motion.turn_rate, still_turn_rate) != 0;
 }
 
-bool same_intent(const net_motion& a, const net_motion& b) {
+// Sat in a cart, where the gaze points from the seat's facing, in steps of `step`.
+long seated_gaze(const net_motion& motion, const float step) {
+    return in_cart(motion.mode) && step > 0.0f ? std::lround(wrap_angle(motion.gaze_yaw - motion.yaw) / step) : 0;
+}
+
+bool same_intent(const net_motion& a, const net_motion& b, const net_tuning& tuning) {
     return a.mode == b.mode && a.on_road == b.on_road &&
+        seated_gaze(a, tuning.seated_gaze_send_radians) == seated_gaze(b, tuning.seated_gaze_send_radians) &&
         direction(a.speed, still_speed) == direction(b.speed, still_speed) &&
         direction(a.turn_rate, still_turn_rate) == direction(b.turn_rate, still_turn_rate) &&
         a.crouched == b.crouched && a.watch.held == b.watch.held &&
@@ -68,7 +74,7 @@ bool should_send_motion(const motion_sync_state& sync, const net_motion& now, co
         return true;
     }
     const net_motion& last = *latest;
-    if (!same_intent(last, now)) {
+    if (!same_intent(last, now, tuning)) {
         return true;
     }
     if ((moving(now) || now.mode == motion_mode::cart || !sync.history.empty()) && since >= tuning.motion_heartbeat_seconds) {

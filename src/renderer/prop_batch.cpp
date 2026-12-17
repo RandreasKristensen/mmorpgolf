@@ -40,6 +40,10 @@ void prop_batch::append(const prop_mesh mesh, const glm::mat4& model, const glm:
     lists_[alpha < 1.0f ? 1 : 0][mesh_index(mesh)].push_back(make_mesh_instance(model, color, glow, alpha));
 }
 
+void prop_batch::append_torus(const glm::mat4& model, const float tube, const glm::vec3& color, const float glow, const float alpha) {
+    lists_[alpha < 1.0f ? 1 : 0][mesh_index(prop_mesh::torus)].push_back(make_mesh_instance(model, color, glow, alpha, tube));
+}
+
 std::size_t prop_batch::instance_count(const bool blended) const {
     std::size_t count = 0;
     for (const std::vector<mesh_instance>& instances : lists_[blended ? 1 : 0]) { count += instances.size(); }

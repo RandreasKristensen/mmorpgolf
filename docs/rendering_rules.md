@@ -91,7 +91,20 @@ watch is enlarged in my view, and only as it comes up. It is worn as a real
 watch: on the back of the wrist, `from_wrist_meters` up the forearm from the hand,
 square to it, its strap drawn round that arm's own thickness (`watch_pose.h`);
 raised, the forearm crosses the line of sight level on screen. At a cart's wheel the
-driver's hands hold the rim at ten and two and turn with it (`cart_wheel_grips`). These shapes stand
+driver's hands hold the rim at ten and two and turn with it (`cart_wheel_grips`).
+Every arm ends in a hand, seen by everyone and in first person (owner, 2026-12-16):
+where no grip, dap or raised watch gives it one, it is the watch's fist at the
+arm's end (`renderer/figure_arms.h`, one arm path for the figure, my forearms,
+the arm the watch rises from and the hands). Looking back from either seat past
+`cart.look_back_degrees` (`game/seat_look.h`), the torso turns on the seat by
+`look_twist_degrees` and the arm on that side lifts clear, goes over and rests
+its wrist on the seat back's top on that side of the body as turned round:
+turning right, the right hand is on the cart's left and the screen's right
+(the cart model's `seat_back_*_wrist`, mirrored for the passenger) while the head follows the view; the pelvis stays seated.
+Changing shoulders lifts the planted hand, unwinds, then reaches with the other
+arm, and near directly behind the shoulder looked over holds until the view is
+`look_cross_degrees` past it. Others see it from the gaze in my motion, sent
+seated in `net.seated_gaze_send_radians` steps. These shapes stand
 until the figure's rig (`docs/todo/figure_cart_covers.md`) replaces them.
 
 The swing's arms (`renderer/swing_pose.h`) follow the club's actual grip
@@ -120,8 +133,7 @@ pair first seen after the contact), the fingers and thumb curled round the
 other's hand, held, then let go. The hand is seven blocks (palm, the four
 fingers as one band per joint, the thumb's three; box faces from
 `prop_pieces.h`), and the arm is bent at a ball elbow, the same limb for a
-figure and in first person. Figures have no hands otherwise
-(`docs/todo/figure_cart_covers.md`). Its placement tests project both hands for
+figure and in first person; other hands are the resting fists above. Its placement tests project both hands for
 first person, the partner and an observer; `mmorpgolf-picture-check --dap=<label>`
 writes review frames of all three.
 
@@ -152,9 +164,12 @@ owner's room.
 
 **The crowd is instances, never rebuilt vertices.** Every piece of a model,
 and every part of a figure and its ball, is a `mesh_instance`
-(`src/renderer/mesh_instance.h`): the matrix that places one of three canonical
-meshes (a unit cylinder, sphere or quad, uploaded once by `instance_meshes.h`),
-its colour, alpha and glow floor, 68 bytes. The vertex shaders (`prop.vert`,
+(`src/renderer/mesh_instance.h`): the matrix that places one of the canonical
+meshes (a unit cylinder, sphere, quad, dome or torus, uploaded once by
+`instance_meshes.h`), its colour, alpha, glow floor and tube, 72 bytes. The
+torus is its ring's centre line with the tube's normals; the shader pushes each
+vertex out along its normal by the instance's tube, so any ring and tube
+thickness (the steering wheel's rim) is one closed mesh, never jointed rods. The vertex shaders (`prop.vert`,
 `world_marker.vert` with `INSTANCED`, `shadow_map.vert` with `MODEL_CASTER`,
 all through `mesh_instance.glsl`) place the mesh, so no placed vertex is built
 on the CPU or uploaded: forty walking players cost about 300 KB a frame, not
@@ -173,13 +188,26 @@ lowest point) use `opaque_vertices()` and `instanced_vertices()`, which place th
 canonical mesh by the same matrix; a placement test projects those, so a wrong
 sign fails.
 
-The sun shadow map is centred on the camera's position, never offset by its
+The sun shadow map's reach and its fade are centred on the camera's position, never offset by its
 look direction: turning the camera must not move the coverage or its fade
-through the world. It is a cached image, drawn again only when it can look
-different (`shadow_map_pass.h`): a caster, the sun's fit (the camera leaving its
-texel, the sun turning `map_sun_degrees`) or sway moved a leaf more than
+through the world. Only the sun and moving casters move shadows: the map's
+grid lies in the sun's frame, so the map keeps one sun until the real one has
+turned `map_sun_degrees`, whatever draws it again, and fades from the old sun's
+map over `map_fade_seconds`; its square moves by whole texels once the camera
+is `map_recenter_meters` from where it was centred (`shadow_map_schedule.h`).
+It is a cached image, drawn again only when it can look
+different (`shadow_map_pass.h`): a caster, the map's sun or square, or
+sway moved a leaf more than
 `map_pose_texels` of a map texel from where the image drew it
-(`tree_pose_drift.h`, `caster_motion.h`). The wind changes the cached image,
+(`tree_pose_drift.h`, `caster_motion.h`). Moving casters (figures, carts,
+flags) are not in it: they cast from a map of their own over
+`map_moving_extent` round the camera at the held sun, drawn when one of them
+moves that share of its texel, so a walk or a drive never draws the trees
+again; beyond it they cast no map shadow. The SHADOWS setting doubles both
+maps' texels per step from `map_resolution`. A model looks itself up on the map
+`map_normal_offset_texels` out along its normal (`prop.vert`), so a texel's
+depth across its face never shades the face itself; the ground keeps the
+depth bias alone, as an offset would slide its shadows at a low sun. The wind changes the cached image,
 never the static buffers. Every shader that includes `shadow_map_light.glsl` is
 told its texture unit by `shadow_map_pass::bind` (the one place);
 `mmorpgolf-picture-check` reads it back from every linked program.
@@ -279,7 +307,9 @@ decisions, 2026-12-03). It plays the player's own songs (`game/radio_playlist.h`
 listing and loading on a worker thread, `audio/radio_feed.h`) on its own track
 and group, clean, placed at the radio in the cart it was last pressed in, so
 it fades as I walk off and keeps playing; `radio` in `sounds.json` says how far
-it carries, `radio_volume` how loud. Nobody else hears it, online or off. In
+it carries, `radio_volume` how loud. Offline nobody else hears it; online it is
+shared by song hash (networking rules, **Shared cart radios**): listeners play
+their own identical file, and the display says when their folder lacks the song. In
 either seat, the right button frees the cursor (`core/effect_cursor.h`) and a
 click on the dash radio's back, play/stop, next or mix button, or the volume
 knob's left or right half, works it (`core/cart_radio.h`, projected through the

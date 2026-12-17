@@ -22,6 +22,8 @@
 
 namespace {
 constexpr int shadow_unit = 4;
+constexpr int shadow_previous_unit = 11;
+constexpr int shadow_moving_unit = 12;
 constexpr float pixel_meters = 0.02f;
 constexpr int most_pixels = 1536;
 constexpr float eye_height = 1.7f;
@@ -118,7 +120,7 @@ grass_check_result check_grass(const check_course& course, const lighting_palett
     timers.init();
     if (!ground.init() || !grass.init(path("grass_blade.vert"), path("grass_blade.frag")) ||
         !roots.init(path("grass_blade.vert"), path("grass_blade.frag"), "#define GRASS_DEBUG_ROOTS\n") ||
-        !shadows.init(path("shadow_map.vert"), path("shadow_map.frag"), palette.shadows) || !lighting.init() ||
+        !shadows.init(path("shadow_map.vert"), path("shadow_map.frag"), palette.shadows, shadow_previous_unit, shadow_moving_unit) || !lighting.init() ||
         !truth.load_from_files(asset_root + "/../tooling/picture_check/ground_truth.vert",
                                asset_root + "/../tooling/picture_check/ground_truth.frag") ||
         !picture.init(most_pixels, most_pixels, framebuffer_format{framebuffer_color::exact, framebuffer_depth::drawn, false, false})) {

@@ -107,6 +107,7 @@ bool has_applied_settings(const std::vector<setting_definition>& definitions) {
         find_setting(definitions, setting_mouse_sensitivity) != nullptr &&
         find_setting(definitions, setting_fullscreen) != nullptr &&
         find_setting(definitions, setting_tape_wear) != nullptr &&
+        find_setting(definitions, setting_shadow_quality) != nullptr &&
         find_setting(definitions, setting_interact_prompt) != nullptr &&
         find_setting(definitions, setting_handedness) != nullptr &&
         find_setting(definitions, setting_favourite_colour) != nullptr &&

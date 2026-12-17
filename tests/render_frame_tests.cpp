@@ -487,10 +487,14 @@ TEST_CASE("my figure and wristwatch cast shadows on foot, at address and from a 
         bag_club_vertices += prop_model_vertex_count(test_props().at(club.model));
     }
     CHECK(!data.carts[0].bags.begin()->second.clubs.empty());
+    // Both my hands, at my sides.
+    REQUIRE(data.my_figure->hands[0]); REQUIRE(data.my_figure->hands[1]);
+    const std::size_t hand_vertices = 2U * dap_hand_blocks(*data.my_figure->hands[0]).size() * 6U * prop_mesh_vertex_count(prop_mesh::quad);
     CHECK(casting_vertices == data.carts.size() * cart_vertex_count(test_props().at("golf_cart")) +
                                   prop_model_vertex_count(test_props().at("golf_bag")) + bag_club_vertices +
                                   prop_model_vertex_count(test_props().at("wristwatch")) + watch_strap_vertex_count() +
-                                  prop_model_vertex_count(test_props().at(data.my_figure->carried_club_model)));
+                                  prop_model_vertex_count(test_props().at(data.my_figure->carried_club_model)) +
+                                  hand_vertices);
 
     step_up_to_ball(state); finish_approach(state);
     data = frame_for(state);

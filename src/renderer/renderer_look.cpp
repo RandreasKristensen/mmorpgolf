@@ -26,13 +26,13 @@ bool renderer::set_look(const std::string& asset_root, const look& next, const l
         ok = backdrop_pass_.init(asset_root, path("backdrop.vert"), path("backdrop.frag"), screen_vao_, palette.sky) && ok;
     }
     if (changes.shadows) {
-        ok = shadow_map_pass_.init(path("shadow_map.vert"), path("shadow_map.frag"), palette.shadows) &&
+        ok = shadow_map_pass_.init(path("shadow_map.vert"), path("shadow_map.frag"), palette.shadows, shadow_map_previous_unit, shadow_map_moving_unit) &&
             blob_shadow_renderer_.init(path("blob_shadow.vert"), path("blob_shadow.frag")) && ok;
     }
     if (changes.shafts) {
         sun_shaft_pass_.shutdown();
         ok = lamp_shadow_pass_.init(path("shadow_map.vert"), path("shadow_map.frag"), palette.shafts) &&
-            sun_shaft_pass_.init(path(""), screen_vao_, palette.shafts, shadow_map_unit, lamp_map_unit) && ok;
+            sun_shaft_pass_.init(path(""), screen_vao_, palette.shafts, shadow_map_unit, shadow_map_previous_unit, shadow_map_moving_unit, lamp_map_unit) && ok;
     }
     if (changes.streaks) {
         ok = weather_renderer_.init(path("weather_streak.vert"), path("weather_streak.frag"),

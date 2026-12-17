@@ -65,6 +65,8 @@ private:
     std::map<std::uint64_t, motion> motions_;
     std::map<std::uint64_t, room_dap> daps_;
     std::map<std::uint64_t, room_dap_offer> dap_offers_;  // by asker
+    std::map<std::uint64_t, radio_session> radios_;  // cart_radio rows by cart owner
+    std::map<std::uint64_t, radio_listener> radio_listeners_;  // by account
     std::map<std::uint64_t, room_ball> balls_;
     std::map<std::uint64_t, spare_ball> spares_;  // practice_ball rows by id
     std::map<std::uint64_t, fallen_body> bodies_;  // body rows by id

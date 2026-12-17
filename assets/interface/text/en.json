@@ -93,6 +93,10 @@
 
 
   "menu.settings.tape_wear": "TAPE WEAR",
+  "menu.settings.shadow_quality": "SHADOWS",
+  "menu.settings.quality_low": "< LOW >",
+  "menu.settings.quality_medium": "< MEDIUM >",
+  "menu.settings.quality_high": "< HIGH >",
   "menu.settings.interact_prompt": "INTERACT PROMPT",
   "menu.settings.cursor_size": "CURSOR SIZE",
   "menu.settings.cursor_colour": "CURSOR COLOUR",

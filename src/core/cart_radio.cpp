@@ -130,10 +130,13 @@ std::string radio_face_line(const radio_state& state, const text_assets& text, c
         return format_text(text, text_radio_search,
                            {{"time", std::to_string(seconds / 60) + ":" + (second.size() < 2 ? "0" : "") + second}});
     }
+    // Listening along: the shared song by my own file's name, never my mix;
+    // STOP while my folder lacks it.
+    const bool mix = state.mix && !state.following;
     if (!state.playing || state.song_name.empty()) {
-        return lookup_text(text, state.mix ? text_radio_stopped_mix : text_radio_stopped);
+        return lookup_text(text, mix ? text_radio_stopped_mix : text_radio_stopped);
     }
-    return format_text(text, state.mix ? text_radio_playing_mix : text_radio_playing, {{"song", state.song_name}});
+    return format_text(text, mix ? text_radio_playing_mix : text_radio_playing, {{"song", state.song_name}});
 }
 
 render_radio_face radio_face(const pixel_font_data& font, const std::string& line, const int columns, const float seconds) {

@@ -1,8 +1,8 @@
 #pragma once
 
-// A piece of a model or a figure, placed: one of the three canonical meshes
-// (a unit cylinder, sphere or quad: primitive_mesh.h) and the affine matrix
-// that sets it in the world, with its colour, alpha and glow floor. The
+// A piece of a model or a figure, placed: one of the canonical meshes
+// (primitive_mesh.h) and the affine matrix that sets it in the world, with its
+// colour, alpha, glow floor and, for a torus, its tube. The
 // crowd (carts, bags, gear, figures, balls) is drawn as lists of these: the
 // canonical meshes are uploaded once (instance_meshes.h) and a draw places
 // them from the instance buffer, so no placed vertex is built or uploaded
@@ -20,15 +20,18 @@ enum class prop_mesh {
     cylinder,  // unit cylinder, y in [0, 1]
     sphere,    // unit sphere
     quad,      // unit quad, [-1, 1] in XY
-    dome       // unit half sphere behind z = 0, closed by a flat face there facing +z
+    dome,      // unit half sphere behind z = 0, closed by a flat face there facing +z
+    torus      // ring of radius 1 round y in the XZ plane, its tube the instance's `tube` round
 };
-inline constexpr std::size_t prop_mesh_count = 4;
+inline constexpr std::size_t prop_mesh_count = 5;
 inline constexpr std::array<prop_mesh, prop_mesh_count> all_prop_meshes{prop_mesh::cylinder, prop_mesh::sphere, prop_mesh::quad,
-                                                                         prop_mesh::dome};
+                                                                         prop_mesh::dome, prop_mesh::torus};
 
 // Uploaded straight into a GL buffer: the matrix's columns (its bottom row
 // is 0, 0, 0, 1), then colour and alpha, then the glow floor (a prop's slot
-// when below zero: renderer/prop_glow.h).
+// when below zero: renderer/prop_glow.h), then how far each vertex stands out
+// along its canonical normal in mesh units (a torus's tube radius over its
+// ring's, so any ring and tube are one mesh; 0 for every other mesh).
 struct mesh_instance {
     glm::vec3 axis_x{1.0f, 0.0f, 0.0f};
     glm::vec3 axis_y{0.0f, 1.0f, 0.0f};
@@ -37,12 +40,13 @@ struct mesh_instance {
     glm::vec3 color{1.0f};
     float alpha = 1.0f;
     float glow = 0.0f;
+    float tube = 0.0f;
 };
 
-mesh_instance make_mesh_instance(const glm::mat4& model, const glm::vec3& color, float glow, float alpha = 1.0f);
+mesh_instance make_mesh_instance(const glm::mat4& model, const glm::vec3& color, float glow, float alpha = 1.0f, float tube = 0.0f);
 glm::mat4 instance_matrix(const mesh_instance& instance);
 
-// The three meshes as interleaved position.xyz + normal.xyz, in the order the
+// The meshes as interleaved position.xyz + normal.xyz, in the order the
 // batches' vertex lists once had them (a test or the GL side builds one).
 class canonical_meshes {
 public:
@@ -55,7 +59,8 @@ private:
     std::vector<float> meshes_[prop_mesh_count];
 };
 
-// Vertex `index` of `mesh` placed by `instance`: its world position, and its
+// Vertex `index` of `mesh` placed by `instance`: its world position (out
+// along its canonical normal by the instance's tube first), and its
 // normal turned by the matrix's inverse transpose and normalized (up when the
 // matrix has none).
 glm::vec3 placed_position(const mesh_instance& instance, const canonical_meshes& meshes, prop_mesh mesh, std::size_t index);

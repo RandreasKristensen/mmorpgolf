@@ -19,6 +19,7 @@
 #include "game/game_content.h"
 #include "game/game_input.h"
 #include "game/game_tuning.h"
+#include "game/shared_radio.h"
 #include "game/golf_cart.h"
 #include "game/green_flags.h"
 #include "game/hole_data.h"
@@ -257,6 +258,8 @@ struct remote_avatar {
     // Crouched reading the green as shown, 0 standing .. 1 down, going down
     // and up over green_read.crouch_seconds as my own crouch does.
     float crouch = 0.0f;
+    // Looking back from a cart seat, from their gaze (game/seat_look.h).
+    seat_look look{};
 };
 
 // Another player's shot playing back here, from the server's event: the
@@ -512,6 +515,8 @@ struct game_state {
     // player row (set_golfer), so a change is sent once.
     std::optional<golfer_row> golfer_sent;
 
+    // Online: my part in the cart radios shared in my room (game/shared_radio.h).
+    shared_radio_sync radio_share;
     // This machine's UTC clock in milliseconds, which app sets every frame.
     std::int64_t local_unix_ms = 0;
     // The weather over the course now (course_weather_at in

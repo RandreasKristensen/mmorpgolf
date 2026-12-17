@@ -50,18 +50,30 @@ bool write_scene(const std::filesystem::path& path, const rig_capture& shot) {
     return write_check_bmp(path, shot.scene_width, shot.scene_height, rgb);
 }
 
-// Counts every linked program with a u_shadow_map and those not reading the shadow unit.
+// The unit `program`'s sampler `name` reads, `otherwise` when the program has none.
+GLint unit_of(const unsigned int program, const char* name, const GLint otherwise) {
+    const GLint location = glGetUniformLocation(program, name);
+    GLint unit = otherwise;
+    if (location >= 0) { glGetUniformiv(program, location, &unit); }
+    return unit;
+}
+
+// Counts every linked program with a u_shadow_map and those not reading the shadow units (the map's, the map it
+// fades from and the moving casters').
 void scan_programs(shadow_receiver_result& result) {
     for (unsigned int program = 1; program < 2048; ++program) {
         if (glIsProgram(program) == GL_FALSE) { continue; }
-        const GLint location = glGetUniformLocation(program, "u_shadow_map");
-        if (location < 0) { continue; }
-        GLint unit = -1;
-        glGetUniformiv(program, location, &unit);
+        if (glGetUniformLocation(program, "u_shadow_map") < 0) { continue; }
+        const GLint unit = unit_of(program, "u_shadow_map", -1);
+        const GLint previous = unit_of(program, "u_shadow_map_previous", renderer::shadow_map_previous_unit);
+        const GLint moving = unit_of(program, "u_shadow_map_moving", renderer::shadow_map_moving_unit);
         ++result.programs;
-        if (unit != renderer::shadow_map_unit) {
+        if (unit != renderer::shadow_map_unit || previous != renderer::shadow_map_previous_unit ||
+            moving != renderer::shadow_map_moving_unit) {
             ++result.unset;
-            std::printf("  shadow receivers FAILED: program %u reads unit %d, not %d\n", program, unit, renderer::shadow_map_unit);
+            std::printf("  shadow receivers FAILED: program %u reads units %d, %d and %d, not %d, %d and %d\n", program, unit,
+                        previous, moving, renderer::shadow_map_unit, renderer::shadow_map_previous_unit,
+                        renderer::shadow_map_moving_unit);
         }
     }
 }

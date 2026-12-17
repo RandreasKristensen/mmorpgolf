@@ -14,6 +14,7 @@
 #include "physics/terrain.h"
 #include "game/tree_season.h"
 #include "game/watch_state.h"
+#include "game/seat_look.h"
 #include "game/club_carry_rules.h"
 
 #include <algorithm>
@@ -313,6 +314,8 @@ struct cart_tuning {
     // At the wheel, my right hand takes this long to let go of it for the
     // radio while I point (game_input::pointing), and as long to take it back.
     float hand_off_wheel_seconds = 0.0f;
+    // Looking back from either seat (game/seat_look.h), shown only.
+    seat_look_tuning look_back;
     // A cart going over falls as a rigid box onto the ground (physics/cart_fall.h):
     // `fall.friction` is the sliding friction of its body on the ground (dry
     // grass against plastic and steel panels, 0.4 to 0.6: one number for every
@@ -509,6 +512,9 @@ struct net_tuning {
     float motion_min_interval_seconds = 0.0f;  // never send motion more often than this
     float motion_correction_distance = 0.0f;   // resend when others' extrapolation is this far off (world units)
     float motion_correction_yaw = 0.0f;        // ...or turned this far off (radians)
+    // Sat in a cart, looking round in steps this big (radians) is a new
+    // motion, so others see me look back (game/seat_look.h).
+    float seated_gaze_send_radians = 0.0f;
     // Within contact_send_meters of a ball in flight, movement goes at least every
     // contact_send_interval_seconds, so the server finds a contact from my steps soon.
     // A contact my game predicts from my own steps is retracted when the server's
@@ -537,6 +543,16 @@ struct net_tuning {
     // carried on between, a new one blending in over ride_correction_seconds.
     float ride_motion_interval_seconds = 0.0f;
     float ride_correction_seconds = 0.0f;
+    // A shared cart radio (game/radio_share.h). Its controller sends the
+    // song's state at once when it changes, its timeline every
+    // radio_update_seconds and whenever its song is radio_drift_seconds off
+    // what it sent, never twice within radio_min_update_seconds. A listener
+    // is searched to the shared timeline when radio_drift_seconds off it,
+    // at most once every radio_correction_seconds.
+    float radio_update_seconds = 0.0f;
+    float radio_min_update_seconds = 0.0f;
+    float radio_drift_seconds = 0.0f;
+    float radio_correction_seconds = 0.0f;
 };
 
 // How long each source's XP awards are kept, hours: past a source's keep its
@@ -601,6 +617,11 @@ struct server_tuning {
     // How far from the server's clock a shot's time (shot_setup::shot_at)
     // may be, and still pick its weather.
     float shot_time_slack_seconds = 0.0f;
+    // A shared radio's timeline is anchored at the controller's estimate of
+    // the server's clock, accepted within this of it; positions past
+    // radio_max_track_hours are refused.
+    float radio_time_slack_seconds = 0.0f;
+    float radio_max_track_hours = 0.0f;
     // How much earlier than the server's clock the client may use an item
     // again, or act once its ball rests (it times them by frames).
     float timing_slack_seconds = 0.0f;

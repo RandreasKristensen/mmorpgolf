@@ -163,7 +163,8 @@ TEST_CASE("coded numbers become enums only inside their range") {
     CHECK(bag_where_from_index(2) == bag_where::on_ground);
     CHECK(!bag_where_from_index(3));
     CHECK(cart_seat_from_index(1) == cart_seat::passenger);
-    CHECK(!cart_seat_from_index(2));
+    CHECK(cart_seat_from_index(3) == cart_seat::behind_passenger);
+    CHECK(!cart_seat_from_index(4));
     CHECK(handedness_from_index(1) == handedness::left);
     CHECK(!handedness_from_index(2));
     CHECK(ball_kind_from_index(2) == ball_kind::practice);

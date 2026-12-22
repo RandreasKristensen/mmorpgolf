@@ -8,21 +8,24 @@ const std::vector<model_kind>& model_kinds() {
         {"can", {"beer", "foam"}, {"pour"}, {}, {}},
         // Its strap, drawn round the wearer's arm from the lugs, is in steel and brushed links.
         {"wristwatch", {"glass", "digits", "steel", "brushed"}, {"board_center", "board_size", "board_normal", "lug_end"}, {}, {}},
+        {"compass", {"case", "dial", "marks", "north", "south"}, {}, {}, {"needle"}},
         // Its wheels' hubs and its steering wheel's, which the code turns,
         // where each seat's bag straps on, and its dash radio: the display the
         // song scrolls on and the controls clicked in the world. Looking back
         // from the driver's seat, the wrist rests on the seat back's top here
         // (left and right arm), on the turned body's own side: the left arm's
-        // towards the middle, the right arm's at the cart's left; the
-        // passenger's are these mirrored.
+        // towards the middle, the right arm's at the cart's left; from the
+        // rear seat behind it (facing back) at the rear_ points; the
+        // passenger's side's are these mirrored.
         {"cart",
          {"trim", "rubber", "hub_cap", "radio_lit"},
          {"wheel_left_rear", "wheel_right_rear", "wheel_left_front", "wheel_right_front", "steering_wheel",
           "radio_display_center", "radio_display_size", "radio_display_normal",
           "radio_back", "radio_play", "radio_next", "radio_mix", "radio_volume",
-          "seat_back_left_wrist", "seat_back_right_wrist"},
+          "seat_back_left_wrist", "seat_back_right_wrist", "rear_seat_back_left_wrist", "rear_seat_back_right_wrist",
+          "roof_left_front", "roof_right_rear"},
          {"driver_bag", "passenger_bag"},
-         {"radio_display"}},
+         {"radio_display", "mirror_glass"}},
         // Held at its grip; its face is what it strikes with.
         {"club", {}, {"grip", "heel", "face"}, {}, {}},
         // Hung at a mount by its hang point.
@@ -78,6 +81,7 @@ const std::vector<required_model>& required_models() {
         {floodlight_model, "floodlight"},
         {hole_sign_model, "hole_sign"},
         {wristwatch_model, "wristwatch"},
+        {compass_model, "compass"},
     };
     return models;
 }

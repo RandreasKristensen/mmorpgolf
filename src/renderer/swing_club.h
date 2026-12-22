@@ -10,6 +10,7 @@
 // prop batch (prop_batch.h). GL-free.
 
 #include "game/body_shape.h"
+#include "game/game_tuning.h"
 #include "game/lighting_loader.h"
 #include "game/prop_loader.h"
 #include "renderer/prop_batch.h"
@@ -31,16 +32,22 @@ struct club_fit {
 };
 
 // A head (parts tagged club_head, built lying along the ground at its model's lie)
-// lofted from its item's spec about its length through the face (from the
-// face's middle to its `heel` point, the heel end at the same height).
-prop_part_pose club_head_pose(const prop_model& club, float loft_degrees);
-club_fit club_fit_of(const prop_model& club, float loft_degrees = 0.0f);
+// lofted from its item's spec about its face's leading edge (the face panel's
+// width, through the `face` point, its `heel` point naming the heel end), and
+// drawn `head_scale` times its size about the face's middle: out of the bag
+// a club head is as much bigger than real as the drawn ball
+// (render_data::club_head_scale), in it its own size so the bag holds them.
+prop_part_pose club_head_pose(const prop_model& club, float loft_degrees, float head_scale = 1.0f);
+// How many times its size a club head out of the bag is drawn: the drawn
+// ball's radius over a real one's.
+float club_head_scale(const world_scale_tuning& scale);
+club_fit club_fit_of(const prop_model& club, float loft_degrees = 0.0f, float head_scale = 1.0f);
 // Where a stamped club's sole stamp is in its model's frame, lofted with its
 // head: x along the text, y up the letters, z out of the sole.
-glm::mat4 club_stamp_frame(const prop_model& club, float loft_degrees);
+glm::mat4 club_stamp_frame(const prop_model& club, float loft_degrees, float head_scale = 1.0f);
 // The club, and its stamp for the stamp pass.
 void append_club_model(prop_batch& batch, const prop_model& club, const glm::mat4& frame,
-                       float loft_degrees, const glow_floors& glow);
+                       float loft_degrees, const glow_floors& glow, float head_scale = 1.0f);
 
 struct render_club_pose {
     glm::vec3 ball_position{0.0f};  // the drawn ball's centre, its bottom on the ground
@@ -56,7 +63,8 @@ struct render_club_pose {
     float lie_degrees = 0.0f;   // the held shaft's angle from the ground at address (address_posture)
     float bend_radians = figure_address_bend_radians;  // the golfer's, from the hips (address_posture)
     std::string club_model;
-    club_fit fit;  // club_model's
+    float head_scale = 1.0f;  // club_head_pose's
+    club_fit fit;  // club_model's, its head that size
 };
 
 // Where the golfer's hands hold the club now.

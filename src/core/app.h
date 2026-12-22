@@ -7,6 +7,7 @@
 #include "core/book.h"
 #include "core/cart_radio.h"
 #include "core/effect_cursor.h"
+#include "core/gamepad.h"
 #include "core/god_menu.h"
 #include "core/input.h"
 #include "core/light_frame.h"
@@ -20,6 +21,7 @@
 #include "core/tape_tracking.h"
 #include "core/touchpad_drag.h"
 #include "core/visual_tour.h"
+#include "core/scene_photos.h"
 #include "core/weather_frame.h"
 #include "core/window.h"
 #include "game/game_content.h"
@@ -65,6 +67,9 @@ public:
     // A sink enables raw frame records independently of the profiler overlay.
     void run(const frame_profile_sink& sink = {});
     bool run_benchmark(const startup_options& options);
+    // MMORPGOLF_PHOTOS (app_photos.cpp): every photo the spec lists, then false
+    // when the spec, the course or a picture failed or the run was stopped.
+    bool run_photos(const startup_options& options);
     void shutdown();
 
 private:
@@ -95,6 +100,9 @@ private:
     sky_controls shown_sky() const;
     // How far a count of mouse movement turns the look this frame.
     float mouse_look_radians() const;
+    // The keyboard and mouse this frame with the controller's added (core/gamepad.h),
+    // moving the shown cursor by its stick.
+    input_state with_controller(float dt);
     // How online play is going for the menus; offline only without it.
     online_menu_status online_status() const;
     void carry_out(const std::vector<online_request>& requests);
@@ -126,6 +134,13 @@ private:
     render_data make_frame(float dt, bool snap_camera, frame_profile* profile,
                            const std::optional<camera_view>& fixed_camera = std::nullopt);
     void present_frame(render_data& data, frame_profile* profile);
+    // A photo view staged on the loaded course (app_photos.cpp): me at its
+    // eye on foot, no ball, its cart parked; a setup's line traced; or me
+    // addressing its ball as set up, stepping up to it first: false when I
+    // cannot.
+    void stage_photo_view(const photo_view& view);
+    void trace_photo_shot(const shot_setup& setup, const std::string& name);
+    bool address_photo(const shot_setup& setup);
     // The cursor drawn in `data` while the mouse is free over the window, the
     // system's hidden then (core/mouse_cursor.h; app_loop.cpp).
     void show_mouse_cursor(render_data& data) const;
@@ -142,7 +157,10 @@ private:
     window window_;
     renderer renderer_;
     audio_engine audio_;
-    input_state input_;
+    input_state input_;  // this frame's keyboard, mouse and controller
+    input_state keyboard_;  // the keyboard and mouse alone, as held from frame to frame
+    gamepad_state pad_;
+    gamepad_memory pad_memory_;
     effect_cursor_state effect_cursor_;  // the mouse freed to point at the effect shelf while walking
     touchpad_drag touchpad_;  // two fingers as the right button (core/touchpad_drag.h)
     // Looking into my bag: its club heads at rest and the camera as last drawn,
@@ -153,7 +171,9 @@ private:
     std::optional<glm::vec2> bag_cursor_;
     book_view book_;  // the golfer's book (K)
     game_content content_;
-    text_assets text_;
+    text_assets text_;  // its strings the keyboard's or the controller's, by the button prompts setting
+    string_table keyboard_strings_;
+    string_table pad_strings_;
     startup_catalog catalog_;
     startup_flow_state menu_;
     tee_book_state tee_book_;
@@ -209,4 +229,8 @@ private:
     // MMORPGOLF_SCREENSHOT: where to save the picture, empty when off.
     std::filesystem::path screenshot_path_;
     int frames_presented_ = 0;
+    // A photo run's next picture, saved by present_frame and cleared.
+    std::filesystem::path photo_path_;
+    bool photographing_ = false;
+    bool photo_failed_ = false;
 };

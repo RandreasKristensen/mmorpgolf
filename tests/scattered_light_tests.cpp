@@ -423,14 +423,32 @@ TEST_CASE("a mirrored mist ray takes the physical path above its water plane") {
     frame_lighting_block reflected;
     reflected.haze_eye = glm::vec4(0,-2,0,0.001f);
     reflected.mist = glm::vec4(0,0.2f,0.1f,0);
-    reflected.air.w=1;
+    reflected.mirror = glm::vec4(0,1,0,0);
     const glm::vec3 way=glm::normalize(glm::vec3(0,1,5));
     const float first=2.0f/way.y;
     frame_lighting_block physical=reflected;
-    physical.air.w=0;
+    physical.mirror = glm::vec4(0.0f);
     physical.haze_eye.y=2;
     const float near_depth=mist_depth(physical,glm::vec3(way.x,-way.y,way.z),first);
     physical.haze_eye.y=0;
     const float far=mist_depth(physical,way,20);
     CHECK(near(near_depth + far, mist_depth(reflected,way,first+20), 0.0001f));
+}
+
+TEST_CASE("through an upright mirror the mist's first leg runs from the physical eye, not down from the virtual one") {
+    // A glass facing -z at z = 1; the eye 1 m in front of it and 1.5 m up, the virtual eye 1 m behind it.
+    frame_lighting_block reflected;
+    reflected.haze_eye = glm::vec4(0, 1.5f, 2, 0.001f);
+    reflected.mist = glm::vec4(0, 0.2f, 0.1f, 0);
+    reflected.mirror = glm::vec4(0, 0, -1, 1);
+    // Down and back towards the glass from the virtual eye; the physical ray leaves the eye down and away from it.
+    const glm::vec3 way = glm::normalize(glm::vec3(0, -0.3f, -1));
+    const float first = 1.0f / -way.z;
+    frame_lighting_block physical = reflected;
+    physical.mirror = glm::vec4(0.0f);
+    physical.haze_eye = glm::vec4(0, 1.5f, 0, 0.001f);
+    const float near_depth = mist_depth(physical, glm::vec3(way.x, way.y, -way.z), first);
+    physical.haze_eye = glm::vec4(glm::vec3(0, 1.5f, 2) + way * first, 0.001f);
+    const float far = mist_depth(physical, way, 20);
+    CHECK(near(near_depth + far, mist_depth(reflected, way, first + 20), 0.0001f));
 }

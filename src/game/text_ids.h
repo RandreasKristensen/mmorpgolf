@@ -120,6 +120,9 @@ inline constexpr const char* text_help_key_v = "help.key_v";
 inline constexpr const char* text_help_key_c = "help.key_c";
 inline constexpr const char* text_help_key_q = "help.key_q";
 inline constexpr const char* text_controls_key_q = "controls.key_q";
+// The key a prompt line names for F (a controller's in its "pad." entry).
+inline constexpr const char* text_prompt_key_interact = "prompt.key_interact";
+inline constexpr const char* text_controls_key_e = "controls.key_e";
 inline constexpr const char* text_controls_key_w = "controls.key_w";
 inline constexpr const char* text_controls_key_a = "controls.key_a";
 inline constexpr const char* text_controls_key_s = "controls.key_s";
@@ -142,6 +145,19 @@ inline constexpr const char* text_hud_fps = "hud.fps";
 // The bag's club picker; why my ball cannot be addressed.
 inline constexpr const char* text_hud_bag_on_back = "hud.bag_on_back";
 inline constexpr const char* text_hud_flag_in_hand = "hud.flag_in_hand";
+inline constexpr const char* text_hud_hands_full = "hud.hands_full";
+inline constexpr const char* text_prompt_push_cart = "prompt.push_cart";
+inline constexpr const char* text_hud_care_penalty = "hud.care_penalty";
+inline constexpr const char* text_prompt_turf_pick_up = "prompt.turf_pick_up";
+inline constexpr const char* text_prompt_turf_replace = "prompt.turf_replace";
+inline constexpr const char* text_prompt_turf_lay_down = "prompt.turf_lay_down";
+inline constexpr const char* text_prompt_bottle_take = "prompt.bottle_take";
+inline constexpr const char* text_prompt_divot_fill = "prompt.divot_fill";
+inline constexpr const char* text_prompt_bottle_return = "prompt.bottle_return";
+inline constexpr const char* text_prompt_mark_repair = "prompt.mark_repair";
+inline constexpr const char* text_prompt_rake_take = "prompt.rake_take";
+inline constexpr const char* text_prompt_rake_sand = "prompt.rake_sand";
+inline constexpr const char* text_prompt_rake_lay_down = "prompt.rake_lay_down";
 // The swing clock's hours: the backswing from address (6) to the top (12).
 inline constexpr const char* text_hud_swing_six = "hud.swing.six";
 inline constexpr const char* text_hud_swing_nine = "hud.swing.nine";

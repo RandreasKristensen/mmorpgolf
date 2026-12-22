@@ -80,13 +80,60 @@ glm::vec3 wheel_rim_point(const prop_model& model, const float steer, const floa
 }
 }
 
-std::array<glm::vec3, 2> cart_wheel_grips(const render_cart& cart, const prop_model& model) {
+std::array<cart_wheel_grip, 2> cart_wheel_grips(const render_cart& cart, const prop_model& model,
+                                                const std::array<float, 2>& to_top) {
     const glm::mat4 frame = cart_frame(cart);
-    std::array<glm::vec3, 2> grips;
+    const glm::vec3 hub = model.point("steering_wheel");
+    std::array<cart_wheel_grip, 2> grips;
     for (std::size_t i = 0; i < grips.size(); ++i) {
-        grips[i] = glm::vec3(frame * glm::vec4(wheel_rim_point(model, cart.steer, glm::radians(wheel_grip_degrees[i])), 1.0f));
+        const float degrees = glm::mix(wheel_grip_degrees[i], 90.0f, glm::clamp(to_top[i], 0.0f, 1.0f));
+        const glm::vec3 rim = wheel_rim_point(model, cart.steer, glm::radians(degrees));
+        grips[i].point = glm::vec3(frame * glm::vec4(rim, 1.0f));
+        grips[i].outward = glm::normalize(glm::vec3(frame * glm::vec4(rim - hub, 0.0f)));
+        grips[i].straight_outward =
+            glm::normalize(glm::vec3(frame * glm::vec4(wheel_rim_point(model, 0.0f, glm::radians(degrees)) - hub, 0.0f)));
+        grips[i].towards_driver = glm::normalize(glm::vec3(frame * glm::vec4(wheel_towards_driver(), 0.0f)));
+        grips[i].hub = glm::vec3(frame * glm::vec4(hub, 1.0f));
+        grips[i].wheel_radius = wheel_radius;
+        grips[i].rim_radius = wheel_rim_radius;
     }
     return grips;
+}
+
+std::array<glm::vec3, 2> cart_roof_grips(const render_cart& cart, const prop_model& model, const glm::vec3& chest,
+                                         const float spacing) {
+    const glm::mat4 frame = cart_frame(cart);
+    const glm::vec3 a = model.point("roof_left_front");
+    const glm::vec3 b = model.point("roof_right_rear");
+    std::array<glm::vec3, 4> corners{glm::vec3(a.x, a.y, a.z), glm::vec3(b.x, a.y, a.z), glm::vec3(b.x, a.y, b.z), glm::vec3(a.x, a.y, b.z)};
+    for (glm::vec3& corner : corners) {
+        corner = glm::vec3(frame * glm::vec4(corner, 1.0f));
+    }
+    glm::vec3 start(0.0f);
+    glm::vec3 along(0.0f);
+    float length = 0.0f;
+    float at = 0.0f;
+    float nearest = std::numeric_limits<float>::max();
+    for (std::size_t i = 0; i < corners.size(); ++i) {
+        const glm::vec3 edge = corners[(i + 1) % corners.size()] - corners[i];
+        const float edge_length = glm::length(edge);
+        if (edge_length <= 0.0f) { continue; }
+        const glm::vec3 way = edge / edge_length;
+        const float t = glm::clamp(glm::dot(chest - corners[i], way), 0.0f, edge_length);
+        const float distance = glm::distance(corners[i] + way * t, chest);
+        if (distance < nearest) {
+            nearest = distance;
+            start = corners[i];
+            along = way;
+            length = edge_length;
+            at = t;
+        }
+    }
+    const float half = 0.5f * std::min(spacing, length);
+    const glm::vec3 middle = start + along * glm::clamp(at, half, length - half);
+    const glm::vec3 left = yaw_left(safe_normalize(horizontal(middle - chest), yaw_direction(cart.yaw)));
+    const glm::vec3 to_left = along * (glm::dot(along, left) >= 0.0f ? half : -half);
+    return {middle + to_left, middle - to_left};
 }
 
 std::size_t cart_vertex_count(const prop_model& model) {
@@ -189,6 +236,12 @@ render_cart cart_rolled(const glm::vec3& position, const glm::quat& orientation,
     return cart;
 }
 
+void append_mirror_glass(prop_batch& batch, const render_cart& cart, const prop_model& model) {
+    for (const prop_piece& piece : prop_pieces(model, cart_frame(cart))) {
+        if (piece.part->tag == mirror_glass_tag) { batch.append(piece.mesh, piece.model, piece.part->color, no_glow); }
+    }
+}
+
 glm::vec3 bag_paint_color(const figure_colors& colors, const gear_paint& paint) {
     return colors.bag_paints.empty() ? glm::vec3(1.0f) : colors.bag_paints[gear_paint_index(paint, colors.bag_paints.size())];
 }
@@ -197,14 +250,16 @@ glm::vec3 cart_paint_color(const figure_colors& colors, const gear_paint& paint)
     return colors.cart_paints.empty() ? glm::vec3(1.0f) : colors.cart_paints[gear_paint_index(paint, colors.cart_paints.size())];
 }
 
-void append_cart_model(prop_batch& batch, const render_cart& cart, const prop_model& model, const scene_colors& colors) {
+void append_cart_model(prop_batch& batch, const render_cart& cart, const prop_model& model, const scene_colors& colors,
+                       const bool with_mirror_glass) {
     const glow_floors& glow = colors.glow;
     // Built in the cart's frame (x towards its left, y up, z forward, world
     // units), under the middle of its seat at the bottom of its wheels, then
     // set in the world by cart_frame: its model's parts, then the wheels and
     // the steering wheel, which turn.
     const glm::mat4 frame = cart_frame(cart);
-    append_prop_model(batch, model, frame, glow, std::nullopt, cart_paint_color(colors.figures, cart.paint));
+    append_prop_model(batch, model, frame, glow, std::nullopt, cart_paint_color(colors.figures, cart.paint), std::nullopt,
+                      with_mirror_glass ? nullptr : mirror_glass_tag);
     const glm::vec3 feet(0.0f);
     const glm::vec3 facing(0.0f, 0.0f, 1.0f);
     const glm::vec3 rubber = model.color("rubber");

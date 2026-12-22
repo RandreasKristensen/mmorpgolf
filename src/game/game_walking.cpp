@@ -2,6 +2,7 @@
 #include "game/left_club_play.h"
 #include "game/address_play.h"
 #include "game/ball_lift.h"
+#include "game/cart_push.h"
 #include "game/course_session.h"
 #include "game/flag_play.h"
 #include "game/golf_bag.h"
@@ -58,6 +59,12 @@ void interact(game_state& state) {
     case interactable_kind::tipped_cart:
         start_righting(state, near->tipped);
         return;
+    case interactable_kind::care:
+        state.ball_holding = ball_hold{};
+        return;
+    case interactable_kind::stuck_cart:
+        start_cart_push(state);
+        return;
     case interactable_kind::ball:
     case interactable_kind::spare_ball:
     case interactable_kind::cup_ball:
@@ -109,6 +116,30 @@ void look_around(game_state& state, const game_input& input, const float dt) {
     state.look.pitch = std::clamp(pitch, -tuning.max_look_pitch, tuning.max_look_pitch);
 }
 
+// F and moving my bag as they reach the ground: pressed or let go in the
+// air, they wait for me to land, and a hold in the air pauses.
+game_input landed_press(game_state& state, const game_input& input) {
+    player_state& player = state.player;
+    game_input landed = input;
+    if (!player.vertical.grounded) {
+        player.interact_on_landing = player.interact_on_landing || input.interact;
+        player.release_on_landing = player.release_on_landing ||
+            (input.interact_released && (player.interact_on_landing || state.ball_holding));
+        player.move_bag_on_landing = player.move_bag_on_landing || input.move_bag;
+        landed.interact = false;
+        landed.interact_released = false;
+        landed.move_bag = false;
+        return landed;
+    }
+    landed.interact = input.interact || player.interact_on_landing;
+    landed.interact_released = input.interact_released || player.release_on_landing;
+    landed.move_bag = input.move_bag || player.move_bag_on_landing;
+    player.interact_on_landing = false;
+    player.release_on_landing = false;
+    player.move_bag_on_landing = false;
+    return landed;
+}
+
 }
 
 void update_walking(game_state& state, const game_input& input, const float dt, frame_profile* profile) {
@@ -124,7 +155,7 @@ void update_walking(game_state& state, const game_input& input, const float dt, 
         state.player.yaw = view_yaw(state);
         state.look.head_yaw = 0.0f;
     }
-    if (dap_holds_movement(state)) { stop_walking(state); return; }
+    if (dap_holds_movement(state)) { hold_on_foot(state, dt, profile); return; }
     if (state.ride) {
         stop_walking(state);
         update_cart(state, input, dt, profile);
@@ -133,7 +164,7 @@ void update_walking(game_state& state, const game_input& input, const float dt, 
 
     const bool picking = update_bag_view(state, input, dt);
     if (picking && state.bag_view) {
-        stop_walking(state);
+        hold_on_foot(state, dt, profile);
         return;
     }
     if (!picking) { switch_carried_club(state, input.carried_steps); }
@@ -147,7 +178,8 @@ void update_walking(game_state& state, const game_input& input, const float dt, 
     update_pacing(state, moving);
     walk_steps(state, moving, dt, profile);
     walk_into_seat(state, moving, dt);
-    if (!picking && !state.handling && input.move_bag) {
+    const game_input pressed = landed_press(state, input);
+    if (!picking && !state.handling && pressed.move_bag) {
         move_bag(state);
     }
 
@@ -155,18 +187,11 @@ void update_walking(game_state& state, const game_input& input, const float dt, 
     record_movement(state, state.rewards.walking, state.walk_meters_pending, meters);
     record_distance(state, stat_walked_m, meters);
 
-    if (!picking && !state.handling) {
-        if (input.interact) {
+    if (!picking && !state.handling && state.player.vertical.grounded) {
+        if (pressed.interact) {
             interact(state);
         }
-        update_ball_hold(state, input, dt);
-    }
-    // Taking up the ball or a seat puts me back on my feet.
-    if (!state.player.vertical.grounded && (state.mode != game_mode::walking || state.ride)) {
-        state.player.vertical = vertical_body{};
-        if (!state.ride) {
-            state.player.position.y = terrain_height(state.area, state.player.position, profile);
-        }
+        update_ball_hold(state, pressed, dt);
     }
 }
 

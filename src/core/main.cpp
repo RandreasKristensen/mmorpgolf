@@ -39,6 +39,8 @@ int main(int argc, char** argv) {
     const environment_value benchmark("MMORPGOLF_BENCHMARK");
     const environment_value duration("MMORPGOLF_BENCHMARK_MS");
     const environment_value reverse("MMORPGOLF_BENCHMARK_REVERSE");
+    const environment_value photos("MMORPGOLF_PHOTOS");
+    const environment_value photos_out("MMORPGOLF_PHOTOS_OUT");
     const startup_options startup = with_online_options(
         with_tour_option(
             with_weather_options(
@@ -49,13 +51,16 @@ int main(int argc, char** argv) {
             tour.c_str()),
         server.c_str(), database.c_str(), arguments);
 
-    const auto options = with_benchmark_options(startup, benchmark.c_str(), duration.c_str(), reverse.c_str());
+    const auto options = with_photo_options(with_benchmark_options(startup, benchmark.c_str(), duration.c_str(), reverse.c_str()),
+                                            photos.c_str(), photos_out.c_str());
     app game;
     if (!game.init(options)) {
         return 1;
     }
 
-    const bool ok = options.benchmark_directory.empty() ? (game.run(), true) : game.run_benchmark(options);
+    const bool ok = !options.photos_spec.empty()         ? game.run_photos(options)
+        : options.benchmark_directory.empty()            ? (game.run(), true)
+                                                         : game.run_benchmark(options);
     game.shutdown();
     return ok ? 0 : 1;
 }

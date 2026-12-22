@@ -32,6 +32,7 @@
 #include <glm/mat4x4.hpp>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
+#include <glm/vec4.hpp>
 
 struct render_fences;  // renderer/fence_batch.h
 struct render_floodlights;  // renderer/floodlight_batch.h
@@ -160,6 +161,7 @@ struct render_handled_prop {
     float t = 0.0f;
     float arc = 0.0f;
     float club_loft_degrees = 0.0f;
+    float club_head_scale = 1.0f;  // a club's head, growing as it leaves the bag
     std::vector<render_bag_club> bag_clubs;  // a bag's: the clubs standing in it on the way
 };
 
@@ -410,6 +412,9 @@ struct render_putt_meter {
     float dialled = 0.0f;
 };
 
+// At most this many cleared grass strokes reach the blades (grass_blade.vert's u_cleared_*).
+inline constexpr int grass_cleared_max = 32;
+
 struct render_data {
     const std::vector<static_prop>* world_props = nullptr;
     // The hub bus boards: its door swings open (renderer/prop_batch.h bus_door_pose).
@@ -464,6 +469,9 @@ struct render_data {
     glm::vec3 ball_position{0.0f};  // the drawn ball's centre (drawn_ball_center)
     glm::vec3 player_position{0.0f};
     float ball_visual_radius_meters = 0.0f;
+    // A club head out of its bag is drawn this many times its size, as much
+    // bigger than real as the drawn ball (club_head_scale); in the bag, its own.
+    float club_head_scale = 1.0f;
     // Every cup is a hole cut into its green this wide and deep.
     float cup_radius_meters = 0.0f;
     float cup_depth_meters = 0.0f;
@@ -489,6 +497,9 @@ struct render_data {
     std::vector<std::pair<glm::vec3, float>> carried_flags;
     // The collectibles that can be claimed now.
     std::vector<render_collectible> collectibles;
+    render_ground_marks ground_marks;  // core/render_marks.h
+    std::vector<render_turf_piece> turf_pieces;
+    std::vector<glm::vec4> grass_cleared;  // grass_frame::cleared, at most grass_cleared_max strokes
 
     // Over my ball, on the OSD (renderer/osd_overlay.h): what my setup would
     // do (game/address_play.h preview_shot), only its start line.
@@ -559,6 +570,9 @@ struct render_data {
     // positive to the left (as yaw); nullopt in still air.
     std::optional<float> rangefinder_wind_angle;
     bool show_course_map = false;
+    // How far in it is zoomed, and about which paper point (game/course_map_view.h).
+    float course_map_zoom = 1.0f;
+    glm::vec2 course_map_focus{0.0f};
     // The course map: the XZ outline around every hole's ribbon and zones
     // (play_area::holes_outline) that it turns and fits to its paper, the
     // ground printed on it (built once per course), and each hole's number

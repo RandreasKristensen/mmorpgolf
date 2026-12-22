@@ -12,6 +12,9 @@
 #include "renderer/prop_batch.h"
 #include "renderer/render_data.h"
 
+#include <cstddef>
+#include <optional>
+
 #include <glm/mat4x4.hpp>
 
 // A bag's model frame: set down, and on `figure`'s back (`eye_height` its eyes').
@@ -24,7 +27,7 @@ glm::mat4 carried_club_frame(const render_remote_avatar& figure, float eye_heigh
 
 // A club lying on the ground: its head at `club.position`, face up, its
 // shaft along the ground the way `club.yaw` points.
-glm::mat4 lying_club_frame(const render_lying_club& club, const prop_model& model);
+glm::mat4 lying_club_frame(const render_lying_club& club, const prop_model& model, float head_scale = 1.0f);
 
 // A club stood head up in the bag whose frame is `bag_frame`, its grip down
 // in the bag, its head just out of `bag`'s mouth.
@@ -54,9 +57,12 @@ handled_club_pose handling_club_pose(const render_remote_avatar& figure, float e
 glm::mat4 handled_prop_frame(const render_handled_prop& prop);
 
 // Every cart in `data` with its strapped bags, every bag set down, and every
-// bag and club being handled.
-void append_carts_and_bags(prop_batch& batch, const render_data& data, const prop_catalog& props, const scene_colors& colors);
+// bag and club being handled; the cart at `glass_alone` without its rear-view
+// glass, drawn on its own (renderer/cart_mirror.h).
+void append_carts_and_bags(prop_batch& batch, const render_data& data, const prop_catalog& props, const scene_colors& colors,
+                           std::optional<std::size_t> glass_alone = std::nullopt);
 
-// What `figure` carries: its bag on its back and the club in its hand while walking.
+// What `figure` carries: its bag on its back and the club in its hand while
+// walking, its heads `club_head_scale` times their size (render_data::club_head_scale).
 void append_figure_gear(prop_batch& batch, const render_remote_avatar& figure, float eye_height, const prop_catalog& props,
-                        const scene_colors& colors);
+                        const scene_colors& colors, float club_head_scale);

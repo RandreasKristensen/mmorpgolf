@@ -12,6 +12,7 @@ local multiplayer server.
 | `audio/make_thunder.py` | Draws the thunder heard after lightning, close and far, from seeded noise |
 | `audio/make_book_page.py` | Draws the book's page turning, a short paper flick, from seeded noise |
 | `audio/make_placeholders.py` | A short silence for each placeholder sound in the manifest that has none yet |
+| `scene_photos/shoot.py` | Photographs the website's scenes (`website_*.json`: its three places) under every season, weather and half hour, and writes their WebP pictures into the website |
 | `clean.ps1` | Frees disk space: removes build output, cargo's target folder, Python caches, `%TEMP%\mmorpgolf-*` and MSYS2's package cache; `-DryRun` lists, `-ImportCache` also clears the importer's download cache |
 | `gb.cmd` / `gb.ps1` | Windows release build helper, and local multiplayer testing (see below) |
 | `release/build_release.ps1` | What Windows players download: the installer and the zip; the server package (see below) |
@@ -449,8 +450,8 @@ the same area reads the cache with no network at all. Both require
 attribution: see `docs/todo/launch_todo.md`.
 
 The `ground` grid covers the course world's box (`osm_ground.world_box`): the
-game's course map round the holes, turned and shaped as its paper shows it,
-plus `ground.margin`, so the map is land to its edges and a hole at the
+game's course map round the holes, north up on paper shaped as the game
+shapes it for the course, plus `ground.margin`, so the map is land to its edges and a hole at the
 course's edge looks out over more of it. The aerial reading covers the same
 box. Its heights are
 relative to hole 1's start: each hole's tee height above sea level goes in

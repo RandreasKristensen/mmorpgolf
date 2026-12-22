@@ -24,7 +24,7 @@ std::uint64_t cart_of(const game_state& state, const bag_place& bag, const std::
 }
 
 // Whether a bag other than mine is strapped behind `seat` of `owner`'s cart.
-bool spot_taken(const game_state& state, const std::uint64_t owner, const cart_seat seat) {
+bool others_bag_at(const game_state& state, const std::uint64_t owner, const cart_seat seat) {
     for (const auto& [account, bag] : state.online.bags) {
         if (!is_mine(state, account) && bag.place.where == bag_where::on_cart && bag.place.seat == seat &&
             cart_of(state, bag.place, account) == owner) {
@@ -32,6 +32,14 @@ bool spot_taken(const game_state& state, const std::uint64_t owner, const cart_s
         }
     }
     return false;
+}
+
+// Whether my bag cannot go behind `seat` of `owner`'s cart: another's bag is
+// there, or someone sits in the rear seat over it.
+bool spot_taken(const game_state& state, const std::uint64_t owner, const cart_seat seat) {
+    const auto row = is_online(state) ? state.online.carts.find(is_mine(state, owner) ? state.online.account_id : owner)
+                                      : state.online.carts.end();
+    return others_bag_at(state, owner, seat) || (row != state.online.carts.end() && seat_rider(row->second, seat_behind(seat)) != 0);
 }
 
 // A spot behind a seat of a cart standing on its wheels, free or not.
@@ -88,6 +96,11 @@ bool bag_cart_upright(const game_state& state) {
 
 std::uint64_t bag_cart_owner(const game_state& state) {
     return cart_of(state, state.bag, 0);
+}
+
+bool bag_strapped_at(const game_state& state, const std::uint64_t owner, const cart_seat seat) {
+    const bool mine = state.bag.where == bag_where::on_cart && state.bag.seat == seat && bag_cart_owner(state) == owner;
+    return mine || others_bag_at(state, owner, seat);
 }
 
 glm::vec3 bag_position(const game_state& state) {

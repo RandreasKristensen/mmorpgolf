@@ -48,6 +48,8 @@ struct prop_part {
     // Painted in its owner's colour (the model's `paint`): that colour times
     // this share; nullopt keeps `color`.
     std::optional<float> paint_share;
+    // Below 1: seen through, blended over what is behind it (tinted glass).
+    float alpha = 1.0f;
 };
 
 // Where another model hangs on this one, in this one's frame: the hung

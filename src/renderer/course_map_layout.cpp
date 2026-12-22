@@ -2,12 +2,11 @@
 
 #include <algorithm>
 #include <cmath>
-#include <limits>
 
 #include <glm/common.hpp>
+#include <glm/vector_relational.hpp>
 
 namespace {
-constexpr double pi = 3.14159265358979323846;
 // The paper's most half width in clip units (of a target's half width 1).
 constexpr float paper_most_half_width = 0.94f;
 // Between the paper's edge and the course on it, as a share of the paper's
@@ -18,69 +17,51 @@ constexpr float map_margin_share = 0.08f;
 constexpr float crease_alpha = 0.14f;
 constexpr float edge_alpha = 0.22f;
 
-// The paper's half size in clip units on a target of `per_clip` pixels per clip unit.
-glm::vec2 paper_half_size(const glm::vec2 per_clip) {
-    const float half_width = course_map_paper_half_height * course_map_paper_aspect * per_clip.y / per_clip.x;
+// The paper's half size in clip units on a target of `per_clip` pixels per
+// clip unit, `aspect` times as wide as tall.
+glm::vec2 paper_half_size(const glm::vec2 per_clip, const float aspect) {
+    const float half_width = course_map_paper_half_height * aspect * per_clip.y / per_clip.x;
     const float shrink = std::min(1.0f, paper_most_half_width / half_width);
     return glm::vec2(half_width, course_map_paper_half_height) * shrink;
 }
 
-// A world position on the paper's axes before scaling: world +X left, +Z
-// up, turned by `turn`.
-glm::vec2 turned_point(const glm::vec3& position, const glm::vec2 turn) {
-    const glm::vec2 point(-position.x, position.z);
-    return glm::vec2(point.x * turn.x - point.y * turn.y, point.x * turn.y + point.y * turn.x);
+// A world position on the paper's axes before scaling: east right, north up.
+glm::vec2 north_up(const glm::vec3& position) {
+    return glm::vec2(position.x, -position.z);
 }
 
-// The extent of `outline` on the paper's axes when turned by `degrees`,
-// at least a world unit each way.
-glm::dvec2 turned_extent(const std::vector<glm::vec3>& outline, const double degrees) {
-    const double radians = degrees * pi / 180.0;
-    const double cosine = std::cos(radians);
-    const double sine = std::sin(radians);
-    glm::dvec2 low(std::numeric_limits<double>::max());
-    glm::dvec2 high(std::numeric_limits<double>::lowest());
+// The extent of `outline` north up (`fallback` alone when it is empty),
+// at least a world unit each way, and its middle.
+struct north_up_box {
+    glm::vec2 span{1.0f};
+    glm::vec2 middle{0.0f};
+};
+
+north_up_box north_up_bounds(const std::vector<glm::vec3>& outline, const glm::vec3& fallback) {
+    glm::vec2 low = north_up(outline.empty() ? fallback : outline.front());
+    glm::vec2 high = low;
     for (const glm::vec3& position : outline) {
-        const glm::dvec2 point(-static_cast<double>(position.x), static_cast<double>(position.z));
-        const glm::dvec2 turned(point.x * cosine - point.y * sine, point.x * sine + point.y * cosine);
-        low = glm::min(low, turned);
-        high = glm::max(high, turned);
+        low = glm::min(low, north_up(position));
+        high = glm::max(high, north_up(position));
     }
-    return glm::max(high - low, glm::dvec2(1.0));
+    return north_up_box{glm::max(high - low, glm::vec2(1.0f)), (low + high) * 0.5f};
+}
+
+// The paper's margin in clip units, the same on screen both ways.
+glm::vec2 paper_margin(const glm::vec2 half_size, const glm::vec2 per_clip) {
+    return glm::vec2(map_margin_share * half_size.y * per_clip.y) / per_clip;
 }
 }
 
-double course_map_fit_scale(const std::vector<glm::vec3>& outline, const double degrees, const glm::vec2 drawable) {
-    const glm::dvec2 extent = turned_extent(outline, degrees);
-    return std::min(static_cast<double>(drawable.x) / extent.x, static_cast<double>(drawable.y) / extent.y);
-}
-
-double course_map_turn_degrees(const std::vector<glm::vec3>& outline, const glm::vec2 drawable) {
-    // The largest scale wins; scales equal but for rounding go to the smaller
-    // turn, and to the counter-clockwise one of two equal turns.
-    struct choice {
-        int tenths = 0;  // of a degree
-        double scale = 0.0;
-    };
-    const auto of = [&](const int tenths) { return choice{tenths, course_map_fit_scale(outline, tenths * 0.1, drawable)}; };
-    choice best = of(0);
-    const auto consider = [&](const int tenths) {
-        const choice candidate = of(tenths);
-        const double tolerance = best.scale * 1.0e-9;
-        const bool beats = candidate.scale > best.scale + tolerance ||
-                           (candidate.scale >= best.scale - tolerance &&
-                            (std::abs(tenths) != std::abs(best.tenths) ? std::abs(tenths) < std::abs(best.tenths) : tenths > best.tenths));
-        best = beats ? candidate : best;
-    };
-    // Every whole degree from -89 to 90, then every tenth within a degree of the best.
-    for (int degrees = -89; degrees <= 90; ++degrees) {
-        consider(degrees * 10);
+float course_map_paper_aspect(const std::vector<glm::vec3>& outline) {
+    if (outline.size() < 2) {
+        return 1.5f;
     }
-    const int coarse = best.tenths;
-    for (int offset = -9; offset <= 9; ++offset) {
-        consider(coarse + offset);
-    }
-    return best.tenths * 0.1;
+    const glm::vec2 span = north_up_bounds(outline, glm::vec3(0.0f)).span;
+    // The course's shape inside the margin, the same share of the height on
+    // every side: the paper is that much wider less the margins.
+    const float course = span.x / span.y;
+    return std::clamp(course * (1.0f - map_margin_share) + map_margin_share, course_map_least_aspect, course_map_most_aspect);
 }
 
 glm::vec2 pixels_per_clip(const overlay_grid grid) {
@@ -90,65 +71,58 @@ glm::vec2 pixels_per_clip(const overlay_grid grid) {
     return glm::vec2(static_cast<float>(grid.width), static_cast<float>(grid.height)) * 0.5f;
 }
 
-glm::vec2 course_map_drawable(const overlay_grid grid) {
-    const glm::vec2 per_clip = pixels_per_clip(grid);
-    const glm::vec2 half_size = paper_half_size(per_clip);
-    const glm::vec2 margin = glm::vec2(map_margin_share * half_size.y * per_clip.y) / per_clip;
-    return (half_size - margin) * 2.0f * per_clip;
-}
-
 course_map_layout make_course_map_layout(const std::vector<glm::vec3>& outline, const glm::vec3& fallback, const overlay_grid grid) {
+    const glm::vec2 per_clip = pixels_per_clip(grid);
     course_map_layout layout;
-    layout.half_size = paper_half_size(pixels_per_clip(grid));
-    return fit_course_map(layout, outline, fallback, course_map_drawable(grid), grid);
+    layout.half_size = paper_half_size(per_clip, course_map_paper_aspect(outline));
+    const glm::vec2 drawable = (layout.half_size - paper_margin(layout.half_size, per_clip)) * 2.0f * per_clip;
+    return fit_course_map(layout, outline, fallback, drawable, grid);
 }
 
 course_map_layout fit_course_map(course_map_layout layout, const std::vector<glm::vec3>& outline, const glm::vec3& fallback,
                                  const glm::vec2 drawable, const overlay_grid grid) {
     const glm::vec2 per_clip = pixels_per_clip(grid);
-    if (outline.size() >= 2) {
-        const double radians = course_map_turn_degrees(outline, drawable) * pi / 180.0;
-        layout.turn = glm::vec2(static_cast<float>(std::cos(radians)), static_cast<float>(std::sin(radians)));
-    }
-
     // Only the course: the map never moves while I walk, and what leaves it
     // is shown by an arrow at its edge.
-    glm::vec2 low = turned_point(outline.empty() ? fallback : outline.front(), layout.turn);
-    glm::vec2 high = low;
-    for (const glm::vec3& position : outline) {
-        const glm::vec2 point = turned_point(position, layout.turn);
-        low = glm::min(low, point);
-        high = glm::max(high, point);
-    }
-
-    const glm::vec2 span = glm::max(high - low, glm::vec2(1.0f));
-    const float pixels_per_unit = std::min(drawable.x / span.x, drawable.y / span.y);
-    // The middle of the box turned back to the world.
-    const glm::vec2 middle = (low + high) * 0.5f;
-    const glm::vec2 unturned(middle.x * layout.turn.x + middle.y * layout.turn.y,
-                             -middle.x * layout.turn.y + middle.y * layout.turn.x);
-    layout.world_center = glm::vec3(-unturned.x, 0.0f, unturned.y);
+    const north_up_box box = north_up_bounds(outline, fallback);
+    const float pixels_per_unit = std::min(drawable.x / box.span.x, drawable.y / box.span.y);
+    layout.world_center = glm::vec3(box.middle.x, 0.0f, -box.middle.y);
     layout.scale = glm::vec2(pixels_per_unit) / per_clip;
     return layout;
 }
 
+course_map_layout zoom_course_map(course_map_layout layout, const float zoom, const glm::vec2 focus) {
+    layout.world_center = map_world_point(layout, layout.center + focus * layout.half_size);
+    layout.scale *= zoom;
+    return layout;
+}
+
+course_map_window zoomed_sheet_window(const float zoom, const glm::vec2 focus) {
+    const glm::vec2 reach(1.0f / std::max(zoom, 1.0f));
+    return course_map_window{(focus - reach) * 0.5f + 0.5f, (focus + reach) * 0.5f + 0.5f};
+}
+
+std::optional<glm::vec2> course_map_paper_point(const std::vector<glm::vec3>& outline, const glm::vec2 cursor, const overlay_grid grid) {
+    course_map_layout layout;
+    layout.half_size = paper_half_size(pixels_per_clip(grid), course_map_paper_aspect(outline));
+    const glm::vec2 on_paper = (cursor - layout.center) / layout.half_size;
+    if (glm::any(glm::greaterThan(glm::abs(on_paper), glm::vec2(1.0f)))) {
+        return std::nullopt;
+    }
+    return on_paper;
+}
+
 glm::vec2 map_point(const course_map_layout& layout, const glm::vec3& position) {
-    const glm::vec2 delta(layout.world_center.x - position.x, position.z - layout.world_center.z);
-    const glm::vec2 turned(delta.x * layout.turn.x - delta.y * layout.turn.y,
-                           delta.x * layout.turn.y + delta.y * layout.turn.x);
-    return layout.center + turned * layout.scale;
+    return layout.center + (north_up(position) - north_up(layout.world_center)) * layout.scale;
 }
 
 glm::vec3 map_world_point(const course_map_layout& layout, const glm::vec2 clip) {
-    const glm::vec2 turned = (clip - layout.center) / layout.scale;
-    const glm::vec2 delta(turned.x * layout.turn.x + turned.y * layout.turn.y,
-                          -turned.x * layout.turn.y + turned.y * layout.turn.x);
-    return glm::vec3(layout.world_center.x - delta.x, 0.0f, layout.world_center.z + delta.y);
+    const glm::vec2 offset = (clip - layout.center) / layout.scale;
+    return glm::vec3(layout.world_center.x + offset.x, 0.0f, layout.world_center.z - offset.y);
 }
 
-glm::vec2 course_map_north(const course_map_layout& layout) {
-    const glm::vec2 delta(0.0f, -1.0f);  // world -Z, on the unturned paper
-    return glm::vec2(delta.x * layout.turn.x - delta.y * layout.turn.y, delta.x * layout.turn.y + delta.y * layout.turn.x);
+glm::vec2 course_map_north(const course_map_layout&) {
+    return glm::vec2(0.0f, 1.0f);
 }
 
 void draw_course_map_paper(overlay_batch& batch, const course_map_layout& layout, const map_inks& inks) {

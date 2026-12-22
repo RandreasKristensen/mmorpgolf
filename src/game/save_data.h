@@ -9,6 +9,7 @@
 // leaves behind is backed up, never overwritten.
 
 #include "game/fallen_body.h"
+#include "game/ground_marks.h"
 #include "game/club_holdings.h"
 #include "game/golfer.h"
 #include "game/loadout.h"
@@ -48,6 +49,9 @@ struct save_data {
     // My body, or bodies, lying where I was knocked out (v10), each in its
     // place and until its real-time expiry: dropped once expired.
     std::vector<fallen_body> bodies;
+    // What play left on each place's ground (game/ground_marks.h), by place
+    // id, each mark until its real-time expiry: dropped once expired.
+    std::map<std::string, place_marks> ground_marks;
     // Offline's own statistics, achievements earned, the title worn and the
     // rounds played (v11;
     // game/statistics.h, game/achievements.h). Empty title: none.

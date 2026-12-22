@@ -6,6 +6,7 @@
 #include <cmath>
 
 #include <glm/geometric.hpp>
+#include <glm/gtc/constants.hpp>
 #include <glm/mat3x3.hpp>
 #include <glm/vec2.hpp>
 
@@ -13,7 +14,12 @@ namespace {
 // Towards `seat`'s side of the cart.
 glm::vec3 seat_side(const cart_pose& cart, const cart_seat seat) {
     const glm::vec3 left = yaw_left(yaw_direction(cart.yaw));
-    return seat == cart_seat::driver ? left : -left;
+    return front_seat(seat) == cart_seat::driver ? left : -left;
+}
+
+// How far behind the cart's middle `seat` is.
+float seat_behind_middle(const cart_seat seat, const cart_tuning& tuning) {
+    return rear_seat(seat) ? tuning.rear_seat_behind : 0.0f;
 }
 }
 
@@ -22,7 +28,11 @@ float game_top_speed(const cart_spec& spec, const cart_tuning& tuning) {
 }
 
 glm::vec3 seat_position(const cart_pose& cart, const cart_seat seat, const cart_tuning& tuning) {
-    return cart.position + seat_side(cart, seat) * tuning.seat_offset;
+    return cart.position + seat_side(cart, seat) * tuning.seat_offset - yaw_direction(cart.yaw) * seat_behind_middle(seat, tuning);
+}
+
+float seat_yaw(const cart_pose& cart, const cart_seat seat) {
+    return rear_seat(seat) ? wrap_angle(cart.yaw + glm::pi<float>()) : cart.yaw;
 }
 
 glm::vec3 step_out_position(const cart_pose& cart, const cart_seat seat, const cart_tuning& tuning) {
@@ -31,15 +41,16 @@ glm::vec3 step_out_position(const cart_pose& cart, const cart_seat seat, const c
 
 cart_pose cart_around_seat(const glm::vec3& feet, const float yaw, const cart_seat seat, const cart_tuning& tuning) {
     const cart_pose facing{feet, yaw};
-    return cart_pose{feet - seat_side(facing, seat) * tuning.seat_offset, yaw};
+    return cart_pose{feet - seat_side(facing, seat) * tuning.seat_offset + yaw_direction(yaw) * seat_behind_middle(seat, tuning),
+                     yaw};
 }
 
 glm::vec3 bag_spot(const cart_pose& cart, const cart_seat seat, const cart_tuning& tuning) {
     if (cart.lying) {
-        const float side = seat == cart_seat::driver ? tuning.seat_offset : -tuning.seat_offset;
+        const float side = front_seat(seat) == cart_seat::driver ? tuning.seat_offset : -tuning.seat_offset;
         return cart.position + glm::mat3_cast(*cart.lying) * glm::vec3(side, 0.0f, -tuning.bag_behind_seat);
     }
-    return seat_position(cart, seat, tuning) - yaw_direction(cart.yaw) * tuning.bag_behind_seat;
+    return seat_position(cart, front_seat(seat), tuning) - yaw_direction(cart.yaw) * tuning.bag_behind_seat;
 }
 
 namespace {
@@ -125,13 +136,19 @@ bool at_seat_door(const cart_pose& cart, const cart_seat seat, const glm::vec3& 
     const glm::vec3 offset = position - cart.position;
     const float out = glm::dot(glm::vec2(offset.x, offset.z), glm::vec2(seat_side(cart, seat).x, seat_side(cart, seat).z));
     const glm::vec3 forward = yaw_direction(cart.yaw);
-    const float along = offset.x * forward.x + offset.z * forward.z;
+    const float along = offset.x * forward.x + offset.z * forward.z + seat_behind_middle(seat, tuning);
     return out >= tuning.body_half_width && out <= tuning.body_half_width + tuning.door_depth &&
         std::abs(along) <= tuning.door_half_length;
 }
 
 cart_seat other_seat(const cart_seat seat) {
-    return seat == cart_seat::driver ? cart_seat::passenger : cart_seat::driver;
+    switch (seat) {
+    case cart_seat::driver: return cart_seat::passenger;
+    case cart_seat::passenger: return cart_seat::driver;
+    case cart_seat::behind_driver: return cart_seat::behind_passenger;
+    case cart_seat::behind_passenger: return cart_seat::behind_driver;
+    }
+    return cart_seat::driver;
 }
 
 bool in_seat_reach(const cart_pose& cart, const cart_seat seat, const glm::vec3& position, const cart_tuning& tuning) {

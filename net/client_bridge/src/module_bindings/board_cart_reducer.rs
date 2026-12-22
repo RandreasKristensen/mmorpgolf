@@ -9,6 +9,7 @@ use spacetimedb_sdk::__codegen::{self as __sdk, __lib, __sats, __ws};
 pub(super) struct BoardCartArgs {
     pub expected_room: u64,
     pub owner: u64,
+    pub seat: u8,
 }
 
 impl From<BoardCartArgs> for super::Reducer {
@@ -16,6 +17,7 @@ impl From<BoardCartArgs> for super::Reducer {
         Self::BoardCart {
             expected_room: args.expected_room,
             owner: args.owner,
+            seat: args.seat,
         }
     }
 }
@@ -35,8 +37,8 @@ pub trait board_cart {
     /// The reducer will run asynchronously in the future,
     ///  and this method provides no way to listen for its completion status.
     /// /// Use [`board_cart:board_cart_then`] to run a callback after the reducer completes.
-    fn board_cart(&self, expected_room: u64, owner: u64) -> __sdk::Result<()> {
-        self.board_cart_then(expected_room, owner, |_, _| {})
+    fn board_cart(&self, expected_room: u64, owner: u64, seat: u8) -> __sdk::Result<()> {
+        self.board_cart_then(expected_room, owner, seat, |_, _| {})
     }
 
     /// Request that the remote module invoke the reducer `board_cart` to run as soon as possible,
@@ -49,6 +51,7 @@ pub trait board_cart {
         &self,
         expected_room: u64,
         owner: u64,
+        seat: u8,
 
         callback: impl FnOnce(&super::ReducerEventContext, Result<Result<(), String>, __sdk::InternalError>)
             + Send
@@ -61,6 +64,7 @@ impl board_cart for super::RemoteReducers {
         &self,
         expected_room: u64,
         owner: u64,
+        seat: u8,
 
         callback: impl FnOnce(&super::ReducerEventContext, Result<Result<(), String>, __sdk::InternalError>)
             + Send
@@ -70,6 +74,7 @@ impl board_cart for super::RemoteReducers {
             BoardCartArgs {
                 expected_room,
                 owner,
+                seat,
             },
             callback,
         )

@@ -11,4 +11,6 @@ Each config chooses tee mats (`world.tee_mats`) and made cart paths
 - Ledreborg Palace 18 holes and its 9-hole par 3 (Sjælland)
 - Simon's A + B and its 6-hole par 3 (Sjælland)
 - Silkeborg Syd + Vest and its 6-hole par 3 (Jylland; same club as Ry Golf Klub)
+- Sæby Golfklub 18 holes and its 12-hole par 3 (Jylland; 12 tees on 6 greens,
+  so check how the importer pairs them)
 - Himmerland Old Course

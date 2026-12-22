@@ -15,9 +15,10 @@
 // wade out, and it is towed back to its parking spot after its tow_seconds.
 // Online a cart exists only as its golf_cart row. Outside confirmed
 // driving the row owns its pose and condition; take_wheel confirms my
-// wheel before movement. Anyone may ride in another's passenger seat: the
-// server checks the reach and that the seat is free (board_cart), and the
-// rider sits where the cart is shown here, carried by its driver's
+// wheel before movement. Anyone may ride in another's passenger seat or a
+// rear seat with no bag strapped in its spot: the server checks the reach
+// and that the seat is free (board_cart), and the rider sits where the cart
+// is shown here, carried by its driver's
 // ride_motion (game/ride_sync.h). Its driver tells the server when it tips
 // or sinks; it is stood up when enough golfers hold it.
 
@@ -94,9 +95,10 @@ struct cart_ride {
     seat_look look{};
 };
 
-// A cart seat's door I stand at: whose cart, which side's door, and the
-// seat it takes me to (at my own cart the driver's, at another's the
-// passenger's, scooting across from the other door).
+// A cart seat's door I stand at: whose cart, which seat's door, and the
+// seat it takes me to (at my own cart's front doors the driver's, at
+// another's the passenger's, scooting across from the other door; at
+// another's rear doors that rear seat).
 struct seat_door {
     std::uint64_t owner = 0;  // as cart_ride::owner
     cart_seat door = cart_seat::driver;
@@ -124,6 +126,9 @@ struct cart_fall_shown {
     float unstepped = 0.0f;  // of the fall's time, not stepped yet
     std::optional<cart_pose> lying;  // where it lay, while tipped
     std::optional<cart_turning_up> turning;
+    // Seconds it has risen towards standing as it is held up (righting_lift),
+    // sinking back faster when let go.
+    float lifting = 0.0f;
 };
 
 // A tipped cart I could stand back up from here.
@@ -164,14 +169,19 @@ float motor_pitch_at(const cart_tuning& tuning, float speed_share, float load);
 std::optional<cart_pose> shown_cart(const game_state& state, std::uint64_t owner);
 // Whether `owner`'s cart (0 or my account: mine) stands on its wheels.
 cart_condition cart_condition_of(const game_state& state, std::uint64_t owner);
-// The owner of the cart whose passenger seat the server gives `account`.
-std::optional<std::uint64_t> cart_ridden_by(const game_state& state, std::uint64_t account);
+// The cart, and the seat in it, the server gives `account` to ride in.
+struct ridden_seat {
+    std::uint64_t owner = 0;
+    cart_seat seat = cart_seat::passenger;
+};
+std::optional<ridden_seat> cart_ridden_by(const game_state& state, std::uint64_t account);
 
-// The seat door I stand at on foot (cart.door_*): my cart's, and online
-// any other's standing on its wheels.
+// The seat door I stand at on foot (cart.door_*): my cart's front doors, and
+// online any other's front and rear doors standing on its wheels.
 std::optional<seat_door> seat_door_at(const game_state& state);
-// Whether the seat `door` leads to is taken: the passenger's with someone
-// sat there, or another's driver's with them at the wheel.
+// Whether the seat `door` leads to is taken: with someone sat there (through
+// another's driver's door, its passenger's or them at the wheel), and a rear
+// seat with a bag strapped in its spot.
 bool seat_door_taken(const game_state& state, const seat_door& door);
 // Walking on foot: walking into the door I stand at for
 // cart.door_push_seconds steps into its seat (online, telling the server);
@@ -191,9 +201,20 @@ void start_righting(game_state& state, const reachable_tipped_cart& cart);
 // Every frame: righting goes on only while F is `held`; letting go lets go
 // of the cart (online, telling the server).
 void keep_righting(game_state& state, bool held);
+// Whose tipped cart `account` (0: me) holds up, as cart_ride::owner (0: mine).
+std::optional<std::uint64_t> held_cart(const game_state& state, std::uint64_t account);
 // Where `account` (0: me), standing at `from`, strains against a tipped cart
 // they hold: the nearest point of its footprint. Nothing when they hold none.
 std::optional<glm::vec3> righting_point(const game_state& state, std::uint64_t account, const glm::vec3& from);
+// How far `owner`'s tipped cart (0: mine) has risen as it is held up, 0
+// lying to 1 at its tipping point, from where it turns upright once stood up
+// (cart.right_turn_seconds). It rises over its right_seconds while it is
+// truly being lifted: offline while I hold it (holding needs the Strength to
+// lift it alone); online while two golfers hold it, or I alone strong enough.
+// A strong golfer lifting another's cart alone is seen only once it stands.
+float righting_lift(const game_state& state, std::uint64_t owner);
+// That lift of the cart `account` (0: me) holds up, 0 holding none.
+float holder_lift(const game_state& state, std::uint64_t account);
 // Every frame: righting goes on while I stay on foot beside the cart (offline
 // it finishes once held for the cart's right_seconds), a cart seen going over
 // plays its fall and one stood up its turn upright (state.cart_falls), and offline

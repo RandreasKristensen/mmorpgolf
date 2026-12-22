@@ -12,7 +12,7 @@
 #include "physics/vector_math.h"
 #include "renderer/bag_batch.h"
 #include "renderer/cart_batch.h"
-#include "renderer/figure_shape.h"
+#include "renderer/dap_pose.h"
 #include "renderer/prop_pieces.h"
 #include "renderer/swing_club.h"
 
@@ -214,7 +214,7 @@ void add_handling(render_data& data, render_remote_avatar& figure, const game_st
         if (!from || !to) {
             return;
         }
-        const render_handled_prop moving{bag_model, gear_paint_of(game, owner), *from, *to, eased(t), bag_arc_height, 0.0f,
+        const render_handled_prop moving{bag_model, gear_paint_of(game, owner), *from, *to, eased(t), bag_arc_height, 0.0f, 1.0f,
                                          bag_clubs_of(game, owner)};
         data.handled_props.push_back(moving);
         figure.bag_model.clear();
@@ -239,8 +239,11 @@ void add_handling(render_data& data, render_remote_avatar& figure, const game_st
     }
     const float part = !both ? t : putting_back ? t * 2.0f : (t - 0.5f) * 2.0f;
     const handled_club_pose pose = handling_club_pose(figure, eye_height, *at, model, club_prop->second, part, !putting_back);
+    // Its head grows to its drawn size out of the bag and back as it goes in.
+    const float out_of_bag = putting_back ? 1.0f - part : part;
+    const float head_scale = 1.0f + (club_head_scale(game.tuning.scale) - 1.0f) * out_of_bag;
     data.handled_props.push_back(render_handled_prop{club->model, std::nullopt, pose.frame, pose.frame, 0.0f, 0.0f,
-                                                    club->spec.static_loft_degrees, {}});
+                                                    club->spec.static_loft_degrees, head_scale, {}});
     figure.carried_club_model.clear();
     figure.reach = pose.hand;
 }
@@ -328,22 +331,22 @@ void add_carts_and_bags(render_data& data, const game_state& game, const prop_ca
     }
 }
 
-void hold_wheels(render_data& data, const prop_catalog& props, const float eye_height) {
+void hold_wheels(render_data& data, const prop_catalog& props, const dap_hand_size& hand) {
     const auto hold = [&](render_remote_avatar& figure, const std::uint64_t owner) {
         if (!figure.at_wheel) { return; }
         const auto cart = std::find_if(data.carts.begin(), data.carts.end(), [owner](const render_cart& drawn) { return drawn.owner == owner; });
         const auto model = cart != data.carts.end() ? props.find(cart->model) : props.end();
         if (model == props.end()) { return; }
-        std::array<glm::vec3, 2> hands = cart_wheel_grips(*cart, model->second);
-        figure.wheel_hub = glm::vec3(cart_frame(*cart) * glm::vec4(model->second.point("steering_wheel"), 1.0f));
-        // The grips lie either side of the hub on its face: across them is its normal.
-        figure.wheel_away = safe_normalize(glm::cross(hands[0] - figure.wheel_hub, hands[1] - figure.wheel_hub), yaw_direction(figure.yaw));
-        // The right hand off the wheel towards my lap, clear of the radio.
-        const float h = eye_height * figure.scale * figure_height_scale;
-        const glm::vec3 front = yaw_direction(figure.yaw);
-        const glm::vec3 lap = figure.position +
-            (-yaw_left(front) * figure_lap_hand.x + world_up * figure_lap_hand.y + front * figure_lap_hand.z) * h;
-        hands[1] = glm::mix(hands[1], lap, clamp01(figure.hand_off_wheel));
+        // Turned round to look back, the hand still on the wheel slides to
+        // its top, where it can be held from beside.
+        std::array<render_wheel_hand, 2> hands;
+        const seat_look_pose& look = figure.look_back;
+        const std::array<float, 2> to_top{look.side == -1 ? look.lift : 0.0f, look.side == 1 ? look.lift : 0.0f};
+        const std::array<cart_wheel_grip, 2> grips = cart_wheel_grips(*cart, model->second, to_top);
+        for (std::size_t i = 0; i < hands.size(); ++i) {
+            hands[i] = render_wheel_hand{grips[i].point, grips[i].outward, grips[i].straight_outward, grips[i].towards_driver, grips[i].hub,
+                grips[i].wheel_radius, fist_round_bar(grips[i].rim_radius, hand)};
+        }
         figure.wheel_hands = hands;
     };
     if (data.my_figure) { hold(*data.my_figure, 0); }
@@ -357,10 +360,12 @@ void reach_seat_backs(render_data& data, const prop_catalog& props) {
             [&figure](const render_cart& drawn) { return drawn.owner == figure.seat_cart; });
         const auto model = cart != data.carts.end() ? props.find(cart->model) : props.end();
         if (model == props.end()) { return; }
-        // The model's points are the driver's; the passenger's seat mirrors them.
-        glm::vec3 left = model->second.point("seat_back_left_wrist");
-        glm::vec3 right = model->second.point("seat_back_right_wrist");
-        if (!figure.at_wheel) {
+        // The model's points are the driver's and the rear seat's behind it;
+        // the seats on the passenger's side mirror them.
+        const bool rear = rear_seat(figure.seat);
+        glm::vec3 left = model->second.point(rear ? "rear_seat_back_left_wrist" : "seat_back_left_wrist");
+        glm::vec3 right = model->second.point(rear ? "rear_seat_back_right_wrist" : "seat_back_right_wrist");
+        if (front_seat(figure.seat) == cart_seat::passenger) {
             const glm::vec3 driver_left = left;
             left = glm::vec3(-right.x, right.y, right.z);
             right = glm::vec3(-driver_left.x, driver_left.y, driver_left.z);
@@ -370,4 +375,24 @@ void reach_seat_backs(render_data& data, const prop_catalog& props) {
     };
     if (data.my_figure) { reach(*data.my_figure); }
     for (render_remote_avatar& figure : data.remote_avatars) { reach(figure); }
+}
+
+void grip_cart_roofs(render_data& data, const prop_catalog& props) {
+    const auto grip = [&](render_remote_avatar& figure) {
+        if (!figure.push) { return; }
+        const auto cart = std::find_if(data.carts.begin(), data.carts.end(),
+            [&figure](const render_cart& drawn) { return drawn.owner == figure.push_cart; });
+        const auto model = cart != data.carts.end() ? props.find(cart->model) : props.end();
+        if (model == props.end()) { return; }
+        const float h = data.avatar_eye_height * figure.scale * figure_height_scale;
+        const glm::vec3 chest = figure.position + world_up * (figure_shoulder.y * h);
+        const std::array<glm::vec3, 2> hands = cart_roof_grips(*cart, model->second, chest, 2.0f * figure_shoulder.x * h);
+        const glm::vec3 to = horizontal(0.5f * (hands[0] + hands[1]) - figure.position);
+        if (glm::dot(to, to) > 0.0f) {
+            figure.yaw = det_atan2(to.x, to.z);
+        }
+        figure.push_hands = hands;
+    };
+    if (data.my_figure) { grip(*data.my_figure); }
+    for (render_remote_avatar& figure : data.remote_avatars) { grip(figure); }
 }

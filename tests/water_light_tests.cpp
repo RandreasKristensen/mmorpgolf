@@ -222,7 +222,7 @@ TEST_CASE("water mirrors the real world and clips below the surface, without mov
     const glm::vec3 eye(0,5,0);
     const glm::mat4 view = glm::lookAt(eye, glm::vec3(0,3,20), glm::vec3(0,1,0));
     const glm::mat4 proj = glm::perspective(glm::radians(60.0f),1.5f,0.1f,1000.0f);
-    const auto mirror = reflect_water_view(view,proj,eye,level);
+    const auto mirror = reflect_view(view, proj, eye, water_plane(level));
     CHECK(near(mirror.eye,glm::vec3(0,1,0)));
     for (const glm::vec3 p : {glm::vec3(-4,3,20),glm::vec3(4,3,40)}) {
         const glm::vec4 a = proj * view * glm::vec4(p,1);

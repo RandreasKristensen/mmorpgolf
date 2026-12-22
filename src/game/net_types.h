@@ -82,6 +82,7 @@ struct net_motion {
     sent_setup setup;          // at_ball: the setup they stand to; else none
     bool crouched = false;     // on foot: crouched reading the green (game/green_read.h)
     watch_state watch{};
+    watch_state compass{};  // held up in the hand without the watch
     float gaze_yaw = 0.0f;
     float gaze_pitch = 0.0f;
     std::int64_t swing_started_at = 0;
@@ -232,7 +233,8 @@ struct net_command {
     std::uint64_t reservation_id = 0; // expected current booking (0: none)
     std::uint64_t target_account = 0; // offer_dap: whom; accept_dap: whose offer
     bool takes_cart = false;       // book_tee: my cart or my bag on my back for the round
-    std::uint64_t cart_owner = 0;  // board_cart: whose cart's passenger seat; hold_cart: whose cart
+    std::uint64_t cart_owner = 0;  // board_cart: whose cart; hold_cart: whose cart
+    cart_seat seat = cart_seat::passenger;  // board_cart: the seat, never the driver's
     std::uint64_t ball_id = 0;     // play_ball: the spare to play; pick_up_ball: the spare to lift, 0 the ball in play
     std::uint64_t before_id = 0;   // open_round_history: the rounds before this row (0: the newest)
     std::uint64_t request_id = 0;  // open_round_history: my number for the request
@@ -257,7 +259,7 @@ enum class net_status {
 // only on a server with the same, else asks for an update
 // (net_failure_outdated_game). Bump it with every change to the module's
 // tables, views or reducers; the server_protocol view itself never changes.
-inline constexpr std::uint32_t protocol_version = 53;
+inline constexpr std::uint32_t protocol_version = 56;
 inline constexpr const char* online_hub_course = "practice_ground";
 
 // The failure ids the bridge and the client give (src/net/stdb_bridge.h,
@@ -445,8 +447,8 @@ struct room_left_club {
 };
 
 // A player's golf cart in my room (a golf_cart row), mine included: where
-// it was parked or last driven (game/golf_cart.h cart_pose), and who rides
-// in either seat, and which motion placed it. Tipped, `position` and `yaw`
+// it was parked or last driven (game/golf_cart.h cart_pose), who rides in
+// each seat, and which motion placed it. Tipped, `position` and `yaw`
 // are where it lies (its frame's origin and where its front points) in the
 // orientation `lying`, and `toppling` how it went over.
 struct room_cart {
@@ -458,7 +460,44 @@ struct room_cart {
     double motion_id = 0.0;
     glm::quat lying{1.0f, 0.0f, 0.0f, 0.0f};
     cart_toppling toppling = cart_toppling{};
+    std::uint64_t behind_driver = 0;     // the rear seats' riders, 0: nobody
+    std::uint64_t behind_passenger = 0;
 };
+
+// The seats someone rides in at another's cart: all but the wheel.
+inline constexpr cart_seat rider_seats[] = {cart_seat::passenger, cart_seat::behind_driver, cart_seat::behind_passenger};
+
+// Who sits in `seat` of `cart` (0: nobody), its driver at the wheel.
+inline std::uint64_t seat_rider(const room_cart& cart, const cart_seat seat) {
+    switch (seat) {
+    case cart_seat::driver: return cart.driver;
+    case cart_seat::passenger: return cart.passenger;
+    case cart_seat::behind_driver: return cart.behind_driver;
+    case cart_seat::behind_passenger: return cart.behind_passenger;
+    }
+    return 0;
+}
+inline void set_seat_rider(room_cart& cart, const cart_seat seat, const std::uint64_t account) {
+    switch (seat) {
+    case cart_seat::driver: cart.driver = account; break;
+    case cart_seat::passenger: cart.passenger = account; break;
+    case cart_seat::behind_driver: cart.behind_driver = account; break;
+    case cart_seat::behind_passenger: cart.behind_passenger = account; break;
+    }
+}
+// The seat `account` rides in at `cart` (not the wheel), if any.
+inline std::optional<cart_seat> rider_seat(const room_cart& cart, const std::uint64_t account) {
+    for (const cart_seat seat : rider_seats) {
+        if (account != 0 && seat_rider(cart, seat) == account) {
+            return seat;
+        }
+    }
+    return std::nullopt;
+}
+// Whether anyone rides in `cart` besides its driver.
+inline bool has_riders(const room_cart& cart) {
+    return cart.passenger != 0 || cart.behind_driver != 0 || cart.behind_passenger != 0;
+}
 
 // Where the cart was when it began going over, when it lies: whoever it
 // throws out lands beside that.

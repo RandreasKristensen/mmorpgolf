@@ -20,7 +20,7 @@ namespace {
 // never read again; a one-shot plays until finish_one_shots.
 class fake_mixer final : public mixer_channels {
 public:
-    struct channel {
+    struct track {
         bool playing = false;
         std::string sound;
         sound_mix mix;
@@ -38,26 +38,26 @@ public:
             return false;
         }
         ++starts;
-        at(channel) = fake_mixer::channel{true, sound, mix, loop};
+        at(channel) = fake_mixer::track{true, sound, mix, loop};
         return true;
     }
     void mix(const int channel, const sound_mix& mix) override {
         at(channel).mix = mix;
     }
     void halt(const int channel) override {
-        at(channel) = fake_mixer::channel{};
+        at(channel) = fake_mixer::track{};
     }
 
     void finish_one_shots() {
-        for (channel& playing : channels_) {
+        for (track& playing : channels_) {
             if (playing.loop == nullptr) {
-                playing = channel{};
+                playing = track{};
             }
         }
     }
-    std::vector<const channel*> playing_sound(const std::string& sound) const {
-        std::vector<const channel*> found;
-        for (const channel& playing : channels_) {
+    std::vector<const track*> playing_sound(const std::string& sound) const {
+        std::vector<const track*> found;
+        for (const track& playing : channels_) {
             if (playing.playing && playing.sound == sound) {
                 found.push_back(&playing);
             }
@@ -67,7 +67,7 @@ public:
     // What the audio thread reads next: each loop it reads must still be
     // owned by the pool.
     void check_reads(const voice_pool& pool) const {
-        for (const channel& playing : channels_) {
+        for (const track& playing : channels_) {
             if (playing.loop != nullptr) {
                 REQUIRE(pool.holds(playing.loop));
                 CHECK(playing.loop->ratio > 0.0f);
@@ -75,7 +75,7 @@ public:
         }
     }
     int loops_read() const {
-        return static_cast<int>(std::count_if(channels_.begin(), channels_.end(), [](const channel& c) { return c.loop != nullptr; }));
+        return static_cast<int>(std::count_if(channels_.begin(), channels_.end(), [](const track& c) { return c.loop != nullptr; }));
     }
 
     bool refuse_starts = false;
@@ -88,14 +88,14 @@ private:
         CHECK(valid);
         return valid ? static_cast<std::size_t>(channel) : channels_.size() - 1;
     }
-    channel& at(const int channel) {
+    track& at(const int channel) {
         return channels_[index(channel)];
     }
-    const channel& at(const int channel) const {
+    const track& at(const int channel) const {
         return channels_[index(channel)];
     }
 
-    std::vector<channel> channels_;
+    std::vector<track> channels_;
 };
 
 const audio_manifest& shipped_manifest() {
@@ -187,7 +187,7 @@ TEST_CASE("an audible motor keeps its channel and follows its cart's place and p
 
     const loop_sound moved = motor(0, 40.0f, 1.6f);
     audio.pool.set_loops({moved});
-    const std::vector<const fake_mixer::channel*> playing = audio.mixer.playing_sound(sound_cart_drive_loop);
+    const std::vector<const fake_mixer::track*> playing = audio.mixer.playing_sound(sound_cart_drive_loop);
     REQUIRE(playing.size() == 1);
     CHECK(audio.mixer.starts == 1);
     CHECK(playing[0]->loop == started);
@@ -208,7 +208,7 @@ TEST_CASE("a crowd of audible motors plays only the nearest, as many as the loop
     }
     audio.pool.set_loops(crowd);
     CHECK(audio.pool.loops_held() == loop_share());
-    const std::vector<const fake_mixer::channel*> playing = audio.mixer.playing_sound(sound_cart_drive_loop);
+    const std::vector<const fake_mixer::track*> playing = audio.mixer.playing_sound(sound_cart_drive_loop);
     REQUIRE(playing.size() == loop_share());
     const float quietest_played = (*std::min_element(playing.begin(), playing.end(), [](const auto* a, const auto* b) {
         return a->mix.gain < b->mix.gain;
@@ -223,7 +223,7 @@ TEST_CASE("a crowd of audible motors plays only the nearest, as many as the loop
     CHECK(audio.pool.loops_held() == loop_share());
     CHECK(audio.mixer.playing_sound(sound_cart_drive_loop).size() == loop_share());
     bool nearest_playing = false;
-    for (const fake_mixer::channel* channel : audio.mixer.playing_sound(sound_cart_drive_loop)) {
+    for (const fake_mixer::track* channel : audio.mixer.playing_sound(sound_cart_drive_loop)) {
         nearest_playing = nearest_playing || near(channel->mix.gain, crowd[0].mix.gain);
     }
     CHECK(nearest_playing);

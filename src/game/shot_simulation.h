@@ -71,6 +71,8 @@ struct shot_course {
     // The shot's dice: what turns it at random through a canopy.
     std::uint64_t seed = 0;
     bool practice = false;
+    // The marks on the ground, as of the hit (the shot record's).
+    std::vector<ground_mark> marks{};
 };
 
 // The course a shot towards hole `hole` plays on: `area`, `course`'s air and
@@ -107,6 +109,7 @@ struct shot_event {
     float time = 0.0f;  // seconds after launch
     shot_event_kind kind = shot_event_kind::land;
     terrain_material material = terrain_material::fairway;  // land only
+    float speed_mps = 0.0f;  // land only: how fast it came down into the ground
 };
 
 // A ball meeting a person, once per contact. `entry` is the person's index
@@ -186,7 +189,8 @@ stance_slope stance_at(const play_area& area, const glm::vec3& ball, float aim, 
 // A ball at `ball` struck along `aim` with `club` by a `hand` golfer on a
 // course `wetness` wet.
 ball_on_lie ball_on_lie_at(const play_area& area, const glm::vec3& ball, float aim, handedness hand,
-                           const club_spec& club, float wetness, const game_tuning& tuning);
+                           const club_spec& club, float wetness, const game_tuning& tuning,
+                           const std::vector<ground_mark>& marks = {});
 
 // `club` swung as `setup` says, held within the club's limits
 // (setup_limits_for), straying by `errors`, struck from `on`

@@ -4,7 +4,7 @@ walks and drives over the fixture course twice, natively and to WASM with
 Emscripten, runs both, and compares every row of their output exactly: each
 shot's summary (rest, holed, duration, strike, lost, penalty and how many
 trajectory points and events), every trajectory point and every event, and
-each drive, walk and cart sinking into a pond, floats by their bits. Each putt's
+each drive, walk, bunny hop chain and cart sinking into a pond, floats by their bits. Each putt's
 flight is also met by a golfer and a driving cart (the stored flight, its
 contacts, hits, checkpoints and boxes) and rebuilt from the shot's record and
 contacts: those rows are compared too.

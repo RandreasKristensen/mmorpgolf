@@ -6,9 +6,8 @@
 // whose head is under it is highlighted (core/render_gear.h bag_club_at).
 // F or a left click swaps the marked carried club by default; marking the
 // free slot explicitly adds another. Move the mark in the club display
-// (A and D, the left and right arrows, or Shift+wheel), and a club already
-// carried goes back. Q still checks the watch; E selects a carried club,
-// independently of the swap mark. Clicking a carry row marks its slot;
+// (Q and E, the left and right arrows, or Shift+wheel), and a club already
+// carried goes back. Clicking a carry row marks its slot;
 // right-clicking a carried row puts that club back directly. Clubs laid
 // down elsewhere are not in the bag. Changes keep it open; Esc closes it. Movement waits while it is
 // open. The choice is game state; the camera's ease and the lift are

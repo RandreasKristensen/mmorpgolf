@@ -30,6 +30,24 @@ uniform vec4 u_blade;       // x: height; y: width at the root; w: sway
 uniform float u_heavy_share;  // heavy rough's blades over rough's
 uniform vec2 u_wind;        // m/s, x and z
 uniform float u_time;
+// Strokes where play cut or pressed the grass (divots, tyre tracks): blades
+// rooted within radius (from.z) of the segment from.xy..to.xy grow none.
+uniform vec4 u_cleared_from[32];
+uniform vec4 u_cleared_to[32];
+uniform int u_cleared_count;
+
+bool cleared_at(vec2 root) {
+    for (int i = 0; i < u_cleared_count; ++i) {
+        vec2 a = u_cleared_from[i].xy;
+        vec2 b = u_cleared_to[i].xy;
+        vec2 ab = b - a;
+        float t = clamp(dot(root - a, ab) / max(dot(ab, ab), 1.0e-6), 0.0, 1.0);
+        if (distance(root, a + ab * t) < u_cleared_from[i].z) {
+            return true;
+        }
+    }
+    return false;
+}
 uniform float u_min_pixels;  // the least width a blade is drawn, in pixels
 uniform float u_pixel_size;  // world metres per pixel at one metre of clip depth
 uniform mat4 u_shadow_view_proj;
@@ -124,7 +142,7 @@ void main() {
         0.5 * u_blade.y * exp2(float(u_last_ring));
     bool grows = clearance >= reach + u_field_grid.y;
     float grass = mix(1.0, u_heavy_share, clamp(kind, 0.0, 1.0));
-    float height = grows ? u_blade.x * grass * (0.6 + 0.8 * hash12(seed + 9.7)) : 0.0;
+    float height = grows && !cleared_at(root) ? u_blade.x * grass * (0.6 + 0.8 * hash12(seed + 9.7)) : 0.0;
     if (height < 0.005) {
         // Nothing grows here: a point off the far plane.
         gl_Position = vec4(0.0, 0.0, 2.0, 1.0);

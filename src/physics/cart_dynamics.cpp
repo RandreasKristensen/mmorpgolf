@@ -70,17 +70,20 @@ along_heading drive_along(const float speed, const cart_controls& controls, cons
     const float most_force = std::min(spec.max_drive_force_n, spec.motor_power_w / std::max(std::abs(speed), still_speed));
     const bool driving_forward = throttle > 0.0f && speed > -still_speed;
     const bool driving_back = throttle < 0.0f && speed < still_speed;
+    const bool pushed_by_hand = controls.push_n != 0.0f;
     float force = 0.0f;
     if (driving_forward) {
         force = most_force * throttle;
     } else if (driving_back) {
         force = most_force * spec.reverse_share * throttle;
+    } else if (pushed_by_hand) {
+        force = 0.0f;  // its brake off, rolling free
     } else if (std::abs(speed) < still_speed) {
         return along_heading{};  // held standing
     } else {
         force = -sign_of(speed) * spec.max_drive_force_n;  // braking
     }
-    const float pushed = force / mass + gravity_along;
+    const float pushed = (force + controls.push_n) / mass + gravity_along;
     along_heading out;
     out.load = driving_forward || driving_back ? std::abs(force) / std::max(spec.max_drive_force_n, 1.0f) : 0.0f;
     // Rolling resistance against the way it rolls, or holding it standing
@@ -93,7 +96,7 @@ along_heading drive_along(const float speed, const cart_controls& controls, cons
     if (out.speed * rolling < 0.0f) {
         out.speed = 0.0f;  // stopped this step; the next starts from standing
     }
-    if (!driving_forward && !driving_back && out.speed * speed < 0.0f) {
+    if (!driving_forward && !driving_back && !pushed_by_hand && out.speed * speed < 0.0f) {
         out.speed = 0.0f;  // the brake stops it, never backs it
     }
     // The governor, either way.

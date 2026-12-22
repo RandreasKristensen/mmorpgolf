@@ -9,6 +9,7 @@
 namespace {
 // A room's carts and what is held, without growing on early frames.
 constexpr std::size_t initial_instance_capacity = 1024;
+constexpr int mirror_image_unit = 13;
 
 // The runs that take every instance of each mesh's list of `batch`.
 prop_ranges whole_lists(const prop_batch& batch, const bool blended) {
@@ -135,13 +136,29 @@ void prop_renderer::draw_static(const glm::mat4& view_proj, const std::array<glm
 }
 
 void prop_renderer::draw_frame(const prop_frame& frame, const prop_view view, const glm::mat4& view_proj,
-                               const std::array<glm::vec4, 2>& glow_floors, const bool blended, frame_profile* profile) {
+                               const std::array<glm::vec4, 2>& glow_floors, const bool blended, frame_profile* profile,
+                               const mirror_image* glass) {
     const prop_ranges ranges = frame.ranges(view, blended);
-    if (!any_run(ranges) || shader_.id() == 0) {
+    const bool with_glass = view == prop_view::scene && !blended && frame.mirror().has_value();
+    if ((!any_run(ranges) && !with_glass) || shader_.id() == 0) {
         return;
     }
     begin(view_proj, glow_floors, profile);
-    draw_ranges(frame_buffer_.id(), list_bases(frame.batch(), blended), ranges, blended, profile);
+    const std::array<std::size_t, prop_mesh_count> bases = list_bases(frame.batch(), blended);
+    draw_ranges(frame_buffer_.id(), bases, ranges, blended, profile);
+    if (!with_glass) { return; }
+    if (glass != nullptr) {
+        shader_.set_int("u_mirror", 1);
+        shader_.set_int("u_mirror_image", mirror_image_unit);
+        shader_.set_mat4("u_mirror_view_proj", glass->view_proj);
+        shader_.set_vec4("u_mirror_range", glass->lookup_range);
+        shader_.set_float("u_mirror_reflectance", frame.mirror()->reflectance);
+        glActiveTexture(GL_TEXTURE0 + mirror_image_unit);
+        glBindTexture(GL_TEXTURE_2D, glass->texture);
+        glActiveTexture(GL_TEXTURE0);
+    }
+    draw_ranges(frame_buffer_.id(), bases, frame.glass_ranges(), false, profile);
+    if (glass != nullptr) { shader_.set_int("u_mirror", 0); }
 }
 
 void prop_renderer::draw(const prop_batch& batch, const glm::mat4& view_proj, frame_profile* profile) {

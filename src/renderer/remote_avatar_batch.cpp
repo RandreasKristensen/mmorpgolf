@@ -159,7 +159,7 @@ void append_remote_avatar(world_marker_batch& batch, const render_remote_avatar&
     const glm::vec3 shirt = remote_tint(clothes, avatar.player_id);
     const glm::vec3 cap = avatar.group_id != 0 ? group_highlight(clothes, avatar.group_id) : clothes.cap;
     // Over the ball (addressing or swinging) the golfer is bent at the hips.
-    const float bend = avatar.seated ? 0.0f : avatar.swing ? avatar.swing->bend_radians : avatar.push ? figure_push_bend_radians : 0.0f;
+    const float bend = avatar.seated ? 0.0f : avatar.swing ? avatar.swing->bend_radians : avatar.push ? figure_push_bend(avatar.push_lift) : 0.0f;
     // Seated, the head follows the view, at most a quarter turn past the shoulders.
     const float twist = avatar.seated ? avatar.look_back.twist : 0.0f;
     const float head = avatar.seated ? glm::clamp(avatar.head_yaw, twist - glm::half_pi<float>(), twist + glm::half_pi<float>()) : 0.0f;
@@ -227,12 +227,15 @@ void pose_for_dap(render_remote_avatar& figure, const dap_hand_pose& pose, const
     figure.carried_spares.clear();
 }
 
-void pose_for_push(render_remote_avatar& figure, const glm::vec3& point) {
+void pose_for_push(render_remote_avatar& figure, const glm::vec3& point, const float lift, const std::uint64_t cart) {
     const glm::vec3 to = point - figure.position;
     if (to.x * to.x + to.z * to.z > 0.0f) {
         figure.yaw = det_atan2(to.x, to.z);
     }
     figure.push = point;
+    figure.push_lift = lift;
+    figure.push_cart = cart;
+    figure.push_hands.reset();
     figure.reach.reset();
     figure.dap.reset();
     figure.swing.reset();

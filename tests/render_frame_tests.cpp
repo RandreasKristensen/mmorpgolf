@@ -2,6 +2,7 @@
 #include "renderer/online_overlay.h"
 
 #include "core/render_frame.h"
+#include "core/render_gear.h"
 #include "core/tape_tracking.h"
 #include "game/cart_seats.h"
 #include "game/carried_clubs.h"
@@ -17,6 +18,8 @@
 #include "physics/vector_math.h"
 #include "renderer/bag_batch.h"
 #include "renderer/cart_batch.h"
+#include "renderer/cart_mirror.h"
+#include "renderer/figure_arms.h"
 #include "renderer/held_props.h"
 #include "renderer/hud_overlay.h"
 #include "renderer/swing_pose.h"
@@ -165,6 +168,12 @@ TEST_CASE("the prompt shows beside the ball on foot, not away from it, over it o
     CHECK(frame_for(state).prompts.front() == address);
     CHECK(make_render_data(state, text, shipped_content().skills, render_meshes{}, test_props(), test_fov_degrees, false)
               .prompts.empty());
+
+    // With the button prompts setting on a controller, the same line names its button.
+    text_assets pad = text;
+    pad.strings = with_pad_prompts(text.strings);
+    CHECK(make_render_data(state, pad, shipped_content().skills, render_meshes{}, test_props(), test_fov_degrees, true)
+              .prompts.front() == format_text(pad, text_prompt_press, {{"key", "SQUARE"}, {"action", lookup_text(pad, text_prompt_address)}}));
 
     state.mode = game_mode::addressing;
     CHECK(frame_for(state).prompts.empty());
@@ -615,8 +624,9 @@ TEST_CASE("online frames show other players, their tags, balls and trails; offli
     // Their hands on their own cart's wheel.
     REQUIRE(data.remote_avatars[0].wheel_hands);
     const auto their_grips = cart_wheel_grips(data.carts[1], test_props().at(data.carts[1].model));
-    CHECK(near((*data.remote_avatars[0].wheel_hands)[0], their_grips[0], 0.0001f));
-    CHECK(near((*data.remote_avatars[0].wheel_hands)[1], their_grips[1], 0.0001f));
+    for (std::size_t i = 0; i < 2; ++i) {
+        CHECK(near((*data.remote_avatars[0].wheel_hands)[i].rim, their_grips[i].point, 0.0001f));
+    }
     REQUIRE(data.name_tags.size() == 1U);
     CHECK(data.name_tags[0].name == "OTHER");
     CHECK(data.name_tags[0].position.y > avatar.position.y);
@@ -891,7 +901,7 @@ TEST_CASE("what I hold follows the camera: the same on screen wherever I look, t
         const prop_holder mine = camera_prop_holder(data.camera_position, data.camera_target, held("cigarette", 0.7f),
                                                     held("beer_can", 1.0f));
         seen view;
-        append_held_props(view.batch, mine, test_scene_colors().glow);
+        append_held_props(view.batch, mine, test_scene_colors().glow, glm::vec3(0.0f));
         view.view = glm::lookAt(data.camera_position, data.camera_target, world_up);
         view.tip = glm::vec3(mine.frame * glm::vec4(mine.grip.smokable_tip, 1.0f));
         return view;
@@ -974,7 +984,7 @@ TEST_CASE("my beer can tips towards me to pour, its opening facing me and the be
     CHECK(glm::dot(top, ahead) < glm::dot(held_top, ahead) - 0.3f);
 
     prop_batch batch;
-    append_held_props(batch, pouring, test_scene_colors().glow);
+    append_held_props(batch, pouring, test_scene_colors().glow, glm::vec3(0.0f));
     const glm::vec3 beer = test_props().at("beer_can").color("beer");
     const std::vector<prop_vertex> drops = batch.blended_vertices();
     CHECK(std::any_of(drops.begin(), drops.end(),
@@ -1040,10 +1050,11 @@ TEST_CASE("at the wheel my hands hold its rim at ten and two and turn with it, a
         CHECK(data.my_figure.has_value());
         CHECK(data.carts.size() == 1U);
         if (!data.my_figure || !data.my_figure->wheel_hands || data.carts.size() != 1U) { return seen{}; }
-        const auto& hands = *data.my_figure->wheel_hands;
         const auto grips = cart_wheel_grips(data.carts[0], model);
-        CHECK(near(hands[0], grips[0], 0.0001f));
-        CHECK(near(hands[1], grips[1], 0.0001f));
+        const std::array<glm::vec3, 2> hands{grips[0].point, grips[1].point};
+        for (std::size_t i = 0; i < 2; ++i) {
+            CHECK(near((*data.my_figure->wheel_hands)[i].rim, hands[i], 0.0001f));
+        }
         // On the rim: the wheel's radius from its hub, the left hand on the cart's left.
         const glm::mat4 frame = cart_frame(data.carts[0]);
         const glm::vec3 hub(frame * glm::vec4(model.point("steering_wheel"), 1.0f));
@@ -1103,9 +1114,9 @@ TEST_CASE("pointing at the wheel, my right hand lets go of it into my lap, clear
     REQUIRE(data.my_figure);
     REQUIRE(data.my_figure->wheel_hands);
     REQUIRE(data.carts.size() == 1U);
-    const auto& hands = *data.my_figure->wheel_hands;
+    REQUIRE(data.my_figure->hands[1]);
     const auto grips = cart_wheel_grips(data.carts[0], model);
-    CHECK(near(hands[0], grips[0], 0.0001f));
+    CHECK(near((*data.my_figure->wheel_hands)[0].rim, grips[0].point, 0.0001f));
     // Seen from the driver's eyes: the right hand dropped below the radio
     // and the wheel's hub, and no longer over the radio.
     const glm::mat4 frame = cart_frame(data.carts[0]);
@@ -1114,8 +1125,8 @@ TEST_CASE("pointing at the wheel, my right hand lets go of it into my lap, clear
     const glm::vec3 eye = hub - glm::normalize(forward) * 0.5f + world_up * 0.3f;
     const glm::mat4 view_proj = glm::perspective(glm::radians(60.0f), 4.0f / 3.0f, 0.03f, 100.0f) *
         glm::lookAt(eye, hub, world_up);
-    const auto off = project_to_screen(view_proj, hands[1]);
-    const auto held = project_to_screen(view_proj, grips[1]);
+    const auto off = project_to_screen(view_proj, data.my_figure->hands[1]->wrist);
+    const auto held = project_to_screen(view_proj, grips[1].point);
     const auto hub_seen = project_to_screen(view_proj, hub);
     REQUIRE(off);
     REQUIRE(held);
@@ -1192,6 +1203,68 @@ TEST_CASE("a tipped cart is seen lying on the side it rolled onto, a sunk one re
     CHECK(lowest > -0.05f);
     CHECK(lowest < 0.15f);
     CHECK(highest > surface);
+}
+
+TEST_CASE("a golfer lifting a tipped cart holds its roof's edge as it rises, in my eyes and another's") {
+    game_state state = started_game(fixture_hub_course());
+    tip_my_cart(state, my_tip_roll_rate(state));
+    const prop_model& model = test_props().at("golf_cart");
+    const glm::vec3 a = model.point("roof_left_front");
+    const glm::vec3 b = model.point("roof_right_rear");
+    // Standing off its roof, facing it.
+    const render_data lying = frame_for(state);
+    REQUIRE(lying.carts.size() == 1U);
+    const glm::mat4 lying_frame = cart_frame(lying.carts[0]);
+    const glm::vec3 roof_middle(lying_frame * glm::vec4(0.5f * (a + b), 1.0f));
+    const glm::vec3 out = safe_normalize(horizontal(glm::vec3(lying_frame[1])), glm::vec3(1.0f, 0.0f, 0.0f));
+    state.player.position = anchor_on_terrain(state.area, roof_middle + out * 0.5f);
+    state.player.yaw = det_atan2(-out.x, -out.z);
+    state.look.pitch = 0.0f;
+    state.righting = cart_righting{0, 0.0f};
+
+    for (const float risen : {0.0f, 0.5f, 1.0f}) {
+        cart_fall_shown& shown = state.cart_falls[0];
+        shown.seen = cart_condition::tipped;
+        shown.falling.reset();
+        shown.lying = state.cart.pose;
+        shown.lifting = risen * my_cart_spec(state).right_seconds;
+        render_data data = frame_for(state);
+        REQUIRE(data.my_figure);
+        REQUIRE(data.my_figure->push_hands);
+        // Another golfer lifting it beside me, as I see them.
+        render_remote_avatar other;
+        other.player_id = 7;
+        other.position = state.player.position + glm::vec3(lying_frame[2]) * 0.6f;
+        pose_for_push(other, roof_middle, risen, 0);
+        data.remote_avatars.push_back(other);
+        grip_cart_roofs(data, test_props());
+        REQUIRE(data.remote_avatars.back().push_hands);
+
+        const glm::mat4 frame = cart_frame(data.carts[0]);
+        const glm::mat4 to_cart = glm::inverse(frame);
+        const glm::mat4 view_proj = glm::perspective(glm::radians(test_fov_degrees), 4.0f / 3.0f, 0.05f, 500.0f) *
+            glm::lookAt(data.camera_position, data.camera_target, world_up);
+        for (const render_remote_avatar* figure : {&*data.my_figure, &data.remote_avatars.back()}) {
+            const std::array<glm::vec3, 2> hands = *figure->push_hands;
+            const std::array<figure_arm, 2> arms = figure_arms(*figure, data.avatar_eye_height * figure->scale, 0.02f);
+            for (std::size_t i = 0; i < hands.size(); ++i) {
+                // On the roof's edge of the cart as drawn, at the end of the arm.
+                const glm::vec3 local(to_cart * glm::vec4(hands[i], 1.0f));
+                CHECK(near(local.y, a.y, 0.01f));
+                CHECK((near(std::abs(local.x), a.x, 0.01f) || near(local.z, a.z, 0.01f) || near(local.z, b.z, 0.01f)));
+                CHECK(near(arms[i].wrist, hands[i], 0.001f));
+            }
+            // The left hand on the left on screen, the right on the right.
+            const auto left = project_to_screen(view_proj, hands[0]);
+            const auto right = project_to_screen(view_proj, hands[1]);
+            REQUIRE(left); REQUIRE(right);
+            CHECK(left->x < right->x);
+        }
+        // In my eyes my hands are before me.
+        for (const glm::vec3& hand : *data.my_figure->push_hands) {
+            CHECK(glm::dot(hand - data.camera_position, glm::normalize(data.camera_target - data.camera_position)) > 0.1f);
+        }
+    }
 }
 
 namespace {
@@ -1329,8 +1402,8 @@ TEST_CASE("iron and wedge heads show their own loft while carried, handled and s
         const glm::mat4 carried = carried_club_frame(*walking.my_figure, walking.avatar_eye_height, model);
         const glm::vec3 carried_normal = glm::normalize(glm::vec3(panel_in(model, carried, found->spec.static_loft_degrees)[2]));
         const glm::vec3 local_normal = glm::vec3(glm::inverse(carried) * glm::vec4(carried_normal, 0.0f));
-        // Measured as when soled: across the head's length, which lies at the model's lie.
-        const glm::vec3 along = glm::normalize(glm::vec3(glm::vec2(model.point("heel") - model.point("face")), 0.0f));
+        // Measured as when soled: about the face's leading edge, which lies at the model's lie.
+        const glm::vec3 along = glm::normalize(glm::vec3(glm::vec2(panel_in(model, glm::mat4(1.0f), 0.0f)[0]), 0.0f));
         const glm::vec3 head_up(-along.y, along.x, 0.0f);
         CHECK(near(glm::degrees(std::atan2(glm::dot(local_normal, head_up), local_normal.z)), found->spec.static_loft_degrees, 0.01f));
         bag_handling handling;
@@ -1357,6 +1430,17 @@ TEST_CASE("iron and wedge heads show their own loft while carried, handled and s
         const glm::vec3 normal = glm::normalize(glm::vec3(face[2]));
         CHECK(normal.y > 0.0f);
         CHECK(near(glm::dot(address.ball_position - face_at, normal), address.ball_visual_radius_meters, 0.001f));
+        // It points where the physics sends the ball, square or opened, however lofted.
+        for (const float open_degrees : {0.0f, 10.0f}) {
+            game_state opened = state;
+            opened.address.setup.face_open = glm::radians(open_degrees);
+            const render_data shown = frame_for(opened);
+            REQUIRE(shown.my_club.has_value());
+            const glm::vec3 seen = glm::vec3(panel_in(model, swing_club_frame(*shown.my_club, shown.ball_visual_radius_meters, model),
+                                                      shown.my_club->loft_degrees)[2]);
+            CHECK(glm::dot(glm::normalize(horizontal(seen)), yaw_direction(world_face_yaw(opened.address.setup))) >
+                  std::cos(glm::radians(2.0f)));
+        }
         CHECK(near(swing_club_grip(pose, address.ball_visual_radius_meters),
                    glm::vec3(frame * glm::vec4(model.point("grip"), 1.0f)), 0.0001f));
         prop_batch batch;
@@ -1563,7 +1647,7 @@ TEST_CASE("with the putter the preview is a start line on the green along where 
     CHECK(data.osd_line.back().y > data.osd_line.front().y);
 }
 
-TEST_CASE("my bag is drawn where it is: behind my cart's driver's seat, stood on the ground leant back, on my back, and on the map") {
+TEST_CASE("my bag is drawn where it is: on the rear seat behind my cart's driver's seat, leant back like stood on the ground, on my back, and on the map") {
     game_state state = started_hole();
     state.course_map_active = true;
     render_data data = frame_for(state);
@@ -1577,7 +1661,8 @@ TEST_CASE("my bag is drawn where it is: behind my cart's driver's seat, stood on
     const glm::vec3 bottom(strapped * glm::vec4(bag.point("hang"), 1.0f));
     const glm::vec3 top(strapped * glm::vec4(bag.point("hang") + glm::vec3(0.0f, 0.8f, 0.0f), 1.0f));
     const glm::vec3 forward = yaw_direction(cart.yaw);
-    // Behind the seat, on the driver's (left) side, standing up and leaning back.
+    // Behind the seat, on the driver's (left) side, standing up on the rear
+    // seat and leaning back.
     CHECK(glm::dot(bottom - cart.position, forward) < -0.4f);
     CHECK(glm::dot(bottom - cart.position, yaw_left(forward)) > 0.1f);
     CHECK(top.y > bottom.y + 0.6f);
@@ -1708,7 +1793,7 @@ TEST_CASE("one prop upload serves the main view, the mirrored view and the sun's
                     remote_tint(colors.figures, avatar.player_id), false);
             }
             if (const auto holder = remote_prop_holder(avatar, scene.avatar_eye_height, test_props())) {
-                append_held_props(expected, *holder, colors.glow);
+                append_held_props(expected, *holder, colors.glow, scene.weather.surface_wind);
             }
         };
         if (!include_gear_only) {
@@ -1716,7 +1801,7 @@ TEST_CASE("one prop upload serves the main view, the mirrored view and the sun's
             // My figure's gear and the club over my ball, as anyone's; its limbs are markers.
             // The reflected scene has me among the players instead (and no club of mine).
             if (scene.my_figure && scene.my_club) {
-                append_figure_gear(expected, *scene.my_figure, scene.avatar_eye_height, test_props(), colors);
+                append_figure_gear(expected, *scene.my_figure, scene.avatar_eye_height, test_props(), colors, scene.club_head_scale);
                 if (scene.my_figure->swing) {
                     append_swing_club(expected, *scene.my_figure->swing, scene.ball_visual_radius_meters,
                                       test_props().at(scene.my_figure->swing->club_model), colors.glow);
@@ -1727,16 +1812,16 @@ TEST_CASE("one prop upload serves the main view, the mirrored view and the sun's
             }
             for (const render_remote_avatar& avatar : scene.remote_avatars) {
                 add_actor(avatar);
-                append_figure_gear(expected, avatar, scene.avatar_eye_height, test_props(), colors);
+                append_figure_gear(expected, avatar, scene.avatar_eye_height, test_props(), colors, scene.club_head_scale);
             }
         } else {
             append_carts_and_bags(expected, scene, test_props(), colors);
             if (scene.my_figure) {
-                append_figure_gear(expected, *scene.my_figure, scene.avatar_eye_height, test_props(), colors);
+                append_figure_gear(expected, *scene.my_figure, scene.avatar_eye_height, test_props(), colors, scene.club_head_scale);
                 add_actor(mirrored_figure(scene));
             }
             for (const render_remote_avatar& avatar : scene.remote_avatars) {
-                append_figure_gear(expected, avatar, scene.avatar_eye_height, test_props(), colors);
+                append_figure_gear(expected, avatar, scene.avatar_eye_height, test_props(), colors, scene.club_head_scale);
                 add_actor(avatar);
             }
         }
@@ -1753,6 +1838,20 @@ TEST_CASE("one prop upload serves the main view, the mirrored view and the sun's
     CHECK(!frame.batch().empty());
     // The scene view's groups are one run of each mesh's list.
     for (const prop_runs& runs : frame.ranges(prop_view::scene, false)) { CHECK(runs.count <= 1); }
+}
+
+TEST_CASE("at the wheel my cart's rear-view glass is the one captured, facing my eye and showing straight back") {
+    game_state state = started_hole();
+    sit_in_cart(state);
+    const render_data data = frame_for(state);
+    const std::optional<cart_mirror> glass = nearest_cart_mirror(data.carts, test_props(), data.camera_position);
+    REQUIRE(glass.has_value());
+    const glm::vec3 centre = (glass->corners[0] + glass->corners[2]) * 0.5f;
+    const glm::vec3 in = glm::normalize(centre - data.camera_position);
+    const glm::vec3 normal(glass->plane);
+    const glm::vec3 out = in - 2.0f * glm::dot(in, normal) * normal;
+    // Back along the cart within a few degrees, whatever the golfer's height.
+    CHECK(glm::dot(out, -yaw_direction(data.carts[glass->cart].yaw)) > 0.99f);
 }
 
 namespace {

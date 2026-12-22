@@ -244,8 +244,8 @@ void stdb_leave_cart_radio(stdb_client*, uint64_t, const uint64_t cart_owner) {
     record("stdb_leave_cart_radio", {}, static_cast<std::int64_t>(cart_owner));
 }
 
-void stdb_board_cart(stdb_client*, uint64_t, const uint64_t owner) {
-    record("stdb_board_cart", {}, static_cast<std::int64_t>(owner));
+void stdb_board_cart(stdb_client*, uint64_t, const uint64_t owner, const uint8_t seat) {
+    record("stdb_board_cart", std::to_string(seat), static_cast<std::int64_t>(owner));
 }
 
 void stdb_leave_cart(stdb_client*, uint64_t) {

@@ -4,7 +4,7 @@
 // revision they saw, the controller changes it freely, and a taken-over
 // controller listens on. Listening starts from a seat in the cart.
 bool seated_in_cart(const golf_cart_row& cart, const std::uint64_t account) {
-    return cart.driver == account || cart.passenger == account;
+    return cart.driver == account || cart.passenger == account || cart.behind_driver == account || cart.behind_passenger == account;
 }
 radio_session radio_session_of(const cart_radio_row& row) {
     return radio_session{row.cart_owner, row.controller, row.track, row.playing, row.position_ms, row.anchored_at_ms, row.revision};

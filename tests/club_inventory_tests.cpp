@@ -53,7 +53,7 @@ TEST_CASE("walking club selection wraps only through carried clubs") {
     CHECK(held_club_id(cycle_carried_club(clubs, -4)) == "putter");
 }
 
-TEST_CASE("offline, stepping up lays the spare clubs behind me; they stay out of my bag until F picks them up") {
+TEST_CASE("offline, stepping up lays the spare clubs in front of me beyond the ball, across the line; they stay out of my bag until F picks them up") {
     game_state state = started_hole();
     state.tuning.player.club_carry.second_total_level = 0;
     state.tuning.player.club_carry.third_total_level = 0;
@@ -68,9 +68,16 @@ TEST_CASE("offline, stepping up lays the spare clubs behind me; they stay out of
     CHECK(club_in_hand(state)->id == held);
     REQUIRE(state.save.clubs.left.size() == 2U);
     CHECK(state.save_requested);
+    REQUIRE(state.ball.has_value());
+    const glm::vec3 facing = yaw_direction(state.player.yaw);
+    const float to_ball = glm::dot(state.ball->position - state.player.position, facing);
     for (const left_club& club : state.save.clubs.left) {
         CHECK(club.place_id == state.place.id);
-        CHECK(horizontal_distance(club.position, state.player.position) < 1.0f);
+        // In plain sight beyond the ball, still within reach of where I stand.
+        CHECK(glm::dot(club.position - state.player.position, facing) > to_ball + 0.2f);
+        CHECK(horizontal_distance(club.position, state.player.position) <= state.tuning.player.club_carry.pickup_reach);
+        // Pointing away from me, across the line of play, not along it.
+        CHECK(std::abs(wrap_angle(club.yaw - state.player.yaw)) < 0.01f);
     }
     CHECK(clubs_lying_here(state).size() == 2U);
     CHECK(my_club_left_down(state, spare));

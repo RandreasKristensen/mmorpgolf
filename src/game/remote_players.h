@@ -5,7 +5,7 @@
 // game's own movement (extrapolate_motion), at most
 // net.remote_extrapolation_seconds, on the ground, with a new motion blending
 // in (over cart.step_seconds stepping into or out of a cart), turning as they
-// turn (aiming too); riding in a cart, sat in its passenger seat as the cart
+// turn (aiming too); riding in a cart, sat in their seat in it as the cart
 // is shown (game/golf_cart.h); what they smoke and drink, with the local
 // player's timings; crouched reading the green as their motion says;
 // addressing their ball, stood to the setup their motion sent; their shots played back from the server's events; their balls.

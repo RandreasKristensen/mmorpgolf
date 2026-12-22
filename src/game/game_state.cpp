@@ -1,4 +1,6 @@
 #include "game/game_state.h"
+#include "game/cart_push.h"
+#include "game/course_care.h"
 #include "game/shot_playback.h"
 #include "game/lightning_play.h"
 
@@ -68,11 +70,15 @@ void start_item_uses(game_state& state, const game_input& input) {
 
 void update_overlays(game_state& state, const game_input& input, const float dt) {
     const bool walking = state.mode == game_mode::walking;
-    update_rangefinder(state, input, dt);
     update_crouch(state, dap_holds_movement(state) ? game_input{} : input, dt);
     if (!walking) { state.course_map_active = false; }
     else if (input.toggle_course_map) { state.course_map_active = !state.course_map_active; }
+    state.course_map_view = !state.course_map_active || input.toggle_course_map ? course_map_view{}
+        : zoomed_course_map(state.course_map_view,
+              course_map_zoom_factor(input.map_zoom_notches, input.map_zoom_travel, state.tuning.setup), input.map_pointer, state.tuning.setup);
     state.scorecard_active = walking && input.scorecard_held && state.round.has_value();
+    // After the map and the scorecard, which keep it down.
+    update_rangefinder(state, input, dt);
 }
 
 // Anything I do to move or act takes over from the shot camera, as it
@@ -196,6 +202,7 @@ void update_game(game_state& state, const game_input& input, const float raw_dt,
     update_pace_count(state, dt);
     state.weather = course_weather_at(state, shot_unix_ms(state));
     update_offline_lightning(state);
+    update_place_marks(state);
     state.player.speed = 0.0f;
     state.player.turn_rate = 0.0f;
     state.player.move_angle = 0.0f;
@@ -208,6 +215,9 @@ void update_game(game_state& state, const game_input& input, const float raw_dt,
     } else if (state.ride && state.ride->owner != 0) {
         // A passenger stays in their seat as the driver takes the cart on.
         update_cart(state, game_input{}, dt, profile);
+    } else if (!state.ride) {
+        // Behind a screen online I still come down from a hop.
+        hold_on_foot(state, dt, profile);
     }
     // The world plays on: what was begun finishes, whatever the input.
     tick_item_use(state.smoking, state.items, dt);
@@ -215,10 +225,14 @@ void update_game(game_state& state, const game_input& input, const float raw_dt,
     update_shot_playback(state, dt);
     update_loose_shots(state, dt);
     keep_righting(state, scope != input_scope::none && input.interact_held);
+    update_cart_push(state, scope != input_scope::none && input.interact_held,
+                     scope != input_scope::none && walk_direction(actions) > 0.0f, dt);
     update_carts(state, dt);
+    update_movement_marks(state);
     update_bag_handling(state, dt);
     update_overlays(state, scope == input_scope::none ? game_input{} : actions, dt);
     update_watch(state, scope == input_scope::none ? game_input{} : input);
+    update_compass(state, scope == input_scope::none ? game_input{} : input);
     update_online_play(state, dt);
     update_boarding(state);
     update_remote_players(state, dt);
@@ -265,6 +279,7 @@ bool shot_playing(const game_state& state) {
 shot_course current_shot_course(const game_state& state) {
     auto course = make_shot_course(state.area, state.ball->hole.value_or(state.area.cups.size()), state.weather, state.place, flags_in_of(state.flags_out, state.area.cups.size()), state.tuning);
     course.practice = !state.place.rules.scored;
+    course.marks = marks_for_shot(state, state.ball->position);
     const float speed = sample_area(state.area, state.ball->position).green_stimp_feet;
     if (speed > 0) { course.green_stimp_feet = speed; }
     return course;

@@ -1,5 +1,7 @@
 #include "game/prompts.h"
 
+#include "game/cart_push.h"
+#include "game/course_care.h"
 #include "game/flag_play.h"
 #include "game/golf_cart.h"
 #include "game/golf_bag.h"
@@ -10,6 +12,22 @@
 #include <string>
 
 namespace {
+const char* care_prompt(const care_action_kind kind) {
+    switch (kind) {
+    case care_action_kind::pick_up_turf: return text_prompt_turf_pick_up;
+    case care_action_kind::replace_divot: return text_prompt_turf_replace;
+    case care_action_kind::lay_turf: return text_prompt_turf_lay_down;
+    case care_action_kind::take_bottle: return text_prompt_bottle_take;
+    case care_action_kind::fill_divot: return text_prompt_divot_fill;
+    case care_action_kind::return_bottle: return text_prompt_bottle_return;
+    case care_action_kind::repair_mark: return text_prompt_mark_repair;
+    case care_action_kind::take_rake: return text_prompt_rake_take;
+    case care_action_kind::rake_sand: return text_prompt_rake_sand;
+    case care_action_kind::lay_rake: break;
+    }
+    return text_prompt_rake_lay_down;
+}
+
 prompt_line press_line(const game_state& state, const interactable& near) {
     switch (near.kind) {
     case interactable_kind::dap:
@@ -38,6 +56,13 @@ prompt_line press_line(const game_state& state, const interactable& near) {
         return {prompt_key::press_f, text_prompt_left_clubs, {}};
     case interactable_kind::tipped_cart:
         return {prompt_key::hold_f, text_prompt_tipped_cart, {}};
+    case interactable_kind::stuck_cart:
+        return {prompt_key::hold_f, text_prompt_push_cart, {}};
+    case interactable_kind::care:
+        if (const std::optional<care_action> care = my_care_action(state)) {
+            return {prompt_key::hold_f, care_prompt(care->kind), {}};
+        }
+        break;
     case interactable_kind::retee:
         return {prompt_key::press_f, text_prompt_relief, {}};
     case interactable_kind::tee:
@@ -73,9 +98,10 @@ std::vector<prompt_line> prompts_here(const game_state& state) {
     bool hold_lifts = false;
     if (interact_available(state)) {
         const interactable near = *nearest_interactable(state);
-        const bool hands_free = ((!bag_on_back(state) && !carrying_flag(state)) ||
+        const bool hands_free = ((!bag_on_back(state) && !hands_full(state)) ||
             (near.kind != interactable_kind::ball && near.kind != interactable_kind::spare_ball)) &&
-            (near.kind != interactable_kind::tipped_cart || can_stand_cart_up(state));
+            (near.kind != interactable_kind::tipped_cart || can_stand_cart_up(state)) &&
+            (near.kind != interactable_kind::stuck_cart || can_push_cart(state));
         if (hands_free) { lines.push_back(press_line(state, near)); }
         hold_lifts = lifts_on_hold(state, near);
         if (hold_lifts) {

@@ -131,6 +131,8 @@ TEST_CASE("motion interest: groups and their occupied seats survive distance wit
         std::uint64_t owner;
         std::uint64_t room_id;
         std::uint64_t passenger;
+        std::uint64_t behind_driver;
+        std::uint64_t behind_passenger;
     };
     int group_reads = 0;
     const auto group_members = [&](const std::uint64_t group) {
@@ -139,17 +141,19 @@ TEST_CASE("motion interest: groups and their occupied seats survive distance wit
         return std::vector<member_row>{{1, 7}, {2, 7}, {3, 7}, {4, 8}};
     };
     const auto own_cart = [](const std::uint64_t account) -> std::optional<cart_row> {
-        if (account == 1) { return cart_row{1, 7, 5}; }
-        if (account == 2) { return cart_row{2, 7, 0}; }
+        if (account == 1) { return cart_row{1, 7, 5, 10, 0}; }
+        if (account == 2) { return cart_row{2, 7, 0, 0, 0}; }
         return std::nullopt;
     };
     const auto ridden_carts = [](const std::uint64_t account) {
-        return account == 3 ? std::vector<cart_row>{{6, 7, 3}, {7, 8, 3}} : std::vector<cart_row>{};
+        return account == 3 ? std::vector<cart_row>{{6, 7, 3, 0, 11}, {7, 8, 3, 0, 0}} : std::vector<cart_row>{};
     };
-    CHECK((retained_motion_accounts(1, 7, 0, group_members, own_cart, ridden_carts) == std::set<std::uint64_t>{1, 5}));
+    // Everyone riding in a companion's cart or in the cart a companion rides in.
+    CHECK((retained_motion_accounts(1, 7, 0, group_members, own_cart, ridden_carts) == std::set<std::uint64_t>{1, 5, 10}));
     CHECK(group_reads == 0);
-    CHECK((retained_motion_accounts(1, 7, 9, group_members, own_cart, ridden_carts) == std::set<std::uint64_t>{1, 2, 3, 5, 6}));
+    CHECK((retained_motion_accounts(1, 7, 9, group_members, own_cart, ridden_carts) ==
+           std::set<std::uint64_t>{1, 2, 3, 5, 6, 10, 11}));
     CHECK(group_reads == 1);
     // Leaving the group releases its distant carts and avatars immediately.
-    CHECK((retained_motion_accounts(1, 7, 0, group_members, own_cart, ridden_carts) == std::set<std::uint64_t>{1, 5}));
+    CHECK((retained_motion_accounts(1, 7, 0, group_members, own_cart, ridden_carts) == std::set<std::uint64_t>{1, 5, 10}));
 }

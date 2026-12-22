@@ -148,6 +148,7 @@ void renderer::shutdown() {
     floodlight_renderer_.shutdown();
     water_renderer_.shutdown();
     reflection_pass_.shutdown();
+    cart_mirror_pass_.shutdown();
     grass_renderer_.shutdown();
     weather_renderer_.shutdown();
     world_bolt_renderer_.shutdown();
@@ -239,8 +240,7 @@ void renderer::render(const render_data& data, const text_assets& text) {
             const profile_pass_scope pass(profile, profile_pass::zoom);
             gpu_timers_.begin(gpu_profile_stage::zoom);
             eyepiece_pass_.begin_zoom(sky, mask_eyepiece);
-            render_scene(view, zoom_proj, data, eyepiece_pass_.zoom_target(), profile,
-                         false, nullptr, 0.0f, true);
+            render_scene(view, zoom_proj, data, eyepiece_pass_.zoom_target(), profile, scene_kind::zoom);
             eyepiece_pass_.end_zoom();
             gpu_timers_.end();
         }
@@ -251,7 +251,7 @@ void renderer::render(const render_data& data, const text_assets& text) {
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
         const draw_target scene_view{scene_fbo_.id(), picture_.width, picture_.height, false};
         const hidden_disc hidden = mask_eyepiece ? eyepiece_pass_.mask_scene(proj * view, picture_.width, picture_.height) : hidden_disc{};
-        render_scene(view, proj, data, scene_view, profile, false, nullptr, 0.0f, false, hidden);
+        render_scene(view, proj, data, scene_view, profile, scene_kind::picture, nullptr, hidden);
         if (!menu && !data.camera_underwater) {
             const frame_lighting_block& lighting = lighting_uniforms_.block();
             lamp_shadow_pass_.update(lighting_uniforms_.lights(), glm::vec3(lighting.haze_eye), tree_renderer_,
@@ -398,7 +398,7 @@ void renderer::render_viewmodel(const glm::mat4& view, const render_data& data, 
     }
     viewmodel_batch_.clear();
     append_held_props(viewmodel_batch_, camera_prop_holder(data.camera_position, data.camera_target, smokable, drinkable),
-                      colors_.glow);
+                      colors_.glow, data.weather.surface_wind);
     // Never cut into by the world it sits in.
     glClear(GL_DEPTH_BUFFER_BIT);
     gpu_timers_.begin(gpu_profile_stage::props);
@@ -420,12 +420,15 @@ void renderer::advance_bus_doors(const render_data& data, const bool snap) {
     bus_door_progress_ = door_swing_step(before, data.bus_doors_open, elapsed, bus != nullptr ? bus->number("door_swing_seconds") : 0.0f);
 }
 
-void renderer::draw_scene_props(const bool reflected, const glm::mat4& view_proj, const bool blended, frame_profile* profile) {
+void renderer::draw_scene_props(const scene_kind kind, const glm::mat4& view_proj, const bool blended, frame_profile* profile) {
     const std::array<glm::vec4, 2> glow = glow_floor_table(colors_.glow);
     gpu_timers_.begin(gpu_profile_stage::props);
     prop_renderer_.shader().use();
     shadow_map_pass_.bind(prop_renderer_.shader(), shadow_map_unit);
-    prop_renderer_.draw_frame(prop_frame_, reflected ? prop_view::mirror : prop_view::scene, view_proj, glow, blended, profile);
+    const prop_view view = kind == scene_kind::water_mirror ? prop_view::mirror
+        : kind == scene_kind::cart_mirror ? prop_view::cart_mirror : prop_view::scene;
+    const std::vector<mirror_image>& glass = cart_mirror_pass_.surfaces();
+    prop_renderer_.draw_frame(prop_frame_, view, view_proj, glow, blended, profile, glass.empty() ? nullptr : &glass.front());
     prop_renderer_.draw_static(view_proj, glow, blended, profile);
     gpu_timers_.end();
 }
@@ -473,7 +476,7 @@ void renderer::render_course_map(const render_data& data, const text_assets& tex
         // The ground is its own draw, between the paper and the marks.
         overlay_pass_.flush();
         course_map_renderer_.draw(*data.course_map, colors_.map, looks_revision_, layout.center, layout.half_size,
-                                  nullptr);
+                                  zoomed_sheet_window(data.course_map_zoom, data.course_map_focus), nullptr);
     }
     draw_course_map_folds(overlay_pass_.batch(), layout, colors_.map);
     draw_course_map_marks(overlay_pass_.batch(), text, layout, data, colors_.map);

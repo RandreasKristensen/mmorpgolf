@@ -14,15 +14,15 @@ namespace {
 // the cart stands where it got to, as the driver has likely stopped sending.
 constexpr float ride_extrapolation_seconds = 0.5f;
 
-bool carries_passenger(const game_state& state) {
+bool carries_riders(const game_state& state) {
     const auto mine = state.online.carts.find(state.online.account_id);
-    return mine != state.online.carts.end() && mine->second.passenger != 0;
+    return mine != state.online.carts.end() && has_riders(mine->second);
 }
 }
 
 void sync_ride_motion(game_state& state, const float dt) {
     state.motion_sync.ride_since += dt;
-    if (!is_online(state) || !driving_cart(state) || !carries_passenger(state) ||
+    if (!is_online(state) || !driving_cart(state) || !carries_riders(state) ||
         state.motion_sync.ride_since < state.tuning.net.ride_motion_interval_seconds) {
         return;
     }

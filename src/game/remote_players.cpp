@@ -35,12 +35,12 @@ void follow(game_state& state, remote_avatar& avatar, const std::uint64_t accoun
     float yaw = wrap_angle(motion.yaw + motion.turn_rate * since);
     // Riding along: in the seat of the cart as it is shown. Driving the
     // cart I ride in: at its wheel as its ride motions carry it.
-    const std::optional<std::uint64_t> ridden = motion.mode == motion_mode::ride ? cart_ridden_by(state, account) : std::nullopt;
+    const std::optional<ridden_seat> ridden = motion.mode == motion_mode::ride ? cart_ridden_by(state, account) : std::nullopt;
     const bool carrying_me = motion.mode == motion_mode::cart && state.ride_shown && state.ride_shown->owner == account;
-    const std::optional<cart_pose> cart = ridden ? shown_cart(state, *ridden) : std::nullopt;
+    const std::optional<cart_pose> cart = ridden ? shown_cart(state, ridden->owner) : std::nullopt;
     if (cart) {
-        target = seat_position(*cart, cart_seat::passenger, state.tuning.cart);
-        yaw = cart->yaw;
+        target = seat_position(*cart, ridden->seat, state.tuning.cart);
+        yaw = seat_yaw(*cart, ridden->seat);
     } else if (carrying_me) {
         target = seat_position(state.ride_shown->shown, cart_seat::driver, state.tuning.cart);
         yaw = state.ride_shown->shown.yaw;

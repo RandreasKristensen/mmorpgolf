@@ -15,6 +15,7 @@
 #include "game/club_definition.h"
 #include "game/course_definition.h"
 #include "game/hub_definition.h"
+#include "game/course_map_view.h"
 #include "game/course_world_definition.h"
 #include "game/game_content.h"
 #include "game/game_input.h"
@@ -22,6 +23,9 @@
 #include "game/shared_radio.h"
 #include "game/golf_cart.h"
 #include "game/green_flags.h"
+#include "game/care_rules.h"
+#include "game/ground_marks.h"
+#include "game/movement_marks.h"
 #include "game/hole_data.h"
 #include "game/effect_catalog.h"
 #include "game/flight_line.h"
@@ -87,6 +91,12 @@ struct player_state {
     bool hop_pending = false;
     float step_speed = 0.0f;
     float step_move_angle = 0.0f;
+    hop_chain chain;  // bunny hopping (game/movement_step.h)
+    // F pressed or let go and my bag moved in the air, kept for when I
+    // land: nothing is begun or taken up mid-air.
+    bool interact_on_landing = false;
+    bool release_on_landing = false;
+    bool move_bag_on_landing = false;
 };
 
 // Where I look beyond my yaw, first person. Presentation, but set from
@@ -424,6 +434,18 @@ struct game_state {
     // is in when a course starts; never saved. Online the room's, as its
     // green_flag rows have them.
     std::vector<flag_out> flags_out;
+    // What play has left on this place's ground (game/ground_marks.h, game/course_care.h):
+    // offline kept in the save per place; online the room's rows.
+    place_marks marks;
+    // What I hold to care for the course (game/care_rules.h); emptied on leaving the place.
+    care_hands care;
+    // When I last struck a ball (shared clock): my marks made since pay no care XP.
+    std::int64_t last_stroke_ms = 0;
+    // Offline: the footprints my feet and the ruts my cart's tyres are laying (game/movement_marks.h).
+    mark_trail foot_trail;
+    mark_trail cart_trail;
+    // Holding F to push my cart out of sand (game/cart_push.h).
+    bool pushing_cart = false;
 
     // Offline or online, fixed from the menu until the player returns to it.
     // Progress changes only go through game/mode_dispatch.h, which keeps the
@@ -478,6 +500,7 @@ struct game_state {
     std::optional<cart_righting> righting;  // standing a tipped cart back up
     look_state look;
     watch_state watch;
+    watch_state compass;  // my compass held up, on the watch's timeline
     // What I smoke and drink while I use it; offline, the timed effects of
     // what I used (online the server's: online_view::effects).
     std::optional<item_use_shown> smoking;
@@ -533,6 +556,7 @@ struct game_state {
     std::uint32_t rangefinder_ping = 0;       // its readings so far, each its own roll of the weather's
     float rangefinder_ping_left = 0.0f;       // until its next
     bool course_map_active = false;
+    course_map_view course_map_view;
     bool scorecard_active = false;
     // Pacing a distance off, and the count shown (game/pacing.h).
     std::optional<pacing_walk> pacing;

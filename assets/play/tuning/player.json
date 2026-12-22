@@ -26,7 +26,7 @@
       "max_bend_degrees": 55.0
     },
     "watch": {
-      "raise_seconds": 0.35,
+      "raise_seconds": 0.4,
       "lower_seconds": 0.25,
       "ahead_meters": 0.36,
       "below_eye_meters": 0.18,
@@ -34,6 +34,15 @@
       "from_wrist_meters": 0.035,
       "view_tilt_radians": 0.08,
       "fist_curl_degrees": 80.0
+    },
+    "compass": {
+      "raise_seconds": 0.45,
+      "lower_seconds": 0.3,
+      "ahead_meters": 0.34,
+      "below_eye_meters": 0.28,
+      "side_meters": 0.04,
+      "view_tilt_radians": 0.45,
+      "grip": 0.25
     },
     "bag_view": {
       "ease_seconds": 0.35,
@@ -43,10 +52,16 @@
       "frame_back_meters": 0.25,
       "frame_above_meters": 0.8
     },
+    "bunny_hop": {
+      "landing_window_seconds": 0.1,
+      "gain": 0.4,
+      "ceiling": 10.4,
+      "strafe_turn_radians": 0.7
+    },
     "club_carry": {
       "second_total_level": 100,
       "third_total_level": 250,
-      "laid_behind": 0.6,
+      "laid_ahead": 1.05,
       "laid_apart": 0.15,
       "pickup_reach": 1.2
     }

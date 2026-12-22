@@ -214,6 +214,11 @@ struct setup_tuning {
     float touchpad_grace_seconds = 0.0f;
     float touchpad_cursor_grace_seconds = 0.0f;
     float touchpad_axis_lock_amount = 0.0f;
+    // The open course map (game/course_map_view.h): zoomed in at most this
+    // many times, by this factor a wheel notch and a touchpad's scroll unit.
+    float map_zoom_most = 0.0f;
+    float map_zoom_per_notch = 0.0f;
+    float map_zoom_per_travel = 0.0f;
 };
 
 // Looking into my bag (game/bag_view.h): how long the view takes to ease to
@@ -245,8 +250,22 @@ struct address_posture_tuning {
     float max_bend_degrees = 0.0f;
 };
 
+// Bunny hopping, a named owner departure from real golf (game/movement_step.h
+// hop_chain): a hop within landing_window_seconds of landing, after an air
+// time strafing (A or D held while turning the same way) through
+// strafe_turn_radians, adds gain (world units/s) to my speed, up to ceiling,
+// just above a cart's top speed in the game.
+struct bunny_hop_tuning {
+    float landing_window_seconds = 0.0f;
+    float gain = 0.0f;
+    float ceiling = 0.0f;
+    float strafe_turn_radians = 0.0f;
+};
+
 struct player_tuning {
     watch_tuning watch;
+    compass_tuning compass;
+    bunny_hop_tuning bunny_hop;
     club_carry_tuning club_carry;
     bag_view_tuning bag_view;
     address_posture_tuning address_posture;
@@ -297,9 +316,11 @@ struct cart_tuning {
     // climbs, slides and tips the same) at this many times its speed, and
     // beats walking as a cart does on a real course (game_top_speed).
     float time_scale = 0.0f;
-    // Its two seats, each this far to the side of its middle: the driver's
-    // on the left, the passenger's on the right.
+    // Its seats, each this far to the side of its middle: the driver's on
+    // the left, the passenger's on the right, and the rear seats behind them
+    // rear_seat_behind further back (game/cart_seats.h).
     float seat_offset = 0.0f;
+    float rear_seat_behind = 0.0f;
     float board_reach = 0.0f;        // to a seat, as far as the server lets one step into it; from its middle, to right it
     // A seat's door: beside the cart's side at the seat, out to door_depth
     // from the side and door_half_length along it either way of the seat.
@@ -326,6 +347,19 @@ struct cart_tuning {
     // the full skills plan, docs/todo/skills.md section 13). It turns back
     // upright over right_turn_seconds, shown only.
     int lone_right_strength_level = 0;
+    // Pushing a cart stuck in sand (game/cart_push.h), by the same holders as
+    // standing one up (owner): the force they push with along its heading,
+    // up to push_speed_mps. A named departure: two real golfers push less
+    // than a cart up a bunker's side takes; the requirement, not the force, is the rule.
+    float push_force_n = 0.0f;
+    float push_speed_mps = 0.0f;
+    // Pushing is from its front or back end only: within push_reach of that
+    // end's middle (body_front or body_back from its seats, facing it).
+    float push_reach = 0.0f;
+    // Where its sand bottle stands in its holder on its nose (game/care_rules.h), in its
+    // frame (x left, y up, z forward, from the ground under its seat): the
+    // foot of the bottle. The model's part tagged sand_bottle_holder is there.
+    glm::vec3 sand_bottle_at{0.0f};
     float right_turn_seconds = 0.0f;
     float bag_behind_seat = 0.0f;    // a bag strapped behind a seat, this far back from it
     float step_out_distance = 0.0f;  // from a seat, out to the side, where stepping out stands
@@ -538,8 +572,8 @@ struct net_tuning {
     // times are listed from the clock regardless, only the counts wait).
     float tee_book_refresh_seconds = 0.0f;
     float tee_book_list_timeout_seconds = 0.0f;
-    // Driving with a passenger, my cart goes to them alone (the ride_motion
-    // row only the rider follows) this often, seconds; they ride on it
+    // Driving with riders, my cart goes to them alone (a ride_motion row
+    // each, only that rider follows) this often, seconds; they ride on it
     // carried on between, a new one blending in over ride_correction_seconds.
     float ride_motion_interval_seconds = 0.0f;
     float ride_correction_seconds = 0.0f;
@@ -922,6 +956,124 @@ struct lie_tuning {
     float max_stance_degrees = 0.0f;
 };
 
+// What play leaves on the ground and what it does to later balls
+// (game/ground_marks.h, game/shot_marks.h, docs/gameplay_rules.md "Course
+// care"). Metres, real seconds; a `wet` number is the value at soaked ground,
+// blended from the dry one by the weather's wetness.
+struct marks_tuning {
+    // How long each kind lies before it is gone.
+    float divot_hole_seconds = 0.0f;
+    float filled_divot_seconds = 0.0f;
+    float pitch_mark_seconds = 0.0f;
+    float green_tyre_seconds = 0.0f;  // owner departure: real turf takes days
+    float tyre_seconds = 0.0f;        // off greens and bunkers, drawn only
+    float footprint_seconds = 0.0f;
+    float sand_crater_seconds = 0.0f;
+    float turf_piece_seconds = 0.0f;
+    // Under the heaviest rain sand marks last this share of their time.
+    float rain_sand_life_share = 0.0f;
+    // At most this many marks in a place (the oldest go first), and in a
+    // shot's record the nearest this many within record_radius_meters.
+    int place_max = 0;
+    int record_max = 0;
+    float record_radius_meters = 0.0f;
+
+    // A divot is the clubhead's cut through turf, by a club of at least
+    // divot_min_loft_degrees swung back at least divot_min_backswing. As wide
+    // as divot_width_share of the head heel to toe (club_spec
+    // head_length_meters). As deep as the strike digs: divot_depth_meters at
+    // a full, on-time swing, less in rough, more on soaked ground, times
+    // 1 + divot_timing_depth x the strike's timing (late is fat and deeper,
+    // early thin and shallower), times 1 +- divot_size_spread by its dice;
+    // shallower than divot_min_depth_meters takes none. As long as the head
+    // runs below the ground coming down at its angle of attack (steeper is
+    // shorter): depth / tan(attack, at least divot_min_attack_degrees) x
+    // divot_length_share, the turf cutting short what the arc alone would.
+    float divot_min_loft_degrees = 0.0f;
+    float divot_min_backswing = 0.0f;
+    float divot_width_share = 0.0f;
+    float divot_depth_meters = 0.0f;
+    float divot_min_depth_meters = 0.0f;
+    float divot_timing_depth = 0.0f;
+    float divot_min_attack_degrees = 0.0f;
+    float divot_length_share = 0.0f;
+    float divot_rough_scale = 0.0f;
+    float divot_wet_scale = 0.0f;
+    float divot_size_spread = 0.0f;
+    // The chance the turf comes out in one piece, dry and soaked; in rough times this.
+    float divot_whole_dry = 0.0f;
+    float divot_whole_wet = 0.0f;
+    float divot_whole_rough_scale = 0.0f;
+    // How far ahead the piece lands, and up to how far off the path (degrees).
+    float turf_throw_min_meters = 0.0f;
+    float turf_throw_max_meters = 0.0f;
+    float turf_throw_scatter_degrees = 0.0f;
+
+    // A pitch mark: a landing on a green faster into it than pitch_speed_mps
+    // (times pitch_wet_speed_scale soaked) dents it pitch_depth_per_mps per
+    // m/s above that, at most pitch_max_depth_meters.
+    float pitch_speed_mps = 0.0f;
+    float pitch_wet_speed_scale = 0.0f;
+    float pitch_depth_per_mps = 0.0f;
+    float pitch_max_depth_meters = 0.0f;
+    // Its radius grows with its depth from pitch_min_radius_meters to
+    // pitch_radius_meters, and it runs longer the way the ball came, by up to
+    // pitch_stretch of its width for the deepest.
+    float pitch_min_radius_meters = 0.0f;
+    float pitch_radius_meters = 0.0f;
+    float pitch_stretch = 0.0f;
+
+    // Sand: where a ball lands, and where a club explodes it out.
+    float sand_landing_radius_meters = 0.0f;
+    float sand_landing_depth_meters = 0.0f;
+    float explosion_length_meters = 0.0f;
+    float explosion_width_meters = 0.0f;
+    float explosion_depth_meters = 0.0f;
+
+    // Footprints in sand, one per stride.
+    float footprint_length_meters = 0.0f;
+    float footprint_width_meters = 0.0f;
+    float footprint_depth_meters = 0.0f;
+    float footprint_wet_depth_meters = 0.0f;
+    float footprint_stride_meters = 0.0f;
+    // A cart's tyres: ruts on greens and in sand, merged up to rut_segment_meters;
+    // tracks elsewhere only from tracks_min_wetness, drawn only.
+    float tyre_width_meters = 0.0f;
+    float green_rut_depth_meters = 0.0f;
+    float green_rut_wet_depth_meters = 0.0f;
+    float sand_rut_depth_meters = 0.0f;
+    float rut_slide_depth_scale = 0.0f;  // deeper by this per m/s of sideways slide
+    float rut_segment_meters = 0.0f;
+    float tracks_min_wetness = 0.0f;
+
+    // What a mark does to a ball: a divot hole's club speed lost to the
+    // ground; a filled divot's grip, as thin sand; in sand marks the
+    // explosion's speed and spin scaled and plugging from slower landings;
+    // on a green the roll's stimp scaled inside a mark.
+    float divot_speed_loss = 0.0f;
+    float filled_grip_share = 0.0f;
+    float sand_mark_speed_scale = 0.0f;
+    float sand_mark_spin_scale = 0.0f;
+    float sand_mark_plug_scale = 0.0f;
+    float green_mark_stimp_scale = 0.0f;
+
+    // Caring for it: F held to repair a pitch mark, the rake's reach, and
+    // how near a mark must be to act on it.
+    float repair_seconds = 0.0f;
+    float rake_radius_meters = 0.0f;
+    float care_reach_meters = 0.0f;
+    // A rake lies this far outside each bunker's edge.
+    float rake_off_edge_meters = 0.0f;
+    // Rule 8.1a: putting the ground right improves my own lie within this
+    // far of my ball (stance and swing) or along my line to the hole for
+    // care_line_meters, care_line_half_width_meters either side.
+    float care_stance_meters = 0.0f;
+    float care_line_meters = 0.0f;
+    float care_line_half_width_meters = 0.0f;
+    // Owner departure from Rule 13.1c: tyre ruts on a green only fade.
+    bool tyre_repairable = false;
+};
+
 // How widely a golfer's swing strays and how setups are told apart
 // (game/shot_ability.h), designed at every skill 99.
 struct golfer_tuning {
@@ -1063,6 +1215,7 @@ struct game_tuning {
     floodlight_tuning floodlights;
     sky_timeline sky_clock;
     lie_tuning lies;
+    marks_tuning marks;
     golfer_tuning golfer;
     ball_hit_tuning ball_hits;
     knockout_tuning knockout;

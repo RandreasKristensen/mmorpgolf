@@ -21,7 +21,7 @@ bool carrying_flag(const game_state& state) {
 }
 
 std::optional<flag_action> my_flag_action(const game_state& state) {
-    if (!on_foot(state)) { return std::nullopt; }
+    if (!on_foot(state) || state.care.holding != care_hold::none) { return std::nullopt; }
     return flag_action_at(state.flags_out, state.area, state.player.position, my_flag_account(state),
                           state.tuning.player.flag_reach, state.tuning);
 }

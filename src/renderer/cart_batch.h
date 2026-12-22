@@ -81,15 +81,40 @@ render_cart cart_rolled(const glm::vec3& position, const glm::quat& orientation,
                         const std::function<float(const glm::vec3&)>& ground_height);
 
 // Where the driver holds `cart`'s steering wheel, in the world: the left
-// hand at ten o'clock and the right at two, on the rim as it is turned.
-std::array<glm::vec3, 2> cart_wheel_grips(const render_cart& cart, const prop_model& model);
+// hand at ten o'clock and the right at two, each `to_top` of the way round
+// from there to twelve, on the rim as it is turned. Each is a point on the
+// rim tube's middle, the way out from the hub there, that way with the wheel
+// held straight, the way the wheel's face looks (towards the driver), the
+// hub, the wheel's radius and the tube's.
+struct cart_wheel_grip {
+    glm::vec3 point{0.0f};
+    glm::vec3 outward{0.0f};
+    glm::vec3 straight_outward{0.0f};
+    glm::vec3 towards_driver{0.0f};
+    glm::vec3 hub{0.0f};
+    float wheel_radius = 0.0f;
+    float rim_radius = 0.0f;
+};
+std::array<cart_wheel_grip, 2> cart_wheel_grips(const render_cart& cart, const prop_model& model,
+                                                const std::array<float, 2>& to_top = {});
+
+// Where a golfer at `chest` takes hold of `cart`'s roof with hands `spacing`
+// apart: the two points of the edge of its roof (its model's roof_left_front
+// and roof_right_rear corners) nearest `chest`, centred on it, left then right
+// as seen from there.
+std::array<glm::vec3, 2> cart_roof_grips(const render_cart& cart, const prop_model& model, const glm::vec3& chest, float spacing);
 
 // How many dot columns `model`'s radio display holds at `rows` dots tall,
 // with a dot's margin all round.
 int radio_face_columns(const prop_model& model, int rows);
 
-// In `colors`' cart paint for its owner, with its radio's face when it has one.
-void append_cart_model(prop_batch& batch, const render_cart& cart, const prop_model& model, const scene_colors& colors);
+// In `colors`' cart paint for its owner, with its radio's face when it has
+// one; without its rear-view glass when that is drawn on its own.
+void append_cart_model(prop_batch& batch, const render_cart& cart, const prop_model& model, const scene_colors& colors,
+                       bool with_mirror_glass = true);
+// The rear-view glass of `model` on `cart` alone (renderer/cart_mirror.h).
+inline constexpr const char* mirror_glass_tag = "mirror_glass";
+void append_mirror_glass(prop_batch& batch, const render_cart& cart, const prop_model& model);
 // A golfer's bag and cart paint colours.
 glm::vec3 bag_paint_color(const figure_colors& colors, const gear_paint& paint);
 glm::vec3 cart_paint_color(const figure_colors& colors, const gear_paint& paint);

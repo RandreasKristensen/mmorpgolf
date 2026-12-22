@@ -244,7 +244,8 @@ TEST_CASE("speeds and turn rates others see are limited to what the game produce
     const movement_limits limits = shipped_limits();
     const std::uint8_t walk = mode_number(motion_mode::walk);
     const float walking = limits.foot_speed * tuning.server.motion_speed_scale;
-    CHECK(near(limits.foot_speed, tuning.player.walk_speed * tuning.player.run_factor, 0.0001f));
+    CHECK(near(limits.foot_speed, std::max(tuning.player.walk_speed * tuning.player.run_factor, tuning.player.bunny_hop.ceiling),
+               0.0001f));
     CHECK(clamp_motion_speed(walk, 1e30f, limits, tuning.server) == walking);
     CHECK(clamp_motion_speed(walk, -1e30f, limits, tuning.server) == -walking);
     CHECK(clamp_motion_speed(walk, 1.0f, limits, tuning.server) == 1.0f);
@@ -322,8 +323,10 @@ TEST_CASE("items that speed a player up let the server's motion check allow it")
     const std::vector<active_effect> effects{active_effect{item_source("shoes"), faster, 0, 10000}};
     const cart_spec& cart = *content.items.find(content.default_loadout.cart)->cart;
     const float running = content.tuning.player.walk_speed * content.tuning.player.run_factor;
-    CHECK(near(movement_limits_for(content.tuning, cart, effects, 5000).foot_speed, running * 1.5f, 0.0001f));
-    CHECK(near(movement_limits_for(content.tuning, cart, effects, 20000).foot_speed, running, 0.0001f));
+    const float ceiling = content.tuning.player.bunny_hop.ceiling;
+    CHECK(near(movement_limits_for(content.tuning, cart, effects, 5000).foot_speed, std::max(running * 1.5f, ceiling), 0.0001f));
+    CHECK(near(movement_limits_for(content.tuning, cart, effects, 20000).foot_speed, std::max(running, ceiling), 0.0001f));
+    CHECK(running * 1.5f > ceiling);
 }
 
 TEST_CASE("a player's cart sets how fast and how sharply the server lets them drive") {

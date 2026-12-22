@@ -3,8 +3,8 @@
 Implement an automatic, reproducible worldwide course importer whose geometry is
 traceable to evidence and whose failures explain what to map. Preserve the
 current game's course-building and rendering behavior. Courses are delivered as
-the packages defined in [courses as server data](course_tables.md); that plan
-stores, uploads and serves them and does not depend on this one.
+[course packages](../../tooling/course_package/README.md), which the server
+already stores, uploads and serves.
 
 The decisions below include the owner's corrections during the research on
 2026-11-27. They supersede earlier suggestions to generate missing fairways,
@@ -145,9 +145,8 @@ or shipped; they are anonymous (section 1).
   manual): they say how a feature was made, not where. The sky needs a place
   on Earth (`projection.origin_lat`/`origin_lon`, game/sky_clock.h): ship it
   rounded to whole degrees, about 4 minutes of solar time and half a degree
-  of sun height, which covers dozens of courses. Real-name course IDs and
-  folders are renamed by the package conversion in
-  [courses as server data](course_tables.md). The per-course blocks of
+  of sun height, which covers dozens of courses. Shipped course IDs and
+  folders already use invented names. The per-course blocks of
   tooling/osm_import/osm_golf_config.json (hole line way IDs, real-name keys)
   move to the local lookup; shared tuning stays committed. Committed test
   fixtures, comments and docs use local metres, renumbered IDs and neutral
@@ -716,8 +715,7 @@ club-permission steps to implementation.
   names/aliases, latitude/longitude pairs finer than whole degrees and OSM
   element IDs (`way/`, `node/`, `relation/`, and W/N/R-prefixed numbers),
   including decoded compressed payloads, module rows and generated diagnostic
-  files. Existing shipped courses are renamed during their package conversion
-  in [courses as server data](course_tables.md).
+  files.
 - [ ] Ship required attribution and licence notices unchanged. Provenance is
   kept locally, not shipped (section 1); never claim a source other than the
   real one. Anonymity lowers exposure but is not guaranteed: geometry and

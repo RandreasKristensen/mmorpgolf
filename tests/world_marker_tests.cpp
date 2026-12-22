@@ -78,46 +78,6 @@ std::vector<glm::vec3> expected_quad_positions() {
     };
 }
 
-// Model matrices each marker piece must be drawn with.
-glm::mat4 expected_panel_model(const glm::vec3 center, const float yaw_degrees, const glm::vec3 scale) {
-    glm::mat4 model = glm::translate(glm::mat4(1.0f), center);
-    model = glm::rotate(model, glm::radians(yaw_degrees), glm::vec3(0.0f, 1.0f, 0.0f));
-    return glm::scale(model, scale);
-}
-
-float expected_axis_x_yaw_radians(const glm::vec3& axis) {
-    glm::vec3 flat(axis.x, 0.0f, axis.z);
-    if (glm::length(flat) <= 0.0001f) {
-        flat = glm::vec3(1.0f, 0.0f, 0.0f);
-    } else {
-        flat = glm::normalize(flat);
-    }
-    return std::atan2(-flat.z, flat.x);
-}
-
-glm::vec3 expected_rotate_top_down_ccw_90_y(const glm::vec3& axis) {
-    glm::vec3 rotated(-axis.z, 0.0f, axis.x);
-    if (glm::length(rotated) <= 0.0001f) {
-        return glm::vec3(1.0f, 0.0f, 0.0f);
-    }
-    return glm::normalize(rotated);
-}
-
-struct expected_panel {
-    glm::mat4 model;
-    glm::vec3 color;
-};
-
-glm::mat4 expected_world_panel_model(const glm::vec3& center,
-                                const glm::vec3& axis_x,
-                                const float local_z_rotation,
-                                const glm::vec2& half_size) {
-    glm::mat4 model = glm::translate(glm::mat4(1.0f), center);
-    model = glm::rotate(model, expected_axis_x_yaw_radians(axis_x), glm::vec3(0.0f, 1.0f, 0.0f));
-    model = glm::rotate(model, local_z_rotation, glm::vec3(0.0f, 0.0f, 1.0f));
-    return glm::scale(model, glm::vec3(half_size, 1.0f));
-}
-
 void check_near(const glm::vec3& actual, const glm::vec3& expected) {
     CHECK(std::abs(actual.x - expected.x) <= 1e-5f);
     CHECK(std::abs(actual.y - expected.y) <= 1e-5f);
@@ -824,7 +784,7 @@ TEST_CASE("another player holds my club at their ball, and what they smoke and d
     const std::optional<prop_holder> holder = remote_prop_holder(avatar, 1.65f, test_props());
     REQUIRE(holder.has_value());
     prop_batch props;
-    append_held_props(props, *holder, test_scene_colors().glow);
+    append_held_props(props, *holder, test_scene_colors().glow, glm::vec3(0.0f));
     REQUIRE(!props.opaque_vertices().empty());
     // At their face, not at arm's length in front of a camera.
     const glm::vec3 head = avatar.position + world_up * (1.65f * figure_height_scale * figure_head_height);

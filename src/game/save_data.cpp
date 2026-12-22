@@ -2,6 +2,7 @@
 
 #include "game/json_util.h"
 #include "game/club_save.h"
+#include "game/ground_marks_json.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -190,6 +191,7 @@ std::optional<save_data> parse_save_data(const std::string& text) {
         save.natural = natural_shape_from_name(*natural);
     }
     save.bodies = bodies_from_json(*root);
+    save.ground_marks = place_marks_from_json(*root);
     save.statistics = statistics_from_json(*root);
     save.achievements = json_string_array(*root, "achievements");
     save.title = json_string(*root, "title").value_or("");
@@ -258,6 +260,7 @@ std::string save_data_to_json(const save_data& save) {
         bodies.push_back(entry);
     }
     root["bodies"] = bodies;
+    root["ground_marks"] = place_marks_to_json(save.ground_marks);
     root["statistics"] = statistics_to_json(save.statistics);
     root["achievements"] = save.achievements;
     if (!save.title.empty()) {

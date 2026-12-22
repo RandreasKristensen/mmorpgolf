@@ -105,37 +105,39 @@ TEST_CASE("opening my bag defaults to swapping even after unlocking extra clubs"
     CHECK(state.bag_view->replacement == 0U);
 }
 
-TEST_CASE("in my bag Q remains the watch and E selects carried clubs without moving the swap mark") {
+TEST_CASE("in my bag Q and E move the swap mark back and on, as they page everywhere, leaving the watch and the club in hand") {
     game_state state = looking_into_bag();
     apply_carried_clubs(state, club_inventory{{state.clubs[0].id, state.clubs[1].id}, 0});
     const std::size_t mark = state.bag_view->replacement;
+    const std::string in_hand = club_in_hand(state)->id;
     input_state keys;
-    keys.key_q.is_down = true;
     keys.key_e.pressed = true;
+    keys.key_e.is_down = true;
     update_game(state, game_input_from_keys(keys, 0.0f, state.tuning.setup, true), 0.02f);
     REQUIRE(state.bag_view);
-    CHECK(state.watch.held);
-    CHECK(club_in_hand(state)->id == state.clubs[1].id);
-    CHECK(state.bag_view->replacement == mark);
-    CHECK(!state.handling);
-    state.local_unix_ms += 1000;
-    keys.key_e.pressed = false;
+    CHECK(state.bag_view->replacement != mark);
+    keys = {};
+    keys.key_q.pressed = true;
+    keys.key_q.is_down = true;
     update_game(state, game_input_from_keys(keys, 0.0f, state.tuning.setup, true), 0.02f);
-    const render_data reading = frame_of(state);
-    REQUIRE(reading.my_figure->watch);
-    const glm::mat4 vp = glm::perspective(glm::radians(60.0f), 4.0f / 3.0f, 0.03f, 100.0f) *
-        glm::lookAt(reading.camera_position, reading.camera_target, world_up);
-    const auto watch = project_to_screen(vp, glm::vec3(reading.my_figure->watch->frame[3]));
-    REQUIRE(watch);
-    CHECK(std::abs(watch->x) < 0.9f);
-    CHECK(std::abs(watch->y) < 0.9f);
+    REQUIRE(state.bag_view);
+    CHECK(state.bag_view->replacement == mark);
+    CHECK(!state.watch.held);
+    CHECK(club_in_hand(state)->id == in_hand);
+    CHECK(!state.handling);
+    // Out of my bag Q is the watch and E the next carried club.
+    CHECK(game_input_from_keys(keys, 0.0f, state.tuning.setup, false).watch_held);
+    input_state next;
+    next.key_e.pressed = true;
+    CHECK(game_input_from_keys(next, 0.0f, state.tuning.setup, false).carried_steps == 1);
+    // The wheel moves the bag's highlight, never the club in hand or the mark.
     keys = {};
     keys.wheel_steps = -1;
     const std::size_t head = state.bag_view->highlighted;
     update_game(state, game_input_from_keys(keys, 0.0f, state.tuning.setup, true), 0.02f);
     REQUIRE(state.bag_view);
     CHECK(state.bag_view->highlighted == head + 1);
-    CHECK(club_in_hand(state)->id == state.clubs[1].id);
+    CHECK(club_in_hand(state)->id == in_hand);
     CHECK(state.bag_view->replacement == mark);
 }
 

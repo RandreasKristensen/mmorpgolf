@@ -55,12 +55,14 @@ std::optional<reward_rules> parse_rewards_from_text(const std::string& text) {
     const std::optional<movement_xp_rate> walking = movement_rate_from_json(*movement, "walking");
     const std::optional<movement_xp_rate> cart = movement_rate_from_json(*movement, "cart_on_road");
     const auto dap = xp_reward_from_json(*root, "dap_xp");
-    if (!shot || !walking || !cart || !dap) {
+    const auto course_care = xp_reward_from_json(*root, "course_care_xp");
+    if (!shot || !walking || !cart || !dap || !course_care) {
         return std::nullopt;
     }
 
     reward_rules rules;
     rules.dap = *dap;
+    rules.course_care = *course_care;
     rules.shot = *shot;
     rules.walking = *walking;
     rules.cart_on_road = *cart;

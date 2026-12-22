@@ -1,0 +1,17 @@
+{
+  "about": "A PS5-style controller played as the keyboard, mouse and touchpad (src/core/gamepad.h). Sticks and triggers are -1..1 and 0..1 of their travel; the look is mouse counts, so the mouse sensitivity setting scales it too.",
+  "stick_dead_zone": 0.15,
+  "stick_press": 0.5,
+  "stick_release": 0.35,
+  "run_tilt": 0.92,
+  "trigger_press": 0.35,
+  "trigger_release": 0.2,
+  "look_counts_per_second": 1000.0,
+  "look_curve_power": 2.0,
+  "pull_counts_per_second": 120.0,
+  "flick_swipes": 1.2,
+  "cursor_heights_per_second": 0.9,
+  "touchpad_units_across": 8.0,
+  "touchpad_height_share": 0.45,
+  "touchpad_split": 0.5
+}

@@ -49,9 +49,9 @@ bool check_water_scene(const check_course& course, const lighting_palette& palet
         backdrop.draw(view,proj,3,{});
         const auto candidates=water.candidates(&pond,proj*view,eye,palette.water,{},nullptr);
         const draw_target target{scene.id(),320,240,false};
-        reflections.draw(view,proj,eye,target,candidates,[&](const water_reflection_view& mirror) {
+        reflections.draw(view,proj,eye,target,water_mirrors(candidates),[&](const mirror_view& mirror) {
             auto mirrored_haze=backdrop.prepare(&course.game.place.backdrop,mirror.eye,course.game.area.extent,light.haze_tint);
-            mirrored_haze.reflection_level=mirror.level;
+            mirrored_haze.mirror_plane=mirror.plane;
             lighting.upload(light,mirrored_haze,{},nullptr);
             backdrop.draw(mirror.view,mirror.sky_projection,3,{},true);
             if (with_tree && tree.draw(mirror.projection*mirror.view,make_view_frustum(mirror.projection*mirror.view),
@@ -101,7 +101,7 @@ gl_state read_gl_state() {
     return s;
 }
 // The red at the centre of the captured rectangle, excluding unused texels.
-float middle_red(const water_reflection& surface) {
+float middle_red(const mirror_image& surface) {
     glBindTexture(GL_TEXTURE_2D,surface.texture);
     GLint width=0,height=0;
     glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_WIDTH,&width);glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_HEIGHT,&height);
@@ -137,12 +137,12 @@ bool check_water_queries(water_renderer& water, framebuffer& scene) {
     const auto draw=[&](const bool finish_queries) {
         const auto candidates=water.candidates(&ponds,proj*view,eye,water_style{},render_weather{},nullptr);
         if (finish_queries) { glFinish(); }
-        reflections.draw(view,proj,eye,target,candidates,[&](const water_reflection_view& mirror) {
+        reflections.draw(view,proj,eye,target,water_mirrors(candidates),[&](const mirror_view& mirror) {
             GLint now[4]={};glGetIntegerv(GL_VIEWPORT,now);
             viewport_is_crop=viewport_is_crop && now[0]==0 && now[1]==0 && now[2]==mirror.target.width && now[3]==mirror.target.height &&
                 mirror.target.width == mirror.crop.width * 2 && mirror.target.height == mirror.crop.height * 2;
             cropped=cropped || mirror.crop.width<mirror.crop.full_width || mirror.crop.height<mirror.crop.full_height;
-            glClearColor(paint+(mirror.level<-0.25f ? 0.0f : 0.25f),0,0,1);glClear(GL_COLOR_BUFFER_BIT);
+            glClearColor(paint+(-mirror.plane.w<-0.25f ? 0.0f : 0.25f),0,0,1);glClear(GL_COLOR_BUFFER_BIT);
         });
         return candidates;
     };
@@ -165,7 +165,7 @@ bool check_water_queries(water_renderer& water, framebuffer& scene) {
     expect(reflections.surfaces().size()==2 && reflections.pool_size()==2,"one pooled target per visible level");
     if (reflections.surfaces().size()==2) {
         const auto& low=reflections.surfaces()[0];const auto& high=reflections.surfaces()[1];
-        expect(low.level==-0.5f && high.level==0.0f && low.texture!=high.texture,"levels keep separate textures");
+        expect(low.plane==water_plane(-0.5f) && high.plane==water_plane(0.0f) && low.texture!=high.texture,"levels keep separate textures");
         expect(std::abs(middle_red(low)-0.5f)<0.01f && std::abs(middle_red(high)-0.75f)<0.01f,"each level shows its own picture");
     }
     // Hidden water, results known: nothing is drawn, the pictures stay.
@@ -185,7 +185,7 @@ bool check_water_queries(water_renderer& water, framebuffer& scene) {
     // Looking away: no candidates; the pool is trimmed after it idles.
     const auto away=glm::lookAt(eye,eye+glm::vec3(0,0,-1),glm::vec3(0,1,0));
     expect(water.candidates(&ponds,proj*away,eye,water_style{},render_weather{},nullptr).empty(),"water behind the camera is no candidate");
-    for (int i=0;i<reflection_pass::pool_idle_frames+1;++i) { reflections.draw(view,proj,eye,target,{},[](const water_reflection_view&) {}); }
+    for (int i=0;i<reflection_pass::pool_idle_frames+1;++i) { reflections.draw(view,proj,eye,target,{},[](const mirror_view&) {}); }
     expect(reflections.pool_size()==0 && reflections.surfaces().empty(),"idle pool trimmed");
     glDisable(GL_SCISSOR_TEST);
     reflections.shutdown();

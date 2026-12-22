@@ -304,6 +304,9 @@ pub struct StdbMotion {
     pub gaze_pitch: f32,
     pub swing_started_at: i64,
     pub righting_owner: u64,
+    pub compass_held: bool,
+    pub compass_changed_at: i64,
+    pub compass_from: f32,
 }
 
 /// A run of fixed steps with the same input (game/movement_step.h move_run).
@@ -438,6 +441,9 @@ pub struct StdbGolfCart {
     pub fall_roll_rate: f32,
     /// Shared clock.
     pub fell_at_ms: i64,
+    /// The rear seats' riders, 0: nobody.
+    pub behind_driver: u64,
+    pub behind_passenger: u64,
 }
 
 #[repr(C)]
@@ -915,12 +921,12 @@ pub fn layout() -> Vec<usize> {
     describe!(out, StdbRoomMember, account_id, room_id, group_id, round_strokes, round_strokes_count, round_started);
     describe!(out, StdbGolfGroup, group_id, room_id, member_count);
     describe!(out, StdbSetup, aim, face_open, ball_position, backswing);
-    describe!(out, StdbMotion, mode, x, y, z, yaw, speed, turn_rate, client_time, setup, crouched, watch_held, watch_changed_at, watch_from, gaze_yaw, gaze_pitch, swing_started_at, righting_owner);
+    describe!(out, StdbMotion, mode, x, y, z, yaw, speed, turn_rate, client_time, setup, crouched, watch_held, watch_changed_at, watch_from, gaze_yaw, gaze_pitch, swing_started_at, righting_owner, compass_held, compass_changed_at, compass_from);
     describe!(out, StdbAvatarMotion, account_id, room_id, motion, server_time_micros);
     describe!(out, StdbRideMotion, rider, owner, motion, server_time_micros);
     describe!(out, StdbBall, account_id, room_id, hole, x, y, z, stroke_count, last_shot_at, in_cup, kind, tee_mat, relief);
     describe!(out, StdbPracticeBall, id, account_id, room_id, x, y, z, in_cup, placed_at, shot_at);
-    describe!(out, StdbGolfCart, owner, room_id, x, y, z, yaw, passenger, condition, driver, motion_id, lying_x, lying_y, lying_z, lying_w, fall_x, fall_y, fall_z, fall_yaw, fall_vx, fall_vz, fall_yaw_rate, fall_roll_rate, fell_at_ms);
+    describe!(out, StdbGolfCart, owner, room_id, x, y, z, yaw, passenger, condition, driver, motion_id, lying_x, lying_y, lying_z, lying_w, fall_x, fall_y, fall_z, fall_yaw, fall_vx, fall_vz, fall_yaw_rate, fall_roll_rate, fell_at_ms, behind_driver, behind_passenger);
     describe!(out, StdbShot, stroke, aim_angle, face_open, ball_position, backswing, strike_timing, club_id, shot_at, flags_out, flags_out_count);
     describe!(out, StdbMoveRun, kind, steps, forward, side, run, jump, yaw, steer, paced, crouched);
     describe!(out, StdbSteps, first_step, first_time_ms, start_x, start_y, start_z, runs, run_count);

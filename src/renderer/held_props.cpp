@@ -12,7 +12,20 @@
 #include <glm/trigonometric.hpp>
 
 namespace {
-constexpr int smoke_puff_count = 5;
+// The smoke is a thin stream of wisps from the ember, born one after another
+// so it never pops: each starts small and faint at the tip, rises fast then
+// slows, growing, curling more the higher it gets and drifting down the wind,
+// and fades away (metres, scaled with what is held).
+constexpr int smoke_wisp_count = 28;
+constexpr float smoke_life_seconds = 2.6f;
+constexpr float smoke_rise = 0.45f;
+constexpr float smoke_birth_radius = 0.008f;
+constexpr float smoke_grown_radius = 0.06f;
+constexpr float smoke_curl = 0.035f;
+constexpr float smoke_drift = 0.25f;           // at smoke_drift_wind or more
+constexpr float smoke_drift_wind = 6.0f;       // metres a second
+constexpr float smoke_fade_in = 0.08f;         // of a wisp's life
+constexpr float smoke_densest = 0.35f;
 constexpr int beer_drop_count = 9;
 // Seconds the can takes to tip from held to pouring; the beer runs once it has.
 constexpr float pour_tip_seconds = 0.35f;
@@ -41,7 +54,7 @@ glm::mat4 smokable_frame(const glm::vec3& filter, const glm::vec3& tip) {
     return frame;
 }
 
-void append_smokable(prop_batch& batch, const prop_holder& holder, const held_use& use, const glow_floors& glow) {
+void append_smokable(prop_batch& batch, const prop_holder& holder, const held_use& use, const glow_floors& glow, const glm::vec3& wind) {
     const prop_model& model = *use.model;
     const glm::mat4& frame = holder.frame;
     const float s = holder.scale;
@@ -52,16 +65,22 @@ void append_smokable(prop_batch& batch, const prop_holder& holder, const held_us
     append_prop_model(batch, model, own, glow, glm::mix(model.color("ember_dim"), model.color("ember_bright"), ember));
 
     const glm::vec3 tip_world(own * glm::vec4(model.point("smoke"), 1.0f));
-    const glm::vec3 right(frame[0]);
+    const glm::vec3 right = safe_normalize(horizontal(glm::vec3(frame[0])), glm::vec3(1.0f, 0.0f, 0.0f));
     const glm::vec3 ahead = safe_normalize(horizontal(glm::vec3(frame[2])), glm::vec3(0.0f, 0.0f, 1.0f));
-    for (int i = 0; i < smoke_puff_count; ++i) {
+    const glm::vec3 level_wind = horizontal(wind);
+    const glm::vec3 downwind =
+        safe_normalize(level_wind, glm::vec3(0.0f)) * (smoke_drift * std::min(glm::length(level_wind) / smoke_drift_wind, 1.0f));
+    for (int i = 0; i < smoke_wisp_count; ++i) {
         const float f = static_cast<float>(i);
-        const float rise = std::fmod(t * 0.55f + f * 0.18f, 0.90f);
-        const float sway = std::sin(t * 4.0f + f * 1.7f) * 0.055f;
-        const glm::vec3 puff =
-            tip_world + (right * (sway + f * 0.012f) + world_up * (0.10f + rise) - ahead * (rise * 0.10f)) * s;
-        batch.append(prop_mesh::sphere, sphere_at(puff, (0.065f + rise * 0.075f) * s), model.color("smoke"), no_glow,
-                     std::clamp(0.48f - rise * 0.42f, 0.04f, 0.42f));
+        const float age = std::fmod(t / smoke_life_seconds + f / static_cast<float>(smoke_wisp_count), 1.0f);
+        const float risen = smoke_rise * (1.0f - (1.0f - age) * (1.0f - age));
+        const float curl = smoke_curl * age;
+        const glm::vec3 wander = right * (std::sin(t * 1.3f + f * 2.1f + age * 6.0f) * curl) +
+            ahead * (std::cos(t * 1.1f + f * 1.3f + age * 5.0f) * curl);
+        const glm::vec3 wisp = tip_world + (world_up * risen + wander + downwind * std::pow(age, 1.5f)) * s;
+        const float fade = std::min(age / smoke_fade_in, 1.0f) * std::pow(1.0f - age, 1.5f);
+        batch.append(prop_mesh::sphere, sphere_at(wisp, glm::mix(smoke_birth_radius, smoke_grown_radius, age) * s),
+                     model.color("smoke"), no_glow, smoke_densest * fade);
     }
 }
 
@@ -124,9 +143,9 @@ prop_holder camera_prop_holder(const glm::vec3& camera_position,
     return holder;
 }
 
-void append_held_props(prop_batch& batch, const prop_holder& holder, const glow_floors& glow) {
+void append_held_props(prop_batch& batch, const prop_holder& holder, const glow_floors& glow, const glm::vec3& wind) {
     if (holder.smokable && holder.smokable->model != nullptr) {
-        append_smokable(batch, holder, *holder.smokable, glow);
+        append_smokable(batch, holder, *holder.smokable, glow, wind);
     }
     if (holder.drinkable && holder.drinkable->model != nullptr) {
         append_drinkable(batch, holder, *holder.drinkable, glow);

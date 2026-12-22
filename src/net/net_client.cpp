@@ -113,7 +113,8 @@ std::vector<std::size_t> stdb_header_layout() {
               offsetof(stdb_motion, turn_rate), offsetof(stdb_motion, client_time), offsetof(stdb_motion, setup),
               offsetof(stdb_motion, crouched), offsetof(stdb_motion, watch_held), offsetof(stdb_motion, watch_changed_at),
               offsetof(stdb_motion, watch_from), offsetof(stdb_motion, gaze_yaw), offsetof(stdb_motion, gaze_pitch),
-              offsetof(stdb_motion, swing_started_at), offsetof(stdb_motion, righting_owner)});
+              offsetof(stdb_motion, swing_started_at), offsetof(stdb_motion, righting_owner), offsetof(stdb_motion, compass_held),
+              offsetof(stdb_motion, compass_changed_at), offsetof(stdb_motion, compass_from)});
     describe(sizeof(stdb_avatar_motion),
              {offsetof(stdb_avatar_motion, account_id), offsetof(stdb_avatar_motion, room_id),
               offsetof(stdb_avatar_motion, motion), offsetof(stdb_avatar_motion, server_time_micros)});
@@ -136,7 +137,8 @@ std::vector<std::size_t> stdb_header_layout() {
               offsetof(stdb_golf_cart, lying_w), offsetof(stdb_golf_cart, fall_x), offsetof(stdb_golf_cart, fall_y),
               offsetof(stdb_golf_cart, fall_z), offsetof(stdb_golf_cart, fall_yaw), offsetof(stdb_golf_cart, fall_vx),
               offsetof(stdb_golf_cart, fall_vz), offsetof(stdb_golf_cart, fall_yaw_rate),
-              offsetof(stdb_golf_cart, fall_roll_rate), offsetof(stdb_golf_cart, fell_at_ms)});
+              offsetof(stdb_golf_cart, fall_roll_rate), offsetof(stdb_golf_cart, fell_at_ms),
+              offsetof(stdb_golf_cart, behind_driver), offsetof(stdb_golf_cart, behind_passenger)});
     describe(sizeof(stdb_shot), {offsetof(stdb_shot, stroke), offsetof(stdb_shot, aim_angle), offsetof(stdb_shot, face_open),
                                  offsetof(stdb_shot, ball_position), offsetof(stdb_shot, backswing),
                                  offsetof(stdb_shot, strike_timing), offsetof(stdb_shot, club_id),
@@ -462,7 +464,8 @@ void net_client::send_commands(game_state& state) {
             const stdb_setup setup{m.setup.aim, m.setup.face_open, m.setup.ball_position, m.setup.backswing};
             const stdb_motion motion{static_cast<std::uint8_t>(m.mode), m.position.x, m.position.y, m.position.z,
                                      m.yaw, m.speed, m.turn_rate, now, setup, m.crouched, m.watch.held, m.watch.changed_at,
-                                     m.watch.from, m.gaze_yaw, m.gaze_pitch, m.swing_started_at, 0};
+                                     m.watch.from, m.gaze_yaw, m.gaze_pitch, m.swing_started_at, 0, m.compass.held,
+                                     m.compass.changed_at, m.compass.from};
             std::vector<stdb_move_run> runs;
             runs.reserve(command.runs.size());
             for (const move_run& run : command.runs) {
@@ -484,7 +487,7 @@ void net_client::send_commands(game_state& state) {
         case net_command_type::ride_motion: {
             const net_motion& m = command.motion;
             const stdb_motion motion{static_cast<std::uint8_t>(m.mode), m.position.x, m.position.y, m.position.z,
-                                     m.yaw, m.speed, m.turn_rate, now, {}, false, false, 0, 0.0f, 0.0f, 0.0f, 0, 0};
+                                     m.yaw, m.speed, m.turn_rate, now, {}, false, false, 0, 0.0f, 0.0f, 0.0f, 0, 0, false, 0, 0.0f};
             stdb_update_ride(client, room_id_, &motion);
             break;
         }
@@ -598,7 +601,7 @@ void net_client::send_commands(game_state& state) {
             stdb_leave_wheel(client, room_id_);
             break;
         case net_command_type::board_cart:
-            stdb_board_cart(client, room_id_, command.cart_owner);
+            stdb_board_cart(client, room_id_, command.cart_owner, static_cast<std::uint8_t>(command.seat));
             break;
         case net_command_type::leave_cart:
             stdb_leave_cart(client, room_id_);

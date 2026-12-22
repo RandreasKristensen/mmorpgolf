@@ -103,13 +103,13 @@ TEST_CASE("a falling leaf never goes under the ground at its tree and stays with
     double expected = 0.0;
     for (int t = 0; t < 40; ++t) {
         const render_tree_instance other = beech_at(glm::vec3(static_cast<float>(t) * 9.3f, 0.0f, 5.0f));
-        const float per_cycle = falling_leaves_per_cycle(style, other, 0.04f, 0.0f);
+        const float other_per_cycle = falling_leaves_per_cycle(style, other, 0.04f, 0.0f);
         const float cycle_seconds = falling_leaf_cycle_seconds(style, other);
         for (int cycle = 0; cycle < 50; ++cycle) {
             for (int index = 0; index < style.most_per_tree; ++index) {
-                used += falling_leaf_slot_used(style, other, index, per_cycle, cycle_seconds * static_cast<float>(cycle)) ? 1.0 : 0.0;
+                used += falling_leaf_slot_used(style, other, index, other_per_cycle, cycle_seconds * static_cast<float>(cycle)) ? 1.0 : 0.0;
             }
-            expected += std::min(per_cycle, static_cast<float>(style.most_per_tree));
+            expected += std::min(other_per_cycle, static_cast<float>(style.most_per_tree));
         }
     }
     CHECK(std::abs(used / expected - 1.0) < 0.1);

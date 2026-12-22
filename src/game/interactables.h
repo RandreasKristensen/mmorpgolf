@@ -30,7 +30,9 @@ enum class interactable_kind {
     bag,          // my bag, set down or on a cart: its club picker
     fallen_bag,   // my bag on a cart on its side or sunk: onto my back
     left_clubs,   // my clubs laid down here, while my hands have room: pick them up
-    tipped_cart   // a cart on its side: stand it back up
+    tipped_cart,  // a cart on its side: stand it back up
+    care,         // putting the ground right (game/care_rules.h): held, like a flag
+    stuck_cart    // my cart in sand, at its front or back end: brace and push it out (game/cart_push.h)
 };
 
 struct interactable {

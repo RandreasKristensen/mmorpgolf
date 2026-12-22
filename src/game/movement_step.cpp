@@ -51,6 +51,36 @@ void topple(cart_mover& cart, const cart_world& world) {
 bool standing_still(const walker& in, const move_input& input) {
     return input.forward == 0 && input.side == 0 && !input.jump && in.vertical.grounded && in.vertical.speed == 0.0f;
 }
+
+// `chain` after a step of `input` begun with `vertical`, before landing:
+// strafing in the air counts, a hop taking off on time after enough of it
+// adds speed and any other drops it, and on the ground the window runs out.
+hop_chain chained(hop_chain chain, const vertical_body& vertical, const move_input& input, const float base_speed,
+                  const player_tuning& tuning) {
+    const bunny_hop_tuning& hop = tuning.bunny_hop;
+    const int turned = static_cast<std::int16_t>(static_cast<std::uint16_t>(input.yaw - chain.yaw));
+    chain.yaw = input.yaw;
+    if (!vertical.grounded) {
+        // Turning left raises the yaw, and a positive side is A, left.
+        const int side = std::clamp<int>(input.side, -1, 1);
+        chain.strafe_turn += static_cast<float>(turned * side) * (glm::two_pi<float>() / yaw_steps);
+        return chain;
+    }
+    if (input.jump && !input.crouched) {
+        const bool on_time = chain.window_left > 0.0f;
+        const bool strafed = chain.strafe_turn >= hop.strafe_turn_radians;
+        chain.speed = on_time && strafed ? std::min(hop.ceiling, std::max(chain.speed, base_speed) + hop.gain) : 0.0f;
+        chain.window_left = 0.0f;
+        chain.strafe_turn = 0.0f;
+        return chain;
+    }
+    chain.window_left = std::max(0.0f, chain.window_left - move_step_seconds);
+    if (chain.window_left == 0.0f) {
+        chain.speed = 0.0f;
+        chain.strafe_turn = 0.0f;
+    }
+    return chain;
+}
 }
 
 void append_step(std::vector<move_run>& runs, const move_input& input) {
@@ -85,28 +115,30 @@ walk_step step_walker(const walker& in, const move_input& input, const walk_worl
     walker& after = out.after;
     after.speed = 0.0f;
     after.move_angle = 0.0f;
+    const player_tuning& tuning = world.tuning.player;
+    const float forward = static_cast<float>(std::clamp<int>(input.forward, -1, 1));
+    const float side = static_cast<float>(std::clamp<int>(input.side, -1, 1));
+    float factor = input.run && !input.crouched ? tuning.run_factor : 1.0f;
+    if (input.paced && !input.run && !input.jump) {
+        factor = std::min(factor, world.tuning.pacing.walk_factor);
+    }
+    if (input.crouched) {
+        factor = std::min(factor, world.tuning.green_read.walk_factor);
+        if (input.paced) {
+            factor = std::min(factor, world.tuning.pacing.walk_factor);
+        }
+    }
+    const bool stepping = forward != 0.0f || side != 0.0f;
+    after.chain = chained(in.chain, in.vertical, input, stepping ? world.walk_speed * factor : 0.0f, tuning);
     // Standing on the ground with nothing pressed, nothing moves.
     if (standing_still(in, input)) {
         after.against_obstacle = false;
         return out;
     }
-    const player_tuning& tuning = world.tuning.player;
-    const float forward = static_cast<float>(std::clamp<int>(input.forward, -1, 1));
-    const float side = static_cast<float>(std::clamp<int>(input.side, -1, 1));
-    if (forward != 0.0f || side != 0.0f) {
+    if (stepping) {
         const float sign = forward < 0.0f ? -1.0f : 1.0f;
         after.move_angle = det_atan2(side * sign, forward * sign);
-        float factor = input.run && !input.crouched ? tuning.run_factor : 1.0f;
-        if (input.paced && !input.run && !input.jump) {
-            factor = std::min(factor, world.tuning.pacing.walk_factor);
-        }
-        if (input.crouched) {
-            factor = std::min(factor, world.tuning.green_read.walk_factor);
-            if (input.paced) {
-                factor = std::min(factor, world.tuning.pacing.walk_factor);
-            }
-        }
-        const float speed = world.walk_speed * factor;
+        const float speed = std::max(world.walk_speed * factor, after.chain.speed);
         after.speed = speed * sign;
         after.position += yaw_direction(yaw_of(input.yaw) + after.move_angle) * (after.speed * move_step_seconds);
     }
@@ -124,6 +156,9 @@ walk_step step_walker(const walker& in, const move_input& input, const walk_worl
     after.vertical = settle_on_foot(taking_off, after.position.y, terrain_height(world.area, after.position, world.profile),
                                     tuning, move_step_seconds);
     after.position.y = after.vertical.y;
+    if (!in.vertical.grounded && after.vertical.grounded) {
+        after.chain.window_left = tuning.bunny_hop.landing_window_seconds;
+    }
     return out;
 }
 

@@ -307,7 +307,7 @@ TEST_CASE("the frame's light and haze pack into the std140 block as lighting.gls
     CHECK(weathered.wet == glm::vec4(0.7f, 0.3f, 24.0f, 0.0f));
     CHECK(block.weather == glm::vec4(0.0f));
     CHECK(block.wet == glm::vec4(1.0f, 0.0f, 1.0f, 0.0f));
-    CHECK(sizeof(frame_lighting_block) == 288U + 48U * max_scene_lights);
+    CHECK(sizeof(frame_lighting_block) == 304U + 48U * max_scene_lights);
     CHECK(offsetof(frame_lighting_block, sun_color) == 16U);
     CHECK(offsetof(frame_lighting_block, sky_light) == 32U);
     CHECK(offsetof(frame_lighting_block, ground_light) == 48U);
@@ -325,9 +325,10 @@ TEST_CASE("the frame's light and haze pack into the std140 block as lighting.gls
     CHECK(offsetof(frame_lighting_block, scatter) == 240U);
     CHECK(offsetof(frame_lighting_block, air) == 256U);
     CHECK(offsetof(frame_lighting_block, mist) == 272U);
-    CHECK(offsetof(frame_lighting_block, light_position) == 288U);
-    CHECK(offsetof(frame_lighting_block, light_color) == 288U + 16U * max_scene_lights);
-    CHECK(offsetof(frame_lighting_block, light_cone) == 288U + 32U * max_scene_lights);
+    CHECK(offsetof(frame_lighting_block, mirror) == 288U);
+    CHECK(offsetof(frame_lighting_block, light_position) == 304U);
+    CHECK(offsetof(frame_lighting_block, light_color) == 304U + 16U * max_scene_lights);
+    CHECK(offsetof(frame_lighting_block, light_cone) == 304U + 32U * max_scene_lights);
     CHECK(block.sun_direction == glm::vec4(0.0f, 0.6f, 0.8f, 0.5f));
     CHECK(block.sun_color == glm::vec4(1.0f, 0.5f, 0.25f, 0.0f));
     CHECK(block.sky_light == glm::vec4(0.2f, 0.3f, 0.4f, 0.0f));

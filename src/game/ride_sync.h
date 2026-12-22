@@ -4,7 +4,7 @@
 // (game/motion_sync.h): enough to watch a cart go by, too little to sit in.
 // So while someone rides in my cart I also send my seat at its wheel to the
 // server every net.ride_motion_interval_seconds (update_ride), which keeps
-// it in a ride_motion row only my passenger follows. Riding in another's
+// it in a ride_motion row for each of my riders. Riding in another's
 // cart I am carried on that: their cart as their latest ride motion has it,
 // carried on along it to now, a new one blending in over
 // net.ride_correction_seconds. Presentation only: where the cart is stays
@@ -29,7 +29,7 @@ struct ride_view {
     float correction_left = 0.0f;  // seconds of the blend still to run
 };
 
-// Online, at my wheel with someone in my passenger seat: my motion goes to
+// Online, at my wheel with someone riding in my cart: my motion goes to
 // them every ride interval. Otherwise nothing.
 void sync_ride_motion(game_state& state, float dt);
 

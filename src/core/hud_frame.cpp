@@ -169,7 +169,7 @@ void add_club_display(render_data& data, const game_state& game, const text_asse
 // into a marked free slot, or swaps it for the marked carried club, which
 // A and D move; a carried one goes back.
 void add_bag_prompts(render_data& data, const game_state& game, const text_assets& text) {
-    const std::string key = lookup_text(text, text_controls_key_f);
+    const std::string key = lookup_text(text, text_prompt_key_interact);
     const club_definition& highlighted = game.clubs[game.bag_view->highlighted];
     const std::string club = lookup_text(text, highlighted.name.c_str());
     const std::vector<std::string>& carried = game.carried_clubs;
@@ -182,7 +182,7 @@ void add_bag_prompts(render_data& data, const game_state& game, const text_asset
         action = format_text(text, text_prompt_bag_swap, {{"club", club}});
     }
     data.prompts.push_back(format_text(text, text_prompt_bag_mark,
-        {{"left", lookup_text(text, text_controls_key_a)}, {"right", lookup_text(text, text_controls_key_d)}}));
+        {{"left", lookup_text(text, text_controls_key_q)}, {"right", lookup_text(text, text_controls_key_e)}}));
     data.prompts.insert(data.prompts.begin(), format_text(text, text_prompt_press, {{"key", key}, {"action", action}}));
 }
 
@@ -207,7 +207,7 @@ void add_prompts(render_data& data, const game_state& game, const text_assets& t
     if (!interact_prompt) {
         return;
     }
-    const std::string key = lookup_text(text, text_controls_key_f);
+    const std::string key = lookup_text(text, text_prompt_key_interact);
     for (const prompt_line& line : prompts_here(game)) {
         const std::string action = format_text(text, line.action, {{"hole", line.hole}});
         switch (line.key) {

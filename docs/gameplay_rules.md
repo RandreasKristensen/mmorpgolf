@@ -28,6 +28,23 @@ of its own either: the surface is the ground or a walkable solid's top
 `step_up`, fall off what is higher and land. A braked cart at rest is
 immovable: overlapping people or carts do not push it (`step_cart_mover`).
 
+**Gravity always applies on foot.** In the air (a hop with Space, or off an
+edge) nothing is begun: F, its release and moving my bag wait for me to land
+and then act (`landed_press`), a hold pauses, and walking into a cart door
+steps in only once on the ground. Whatever holds me where I stand (a dap, my
+bag open, a hub screen online) still steps me down through the one walking
+step (`hold_on_foot`), so the server plays the same fall.
+
+**Bunny hopping (owner departure from real golf, `player.bunny_hop`).** A hop
+taken within `landing_window_seconds` of landing, after an air time strafing
+Source-style (A or D held while turning the view the same way, through at
+least `strafe_turn_radians`), adds `gain` to my speed, up to `ceiling`, just
+above a cart's top speed in the game; the first hop of a chain starts it from
+my speed then. A late hop, or one without the strafe, drops back to walking
+speed, as does walking on past the window. It is part of the shared walking
+step (`hop_chain` in `src/game/movement_step.h`), so the server steps it from
+its own `motion_state` row.
+
 **A shot is decided by its setup, the golfer's skills and dice.** No aim arc
 and no distance read-out: the swing dial shows the backswing dialled and the
 swipe's meter, which times the strike (early or late of its on-time window,
@@ -116,12 +133,26 @@ Strength level `cart.lone_right_strength_level`** (30, data) or more, alone,
 online and offline. Letting go or walking out of reach withdraws the hold and
 the timer restarts only when enough hold again. One golfer below that holds
 and nothing moves: their figure strains against the cart (leaning in, hands
-out to it), seen alike by everyone, with no message. Offline below that level
+out to it), seen alike by everyone, with no message. While it is truly being
+lifted the cart rises slowly towards its tipping point over its
+`right_seconds`, the holders' hands rising and bodies straightening with it,
+sinking back faster when let go, and once stood up it turns upright from
+where it had risen to (`righting_lift`, shown only). Online that is seen when
+two golfers hold it, or I alone with the Strength; a strong golfer lifting
+another's cart alone is seen only once it stands. Offline below that level
 F does nothing (no prompt) and the cart stays down until the course is left
 (it parks again on the next start). The server reads the Strength level from
 the golfer's own rows, never from the client. This is a temporary use of the
 Strength skill (`docs/todo/skills.md` section 13). Balls and the shot snapshot meet a lying cart as the upright body box
 standing over its footprint (`upright_over`), a deliberate simplification.
+
+**A cart seats four (owner, 2026-12-19).** The cart is a 1990s Club Car DS
+with a rear-facing flip seat: behind each front seat, facing back, a rear seat
+over that seat's bag spot (`game/cart_seats.h`, `cart.rear_seat_behind`). A
+rear seat takes a rider only while no bag is strapped in its spot, and a bag
+straps there only while nobody sits in it (`board_cart` and `place_bag`
+check both). Anyone may ride in another's passenger or rear seats; at my own
+cart the doors lead to the wheel.
 
 **Effects change numbers only through `effective_value`.** Items and event
 effects (`assets/play/effects/`, e.g. dazed) are one system: an effect has a
@@ -436,8 +467,11 @@ lists every carry slot, so it teaches the cap: carried clubs, clubs laid down
 Spares are carried in the same hand as the club, fanned, seen by everyone.
 
 **At address the spares are laid down, on purpose (owner).** Nobody swings
-holding three clubs: stepping up to the ball lays the others in a row behind
-the golfer (`game/left_clubs.h`, `club_carry.laid_behind`, `laid_apart`). They
+holding three clubs: stepping up to the ball lays the others in a row in front
+of the golfer, beyond the ball where they are in plain sight and hard to forget
+(owner, 2026-12-19), each shaft pointing away across the line of play, never
+along it, where it could be an alignment aid (Rules of Golf 10.2b(3))
+(`game/left_clubs.h`, `club_carry.laid_ahead`, `laid_apart`). They
 stay there indefinitely, missing from the bag, until their owner picks them up
 with F in reach (`pickup_reach`, offered only while the hands have room) and
 are drawn to everyone in that room. Offline the save keeps them
@@ -450,9 +484,9 @@ movement waits while it is open and Esc closes it. The wheel, W and S or the
 arrows move along the clubs, or the cursor (free while the bag is open) picks
 the one under it; F or a left click takes it in place of the club in hand by
 default. Taking an extra club is explicit: mark a free slot in the club
-display. The mark can also select another carried club to replace (A and D, the left
-and right arrows, or Shift+wheel; Q stays the watch and E selects the next
-carried club here too). Left-clicking a carried or free row also selects the
+display. The mark can also select another carried club to replace (Q and E,
+back and on as they page everywhere else (owner, 2026-12-19), the left and
+right arrows, or Shift+wheel). Left-clicking a carried or free row also selects the
 destination slot; right-clicking a carried row returns it directly. Down and
 locked rows cannot be selected. A club already carried goes back. The prompt says which:
 PRESS F TO ADD, SWAP ... FOR ..., or PUT BACK. The view eases to one framing
@@ -460,8 +494,8 @@ from the bag's strap side above its mouth (`player.bag_view.frame_*`), however
 the golfer walked up. The setup stays open after taking or returning clubs;
 Esc closes it. Taking one plays a handling (`game/bag_handling.h`); a club alone, put
 back or drawn, takes the whole handling's time.
-Holding Q temporarily eases back to my eyes to read the watch; releasing it
-returns to the still-open bag with the same highlight and replacement mark.
+While the bag is open Q pages the mark rather than raising the watch, which
+is read once the bag is closed.
 
 **A touchpad can do everything the right button does (owner).** The touchpad
 is a first-class way to play on a laptop with no mouse. Two fingers moving
@@ -479,7 +513,7 @@ gone furthest along after `setup.touchpad_axis_lock_amount`:
   right-drag up and down never does: the mouse has its wheel, which scrolls
   as it does on a web page.
 - Looking into my bag, up and down step the highlighted club and sideways
-  the swap mark, like W/S and A/D.
+  the swap mark, like W/S and Q/E.
 - Where the right button frees the cursor (on foot or in a cart's seat), the
   two fingers move the cursor both ways instead. A one-finger move or a held
   left button then keeps it free `setup.touchpad_cursor_grace_seconds`, so a
@@ -487,6 +521,42 @@ gone furthest along after `setup.touchpad_axis_lock_amount`:
 
 The gesture consumes its scroll deltas: it never also turns the
 club-selection wheel.
+
+**A PS5 controller plays as the keyboard, mouse and touchpad (owner,
+2026-12-22).** For couch play on a TV. Every button, stick and the touchpad
+becomes the key, mouse button or movement it stands for before any input is
+read (`src/core/gamepad.h`), so every screen and action takes the controller
+with no work of its own and feels as the keys do: the left stick is WASD (not
+analog walking), the right stick is the mouse (its counts, under the mouse
+sensitivity setting), R2 and L2 are the right and left buttons, and the
+touchpad is a laptop touchpad's two fingers. A button keeps the key it
+pressed until let go. Numbers in `assets/interface/gamepad.json`.
+
+| Control | On foot / in a cart | Over the ball | Book, bag open | Menus |
+|---|---|---|---|---|
+| Left stick | WASD; all the way: Shift (run) | W/S backswing, A/D aim | W/S steps the bag | arrows |
+| Right stick | look | look | moves the cursor | moves the cursor |
+| R2 | right button: held frees the cursor (shelf, radio) | tap: aim at the view (T); held, flick right: swing back, flick left: swing down | right click | right click |
+| L2 | Ctrl (rangefinder) | left button: held, the right stick pulls face and ball | left click | left click |
+| Cross | Space (jump, address); cursor shown: left click | Space (swing back, swing down) | left click | Enter |
+| Square | F (interact; hold at a ball to lift it) | F | F (take the club) | |
+| Circle, Options | Esc | Esc | Esc | Esc |
+| Triangle | V (book) | V | V | R (refresh the tee book) |
+| L1 / R1 | Q (hold: watch) / E (next club) | Q / E | Q / E (swap mark, pages) | Q / E (tabs, pages) |
+| D-pad | up B (bag), down G (practice ball), left 1 (smoke), right 2 (beer); map open: up/down zoom | arrows (face, ball) | arrows | arrows |
+| L3 | C (hold: crouch) | X (reset setup) | C | |
+| R3 | Caps Lock (pace it off) | R (look down / up) | Caps Lock | |
+| Create | M (course map) | M | M | |
+| Touchpad, touched | two fingers (swipe across, backswing up and down, cursor) | as on foot | as on foot | the wheel |
+| Touchpad, clicked | left half Tab (scorecard), right half N (compass); cursor shown: left click | Tab / N | left click | left click |
+
+Choosing relief, the D-pad is the arrows. The flick swing reads only the
+stick going out from rest (`flick_swipes` swipes at full tilt), so its spring
+back is never a swipe back. Text fields still need the keyboard, and the
+controls screen draws the keyboard only. The button prompts setting (Controls)
+names the controller's buttons in every prompt and hint: each `pad.<id>` in
+`en.json` stands in for `<id>` (`with_pad_prompts`). A key with no button is
+kept keyboard-only by name, with its reason, in `tests/gamepad_tests.cpp`.
 
 
 **A shot never relocates its golfer (owner, 2026-12-10).** F at a ball

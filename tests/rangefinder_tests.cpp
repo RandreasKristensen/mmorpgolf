@@ -123,6 +123,24 @@ TEST_CASE("the rangefinder locks onto the flag near its reticle") {
     CHECK(*ground.distance_meters < 60.0f);
 }
 
+TEST_CASE("the rangefinder never zooms with the course map or the scorecard open") {
+    game_state state = dry_hole();
+    state.course_map_active = true;
+    raise_rangefinder(state);
+    CHECK(!state.rangefinder_active);
+    CHECK(near(rangefinder_magnification(state), 1.0f));
+    state = dry_hole();
+    game_input card;
+    card.rangefinder_held = true;
+    card.scorecard_held = true;
+    for (int i = 0; i < 20; ++i) { update_game(state, card, 0.05f); }
+    REQUIRE(state.scorecard_active);
+    CHECK(!state.rangefinder_active);
+    // Closed again, it comes up.
+    raise_rangefinder(state);
+    CHECK(state.rangefinder_active);
+}
+
 TEST_CASE("the rangefinder is an item everyone owns today") {
     CHECK(owns_rangefinder(save_data{}));
 }

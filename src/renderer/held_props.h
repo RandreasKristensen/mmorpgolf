@@ -77,4 +77,5 @@ prop_holder camera_prop_holder(const glm::vec3& camera_position,
 // units scaled by the holder's).
 glm::mat4 held_can_frame(const prop_holder& holder, float drink_elapsed);
 
-void append_held_props(prop_batch& batch, const prop_holder& holder, const glow_floors& glow);
+// `wind` (level, at its reference height: render_weather::surface_wind) drifts the smoke.
+void append_held_props(prop_batch& batch, const prop_holder& holder, const glow_floors& glow, const glm::vec3& wind);

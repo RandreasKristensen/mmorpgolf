@@ -95,21 +95,35 @@ glm::mat4 swung(const club_address& address, const float raise, const bool putt)
 }
 }
 
-prop_part_pose club_head_pose(const prop_model& club, const float loft_degrees) {
+prop_part_pose club_head_pose(const prop_model& club, const float loft_degrees, const float head_scale) {
     const bool lofted = std::any_of(club.parts.begin(), club.parts.end(),
                                     [](const prop_part& part) { return part.tag == "club_head"; });
-    // Lofted about the head's length, from the face's middle towards the heel.
+    // Lofted about the face's leading edge (its panel's width), heelwards:
+    // any other axis turns a lofted face off the line, the more the loft.
     const glm::vec3 face = club.point("face");
     const glm::vec3 heel = club.point("heel");
-    const glm::vec3 along = safe_normalize(glm::vec3(heel.x - face.x, heel.y - face.y, 0.0f), glm::vec3(1.0f, 0.0f, 0.0f));
-    return prop_part_pose{"club_head", lofted ? turned_about(face, along, -glm::radians(loft_degrees)) : glm::mat4(1.0f)};
+    glm::vec3 along(heel.x - face.x, heel.y - face.y, 0.0f);
+    for (const prop_piece& piece : prop_pieces(club, glm::mat4(1.0f))) {
+        if (piece.part->tag == "club_head" && piece.part->shape == prop_shape::panel && piece.part->color == club.color("face")) {
+            const glm::vec3 edge(glm::vec2(piece.model[0]), 0.0f);
+            along = glm::dot(edge, along) < 0.0f ? -edge : edge;
+        }
+    }
+    along = safe_normalize(along, glm::vec3(1.0f, 0.0f, 0.0f));
+    const glm::mat4 grown = glm::translate(glm::mat4(1.0f), face) * glm::scale(glm::mat4(1.0f), glm::vec3(head_scale)) *
+        glm::translate(glm::mat4(1.0f), -face);
+    return prop_part_pose{"club_head", (lofted ? turned_about(face, along, -glm::radians(loft_degrees)) : glm::mat4(1.0f)) * grown};
 }
 
-club_fit club_fit_of(const prop_model& club, const float loft_degrees) {
+float club_head_scale(const world_scale_tuning& scale) {
+    return scale.ball_physics_radius_meters > 0.0f ? scale.ball_visual_radius_meters / scale.ball_physics_radius_meters : 1.0f;
+}
+
+club_fit club_fit_of(const prop_model& club, const float loft_degrees, const float head_scale) {
     const glm::vec3 grip = club.point("grip");
     club_fit fit;
     const canonical_meshes meshes;
-    for (const prop_piece& piece : prop_pieces(club, glm::mat4(1.0f), club_head_pose(club, loft_degrees))) {
+    for (const prop_piece& piece : prop_pieces(club, glm::mat4(1.0f), club_head_pose(club, loft_degrees, head_scale))) {
         if (piece.part->tag != "club_head") { continue; }
         if (piece.part->shape == prop_shape::panel && piece.part->color == club.color("face")) {
             fit.face_from_grip = glm::vec3(piece.model[3]) - grip;
@@ -127,7 +141,7 @@ club_fit club_fit_of(const prop_model& club, const float loft_degrees) {
     return fit;
 }
 
-glm::mat4 club_stamp_frame(const prop_model& club, const float loft_degrees) {
+glm::mat4 club_stamp_frame(const prop_model& club, const float loft_degrees, const float head_scale) {
     const glm::vec3 right = glm::normalize(club.point("stamp_right"));
     const glm::vec3 normal = glm::normalize(club.point("stamp_normal"));
     glm::mat4 board(1.0f);
@@ -135,13 +149,13 @@ glm::mat4 club_stamp_frame(const prop_model& club, const float loft_degrees) {
     board[1] = glm::vec4(glm::cross(normal, right), 0.0f);
     board[2] = glm::vec4(normal, 0.0f);
     board[3] = glm::vec4(club.point("stamp_center"), 1.0f);
-    return club_head_pose(club, loft_degrees).frame * board;
+    return club_head_pose(club, loft_degrees, head_scale).frame * board;
 }
 
 void append_club_model(prop_batch& batch, const prop_model& club, const glm::mat4& frame,
-                       const float loft_degrees, const glow_floors& glow) {
-    append_prop_model(batch, club, frame, glow, std::nullopt, std::nullopt, club_head_pose(club, loft_degrees));
-    if (!club.stamp.empty()) { batch.append_stamp(prop_stamp{&club, frame * club_stamp_frame(club, loft_degrees)}); }
+                       const float loft_degrees, const glow_floors& glow, const float head_scale) {
+    append_prop_model(batch, club, frame, glow, std::nullopt, std::nullopt, club_head_pose(club, loft_degrees, head_scale));
+    if (!club.stamp.empty()) { batch.append_stamp(prop_stamp{&club, frame * club_stamp_frame(club, loft_degrees, head_scale)}); }
 }
 
 glm::vec3 swing_club_grip(const render_club_pose& pose, const float ball_visual_radius_meters) {
@@ -163,5 +177,5 @@ glm::mat4 swing_club_frame(const render_club_pose& pose, const float ball_visual
 
 void append_swing_club(prop_batch& batch, const render_club_pose& pose, const float ball_visual_radius_meters,
                        const prop_model& club, const glow_floors& glow) {
-    append_club_model(batch, club, swing_club_frame(pose, ball_visual_radius_meters, club), pose.loft_degrees, glow);
+    append_club_model(batch, club, swing_club_frame(pose, ball_visual_radius_meters, club), pose.loft_degrees, glow, pose.head_scale);
 }

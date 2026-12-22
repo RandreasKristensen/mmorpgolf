@@ -495,6 +495,29 @@ int main(int argc, char** argv) {
         print_bits(me.vertical.speed);
         std::printf("\n");
 
+        // Bunny hops chained on landing, strafing left into a left turn in the air.
+        walker hopper{tee, vertical_body{tee.y, 0.0f, true}};
+        float hop_yaw = yaw_towards(tee, course->area.cups[hole].centre);
+        for (int step = 0; step < steps; ++step) {
+            move_input input;
+            input.run = true;
+            if (hopper.vertical.grounded) {
+                input.forward = 1;
+                input.jump = true;
+            } else {
+                input.side = 1;
+                hop_yaw += 3.0f * move_step_seconds;
+            }
+            input.yaw = quantise_yaw(hop_yaw);
+            hopper = step_walker(hopper, input, on_foot).after;
+        }
+        std::printf("hops %zu at", hole);
+        print_bits(hopper.position);
+        std::printf(" chain");
+        print_bits(hopper.chain.speed);
+        print_bits(hopper.chain.strafe_turn);
+        std::printf("\n");
+
         cart_mover cart;
         cart.pose = cart_pose{tee, yaw_towards(tee, course->area.cups[hole].centre)};
         cart.motion.yaw = cart.pose.yaw;

@@ -227,6 +227,8 @@ bool app::init(const startup_options& options) {
         return false;
     }
     text_ = std::move(*text);
+    keyboard_strings_ = text_.strings;
+    pad_strings_ = with_pad_prompts(text_.strings);
     // Keep the logo for the live menu background, once the scene is ready.
     renderer_.render_loading_screen(text_);
     window_.swap();
@@ -285,7 +287,7 @@ bool app::init(const startup_options& options) {
         SDL_Log("Cannot put the shipped songs in the music folder %s: %s", music_folder_.u8string().c_str(), error.c_str());
     }
     if (!pref_directory.empty()) { grass_cache_dir_ = std::filesystem::path(pref_directory) / "cache" / "grass"; }
-    const bool review_run = !screenshot_path_.empty() || !options.benchmark_directory.empty();
+    const bool review_run = !screenshot_path_.empty() || !options.benchmark_directory.empty() || !options.photos_spec.empty();
     menu_.settings = review_run ? settings_values{} : load_settings(settings_path_, content_.settings);
     const save_load_result save = options.benchmark_directory.empty() ? load_save(progress_saver_.path) : save_load_result{};
     progress_saver_.enabled = !review_run;
@@ -430,6 +432,8 @@ void app::apply_settings(const bool write) {
     window_.set_fullscreen(setting_value(menu_.settings, *find_setting(content_.settings, setting_fullscreen)) != 0);
     renderer_.set_tape_wear(setting_fraction(menu_.settings, *find_setting(content_.settings, setting_tape_wear)));
     renderer_.set_shadow_quality(setting_value(menu_.settings, *find_setting(content_.settings, setting_shadow_quality)));
+    text_.strings = setting_value(menu_.settings, *find_setting(content_.settings, setting_button_prompts)) != 0
+        ? pad_strings_ : keyboard_strings_;
     if (write && !write_settings(settings_path_, menu_.settings, content_.settings)) {
         SDL_Log("Failed to write settings %s", settings_path_.string().c_str());
     }
@@ -699,6 +703,13 @@ void app::present_frame(render_data& data, frame_profile* profile) {
             SDL_Log("MMORPGOLF_SCREENSHOT: cannot write %s", screenshot_path_.string().c_str());
         }
         running_ = false;
+    }
+    if (!photo_path_.empty()) {
+        if (!save_screenshot(window_.sdl_window(), photo_path_, profile)) {
+            SDL_Log("MMORPGOLF_PHOTOS: cannot write %s", photo_path_.string().c_str());
+            photo_failed_ = true;
+        }
+        photo_path_.clear();
     }
     const profile_scope timer(profile, profile_stage::window_swap);
     window_.swap();

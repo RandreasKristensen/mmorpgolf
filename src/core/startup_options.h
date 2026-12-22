@@ -44,6 +44,9 @@
 //   MMORPGOLF_TOUR=n     start the visual tour (core/visual_tour.h) at its
 //                     n-th stop, from 1, on MMORPGOLF_COURSE or the first
 //                     course, for screenshots of each.
+//   MMORPGOLF_PHOTOS=spec.json, MMORPGOLF_PHOTOS_OUT=directory
+//                     take every photo the spec lists (core/scene_photos.h)
+//                     into the directory, then quit.
 //   MMORPGOLF_SERVER=uri, MMORPGOLF_DB=name
 //                     connect online play to another server or database
 //                     than assets/play/online.json says (a local or self-hosted
@@ -76,6 +79,9 @@ struct startup_options {
     bool god_menu = false;
     // MMORPGOLF_TOUR: the visual tour's stop to start at, from 0; none: no tour.
     std::optional<std::size_t> tour_stop;
+    // MMORPGOLF_PHOTOS: the spec; empty: no photo run.
+    std::string photos_spec;
+    std::string photos_output;
 };
 
 // Pure: no environment access, no I/O, no globals. `vsync_value` and
@@ -116,6 +122,11 @@ startup_options with_weather_options(startup_options options, const char* weathe
 // environment string or null. A whole number from 1 (surrounding whitespace
 // trimmed); anything else starts no tour.
 startup_options with_tour_option(startup_options options, const char* tour_value);
+// Adds a photo run. Pure, like parse_startup_options: the raw environment
+// strings or null, trimmed. Both are needed; a photo run starts no tour,
+// screenshot or benchmark.
+startup_options with_photo_options(startup_options options, const char* spec_value, const char* output_value);
+
 // Adds the online options. Pure, like parse_startup_options: `server_value`
 // and `database_value` are the raw environment strings or null, `arguments`
 // the command line without the program name. --god turns the god menu on.

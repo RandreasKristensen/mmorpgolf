@@ -141,6 +141,19 @@
       "tab": "controls"
     },
     {
+      "id": "button_prompts",
+      "label": "menu.settings.button_prompts",
+      "values": [
+        "menu.settings.prompts_keyboard",
+        "menu.settings.prompts_controller"
+      ],
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "default": 0,
+      "tab": "controls"
+    },
+    {
       "id": "handedness",
       "label": "menu.settings.handedness",
       "values": [

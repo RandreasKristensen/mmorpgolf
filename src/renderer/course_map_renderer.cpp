@@ -53,7 +53,8 @@ void course_map_renderer::shutdown() {
 }
 
 void course_map_renderer::draw(const course_map_sheet& sheet, const map_inks& inks, const std::uint64_t inks_revision,
-                               const glm::vec2 center, const glm::vec2 half_size, frame_profile* profile) {
+                               const glm::vec2 center, const glm::vec2 half_size, const course_map_window& window,
+                               frame_profile* profile) {
     if (vao_ == 0 || shader_.id() == 0) {
         return;
     }
@@ -68,12 +69,14 @@ void course_map_renderer::draw(const course_map_sheet& sheet, const map_inks& in
     // Row 0 of the image is its bottom.
     const glm::vec2 low = center - half_size;
     const glm::vec2 high = center + half_size;
-    const std::array<sheet_vertex, 6> quad{{{low, {0.0f, 0.0f}},
-                                            {{high.x, low.y}, {1.0f, 0.0f}},
-                                            {high, {1.0f, 1.0f}},
-                                            {low, {0.0f, 0.0f}},
-                                            {high, {1.0f, 1.0f}},
-                                            {{low.x, high.y}, {0.0f, 1.0f}}}};
+    const glm::vec2 uv_low = window.low;
+    const glm::vec2 uv_high = window.high;
+    const std::array<sheet_vertex, 6> quad{{{low, uv_low},
+                                            {{high.x, low.y}, {uv_high.x, uv_low.y}},
+                                            {high, uv_high},
+                                            {low, uv_low},
+                                            {high, uv_high},
+                                            {{low.x, high.y}, {uv_low.x, uv_high.y}}}};
     shader_.set_profile(profile);
     shader_.use();
     texture_.bind(sheet_texture_unit);

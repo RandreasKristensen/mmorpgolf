@@ -7,7 +7,7 @@ constexpr int reflection_resolution_divisor = 4;
 }
 
 bool reflection_pass::draw(const glm::mat4& view, const glm::mat4& projection, const glm::vec3& eye,
-                           const draw_target& parent, const std::vector<water_candidate>& candidates, const draw_scene& draw_scene_frame,
+                           const draw_target& parent, const std::vector<mirror_candidate>& candidates, const draw_scene& draw_scene_frame,
                            frame_profile* profile) {
     surfaces_.clear();
     if (candidates.empty()) {
@@ -17,9 +17,9 @@ bool reflection_pass::draw(const glm::mat4& view, const glm::mat4& projection, c
     glDisable(GL_SCISSOR_TEST);
     bool ok = true;
     if (profile) { profile->work.reflection_levels += candidates.size(); }
-    for (const water_candidate& candidate : candidates) {
-        const float level = candidate.level;
-        if (eye.y <= level) { continue; } // Snell's window uses the scene above directly.
+    for (const mirror_candidate& candidate : candidates) {
+        // Under a pond Snell's window uses the scene above directly; behind a glass is its back.
+        if (plane_side(candidate.plane, eye) <= 0.0f) { continue; }
         const std::size_t i = surfaces_.size();
         if (i == targets_.size()) { targets_.emplace_back(storage_); }
         framebuffer& target = targets_[i];
@@ -37,7 +37,7 @@ bool reflection_pass::draw(const glm::mat4& view, const glm::mat4& projection, c
             ok = false; break;
         }
         const reflection_crop crop = snap_reflection_crop(candidate.coverage, width, height);
-        auto reflected = reflect_water_view(view, projection, eye, level, reflection_crop_matrix(crop));
+        auto reflected = reflect_view(view, projection, eye, candidate.plane, reflection_crop_matrix(crop));
         reflected.crop = crop;
         reflected.target = draw_target{capture_.id(), crop.width * 2, crop.height * 2, false};
         capture_.bind();
@@ -57,7 +57,7 @@ bool reflection_pass::draw(const glm::mat4& view, const glm::mat4& projection, c
         glBlitFramebuffer(0, 0, crop.width * 2, crop.height * 2,
                           0, 0, crop.width, crop.height, GL_COLOR_BUFFER_BIT, GL_LINEAR);
         if (candidate.query != 0) { glEndConditionalRender(); }
-        surfaces_.push_back({level, target.color_texture(),
+        surfaces_.push_back({candidate.plane, target.color_texture(),
                              reflection_texture_matrix(crop) * reflected.projection * reflected.view,
                              reflection_lookup_range(crop)});
     }

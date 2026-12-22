@@ -41,10 +41,10 @@ TEST_CASE("the shipped map inks tell every surface apart, on the paper and faded
     for (std::size_t i = 0; i < surfaces.size(); ++i) {
         const glm::vec3 ink = map_material_ink(shipped, surfaces[i]);
         CHECK(glm::length(ink - shipped.paper) > 0.15f);
-        // Another hole's on a hole sign, faded: still not the paper, and not the hole shown's.
+        // Another hole's on a hole sign, faded: still not the sign's ground, and not the hole shown's.
         const glm::vec3 faded = map_hole_ink(shipped, surfaces[i], false);
         if (surfaces[i] != terrain_material::bunker && surfaces[i] != terrain_material::water) {
-            CHECK(glm::length(faded - shipped.paper) > 0.04f);
+            CHECK(glm::length(faded - shipped.sign_ground) > 0.04f);
             CHECK(glm::length(faded - ink) > 0.1f);
         }
         for (std::size_t j = i + 1; j < surfaces.size(); ++j) {
@@ -57,12 +57,12 @@ TEST_CASE("the shipped map inks tell every surface apart, on the paper and faded
     CHECK(glm::length(shipped.tee - shipped.paper) > 0.15f);
 }
 
-TEST_CASE("another hole's ground fades towards the paper; bunkers and water are as they are") {
+TEST_CASE("another hole's ground fades into a sign's ground; bunkers and water are as they are") {
     const map_inks& map = inks();
     for (const terrain_material surface : {terrain_material::fairway, terrain_material::rough, terrain_material::green}) {
         const glm::vec3 full = map_material_ink(map, surface);
         CHECK(map_hole_ink(map, surface, true) == full);
-        CHECK(glm::length(map_hole_ink(map, surface, false) - glm::mix(full, map.paper, map.other_hole_fade)) < 0.0001f);
+        CHECK(glm::length(map_hole_ink(map, surface, false) - glm::mix(full, map.sign_ground, map.other_hole_fade)) < 0.0001f);
     }
     for (const terrain_material hazard : {terrain_material::bunker, terrain_material::water}) {
         CHECK(map_hole_ink(map, hazard, false) == map_material_ink(map, hazard));
@@ -88,14 +88,8 @@ TEST_CASE("the paper maps the world the same way at every window, so a sheet fit
     }
 }
 
-TEST_CASE("north points true on the turned paper: down unturned, right turned a quarter, up turned half") {
-    course_map_layout layout;
-    // Unturned the paper has +Z up, so north (-Z) is down.
-    CHECK(glm::length(course_map_north(layout) - glm::vec2(0.0f, -1.0f)) < 0.0001f);
-    layout.turn = glm::vec2(0.0f, 1.0f);
-    CHECK(glm::length(course_map_north(layout) - glm::vec2(1.0f, 0.0f)) < 0.0001f);
-    layout.turn = glm::vec2(-1.0f, 0.0f);
-    CHECK(glm::length(course_map_north(layout) - glm::vec2(0.0f, 1.0f)) < 0.0001f);
+TEST_CASE("north is always up the paper") {
+    CHECK(glm::length(course_map_north(course_map_layout{}) - glm::vec2(0.0f, 1.0f)) < 0.0001f);
 }
 
 TEST_CASE("the north arrow on the card points where north is on screen, for a course turned any way") {

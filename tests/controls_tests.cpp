@@ -141,7 +141,11 @@ TEST_CASE("F steps up to the ball and then looks down at it, never up; Esc steps
     CHECK(state.mode == game_mode::walking);
     update_game(state, game_input_from_keys(held(&input_state::mouse_left), 0.0f, bound), 0.016f);
     CHECK(state.mode == game_mode::walking);
+    // Pressed mid-hop, F steps up once I land.
     tap_f(state);
+    for (int i = 0; i < 100 && state.mode != game_mode::addressing; ++i) {
+        update_game(state, game_input{}, 0.016f);
+    }
     REQUIRE(state.mode == game_mode::addressing);
     REQUIRE(!looking_down(state.address.look, camera));
     for (int press = 0; press < 3; ++press) {
@@ -778,14 +782,21 @@ TEST_CASE("a jump is as high at a moment at any frame rate") {
                tuning.jump_speed * 0.1f - 0.5f * tuning.jump_gravity * 0.01f, 0.0001f));
 }
 
-TEST_CASE("no jump over the ball, and stepping up to it mid-air lands me") {
+TEST_CASE("no jump over the ball, and F mid-air steps up to it once I land") {
     game_state state = started_hole();
     game_input jump;
     jump.jump = true;
     update_game(state, jump, 0.05f);
     REQUIRE(!state.player.vertical.grounded);
     tap_interact(state);
+    CHECK(state.mode == game_mode::walking);
+    CHECK(!state.address.approaching);
+    float elapsed = 0.05f + 2.0f * 0.016f;
+    for (; state.mode != game_mode::addressing && elapsed < 5.0f; elapsed += 0.02f) {
+        update_game(state, game_input{}, 0.02f);
+    }
     REQUIRE(state.mode == game_mode::addressing);
+    CHECK(elapsed >= hop_seconds(state.tuning.player) - 0.02f);
     CHECK(state.player.vertical.grounded);
     CHECK(near(state.player.position.y, terrain_height(state.area, state.player.position)));
 

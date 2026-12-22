@@ -21,11 +21,13 @@ const std::vector<model_kind>& model_kinds();
 const model_kind* find_model_kind(const std::string& name);
 
 // The models the code draws by name, not through an item: the course's
-// fences, floodlights and hole signs (its trees are grown, renderer/tree_model.h).
+// fences, floodlights and hole signs (its trees are grown, renderer/tree_model.h),
+// and what every golfer carries, the watch and the compass.
 inline constexpr const char* fence_model = "fence";
 inline constexpr const char* floodlight_model = "floodlight";
 inline constexpr const char* hole_sign_model = "hole_sign";
 inline constexpr const char* wristwatch_model = "wristwatch";
+inline constexpr const char* compass_model = "compass";
 // The hub models whose board the code writes by name (core/tee_book.h
 // prop_board_labels): the clocks, a target's distance board, the departure
 // board's rows.

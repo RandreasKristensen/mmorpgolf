@@ -110,7 +110,7 @@ release ships the built server (`server/hosting.md`), never its source.
   JSON download on the release site under ODbL, linked from the credits
   screen, before the first release from the private repo. Decided 2026-12-02
   (option A in [the legal research](../course_layout_legal_research.md#publishing-anonymous-course-data-under-the-odbl);
-  plan in [global course imports](global_course_pipeline.md) section 13).
+  plan in [anonymous course data](3_anonymous_course_data.md)).
 
 ### Elevation attribution
 - [ ] Every shipped course is Danish, so the elevation data is the Danish

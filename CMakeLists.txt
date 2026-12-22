@@ -164,6 +164,8 @@ mmorpgolf_library(mmorpgolf-game
     src/game/mode_relief.cpp
     src/game/address_approach.cpp
     src/game/address_play.cpp
+    src/game/course_care.cpp
+    src/game/cart_push.cpp
     src/game/address_view.cpp
     src/game/asset_resolver.cpp
     src/game/bag_place.cpp
@@ -176,9 +178,14 @@ mmorpgolf_library(mmorpgolf-game
     src/game/course_snapshot.cpp
     src/game/course_package_loader.cpp
     src/game/course_loader.cpp
+    src/game/course_map_view.cpp
     src/game/course_session.cpp
     src/game/course_world_loader.cpp
     src/game/delivery.cpp
+    src/game/ground_marks.cpp
+    src/game/shot_marks.cpp
+    src/game/care_rules.cpp
+    src/game/movement_marks.cpp
     src/game/effects.cpp
     src/game/effect_catalog.cpp
     src/game/effect_shelf.cpp
@@ -270,8 +277,10 @@ mmorpgolf_library(mmorpgolf-game
     src/game/pixel_icon.cpp
     src/game/condition_icons.cpp
     src/game/cursor_art.cpp
+    src/game/gamepad_tuning.cpp
     src/game/round_state.cpp
     src/game/save_data.cpp
+    src/game/ground_marks_json.cpp
     src/game/save_manager.cpp
     src/game/settings.cpp
     src/game/scorecard.cpp
@@ -343,6 +352,8 @@ mmorpgolf_library(mmorpgolf-render-data
     src/renderer/fence_batch.cpp
     src/renderer/floodlight_batch.cpp
     src/renderer/hole_sign_batch.cpp
+    src/renderer/plane_mirror.cpp
+    src/renderer/cart_mirror.cpp
     src/renderer/water_reflection.cpp
     src/renderer/water_crop.cpp
     src/renderer/water_batch.cpp
@@ -363,6 +374,7 @@ mmorpgolf_library(mmorpgolf-render-data
     src/renderer/scene_capture.cpp
     src/renderer/scene_fault_watch.cpp
     src/renderer/hole_sign_face.cpp
+    src/renderer/hole_sign_map.cpp
     src/renderer/map_ink.cpp
     src/renderer/god_menu_overlay.cpp
     src/renderer/hud_overlay.cpp
@@ -408,6 +420,7 @@ mmorpgolf_library(mmorpgolf-render-data
     src/renderer/swing_club.cpp
     src/renderer/swing_pose.cpp
     src/renderer/watch_pose.cpp
+    src/renderer/compass_pose.cpp
     src/renderer/figure_arms.cpp
     src/renderer/shader_source.cpp
     src/renderer/sky_visibility.cpp
@@ -420,6 +433,7 @@ mmorpgolf_library(mmorpgolf-render-data
     src/renderer/xp_drop_layout.cpp
     src/renderer/world_bolt.cpp
     src/renderer/world_marker_batch.cpp
+    src/renderer/ground_mark_batch.cpp
 )
 target_link_libraries(mmorpgolf-render-data PUBLIC mmorpgolf-game)
 
@@ -516,6 +530,7 @@ mmorpgolf_library(mmorpgolf-app-logic
     src/core/effect_shelf_frame.cpp
     src/core/hud_frame.cpp
     src/core/input.cpp
+    src/core/gamepad.cpp
     src/core/key_bindings.cpp
     src/core/touchpad_drag.cpp
     src/core/light_frame.cpp
@@ -530,6 +545,7 @@ mmorpgolf_library(mmorpgolf-app-logic
     src/core/departure_board.cpp
     src/core/render_club.cpp
     src/core/render_frame.cpp
+    src/core/render_marks.cpp
     src/core/render_bodies.cpp
     src/core/watch_frame.cpp
     src/core/render_gear.cpp
@@ -545,6 +561,7 @@ mmorpgolf_library(mmorpgolf-app-logic
     src/core/startup_catalog.cpp
     src/core/settings_flow.cpp
     src/core/visual_tour.cpp
+    src/core/scene_photos.cpp
     src/core/startup_options.cpp
     src/core/tape_tracking.cpp
     src/core/vcr_frame.cpp
@@ -571,6 +588,7 @@ add_executable(mmorpgolf
     src/core/app.cpp
     src/core/app_loop.cpp
     src/core/app_benchmark.cpp
+    src/core/app_photos.cpp
     src/core/benchmark_driver.cpp
     src/core/benchmark_csv.cpp
     src/core/app_hub.cpp
@@ -831,7 +849,9 @@ if (MMORPGOLF_BUILD_TESTS)
         tests/menu_backdrop_tests.cpp
         tests/hud_snapshots_tests.cpp
     tests/watch_tests.cpp
+    tests/compass_tests.cpp
     tests/seat_look_tests.cpp
+    tests/hand_motion_tests.cpp
     tests/radio_share_tests.cpp
     tests/club_inventory_tests.cpp
     tests/bag_view_tests.cpp
@@ -857,6 +877,7 @@ if (MMORPGOLF_BUILD_TESTS)
         tests/course_map_card_tests.cpp
         tests/course_map_sheet_tests.cpp
         tests/course_map_tests.cpp
+        tests/course_map_zoom_tests.cpp
         tests/course_tests.cpp
         tests/det_math_tests.cpp
         tests/dynamic_buffer_tests.cpp
@@ -865,6 +886,8 @@ if (MMORPGOLF_BUILD_TESTS)
         tests/flight_tests.cpp
         tests/impact_tests.cpp
         tests/lie_tests.cpp
+        tests/ground_marks_tests.cpp
+        tests/cart_push_tests.cpp
         tests/floodlight_tests.cpp
         tests/relief_tests.cpp
     tests/gameplay_tests.cpp
@@ -882,6 +905,7 @@ if (MMORPGOLF_BUILD_TESTS)
         tests/effect_tests.cpp
         tests/effect_cursor_tests.cpp
         tests/mouse_cursor_tests.cpp
+        tests/gamepad_tests.cpp
         tests/course_card_tests.cpp
         tests/effect_shelf_tests.cpp
         tests/effect_shelf_overlay_tests.cpp
@@ -943,12 +967,14 @@ if (MMORPGOLF_BUILD_TESTS)
         tests/sky_clock_tests.cpp
         tests/water_light_tests.cpp
         tests/water_crop_tests.cpp
+        tests/cart_mirror_tests.cpp
         tests/weather_tests.cpp
         tests/weather_frame_tests.cpp
         tests/sky_visibility_tests.cpp
         tests/settings_tests.cpp
         tests/startup_flow_tests.cpp
         tests/visual_tour_tests.cpp
+        tests/scene_photos_tests.cpp
         tests/startup_options_tests.cpp
         tests/text_assets_tests.cpp
         tests/text_input_tests.cpp

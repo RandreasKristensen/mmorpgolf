@@ -531,3 +531,11 @@ TEST_CASE("driving every shipped course's cart roads at full throttle never tips
     }
     CHECK(tipped.empty());
 }
+
+TEST_CASE("a cart stuck up a bunker's side is pushed out by hand, either way, with its pedal no help") {
+    const cart_ground side = ground_of(cart_surfaces().bunker, 0.2f);
+    CHECK(cart_forward_speed(drive_for(cart_motion{}, cart_controls{1.0f, 0.0f}, side, 3.0f)) <= 0.0f);
+    const float push = shipped_content().tuning.cart.push_force_n;
+    CHECK(cart_forward_speed(drive_for(cart_motion{}, cart_controls{0.0f, 0.0f, push}, side, 2.0f)) > 0.1f);
+    CHECK(cart_forward_speed(drive_for(cart_motion{}, cart_controls{0.0f, 0.0f, -push}, ground_of(cart_surfaces().bunker), 2.0f)) < -0.1f);
+}

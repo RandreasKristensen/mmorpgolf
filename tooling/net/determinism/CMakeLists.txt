@@ -57,6 +57,8 @@ set(sources
   src/game/course_loader.cpp
   src/game/course_world_loader.cpp
   src/game/delivery.cpp
+  src/game/ground_marks.cpp
+  src/game/shot_marks.cpp
   src/game/shot_setup.cpp
   src/game/cart_seats.cpp
   src/game/cart_toppling.cpp

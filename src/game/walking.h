@@ -18,5 +18,9 @@ void walk_steps(game_state& state, const game_input& input, float dt, frame_prof
 // time saved up for steps, and no step's speed carried over.
 void stop_walking(game_state& state);
 
+// Held where I stand on foot (a dap, my bag open, a screen): no steps on
+// the ground, and in the air steps with nothing pressed until I land.
+void hold_on_foot(game_state& state, float dt, frame_profile* profile);
+
 // Walking-frame look, fixed steps and physical interactions.
 void update_walking(game_state& state, const game_input& input, float dt, frame_profile* profile);

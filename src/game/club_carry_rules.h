@@ -7,7 +7,7 @@
 struct club_carry_tuning {
     int second_total_level = 0;
     int third_total_level = 0;
-    float laid_behind = 0.0f;
+    float laid_ahead = 0.0f;
     float laid_apart = 0.0f;
     float pickup_reach = 0.0f;
 };

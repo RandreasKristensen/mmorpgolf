@@ -3,6 +3,8 @@
 #include <cstddef>
 #include <optional>
 
+#include <glm/vec2.hpp>
+
 // What the player wants this frame, independent of keys. core/key_bindings
 // fills it from the keyboard and mouse; tests fill it directly.
 // "held" fields are true every frame the control is down; the others only on
@@ -84,8 +86,15 @@ struct game_input {
     // cart's wheel my right hand lets go of it for the radio.
     bool pointing = false;
     bool toggle_course_map = false;  // press again, or cancel, to close
+    // The open map zoomed: wheel notches and a touchpad's travel (scroll
+    // units), away from me in, about where the cursor is on its paper (-1..1
+    // across and up; none: off the paper or not pointing).
+    int map_zoom_notches = 0;
+    float map_zoom_travel = 0.0f;
+    std::optional<glm::vec2> map_pointer;
     bool scorecard_held = false;
     bool watch_held = false;
+    bool compass_held = false;
     // Start pacing a distance off on foot, or stop (game/pacing.h).
     bool toggle_pacing = false;
     // Crouch on foot to read the green (game/green_read.h).

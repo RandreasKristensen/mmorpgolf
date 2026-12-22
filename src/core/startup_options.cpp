@@ -86,6 +86,21 @@ startup_options with_benchmark_options(startup_options options, const char* dire
     return options;
 }
 
+startup_options with_photo_options(startup_options options, const char* spec_value, const char* output_value) {
+    const std::string spec = trimmed(spec_value);
+    const std::string output = trimmed(output_value);
+    if (spec.empty() || output.empty()) {
+        return options;
+    }
+    options.photos_spec = spec;
+    options.photos_output = output;
+    options.tour_stop.reset();
+    options.screenshot_path.clear();
+    options.screenshot_view.reset();
+    options.benchmark_directory.clear();
+    return options;
+}
+
 startup_options with_review_options(startup_options options, const char* window_value, const char* screenshot_value) {
     const std::string window = lowercase(trimmed(window_value));
     const std::size_t separator = window.find('x');

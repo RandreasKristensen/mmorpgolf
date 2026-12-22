@@ -44,13 +44,16 @@ layout(std140) uniform frame_lighting {
     // x: how much of the sun's light the haze sends towards the eye, at
     // Henyey-Greenstein's average; y: how much keeps on forwards (its g);
     // z: the mist, the haze's growth with distance from its square (0)
-    // towards straight (1); w: a mirrored water view.
+    // towards straight (1); w: unused.
     vec4 air;
     // The mist lying low: x the world height it lies on, the area's lowest
     // ground; y how fast it thins upwards, 1 / the metres it takes to thin
     // by e; z the share of the light it takes out per metre on that ground;
-    // w: the mirror plane while air.w is set.
+    // w: unused.
     vec4 mist;
+    // A mirrored view's plane (renderer/plane_mirror.h): xyz its unit normal
+    // towards the physical eye, w its offset; all 0 outside a mirror.
+    vec4 mirror;
     vec4 light_position[max_lights];  // xyz: world space; w: how far it reaches, 0 for no light
     vec4 light_color[max_lights];     // rgb: its light, past 1 near it; w: cos of where its cone is full
     vec4 light_cone[max_lights];      // xyz: the way it shines, 0 for every way; w: cos of its cone's edge
@@ -204,11 +207,16 @@ float mist_run(float height, float vertical, float run) {
 
 float mist_depth(vec3 way, float meters) {
     float run = min(meters, 1.0 / haze_eye.w);
-    if (air.w < 0.5) { return mist_run(haze_eye.y, way.y, run); }
-    // The virtual eye lies below the mirror; its ray's first leg is the
-    // reflected physical leg above it, never fog under the pond.
-    float first = way.y > 0.000001 ? clamp((mist.w - haze_eye.y) / way.y, 0.0, run) : run;
-    return mist_run(2.0 * mist.w - haze_eye.y, -way.y, first) + mist_run(mist.w, way.y, run - first);
+    if (dot(mirror.xyz, mirror.xyz) < 0.5) { return mist_run(haze_eye.y, way.y, run); }
+    // The virtual eye lies behind the mirror; its ray's first leg is the
+    // reflected physical leg in front of it, never fog behind the glass or
+    // under the pond.
+    float behind = dot(mirror.xyz, haze_eye.xyz) + mirror.w;
+    float toward = dot(mirror.xyz, way);
+    float first = toward > 0.000001 ? clamp(-behind / toward, 0.0, run) : run;
+    float eye_height = haze_eye.y - 2.0 * behind * mirror.y;
+    float rise = way.y - 2.0 * toward * mirror.y;
+    return mist_run(eye_height, rise, first) + mist_run(haze_eye.y + way.y * first, way.y, run - first);
 }
 
 // How much of what is `meters` from the eye along `way` (unit length) the

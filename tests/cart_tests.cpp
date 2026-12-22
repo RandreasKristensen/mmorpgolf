@@ -10,6 +10,8 @@
 #include "game/interactables.h"
 #include "game/prompts.h"
 #include "game/text_ids.h"
+#include "core/render_frame.h"
+#include "renderer/figure_arms.h"
 #include "physics/vector_math.h"
 
 #include "test_support.h"
@@ -665,6 +667,66 @@ TEST_CASE("offline a golfer with the Strength to lift alone holds F at a tipped 
     CHECK(seat_door_at(state).has_value());
 }
 
+TEST_CASE("held up, a tipped cart rises slowly towards its tipping point as my arms push it, turns upright from there, and sinks back if let go") {
+    game_state state = started_game(fixture_hub_course());
+    tip_my_cart(state, -my_tip_roll_rate(state));
+    set_skill_level(state, skill_strength, state.tuning.cart.lone_right_strength_level);
+    stand_beside_my_cart(state);
+    const float right_seconds = my_cart_spec(state).right_seconds;
+    // How far my cart as drawn leans from upright, degrees.
+    const auto lean = [](const game_state& game) -> float {
+        const std::vector<cart_in_world> carts = carts_in_world(game);
+        CHECK(!carts.empty());
+        if (carts.empty()) { return 0.0f; }
+        const cart_pose& shown = carts[0].falling.value_or(carts[0].pose);
+        const glm::vec3 roof = shown.lying ? *shown.lying * glm::vec3(0.0f, 1.0f, 0.0f) : world_up;
+        return glm::degrees(std::acos(std::clamp(glm::dot(roof, world_up), -1.0f, 1.0f)));
+    };
+    const auto hands_height = [](const game_state& game) -> float {
+        const render_data data = make_render_data(game, shipped_text_assets(), shipped_content().skills, {}, test_props(), 60, true);
+        CHECK(data.my_figure.has_value());
+        if (!data.my_figure) { return 0.0f; }
+        const auto arms = figure_arms(*data.my_figure, data.avatar_eye_height * data.my_figure->scale, data.ball_visual_radius_meters);
+        return 0.5f * (arms[0].wrist.y + arms[1].wrist.y);
+    };
+    // Come to rest where it went over.
+    for (int i = 0; i < 100; ++i) { update_game(state, game_input{}, 0.05f); }
+    stand_beside_my_cart(state);
+    const float lying = lean(state);
+    REQUIRE(lying > 45.0f);
+
+    // Let go halfway: it sinks back down to where it lay.
+    game_state let_go = state;
+    update_game(let_go, held_f_input(true), 0.02f);
+    for (int i = 0; i < static_cast<int>(0.5f * right_seconds / 0.05f); ++i) { update_game(let_go, held_f_input(), 0.05f); }
+    const float halfway = lean(let_go);
+    CHECK(halfway < lying - 10.0f);
+    for (int i = 0; i < static_cast<int>(right_seconds / 0.05f); ++i) { update_game(let_go, game_input{}, 0.05f); }
+    CHECK(near(lean(let_go), lying, 0.5f));
+
+    // Held all the way: rising every frame, the hands with it, then turning
+    // upright from where it rose to, never dropping back first.
+    update_game(state, held_f_input(true), 0.02f);
+    REQUIRE(state.righting.has_value());
+    const float hands_low = hands_height(state);
+    float previous = lean(state);
+    bool risen_hands = false;
+    for (int i = 0; i < static_cast<int>(right_seconds / 0.05f) + 40; ++i) {
+        update_game(state, held_f_input(), 0.05f);
+        const float now = lean(state);
+        CHECK(now <= previous + 0.5f);
+        if (state.cart.motion.condition == cart_condition::tipped && i == static_cast<int>(0.8f * right_seconds / 0.05f)) {
+            CHECK(now < lying - 20.0f);
+            CHECK(now > 1.0f);
+            risen_hands = hands_height(state) > hands_low + 0.05f;
+        }
+        previous = now;
+    }
+    CHECK(risen_hands);
+    CHECK(state.cart.motion.condition == cart_condition::upright);
+    CHECK(lean(state) < 1.0f);
+}
+
 TEST_CASE("offline one level short of the Strength to lift alone, F at a tipped cart does nothing and it stays down") {
     game_state state = started_game(fixture_hub_course());
     tip_my_cart(state, -my_tip_roll_rate(state));
@@ -686,25 +748,32 @@ TEST_CASE("offline one level short of the Strength to lift alone, F at a tipped 
     }
 }
 
-TEST_CASE("a cart stood up turns back upright over cart.right_turn_seconds, from lying to its wheels") {
+TEST_CASE("a cart stood up turns back upright over cart.right_turn_seconds, from where it had risen to onto its wheels") {
     game_state state = started_game(fixture_hub_course());
     tip_my_cart(state, my_tip_roll_rate(state), glm::vec2(2.5f, 1.0f));
     set_skill_level(state, skill_strength, state.tuning.cart.lone_right_strength_level);
     const cart_pose lying = state.cart.pose;
     REQUIRE(lying.lying.has_value());
     stand_beside_my_cart(state);
+    const auto roof_up = [](const cart_pose& pose) { return pose.lying ? glm::mat3_cast(*pose.lying)[1].y : 1.0f; };
+    const auto shown_roof_up = [&](const game_state& game) {
+        const std::vector<cart_in_world> carts = carts_in_world(game);
+        return carts.empty() ? 1.0f : roof_up(carts.front().falling.value_or(carts.front().pose));
+    };
     update_game(state, held_f_input(true), 0.02f);
+    float risen_up = shown_roof_up(state);
     for (int i = 0; i < 1000 && state.cart.motion.condition == cart_condition::tipped; ++i) {
+        risen_up = shown_roof_up(state);
         update_game(state, held_f_input(), 0.05f);
     }
     REQUIRE(state.cart.motion.condition == cart_condition::upright);
-    const auto roof_up = [](const cart_pose& pose) { return pose.lying ? glm::mat3_cast(*pose.lying)[1].y : 1.0f; };
     const float lying_up = roof_up(lying);
+    CHECK(risen_up > lying_up + 0.1f);
     update_game(state, game_input{}, 0.05f);
     const std::vector<cart_in_world> started = carts_in_world(state);
     REQUIRE(started.size() == 1U);
     REQUIRE(started.front().falling.has_value());
-    CHECK(near(roof_up(*started.front().falling), lying_up, 0.15f));
+    CHECK(near(roof_up(*started.front().falling), risen_up, 0.15f));
     float last = roof_up(*started.front().falling);
     const float turn = state.tuning.cart.right_turn_seconds;
     for (int i = 0; i < static_cast<int>(0.6f * turn / 0.05f); ++i) {

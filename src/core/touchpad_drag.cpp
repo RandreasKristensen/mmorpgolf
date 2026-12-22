@@ -23,7 +23,7 @@ glm::vec2 touchpad_counts(const glm::vec2 travel, const setup_tuning& setup) {
 input_state with_touchpad_drag(const input_state& keys, touchpad_drag& drag, const setup_tuning& setup,
                                const touchpad_use use, const float dt) {
     input_state out = keys;
-    if (keys.mouse_right.is_down || keys.mouse_right.released) {
+    if (use == touchpad_use::map || keys.mouse_right.is_down || keys.mouse_right.released) {
         drag = {};
         return out;
     }

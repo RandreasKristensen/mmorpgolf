@@ -5,19 +5,25 @@
 // laid out in groups so each view draws the groups it shows from the one
 // upload (renderer/prop_renderer.h): the picture's main and zoomed views,
 // the mirrored views (my figure and its gear instead of my club and hand) and
-// the sun's shadow map (carts, bags, moving doors, clubs and held props).
+// the sun's shadow map (carts, bags, moving doors, clubs and held props). The
+// rear-view glass captured this frame (renderer/cart_mirror.h) is a group of
+// its own: the picture draws it with its capture, a pond's mirror in its lit
+// colour and the cart mirror's own view not at all.
 // Each group is a run of every mesh's instance list (prop_batch.h), so a view
 // draws a group as one instanced draw per mesh. GL-free.
 
 #include "game/lighting_loader.h"
 #include "game/prop_loader.h"
+#include "renderer/cart_mirror.h"
 #include "renderer/prop_batch.h"
 #include "renderer/render_data.h"
 
 #include <array>
 #include <cstddef>
+#include <optional>
 
-enum class prop_view { scene, mirror, sun_shadow };
+// `mirror` is a pond's, `cart_mirror` the captured rear-view glass's.
+enum class prop_view { scene, mirror, cart_mirror, sun_shadow };
 
 // Instances from the start of one mesh's list.
 struct prop_range {
@@ -39,11 +45,16 @@ public:
     void build(const render_data& data, const prop_catalog& props, const scene_colors& colors, float door_progress);
 
     const prop_batch& batch() const { return batch_; }
-    // The runs `view` draws of the opaque or blended lists.
+    // The runs `view` draws of the opaque or blended lists; the scene's leave
+    // out the captured glass (glass_ranges).
     prop_ranges ranges(prop_view view, bool blended) const;
+    prop_ranges glass_ranges() const;
+    // The rear-view glass captured from this frame's eye, if any.
+    const std::optional<cart_mirror>& mirror() const { return mirror_; }
 
 private:
     enum group : std::size_t {
+        mirror_glass,      // the captured rear-view glass: see above
         carts,             // every view
         others_gear,       // every view
         doors,             // every view
@@ -60,4 +71,5 @@ private:
 
     prop_batch batch_;
     std::array<mark, group_count> ends_{};  // where each group ends
+    std::optional<cart_mirror> mirror_;
 };

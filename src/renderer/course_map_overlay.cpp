@@ -227,7 +227,8 @@ number_placement place_numbers(const course_map_layout& layout,
 }
 
 course_map_layout make_course_map_layout(const render_data& data, const overlay_grid grid) {
-    return make_course_map_layout(data.course_map_outline, data.player_position, grid);
+    return zoom_course_map(make_course_map_layout(data.course_map_outline, data.player_position, grid), data.course_map_zoom,
+                           data.course_map_focus);
 }
 
 std::vector<ui_rect> course_map_number_boxes(const course_map_layout& layout,
@@ -252,8 +253,12 @@ void draw_course_map_marks(overlay_batch& batch,
                            const course_map_layout& layout,
                            const render_data& data,
                            const map_inks& inks) {
+    const auto on_paper = [&](const glm::vec2 point, const glm::vec2 half) {
+        const glm::vec2 reach = layout.half_size - glm::vec2(course_map_inset) - half;
+        return glm::clamp(point, layout.center - reach, layout.center + reach) == point;
+    };
     for (const render_map_hole& hole : data.map_holes) {
-        if (hole.tee) {
+        if (hole.tee && on_paper(map_point(layout, hole.tee->center), glm::vec2(0.0f))) {
             draw_tee_box(batch, inks, layout, *hole.tee);
         }
     }
@@ -277,6 +282,8 @@ void draw_course_map_marks(overlay_batch& batch,
     draw_course_map_card(batch, text, layout, data, inks);
     const std::vector<ui_rect> boxes = course_map_number_boxes(layout, batch.grid, data);
     for (std::size_t i = 0; i < boxes.size(); ++i) {
-        draw_hole_number(batch, text, inks, boxes[i], data.map_holes[i]);
+        if (on_paper(boxes[i].center, boxes[i].half_size)) {
+            draw_hole_number(batch, text, inks, boxes[i], data.map_holes[i]);
+        }
     }
 }

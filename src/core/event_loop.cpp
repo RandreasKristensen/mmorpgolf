@@ -2,7 +2,10 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <optional>
 
 namespace {
 button_state* button_for_scancode(input_state& input, const SDL_Scancode scancode) {
@@ -66,6 +69,8 @@ button_state* button_for_scancode(input_state& input, const SDL_Scancode scancod
         return &input.key_v;
     case SDL_SCANCODE_Q:
         return &input.key_q;
+    case SDL_SCANCODE_N:
+        return &input.key_n;
     case SDL_SCANCODE_E:
         return &input.key_e;
     case SDL_SCANCODE_X:
@@ -80,6 +85,82 @@ button_state* button_for_scancode(input_state& input, const SDL_Scancode scancod
         return &input.key_f9;
     default:
         return nullptr;
+    }
+}
+
+std::optional<pad_button> pad_button_for(const Uint8 button) {
+    switch (static_cast<SDL_GamepadButton>(button)) {
+    case SDL_GAMEPAD_BUTTON_SOUTH: return pad_button::cross;
+    case SDL_GAMEPAD_BUTTON_EAST: return pad_button::circle;
+    case SDL_GAMEPAD_BUTTON_WEST: return pad_button::square;
+    case SDL_GAMEPAD_BUTTON_NORTH: return pad_button::triangle;
+    case SDL_GAMEPAD_BUTTON_BACK: return pad_button::create;
+    case SDL_GAMEPAD_BUTTON_START: return pad_button::options;
+    case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: return pad_button::l1;
+    case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: return pad_button::r1;
+    case SDL_GAMEPAD_BUTTON_LEFT_STICK: return pad_button::l3;
+    case SDL_GAMEPAD_BUTTON_RIGHT_STICK: return pad_button::r3;
+    case SDL_GAMEPAD_BUTTON_DPAD_UP: return pad_button::dpad_up;
+    case SDL_GAMEPAD_BUTTON_DPAD_DOWN: return pad_button::dpad_down;
+    case SDL_GAMEPAD_BUTTON_DPAD_LEFT: return pad_button::dpad_left;
+    case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: return pad_button::dpad_right;
+    case SDL_GAMEPAD_BUTTON_TOUCHPAD: return pad_button::touchpad;
+    default: return std::nullopt;
+    }
+}
+
+// A stick's axis -1..1, a trigger's 0..1.
+float axis_share(const Sint16 value) {
+    return std::clamp(static_cast<float>(value) / 32767.0f, -1.0f, 1.0f);
+}
+
+void read_gamepad(gamepad_state& pad, const SDL_Event& event) {
+    switch (event.type) {
+    case SDL_EVENT_GAMEPAD_ADDED:
+        if (SDL_OpenGamepad(event.gdevice.which) == nullptr) {
+            SDL_Log("SDL_OpenGamepad failed: %s", SDL_GetError());
+        }
+        pad.connected = pad.connected || SDL_GetGamepadFromID(event.gdevice.which) != nullptr;
+        break;
+    case SDL_EVENT_GAMEPAD_REMOVED:
+        if (SDL_Gamepad* gamepad = SDL_GetGamepadFromID(event.gdevice.which)) { SDL_CloseGamepad(gamepad); }
+        if (!SDL_HasGamepad()) { pad = gamepad_state{}; }
+        break;
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+    case SDL_EVENT_GAMEPAD_BUTTON_UP:
+        if (const std::optional<pad_button> button = pad_button_for(event.gbutton.button)) {
+            pad.held[static_cast<std::size_t>(*button)] = event.gbutton.down;
+        }
+        break;
+    case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
+        const float share = axis_share(event.gaxis.value);
+        switch (static_cast<SDL_GamepadAxis>(event.gaxis.axis)) {
+        case SDL_GAMEPAD_AXIS_LEFTX: pad.left_stick.x = share; break;
+        case SDL_GAMEPAD_AXIS_LEFTY: pad.left_stick.y = share; break;
+        case SDL_GAMEPAD_AXIS_RIGHTX: pad.right_stick.x = share; break;
+        case SDL_GAMEPAD_AXIS_RIGHTY: pad.right_stick.y = share; break;
+        case SDL_GAMEPAD_AXIS_LEFT_TRIGGER: pad.left_trigger = std::max(0.0f, share); break;
+        case SDL_GAMEPAD_AXIS_RIGHT_TRIGGER: pad.right_trigger = std::max(0.0f, share); break;
+        default: break;
+        }
+        break;
+    }
+    case SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN:
+    case SDL_EVENT_GAMEPAD_TOUCHPAD_MOTION:
+    case SDL_EVENT_GAMEPAD_TOUCHPAD_UP: {
+        // The first finger on the first pad is the gesture.
+        if (event.gtouchpad.touchpad != 0 || event.gtouchpad.finger != 0) { break; }
+        const glm::vec2 at(event.gtouchpad.x, event.gtouchpad.y);
+        if (event.type == SDL_EVENT_GAMEPAD_TOUCHPAD_UP) {
+            pad.finger.reset();
+        } else {
+            if (pad.finger && event.type == SDL_EVENT_GAMEPAD_TOUCHPAD_MOTION) { pad.finger_travel += at - *pad.finger; }
+            pad.finger = at;
+        }
+        break;
+    }
+    default:
+        break;
     }
 }
 
@@ -99,10 +180,12 @@ void set_button(button_state& button, const bool down) {
 }
 }
 
-input_state poll_events(const input_state& previous) {
+input_state poll_events(const input_state& previous, gamepad_state& pad) {
     input_state input = next_frame_input(previous);
+    pad.finger_travel = glm::vec2(0.0f);
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
+        read_gamepad(pad, event);
         switch (event.type) {
         case SDL_EVENT_QUIT:
             input.quit_requested = true;

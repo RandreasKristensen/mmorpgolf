@@ -40,6 +40,7 @@ struct club_spec {
     float stock_ball_position = 0.0f;
     float stock_backswing = 1.0f;
     float sole_bounce_degrees = 0.0f;
+    float head_length_meters = 0.0f;  // heel to toe: how wide a divot it cuts (game/shot_marks.h)
     float forgiveness = 0.0f;  // 0..1: how little an off-centre strike costs
     float max_face_open_degrees = 0.0f;
     float max_face_closed_degrees = 0.0f;

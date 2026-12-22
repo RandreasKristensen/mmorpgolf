@@ -32,6 +32,7 @@ pub(super) struct UpdateMotionArgs {
     pub watch_held: bool,
     pub gaze_yaw: f32,
     pub gaze_pitch: f32,
+    pub compass_held: bool,
 }
 
 impl From<UpdateMotionArgs> for super::Reducer {
@@ -60,6 +61,7 @@ impl From<UpdateMotionArgs> for super::Reducer {
             watch_held: args.watch_held,
             gaze_yaw: args.gaze_yaw,
             gaze_pitch: args.gaze_pitch,
+            compass_held: args.compass_held,
         }
     }
 }
@@ -104,6 +106,7 @@ pub trait update_motion {
         watch_held: bool,
         gaze_yaw: f32,
         gaze_pitch: f32,
+        compass_held: bool,
     ) -> __sdk::Result<()> {
         self.update_motion_then(
             expected_room,
@@ -129,6 +132,7 @@ pub trait update_motion {
             watch_held,
             gaze_yaw,
             gaze_pitch,
+            compass_held,
             |_, _| {},
         )
     }
@@ -164,6 +168,7 @@ pub trait update_motion {
         watch_held: bool,
         gaze_yaw: f32,
         gaze_pitch: f32,
+        compass_held: bool,
 
         callback: impl FnOnce(&super::ReducerEventContext, Result<Result<(), String>, __sdk::InternalError>)
             + Send
@@ -197,6 +202,7 @@ impl update_motion for super::RemoteReducers {
         watch_held: bool,
         gaze_yaw: f32,
         gaze_pitch: f32,
+        compass_held: bool,
 
         callback: impl FnOnce(&super::ReducerEventContext, Result<Result<(), String>, __sdk::InternalError>)
             + Send
@@ -227,6 +233,7 @@ impl update_motion for super::RemoteReducers {
                 watch_held,
                 gaze_yaw,
                 gaze_pitch,
+                compass_held,
             },
             callback,
         )

@@ -1,8 +1,10 @@
 #include "game/hub_session.h"
+#include "game/course_care.h"
 #include "game/content_files.h"
 #include "game/course_world_loader.h"
 #include "game/golf_bag.h"
 #include "game/hub_flow.h"
+#include "game/tee_box.h"
 #include "game/hub_scene.h"
 #include "game/mode_dispatch.h"
 #include "game/my_balls.h"
@@ -22,6 +24,7 @@ bool start_hub(game_state& state, const hub_definition& hub) {
     state.area = build_hub_area(hub, *world, state.tuning, bus_ground_pad(*world, state.hub_props));
     place_hub_scene(state.area, *world, state.hub_props, state.tuning);
     state.flags_out.clear();
+    enter_place_marks(state);
     state.ball.reset(); state.spare_balls.clear(); state.loose_shots.clear(); state.shot.reset(); state.address = address_state{};
     state.online_hole = online_hole_state{}; state.ball_correction.reset();
     state.mode = game_mode::walking;
@@ -47,8 +50,12 @@ bool tee_up_hub(game_state& state, const std::size_t mat) {
         return false;
     }
     const auto& spot = state.hub->tee_mats[mat];
-    put_new_ball_in_play(state, my_ball{std::nullopt, resting_ball_position(state.area, spot.position,
-        state.tuning.scale.ball_physics_radius_meters), 0, ball_place::teed, ball_kind::practice, mat});
+    // Where I stand on the mat, or its usual spot from off it.
+    const float radius = state.tuning.scale.ball_physics_radius_meters;
+    const tee_box* box = hole_tee_box(state.area.tee_boxes, mat);
+    const std::optional<glm::vec3> standing = box ? tee_where_standing(*box, state.player.position, 2.0f * radius) : std::nullopt;
+    put_new_ball_in_play(state, my_ball{std::nullopt, resting_ball_position(state.area, standing.value_or(spot.position), radius), 0,
+        ball_place::teed, ball_kind::practice, mat});
     state.player.position = tee_stance_position(state.area, state.ball->position, spot.aim,
         state.tuning.player.ball_stand_off_distance);
     state.look.pitch = 0;

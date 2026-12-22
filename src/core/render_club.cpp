@@ -32,7 +32,8 @@ std::optional<render_club_pose> club_pose_at(const game_state& game, const shot_
     pose.raise = raise;
     pose.left_handed = setup.hand == handedness::left;
     pose.club_model = club_model;
-    pose.fit = club_fit_of(model->second, pose.loft_degrees);
+    pose.head_scale = club_head_scale(game.tuning.scale);
+    pose.fit = club_fit_of(model->second, pose.loft_degrees, pose.head_scale);
     pose.surface_height = sample_area(game.area, setup.ball_start).point.y;
     const auto frame = swing_club_frame(pose, game.tuning.scale.ball_visual_radius_meters, model->second);
     const glm::vec3 grip = model->second.point("grip");

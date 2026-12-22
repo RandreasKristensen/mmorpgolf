@@ -33,6 +33,9 @@ pub struct AvatarMotionRow {
     pub gaze_pitch: f32,
     pub swing_started_at: i64,
     pub righting_owner: u64,
+    pub compass_held: bool,
+    pub compass_changed_at: i64,
+    pub compass_from: f32,
 }
 
 impl __sdk::InModule for AvatarMotionRow {
@@ -69,6 +72,9 @@ pub struct AvatarMotionRowCols {
     pub gaze_pitch: __sdk::__query_builder::Col<AvatarMotionRow, f32>,
     pub swing_started_at: __sdk::__query_builder::Col<AvatarMotionRow, i64>,
     pub righting_owner: __sdk::__query_builder::Col<AvatarMotionRow, u64>,
+    pub compass_held: __sdk::__query_builder::Col<AvatarMotionRow, bool>,
+    pub compass_changed_at: __sdk::__query_builder::Col<AvatarMotionRow, i64>,
+    pub compass_from: __sdk::__query_builder::Col<AvatarMotionRow, f32>,
 }
 
 impl __sdk::__query_builder::HasCols for AvatarMotionRow {
@@ -104,6 +110,9 @@ impl __sdk::__query_builder::HasCols for AvatarMotionRow {
             gaze_pitch: __sdk::__query_builder::Col::new(table_name, "gaze_pitch"),
             swing_started_at: __sdk::__query_builder::Col::new(table_name, "swing_started_at"),
             righting_owner: __sdk::__query_builder::Col::new(table_name, "righting_owner"),
+            compass_held: __sdk::__query_builder::Col::new(table_name, "compass_held"),
+            compass_changed_at: __sdk::__query_builder::Col::new(table_name, "compass_changed_at"),
+            compass_from: __sdk::__query_builder::Col::new(table_name, "compass_from"),
         }
     }
 }

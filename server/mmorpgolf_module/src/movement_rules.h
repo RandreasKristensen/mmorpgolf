@@ -46,10 +46,11 @@ struct mover_state {
     float cart_yaw_rate = 0.0f;
     float cart_lift_seconds = 0.0f;
     vertical_body cart_vertical;
+    hop_chain chain;  // on foot (game/movement_step.h)
 };
 
 // Standing at `position` (placed, joined, out of a seat): nothing moving,
-// my cart's motion stopped.
+// my cart's motion stopped, no hops chained.
 mover_state placed_mover(mover_state mover, const glm::vec3& position);
 
 // One motion: its steps (numbered on from first_step, the first on foot
@@ -83,8 +84,9 @@ struct move_world {
     handedness hand = handedness::right;
     const club_definition* club = nullptr;
     float scale = 1.0f;  // their height over the standard golfer's (game/address_view.h golfer_scale)
-    // The cart whose passenger seat its row gives me: riding along, I sit in it.
+    // The cart and the seat in it its row gives me: riding along, I sit there.
     std::optional<cart_pose> ridden;
+    cart_seat ridden_seat = cart_seat::passenger;
     std::int64_t now_ms = 0;  // the server's clock, which a batch's times are held to
 };
 

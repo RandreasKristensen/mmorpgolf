@@ -143,7 +143,6 @@ TEST_CASE("the time of day runs at the timeline's rate on the course's date, whi
     timeline.game_days_per_real_day = 30.0;
     timeline.year = 1989;
     const std::int64_t date = days_from_civil(1989, 6, 21);
-    const text_assets& text = shipped_text_assets();
     const sky_controls running;
     for (const float offset : {-8.0f, 0.0f, summer_time_hours, 10.0f}) {
         const course_sky midsummer{6, 21, offset, -90.0f};

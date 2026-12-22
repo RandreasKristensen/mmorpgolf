@@ -55,8 +55,10 @@ render_remote_avatar shown_avatar(const game_state& game, const std::uint64_t ac
     shown.at_wheel = avatar.mode == motion_mode::cart;
     if (shown.seated) {
         // My own cart is drawn as owner 0.
-        const std::uint64_t cart = shown.at_wheel ? account : cart_ridden_by(game, account).value_or(0);
+        const std::optional<ridden_seat> ridden = shown.at_wheel ? std::nullopt : cart_ridden_by(game, account);
+        const std::uint64_t cart = shown.at_wheel ? account : ridden ? ridden->owner : 0;
         shown.seat_cart = cart == game.online.account_id ? 0 : cart;
+        shown.seat = shown.at_wheel ? cart_seat::driver : ridden ? ridden->seat : cart_seat::passenger;
         shown.look_back = seat_look_pose_at(avatar.look, game.tuning.cart.look_back);
         shown.head_yaw = player.motion ? wrap_angle(player.motion->gaze_yaw - avatar.yaw) : 0.0f;
     }
@@ -139,7 +141,7 @@ void add_online_render_data(render_data& data, const game_state& game, const tex
         }
         data.remote_avatars.push_back(shown_avatar(game, account, avatar, player->second, props));
         if (const std::optional<glm::vec3> pushed = righting_point(game, account, avatar.position)) {
-            pose_for_push(data.remote_avatars.back(), *pushed);
+            pose_for_push(data.remote_avatars.back(), *pushed, holder_lift(game, account), held_cart(game, account).value_or(0));
         }
         if (avatar.handling && !data.remote_avatars.back().seated && !active_dap(game, account)) {
             add_handling(data, data.remote_avatars.back(), game, *avatar.handling, account, bag_model_of(game, account), props, fits);

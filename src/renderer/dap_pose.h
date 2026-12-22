@@ -50,5 +50,15 @@ struct dap_hand_block {
 };
 // Palm, finger base, middle and tip, thumb base, middle and tip.
 std::array<dap_hand_block, 7> dap_hand_blocks(const dap_hand_pose& pose);
+// A hand closed round a bar `radius` thick, the bar against the palm's front
+// inside the curled fingers: its wrist is `out` behind the bar's middle
+// against the way the palm faces and `back` against the way the open fingers
+// point (both square to the bar), and each finger joint bends `bend` radians.
+struct fist_round {
+    float out = 0.0f;
+    float back = 0.0f;
+    float bend = 0.0f;
+};
+fist_round fist_round_bar(float radius, const dap_hand_size& size);
 // The hand; with `arm`, the bent arm to it too (first person: a figure draws its own).
 void append_dap_hand(prop_batch& batch, const dap_hand_pose& pose, const glm::vec3& skin, const glm::vec3& shirt, bool arm);

@@ -38,6 +38,17 @@ inline glm::vec3 figure_elbow(const glm::vec3& shoulder, const glm::vec3& wrist,
     return middle + square / square_length * bend;
 }
 // Pushing against a cart: leaning in from the hips, each hand this far out
-// from its shoulder.
+// from its shoulder at the cart's low side; as the cart rises (`lift`, 0 to
+// 1, its tipping point) the body straightens and the hands push up with it.
 inline constexpr float figure_push_bend_radians = 0.45f;
+inline constexpr float figure_push_risen_bend_radians = 0.15f;
 const glm::vec3 figure_push_reach(0.0f, -0.06f, 0.34f);
+const glm::vec3 figure_push_risen_reach(0.0f, 0.1f, 0.3f);
+inline float figure_push_bend(const float lift) {
+    const float share = std::clamp(lift, 0.0f, 1.0f);
+    return figure_push_bend_radians + (figure_push_risen_bend_radians - figure_push_bend_radians) * share;
+}
+inline glm::vec3 figure_push_hand(const float lift) {
+    const float share = std::clamp(lift, 0.0f, 1.0f);
+    return figure_push_reach + (figure_push_risen_reach - figure_push_reach) * share;
+}

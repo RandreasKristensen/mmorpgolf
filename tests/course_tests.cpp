@@ -12,6 +12,7 @@
 #include "game/scorecard.h"
 #include "game/text_ids.h"
 #include "game/text_assets.h"
+#include "game/tee_box.h"
 #include "physics/surface_index.h"
 #include "physics/terrain.h"
 #include "physics/vector_math.h"
@@ -323,6 +324,33 @@ TEST_CASE("a hole is played on the whole course") {
     REQUIRE(tee_up(state, 0, false));
     CHECK(near(state.area.center, course_center));
     CHECK(sample_area(state.area, state.world.hole_starts[2].position).inside_surface);
+}
+
+TEST_CASE("teeing up, the ball goes where I stand in the teeing area, kept inside it, or its usual spot from off it") {
+    game_state start = started_game(fixture_hub_course());
+    const tee_box* box = hole_tee_box(start.area.tee_boxes, 2);
+    REQUIRE(box != nullptr);
+    const glm::vec3 across(-box->down_hole.z, 0.0f, box->down_hole.x);
+    // Anywhere on it: a front corner, the back, the middle.
+    for (const glm::vec2 share : {glm::vec2(0.6f, 0.6f), glm::vec2(-0.7f, -0.5f), glm::vec2(0.0f, 0.0f)}) {
+        game_state state = start;
+        state.player.position = box->center + across * (share.x * box->half_width) + box->down_hole * (share.y * box->half_length);
+        const glm::vec3 stood = state.player.position;
+        REQUIRE(tee_up(state, 2, false));
+        REQUIRE(state.ball.has_value());
+        CHECK(horizontal_distance(state.ball->position, stood) < 0.01f);
+        CHECK(on_tee_box(*box, state.ball->position));
+    }
+    // On its very edge, the ball stays inside.
+    game_state edge = start;
+    edge.player.position = box->center + across * (0.999f * box->half_width);
+    REQUIRE(tee_up(edge, 2, false));
+    CHECK(glm::dot(horizontal(edge.ball->position - box->center), across) < box->half_width - edge.tuning.scale.ball_physics_radius_meters);
+    // Off it, the course's spot.
+    game_state off = start;
+    off.player.position = box->center + across * (box->half_width + 2.0f);
+    REQUIRE(tee_up(off, 2, false));
+    CHECK(horizontal_distance(off.ball->position, off.holes[2].tee_position) < 0.5f);
 }
 
 TEST_CASE("interacting at a hole's tee tees my ball up on that hole where the course has it") {

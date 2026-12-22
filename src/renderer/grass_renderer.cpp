@@ -1,4 +1,6 @@
 #include "renderer/grass_renderer.h"
+
+#include "renderer/render_data.h"
 #include "renderer/gl_loader.h"
 #include "renderer/grass_tiles.h"
 #include "renderer/shadow_map_pass.h"
@@ -129,6 +131,20 @@ void grass_renderer::draw(const grass_frame& frame, const grass_style& style,
     blade_shader_.set_vec2("u_shades", glm::vec2(style.base_shade, style.tip_shade));
     blade_shader_.set_vec2("u_wind", frame.wind);
     blade_shader_.set_float("u_time", frame.clock_seconds);
+    {
+        std::vector<glm::vec4> from(grass_cleared_max, glm::vec4(0.0f));
+        std::vector<glm::vec4> to(grass_cleared_max, glm::vec4(0.0f));
+        int count = 0;
+        if (frame.cleared != nullptr) {
+            for (std::size_t i = 0; i + 1 < frame.cleared->size() && count < grass_cleared_max; i += 2, ++count) {
+                from[static_cast<std::size_t>(count)] = (*frame.cleared)[i];
+                to[static_cast<std::size_t>(count)] = (*frame.cleared)[i + 1];
+            }
+        }
+        blade_shader_.set_vec4_array("u_cleared_from", from.data(), grass_cleared_max);
+        blade_shader_.set_vec4_array("u_cleared_to", to.data(), grass_cleared_max);
+        blade_shader_.set_int("u_cleared_count", count);
+    }
     blade_shader_.set_int("u_height", field_unit);
     blade_shader_.set_int("u_clearance", field_unit + 1);
     blade_shader_.set_int("u_kind", field_unit + 2);

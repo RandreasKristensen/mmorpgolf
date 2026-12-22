@@ -63,7 +63,8 @@ std::optional<prop_part> parse_part(const json& object, const std::map<std::stri
     part.glow = json_string(object, "glow").value_or("");
     part.tag = json_string(object, "tag").value_or("");
     part.turn_degrees = json_vec3(object, "turn").value_or(glm::vec3(0.0f));
-    if (!part.glow.empty() && !is_glow_floor(part.glow)) {
+    part.alpha = json_float(object, "alpha").value_or(1.0f);
+    if ((!part.glow.empty() && !is_glow_floor(part.glow)) || !(part.alpha > 0.0f && part.alpha <= 1.0f)) {
         return std::nullopt;
     }
 
@@ -251,6 +252,17 @@ std::optional<prop_model> parse_prop(const json& root) {
     // The bus's doors swing a positive time through a positive angle.
     if (model.kind == "hub_bus" && (model.numbers.count("door_swing_seconds") == 0 || model.numbers.count("door_open_degrees") == 0 ||
                                     !(model.number("door_swing_seconds") > 0.0f) || !(model.number("door_open_degrees") > 0.0f))) {
+        return std::nullopt;
+    }
+    // One flat rear-view glass (renderer/cart_mirror.h), reflecting a share of the light, captured within its reach.
+    if (model.kind == "cart" &&
+        (std::count_if(model.parts.begin(), model.parts.end(), [](const prop_part& part) { return part.tag == "mirror_glass"; }) != 1 ||
+         std::none_of(model.parts.begin(), model.parts.end(), [](const prop_part& part) {
+             return part.tag == "mirror_glass" && part.shape == prop_shape::panel && part.alpha == 1.0f;
+         }) ||
+         model.numbers.count("mirror_reflectance") == 0 || model.numbers.count("mirror_reach") == 0 ||
+         !(model.number("mirror_reflectance") > 0.0f && model.number("mirror_reflectance") <= 1.0f) ||
+         !(model.number("mirror_reach") > 0.0f))) {
         return std::nullopt;
     }
     if (model.kind == "wristwatch" && (model.numbers.count("first_person_magnification") == 0 ||

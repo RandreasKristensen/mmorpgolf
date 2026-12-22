@@ -261,8 +261,8 @@ TEST_CASE("read up close, my watch's strap still looks my arm's thickness, with 
     const eye_view eye{feet + world_up * tuning.camera.walking_eye_height, glm::normalize(yaw_direction(0.8f) - world_up * 0.5f)};
     const watch_pose pose = watch_pose_at(feet, 0.8f, tuning.camera.walking_eye_height, eye, false, 1.0f,
         tuning.scale.meters_per_world_unit, timing, golfer_hand_size(tuning));
-    const float size = read_watch_size(pose, magnification);
-    CHECK(near(size, magnification));
+    const float size = read_watch_size(pose, eye.position, magnification);
+    CHECK(near(size, magnification, .01f));
     prop_batch batch;
     append_watch_strap(batch, model, pose.frame, pose.wrist_radius);
     // Every link stays around the physical arm, including its hidden underside.
@@ -277,4 +277,26 @@ TEST_CASE("read up close, my watch's strap still looks my arm's thickness, with 
         CHECK(round < pose.wrist_radius + .02f);
     }
 
+}
+
+TEST_CASE("read in first person, my watch's case never goes into my forearm on the way up") {
+    const game_state game = started_hole();
+    const auto& tuning = game.tuning;
+    const float magnification = test_props().at("wristwatch").number("first_person_magnification");
+    const glm::vec3 feet(3, 0, 2);
+    for (const bool left_handed : {false, true}) {
+        for (const float pitch : {0.0f, -0.5f, -1.0f}) {
+            const glm::vec3 forward = yaw_direction(0.8f);
+            const eye_view eye{feet + world_up * tuning.camera.walking_eye_height, forward * std::cos(pitch) + world_up * std::sin(pitch)};
+            for (int step = 0; step <= 20; ++step) {
+                const float raised = static_cast<float>(step) / 20.0f;
+                const watch_pose pose = watch_pose_at(feet, 0.8f, tuning.camera.walking_eye_height, eye, left_handed, raised,
+                    tuning.scale.meters_per_world_unit, timing, golfer_hand_size(tuning));
+                const glm::vec3 case_back(read_watch_frame(pose, eye.position, magnification)[3]);
+                const glm::vec3 along = pose.hand.wrist - pose.hand.elbow;
+                const float t = std::clamp(glm::dot(case_back - pose.hand.elbow, along) / glm::dot(along, along), 0.0f, 1.0f);
+                CHECK(glm::length(case_back - (pose.hand.elbow + along * t)) > pose.wrist_radius - .001f);
+            }
+        }
+    }
 }

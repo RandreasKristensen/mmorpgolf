@@ -61,6 +61,7 @@ std::optional<club_spec> parse_club_spec(const json& object) {
         {"stock_ball_position", &club_spec::stock_ball_position, -1.0f, 1.0f},
         {"stock_backswing", &club_spec::stock_backswing, 0.0f, 1.0f},
         {"sole_bounce_degrees", &club_spec::sole_bounce_degrees, 0.0f, 20.0f},
+        {"head_length_meters", &club_spec::head_length_meters, 0.05f, 0.15f},
         {"forgiveness", &club_spec::forgiveness, 0.0f, 1.0f},
         {"max_face_open_degrees", &club_spec::max_face_open_degrees, 0.0f, 60.0f},
         {"max_face_closed_degrees", &club_spec::max_face_closed_degrees, 0.0f, 60.0f},

@@ -51,14 +51,22 @@ std::set<std::uint64_t> retained_motion_accounts(const std::uint64_t account, co
     }
     const std::set<std::uint64_t> companions = accounts;
     for (const std::uint64_t companion : companions) {
+        const auto add_riders = [&accounts](const auto& cart) {
+            for (const std::uint64_t rider : {cart.passenger, cart.behind_driver, cart.behind_passenger}) {
+                if (rider != 0) {
+                    accounts.insert(rider);
+                }
+            }
+        };
         if (const auto cart = own_cart(companion)) {
-            if (cart->room_id == room && cart->passenger != 0) {
-                accounts.insert(cart->passenger);
+            if (cart->room_id == room) {
+                add_riders(*cart);
             }
         }
         for (const auto& cart : ridden_carts(companion)) {
             if (cart.room_id == room) {
                 accounts.insert(cart.owner);
+                add_riders(cart);
             }
         }
     }

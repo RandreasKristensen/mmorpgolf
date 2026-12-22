@@ -34,8 +34,9 @@ std::vector<int> tee_round_strokes(const std::vector<int>& strokes, const std::s
 movement_limits movement_limits_for(const game_tuning& tuning, const cart_spec& cart,
                                     const std::vector<active_effect>& effects, const std::int64_t now_ms) {
     movement_limits limits;
-    limits.foot_speed =
-        effective_value(tuning.player.walk_speed, effect_target_walk_speed, effects, now_ms) * tuning.player.run_factor;
+    limits.foot_speed = std::max(
+        effective_value(tuning.player.walk_speed, effect_target_walk_speed, effects, now_ms) * tuning.player.run_factor,
+        tuning.player.bunny_hop.ceiling);
     cart_spec moving = cart;
     moving.top_speed_mps = effective_value(cart.top_speed_mps, effect_target_cart_top_speed, effects, now_ms);
     const float top_speed = game_top_speed(moving, tuning.cart);

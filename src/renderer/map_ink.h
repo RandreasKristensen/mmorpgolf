@@ -13,6 +13,7 @@
 glm::vec3 map_material_ink(const map_inks& inks, terrain_material material);
 
 // The ink of a surface on a hole sign's map: another hole's fairway, rough
-// and green fade towards the paper (map_inks::other_hole_fade) so the hole
-// shown stands out; bunkers and water are as they are.
+// and green fade into the sign's ground (map_inks::sign_ground,
+// other_hole_fade) so the hole shown stands out; bunkers and water are as
+// they are.
 glm::vec3 map_hole_ink(const map_inks& inks, terrain_material material, bool own_hole);

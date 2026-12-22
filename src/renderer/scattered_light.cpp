@@ -113,9 +113,13 @@ float mist_depth(const frame_lighting_block& block, const glm::vec3& way, const 
             : (std::exp(from_eye) - std::exp(std::min(from_eye - rise, 60.0f))) / rise;
         return block.mist.z * length * along;
     };
-    if (block.air.w < 0.5f) { return segment(block.haze_eye.y, way.y, run); }
-    const float first = way.y > 1.0e-6f ? std::clamp((block.mist.w - block.haze_eye.y) / way.y, 0.0f, run) : run;
-    return segment(2.0f * block.mist.w - block.haze_eye.y, -way.y, first) + segment(block.mist.w, way.y, run - first);
+    const glm::vec3 normal(block.mirror);
+    if (glm::dot(normal, normal) < 0.5f) { return segment(block.haze_eye.y, way.y, run); }
+    const float behind = glm::dot(normal, glm::vec3(block.haze_eye)) + block.mirror.w;
+    const float toward = glm::dot(normal, way);
+    const float first = toward > 1.0e-6f ? std::clamp(-behind / toward, 0.0f, run) : run;
+    return segment(block.haze_eye.y - 2.0f * behind * normal.y, way.y - 2.0f * toward * normal.y, first) +
+           segment(block.haze_eye.y + way.y * first, way.y, run - first);
 }
 
 float haze_over(const frame_lighting_block& block, const glm::vec3& way, const float meters) {

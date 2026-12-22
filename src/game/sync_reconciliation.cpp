@@ -111,6 +111,7 @@ void refuse_motion(game_state& state) {
     }
     const room_player* me = self(state);
     state.watch = me && me->motion ? me->motion->watch : watch_state{};
+    state.compass = me && me->motion ? me->motion->compass : watch_state{};
     discard_pending(state);
 }
 
@@ -211,6 +212,11 @@ void reconcile_motion(game_state& state, const float dt) {
              state.watch.held == found->motion.watch.held) ||
             (found == sync.history.end() && !sync.queued && sync.history.empty())) {
             state.watch = row.watch;
+        }
+        if ((found != sync.history.end() && state.compass.changed_at == found->motion.compass.changed_at &&
+             state.compass.held == found->motion.compass.held) ||
+            (found == sync.history.end() && !sync.queued && sync.history.empty())) {
+            state.compass = row.compass;
         }
         sync.acknowledged = row.client_time;
     }

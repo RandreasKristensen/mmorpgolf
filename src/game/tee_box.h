@@ -9,6 +9,7 @@
 #include "physics/ground_pad.h"
 
 #include <cstddef>
+#include <optional>
 #include <vector>
 
 #include <glm/vec3.hpp>
@@ -36,6 +37,10 @@ ground_pad tee_box_pad(const tee_box& box);
 bool on_tee_box(const tee_box& box, const glm::vec3& position);
 // How far `position` is (horizontally) from the box's edge; 0 on it.
 float distance_from_tee_box(const tee_box& box, const glm::vec3& position);
+// Where a golfer standing at `feet` tees a ball up: anywhere in the teeing
+// area, as the Rules of Golf allow (6.2b), so right where they stand, kept
+// `margin` inside the box's edges; nothing when they stand off it.
+std::optional<glm::vec3> tee_where_standing(const tee_box& box, const glm::vec3& feet, float margin);
 
 // Hole `hole`'s box among `boxes`, or null when it has none.
 const tee_box* hole_tee_box(const std::vector<tee_box>& boxes, std::size_t hole);

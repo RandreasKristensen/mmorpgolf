@@ -153,7 +153,7 @@ std::vector<water_candidate> water_renderer::candidates(const render_water* wate
 }
 
 void water_renderer::draw_surfaces(const render_water* water, const std::vector<water_candidate>& candidates,
-                                   const glm::mat4& view_proj, const draw_target& target, const water_style& style, const render_weather& weather, const std::vector<water_reflection>& reflections, const float clock_seconds,
+                                   const glm::mat4& view_proj, const draw_target& target, const water_style& style, const render_weather& weather, const std::vector<mirror_image>& reflections, const float clock_seconds,
                                    gl_timer_pool& timers, frame_profile* profile) {
     if (water == nullptr || water->triangles.empty() || surface_shader_.id() == 0 || vao_ == 0) {
         return;
@@ -186,14 +186,14 @@ void water_renderer::draw_surfaces(const render_water* water, const std::vector<
     surface_shader_.set_int("u_beneath_color", beneath_color_unit);
     surface_shader_.set_int("u_beneath_depth", beneath_depth_unit);
     surface_shader_.set_int("u_reflection", reflection_unit);
-    const water_reflection no_reflection;
+    const mirror_image no_reflection;
     bind_beneath();
     glBindVertexArray(vao_);
     for (const water_candidate& candidate : candidates) {
         const water_level_range& range = water->levels[candidate.index];
         const auto reflection = std::find_if(reflections.begin(), reflections.end(),
-            [&](const water_reflection& r) { return r.level == candidate.level; });
-        const water_reflection& mirror = reflection != reflections.end() ? *reflection : no_reflection;
+            [&](const mirror_image& r) { return r.plane == water_plane(candidate.level); });
+        const mirror_image& mirror = reflection != reflections.end() ? *reflection : no_reflection;
         surface_shader_.set_mat4("u_reflection_view_proj", reflection != reflections.end() ? mirror.view_proj : view_proj);
         surface_shader_.set_vec4("u_reflection_range", mirror.lookup_range);
         glActiveTexture(GL_TEXTURE0 + reflection_unit);

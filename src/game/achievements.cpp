@@ -57,11 +57,11 @@ std::optional<achievement_definition> achievement_from_json(const json& value) {
     case achievement_kind::statistic: {
         definition.statistic = json_string(value, "statistic").value_or("");
         const auto at_least = value.find("at_least");
-        const std::optional<std::int64_t> threshold = at_least != value.end() ? json_int64(*at_least) : std::nullopt;
-        if (!known_statistic(definition.statistic) || !threshold || *threshold <= 0) {
+        const std::int64_t threshold = at_least != value.end() ? json_int64(*at_least).value_or(0) : 0;
+        if (!known_statistic(definition.statistic) || threshold <= 0) {
             return std::nullopt;
         }
-        definition.at_least = *threshold;
+        definition.at_least = threshold;
         break;
     }
     case achievement_kind::round_strokes:

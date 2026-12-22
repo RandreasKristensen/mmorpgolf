@@ -30,6 +30,7 @@ inline constexpr const char* setting_tape_wear = "tape_wear";    // from a fresh
 // 0 the shadow map's lowest resolution; each step doubles it (renderer/shadow_map_pass.h).
 inline constexpr const char* setting_shadow_quality = "shadow_quality";
 inline constexpr const char* setting_interact_prompt = "interact_prompt";  // 0 off, 1 the F key shown when F would act
+inline constexpr const char* setting_button_prompts = "button_prompts";  // 0 the keyboard's keys, 1 a controller's buttons
 inline constexpr const char* setting_handedness = "handedness";  // 0 right-handed, 1 left-handed
 // 0 any, else the paint my bag and cart wear (game/gear_paint.h).
 inline constexpr const char* setting_favourite_colour = "favourite_colour";

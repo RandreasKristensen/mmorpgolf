@@ -75,7 +75,8 @@ flight_advance advance_flight(const flight_cursor& cursor, const shot_course& co
     const float time = static_cast<float>(next.steps) * shot_step_seconds;
     const auto add_event = [&out](const shot_event& event) { out.events[static_cast<std::size_t>(out.event_count++)] = event; };
     if (step.landed) {
-        add_event(shot_event{time, shot_event_kind::land, next.ground.material});
+        const float into = -glm::dot(before.velocity, ground_normal(next.ground.normal)) * tuning.scale.meters_per_world_unit;
+        add_event(shot_event{time, shot_event_kind::land, next.ground.material, std::max(0.0f, into)});
     }
     if (step.hit && step.hit != cursor.touching) {
         add_event(shot_event{time, *step.hit});

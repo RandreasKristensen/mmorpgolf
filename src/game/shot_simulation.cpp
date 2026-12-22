@@ -100,8 +100,15 @@ stance_slope stance_at(const play_area& area, const glm::vec3& ball, const float
 }
 
 ball_on_lie ball_on_lie_at(const play_area& area, const glm::vec3& ball, const float aim, const handedness hand,
-                           const club_spec& club, const float wetness, const game_tuning& tuning) {
-    return ball_on_lie{lie_at(area, ball), stance_at(area, ball, aim, hand, club, tuning), wetness, hand};
+                           const club_spec& club, const float wetness, const game_tuning& tuning,
+                           const std::vector<ground_mark>& marks) {
+    ball_on_lie on{lie_at(area, ball), stance_at(area, ball, aim, hand, club, tuning), wetness, hand};
+    if (on.lie != ball_lie::tee) {
+        if (const ground_mark* mark = mark_at(marks, ball)) {
+            on.mark = *mark;
+        }
+    }
+    return on;
 }
 
 strike_outcome club_strike(const club_definition& club, const shot_setup& setup, const ball_on_lie& on,
@@ -115,7 +122,12 @@ strike_outcome club_strike(const club_definition& club, const shot_setup& setup,
     swung.strike_toe += errors.strike_toe;
     swung.strike_high += errors.strike_high;
     const delivery swing = lie_delivery(swung, club, on, held.backswing, ball_radius, tuning.lies);
-    return impact(club.spec, swing, lie_contact_for(on, tuning.lies), tuning.physics.aero.mass, ball_radius);
+    const lie_contact contact = lie_contact_for(on, tuning.lies);
+    if (on.mark) {
+        const marked_strike marked = strike_from_mark(swing, contact, *on.mark, tuning);
+        return impact(club.spec, marked.swing, marked.contact, tuning.physics.aero.mass, ball_radius);
+    }
+    return impact(club.spec, swing, contact, tuning.physics.aero.mass, ball_radius);
 }
 
 ball_state launch_ball(const club_definition& club, const shot_setup& setup, const ball_on_lie& on,
@@ -264,15 +276,17 @@ shot_step step_shot(const ball_state& ball,
 
     shot_step step;
     step.ball = step_ball_flight(ball, wind, shot_air(course, tuning), ball_in_water(ball, ground), dt, tuning.physics);
-    const terrain_sample after = sample_area(area, step.ball.position);
+    const terrain_sample after = marked_ground(sample_area(area, step.ball.position), course.marks);
     const std::optional<std::size_t> over = cup_over(step.ball, area.cups);
     const float green_speed = after.green_stimp_feet > 0 ? after.green_stimp_feet : course.green_stimp_feet;
     const bool on_path = after.top_solid >= 0 && area.solids[static_cast<std::size_t>(after.top_solid)].kind == solid_kind::path;
     if (after.material == terrain_material::water && !on_path) {
         step.ball = resolve_terrain_collision(step.ball, after, rules.water_restitution, rules.water_friction, dt);
     } else if (!over) {
-        const turf surface = on_path ? path_turf(area.solids[static_cast<std::size_t>(after.top_solid)], tuning)
-                                     : turf_for(after.material, weather.wetness, green_speed, tuning);
+        const turf ground_turf = on_path ? path_turf(area.solids[static_cast<std::size_t>(after.top_solid)], tuning)
+                                         : turf_for(after.material, weather.wetness, green_speed, tuning);
+        const ground_mark* mark = on_path ? nullptr : mark_at(course.marks, after.point);
+        const turf surface = mark != nullptr ? marked_turf(ground_turf, *mark, tuning.marks) : ground_turf;
         const turf_step met = turf_contact(step.ball, after, surface, rules.settle_speed, dt);
         step.ball = met.ball;
         step.landed = met.bounced && !ball_is_grounded(ball, ground);
@@ -334,7 +348,8 @@ std::optional<shot_launch> launch_shot(const shot_setup& setup, const shot_cours
     }
     const shot_setup held = clamped_setup(setup, setup_limits_for(*club, tuning.setup));
     const ball_on_lie on =
-        ball_on_lie_at(course.area, held.ball_start, held.aim_angle, held.hand, club->spec, course.weather.wetness, tuning);
+        ball_on_lie_at(course.area, held.ball_start, held.aim_angle, held.hand, club->spec, course.weather.wetness, tuning,
+                       course.marks);
     const strike_outcome strike = club_strike(*club, held, on, tuning, errors);
     return shot_launch{launched_ball(held.ball_start, tuning.scale.ball_physics_radius_meters, strike.launch),
                        strike.centredness};
@@ -360,6 +375,7 @@ shot_result simulate_shot(const shot_setup& setup,
 shot_course struck_course(const shot_record& record, const shot_course& course, const game_tuning& tuning) {
     shot_course seeded = course;
     seeded.seed = record.seed;
+    seeded.marks = record.marks;
     const std::vector<solid> moving = snapshot_solids(record.snapshot, tuning);
     const bool has_shooter = std::any_of(record.snapshot.begin(), record.snapshot.end(),
                                          [](const snapshot_entry& entry) { return entry.shooter; });

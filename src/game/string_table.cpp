@@ -1,6 +1,7 @@
 #include "game/string_table.h"
 
 #include <cstring>
+#include <string_view>
 
 #include <nlohmann/json.hpp>
 
@@ -27,6 +28,15 @@ std::string lookup_text(const string_table& table, const char* key) {
         return "#" + std::string(key) + "#";
     }
     return it->second;
+}
+
+string_table with_pad_prompts(const string_table& table) {
+    constexpr std::string_view prefix = "pad.";
+    string_table shown = table;
+    for (const auto& [key, value] : table.entries) {
+        if (key.compare(0, prefix.size(), prefix) == 0) { shown.entries[key.substr(prefix.size())] = value; }
+    }
+    return shown;
 }
 
 std::string fill_placeholders(const std::string& pattern, const std::initializer_list<text_arg> args) {

@@ -305,6 +305,7 @@ void put_result(writer& out, const shot_result& result) {
         out.number(event.time);
         out.number(static_cast<std::uint8_t>(event.kind));
         out.number(static_cast<std::uint8_t>(event.material));
+        out.number(event.speed_mps);
     }
     out.count(result.person_hits.size());
     for (const person_hit& hit : result.person_hits) {
@@ -330,12 +331,13 @@ shot_result get_result(reader& in) {
     for (std::size_t i = 0; i < points; ++i) {
         result.trajectory.push_back(in.vec());
     }
-    const std::size_t events = in.count(6);
+    const std::size_t events = in.count(10);
     for (std::size_t i = 0; i < events; ++i) {
         shot_event event;
         event.time = in.number<float>();
         event.kind = event_kind(in.number<std::uint8_t>());
         event.material = material_of(in.number<std::uint8_t>());
+        event.speed_mps = in.number<float>();
         result.events.push_back(event);
     }
     const std::size_t hits = in.count(8 + 12);

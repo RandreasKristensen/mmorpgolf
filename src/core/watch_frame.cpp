@@ -8,6 +8,7 @@
 #include "game/watch_action.h"
 #include "physics/vector_math.h"
 #include "renderer/figure_arms.h"
+#include "renderer/compass_pose.h"
 #include "renderer/watch_pose.h"
 
 #include <glm/trigonometric.hpp>
@@ -23,6 +24,9 @@ void add_watches(render_data& data, const game_state& game) {
     };
     if (data.my_figure) {
         data.my_figure->watch = watch_pose_for(*data.my_figure, my_watch_eye(game), my_watch_raise(game), game.tuning);
+        if (const float raised = my_compass_raise(game); raised > 0.0f) {
+            data.my_figure->compass = compass_pose_for(*data.my_figure, my_watch_eye(game), raised, game.tuning);
+        }
         add_hands(*data.my_figure);
     }
     for (auto& figure : data.remote_avatars) {
@@ -43,6 +47,10 @@ void add_watches(render_data& data, const game_state& game) {
         }
         const float raised = motion ? watch_raise_at(motion->watch, game.online.server_now, game.tuning.player.watch) : 0.0f;
         figure.watch = watch_pose_for(figure, eye, raised, game.tuning);
+        if (const float up = motion ? watch_raise_at(motion->compass, game.online.server_now, game.tuning.player.compass) : 0.0f;
+            up > 0.0f) {
+            figure.compass = compass_pose_for(figure, eye, up, game.tuning);
+        }
         add_hands(figure);
     }
 }

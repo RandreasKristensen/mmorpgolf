@@ -86,9 +86,12 @@ std::size_t prop_mesh_vertex_count(const prop_mesh mesh) {
 }
 
 std::size_t prop_model_vertex_count(const prop_model& model) {
+    prop_model opaque = model;
+    opaque.parts.erase(std::remove_if(opaque.parts.begin(), opaque.parts.end(), [](const prop_part& part) { return part.alpha < 1.0f; }),
+                       opaque.parts.end());
     std::size_t count = 0;
     for (const prop_mesh mesh : all_prop_meshes) {
-        count += prop_piece_count(model, mesh) * prop_mesh_vertex_count(mesh);
+        count += prop_piece_count(opaque, mesh) * prop_mesh_vertex_count(mesh);
     }
     return count;
 }
@@ -99,11 +102,12 @@ glm::vec3 painted_color(const prop_part& part, const std::optional<glm::vec3>& p
 
 void append_prop_model(prop_batch& batch, const prop_model& model, const glm::mat4& frame, const glow_floors& glow,
                        const std::optional<glm::vec3>& ember_color, const std::optional<glm::vec3>& paint,
-                       const std::optional<prop_part_pose>& pose) {
+                       const std::optional<prop_part_pose>& pose, const char* left_out) {
     for (const prop_piece& piece : prop_pieces(model, frame, pose)) {
+        if (left_out != nullptr && piece.part->tag == left_out) { continue; }
         const bool ember = ember_color && piece.part->tag == "ember";
         const glm::vec3 color = ember ? *ember_color : painted_color(*piece.part, paint);
-        batch.append(piece.mesh, piece.model, color, glow_floor(glow, piece.part->glow));
+        batch.append(piece.mesh, piece.model, color, glow_floor(glow, piece.part->glow), piece.part->alpha);
     }
 }
 

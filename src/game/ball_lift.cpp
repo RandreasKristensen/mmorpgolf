@@ -1,6 +1,7 @@
 #include "game/ball_lift.h"
 
 #include "game/address_play.h"
+#include "game/course_care.h"
 #include "game/course_session.h"
 #include "game/flag_play.h"
 #include "game/interactables.h"
@@ -43,7 +44,7 @@ void update_ball_hold(game_state& state, const game_input& input, const float dt
         if (lifted || !near) { return; }
         if (near->kind == interactable_kind::ball) {
             step_up_to_ball(state);
-        } else if (near->kind == interactable_kind::spare_ball && !carrying_flag(state) &&
+        } else if (near->kind == interactable_kind::spare_ball && !hands_full(state) &&
                    play_spare_ball(state, near->index) && !is_online(state)) {
             step_up_to_ball(state);
         }
@@ -57,11 +58,18 @@ void update_ball_hold(game_state& state, const game_input& input, const float dt
     if (hold.seconds < state.tuning.player.ball_pickup_hold_seconds) { return; }
     // Each lift is a bend down of its own: holding on lifts the next ball in
     // reach after another hold time, so a cluster is cleared one by one.
-    // With no ball to lift, the hold does what it does with a flag, once
-    // (game/flag_play.h).
+    // With no ball to lift, the hold puts the ground right, else does what it
+    // does with a flag, once (game/course_care.h, game/flag_play.h).
     if (lift_my_ball(state)) {
         hold.lifted = true;
         hold.seconds = 0.0f;
+    } else if (const std::optional<care_action> care = my_care_action(state); !hold.lifted && care) {
+        // Putting the ground right comes before the flag (owner); repairing a
+        // pitch mark or divot hole takes its own time on the knees.
+        if (care->kind != care_action_kind::repair_mark || hold.seconds >= state.tuning.marks.repair_seconds) {
+            handle_care_here(state);
+            hold.lifted = true;
+        }
     } else if (!hold.lifted && my_flag_action(state)) {
         handle_flag_here(state);
         hold.lifted = true;

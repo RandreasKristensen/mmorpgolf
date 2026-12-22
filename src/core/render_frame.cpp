@@ -1,4 +1,5 @@
 #include "core/render_frame.h"
+#include "core/render_marks.h"
 
 #include "core/hud_frame.h"
 #include "core/render_bodies.h"
@@ -44,6 +45,7 @@
 #include "physics/flight_model.h"
 #include "physics/vector_math.h"
 #include "renderer/cart_batch.h"
+#include "renderer/dap_pose.h"
 #include "renderer/remote_avatar_batch.h"
 #include "renderer/swing_club.h"
 #include "renderer/world_marker_batch.h"
@@ -92,6 +94,7 @@ render_remote_avatar my_figure(const game_state& game, const render_data& data, 
     me.hand_off_wheel = me.at_wheel ? game.ride->hand_off_wheel : 0.0f;
     if (me.seated) {
         me.seat_cart = game.ride->owner;
+        me.seat = game.ride->seat;
         me.look_back = seat_look_pose_at(game.ride->look, game.tuning.cart.look_back);
         me.head_yaw = game.look.head_yaw;
     }
@@ -120,7 +123,7 @@ render_remote_avatar my_figure(const game_state& game, const render_data& data, 
         }
     }
     if (const std::optional<glm::vec3> pushed = righting_point(game, 0, game.player.position)) {
-        pose_for_push(me, *pushed);
+        pose_for_push(me, *pushed, holder_lift(game, 0), held_cart(game, 0).value_or(0));
     }
     if (bag_on_back(game)) {
         me.bag_model = bag_model_of(game, 0);
@@ -282,7 +285,10 @@ camera_view live_camera_view(const game_state& game, const float fov_degrees) {
     }
     const glm::vec3 direction = safe_normalize(view.target - view.position, yaw_direction(view_yaw(game)));
     const float distance = glm::length(view.target - view.position);
-    const float pitch = std::asin(std::clamp(direction.y, -1.0f, 1.0f)) - my_watch_raise(game) * game.tuning.player.watch.view_tilt_radians;
+    // Reading the watch or the compass tilts the view down to it.
+    const float tilt = std::max(my_watch_raise(game) * game.tuning.player.watch.view_tilt_radians,
+                                my_compass_raise(game) * game.tuning.player.compass.view_tilt_radians);
+    const float pitch = std::asin(std::clamp(direction.y, -1.0f, 1.0f)) - tilt;
     const glm::vec3 level = safe_normalize(horizontal(direction), yaw_direction(view_yaw(game)));
     view.target = view.position + (level * std::cos(pitch) + world_up * std::sin(pitch)) * distance;
     return view;
@@ -371,6 +377,7 @@ render_data make_render_data(const game_state& game,
     const world_scale_tuning& scale = game.tuning.scale;
     data.player_position = game.player.position;
     data.ball_visual_radius_meters = scale.ball_visual_radius_meters;
+    data.club_head_scale = club_head_scale(scale);
     data.cup_radius_meters = game.tuning.cup.radius_meters * game.tuning.cup.leniency;
     data.cup_depth_meters = game.tuning.cup.depth_meters;
     data.pin_visual_height_meters = scale.pin_visual_height_meters;
@@ -412,12 +419,16 @@ render_data make_render_data(const game_state& game,
     }
     for (const flag_out& flag : game.flags_out) {
         if (!flag.carrier) {
-            data.lying_flags.emplace_back(flag.foot, lying_flag_tip(flag, game.area.cups, game.tuning));
+            // Drawn along the ground to its tip, so a rising green never buries the far end.
+            glm::vec3 tip = lying_flag_tip(flag, game.area.cups, game.tuning);
+            tip.y = terrain_height(game.area, tip);
+            data.lying_flags.emplace_back(flag.foot, tip);
         } else if (const std::optional<glm::vec3> held = carried_flag_foot(game, *flag.carrier)) {
             data.carried_flags.emplace_back(*held, pin_height_meters(game, flag.hole));
         }
     }
     add_collectibles(data, game);
+    add_ground_marks(data, game);
 
     const club_definition* club = club_in_hand(game);
     if (game.mode == game_mode::addressing && game.ball && club != nullptr) {
@@ -469,14 +480,17 @@ render_data make_render_data(const game_state& game,
 
     add_hud(data, game, text, skills, interact_prompt);
     data.show_course_map = game.course_map_active;
+    data.course_map_zoom = game.course_map_view.zoom;
+    data.course_map_focus = game.course_map_view.focus;
     if (data.show_course_map) {
         add_course_map(data, game, text, meshes.course_map);
     }
     add_putting_read(data, game, text);
     add_lying_bodies(data, game);
     add_online_render_data(data, game, text, props, fits);
-    hold_wheels(data, props, game.tuning.camera.walking_eye_height);
+    hold_wheels(data, props, golfer_hand_size(game.tuning));
     reach_seat_backs(data, props);
+    grip_cart_roofs(data, props);
     add_watches(data, game);
     return data;
 }

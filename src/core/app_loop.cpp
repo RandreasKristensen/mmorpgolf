@@ -8,11 +8,13 @@
 #include "core/mouse_cursor.h"
 #include "core/play_screen.h"
 #include "core/render_gear.h"
+#include "renderer/course_map_layout.h"
 #include "game/settings.h"
 #include "game/text_ids.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
 #include <glm/gtc/matrix_transform.hpp>
@@ -20,6 +22,43 @@
 
 std::int64_t app::unix_now_ms() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+}
+
+input_state app::with_controller(const float dt) {
+    SDL_Window* window = window_.sdl_window();
+    pad_place place;
+    place.cursor_shown = !SDL_GetWindowRelativeMouseMode(window);
+    const bool playing = menu_.flow == startup_flow::playing &&
+        play_frame_for(game_, menu_.pause_active, false, book_.open).screen == play_screen::round;
+    if (!playing) {
+        place.layout = pad_layout::menu;
+    } else if (book_.open || game_.bag_view) {
+        place.layout = pad_layout::panel;
+    } else if (game_.mode == game_mode::addressing) {
+        place.layout = pad_layout::address;
+    } else if (game_.course_map_active) {
+        place.layout = pad_layout::map;
+    } else if (game_.relief) {
+        place.layout = pad_layout::relief;
+    } else {
+        place.layout = pad_layout::on_foot;
+    }
+    pad_frame frame = with_gamepad(keyboard_, pad_, pad_memory_, place, content_.gamepad, game_.tuning.setup, dt);
+    if (place.cursor_shown && frame.cursor_travel != glm::vec2(0.0f)) {
+        int width = 1;
+        int height = 1;
+        SDL_GetWindowSize(window, &width, &height);
+        const glm::vec2 from(keyboard_.mouse_x, keyboard_.mouse_y);
+        const glm::vec2 to = glm::clamp(from + frame.cursor_travel * static_cast<float>(height), glm::vec2(0.0f),
+                                        glm::vec2(width - 1, height - 1));
+        SDL_WarpMouseInWindow(window, to.x, to.y);
+        keyboard_.mouse_x = frame.input.mouse_x = static_cast<int>(std::lround(to.x));
+        keyboard_.mouse_y = frame.input.mouse_y = static_cast<int>(std::lround(to.y));
+        // Moved, so the menus' hover follows it.
+        frame.input.mouse_dx += to.x - from.x;
+        frame.input.mouse_dy += to.y - from.y;
+    }
+    return frame.input;
 }
 
 void app::advance_game(const game_input& input, const float dt, frame_profile* profile) {
@@ -40,6 +79,7 @@ void app::update_round(const float dt, frame_profile* profile) {
     // Two fingers on a touchpad are the right button held and dragged: in my bag they step it, and where
     // the right button frees the cursor they move it.
     const touchpad_use touch = game_.bag_view ? touchpad_use::bag
+        : game_.course_map_active && !book_.open ? touchpad_use::map
         : wants_effect_cursor(game_, true, book_.open) ? touchpad_use::pointer : touchpad_use::drag;
     input_state keys = with_touchpad_drag(input_, touchpad_, game_.tuning.setup, touch, dt);
     // A screen toggled open (the book, my bag) frees the cursor, as right held on foot or in a seat does over the
@@ -58,8 +98,8 @@ void app::update_round(const float dt, frame_profile* profile) {
                                                 touchpad_counts(input_.touchpad_travel, game_.tuning.setup),
                                             glm::vec2(0.0f), glm::vec2(width - 1, height - 1));
             SDL_WarpMouseInWindow(window_.sdl_window(), to.x, to.y);
-            input_.mouse_x = keys.mouse_x = static_cast<int>(to.x);
-            input_.mouse_y = keys.mouse_y = static_cast<int>(to.y);
+            keyboard_.mouse_x = input_.mouse_x = keys.mouse_x = static_cast<int>(to.x);
+            keyboard_.mouse_y = input_.mouse_y = keys.mouse_y = static_cast<int>(to.y);
         }
         cursor = mouse_clip_position(keys, width, height);
         aspect = static_cast<float>(width) / static_cast<float>(std::max(1, height));
@@ -82,8 +122,12 @@ void app::update_round(const float dt, frame_profile* profile) {
         played.mouse_right = {};
     }
     game_input input = game_input_from_keys(played, look_blocked(effect_cursor_) ? 0.0f : mouse_look_radians(),
-                                          game_.tuning.setup, game_.bag_view.has_value());
+                                          game_.tuning.setup, game_.bag_view.has_value(), game_.course_map_active && !book_.open);
     input.pointing = effect_cursor_.freed;
+    if (game_.course_map_active && cursor) {
+        const auto& picture = renderer_.picture();
+        input.map_pointer = course_map_paper_point(game_.area.holes_outline, *cursor, overlay_grid{picture.ui_width, picture.ui_height});
+    }
     // Looking into my bag, the club under the freed cursor, as last drawn: only
     // as the cursor moves or clicks, so a still one never fights the keys or
     // the view easing down. A click off every club takes none.
@@ -137,7 +181,7 @@ void app::update_round(const float dt, frame_profile* profile) {
 void app::show_mouse_cursor(render_data& data) const {
     SDL_Window* window = window_.sdl_window();
     std::optional<glm::vec2> mouse;
-    if (!benchmark_ && screenshot_path_.empty() && !SDL_GetWindowRelativeMouseMode(window) && SDL_GetMouseFocus() == window) {
+    if (!benchmark_ && !photographing_ && screenshot_path_.empty() && !SDL_GetWindowRelativeMouseMode(window) && SDL_GetMouseFocus() == window) {
         int width = 1;
         int height = 1;
         SDL_GetWindowSize(window, &width, &height);
@@ -169,7 +213,8 @@ void app::run(const frame_profile_sink& sink) {
         profiler_.enabled = god_.show_profiler || static_cast<bool>(sink);
         frame_profile* profile = profiler_begin_frame(profiler_);
         renderer_.begin_profile(profile);
-        input_ = poll_events(input_);
+        keyboard_ = poll_events(keyboard_, pad_);
+        input_ = with_controller(dt);
         if (input_.quit_requested) {
             running_ = false;
         }

@@ -5,6 +5,7 @@
 #include "renderer/prop_pieces.h"
 #include "physics/vector_math.h"
 #include <algorithm>
+#include <cmath>
 #include <glm/geometric.hpp>
 #include <glm/gtc/constants.hpp>
 #include <glm/trigonometric.hpp>
@@ -114,6 +115,17 @@ std::array<dap_hand_block, 7> dap_hand_blocks(const dap_hand_pose& pose) {
         joint += along * s.thumb_segments[i];
     }
     return blocks;
+}
+fist_round fist_round_bar(const float radius, const dap_hand_size& size) {
+    fist_round fist;
+    fist.out = 0.5f * size.palm.z + radius;
+    fist.back = size.palm.y - 0.5f * size.finger.y;
+    // The first finger joint, from the palm's end, turned until its middle
+    // line is the bar's radius and half its thickness from the bar's middle.
+    const float joint_back = 0.5f * size.finger.y;
+    const float reach = std::sqrt(joint_back * joint_back + fist.out * fist.out);
+    fist.bend = std::atan2(joint_back, fist.out) + std::acos(std::min(1.0f, (radius + joint_back) / reach));
+    return fist;
 }
 void append_dap_hand(prop_batch& batch, const dap_hand_pose& pose, const glm::vec3& skin, const glm::vec3& shirt, const bool arm) {
     if (arm) {

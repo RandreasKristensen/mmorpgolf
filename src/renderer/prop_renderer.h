@@ -9,12 +9,14 @@
 // per course (set_static, their glow floors by slot: renderer/prop_glow.h);
 // the frame's moving models, uploaded once a frame (stage) and drawn by every
 // view and the sun's shadow map from that one upload (renderer/prop_frame.h);
-// and a small batch streamed for the camera's viewmodel (draw).
+// and a small batch streamed for the camera's viewmodel (draw). A rear-view
+// glass shows its mirror's capture (renderer/cart_mirror.h) in the same shader.
 
 #include "renderer/gl_storage.h"
 #include "profiling/profiling.h"
 #include "renderer/dynamic_buffer.h"
 #include "renderer/instance_meshes.h"
+#include "renderer/plane_mirror.h"
 #include "renderer/prop_batch.h"
 #include "renderer/prop_frame.h"
 #include "renderer/shader.h"
@@ -44,8 +46,11 @@ public:
     // Each draws its opaque pieces or its blended ones, which go after everything solid.
     void draw_static(const glm::mat4& view_proj, const std::array<glm::vec4, 2>& glow_floors, bool blended,
                      frame_profile* profile);
+    // The scene's opaque pieces include the captured rear-view glass, showing
+    // `glass` (its capture this view) when given, else its lit colour.
     void draw_frame(const prop_frame& frame, prop_view view, const glm::mat4& view_proj,
-                    const std::array<glm::vec4, 2>& glow_floors, bool blended, frame_profile* profile);
+                    const std::array<glm::vec4, 2>& glow_floors, bool blended, frame_profile* profile,
+                    const mirror_image* glass = nullptr);
     // Streams and draws `batch`; nothing for an empty one.
     void draw(const prop_batch& batch, const glm::mat4& view_proj, frame_profile* profile);
 

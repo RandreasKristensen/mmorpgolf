@@ -5,7 +5,9 @@
 #include "game/golf_cart.h"
 #include "game/seat_look.h"
 #include "physics/vector_math.h"
+#include "renderer/cart_batch.h"
 #include "renderer/figure_arms.h"
+#include "renderer/figure_shape.h"
 #include "renderer/hud_overlay.h"
 #include "renderer/remote_avatar_batch.h"
 
@@ -176,8 +178,21 @@ TEST_CASE("seat look: the hand on the side turned to rests on the seat back's to
             const float aside = glm::dot(hand.wrist - seat_middle, yaw_left(forward)) * static_cast<float>(side);
             CHECK(aside < -0.1f);
             CHECK(aside > -0.35f);
-            // The other hand stays forward, on the wheel or in the lap.
+            // The other hand stays forward, in the lap or, at the wheel, on its top.
             CHECK(glm::dot(me.hands[other]->wrist - seat_middle, forward) > 0.0f);
+            if (seat == cart_seat::driver) {
+                REQUIRE(data.carts.size() == 1U);
+                const auto top = cart_wheel_grips(data.carts[0], test_props().at(data.carts[0].model), {1.0f, 1.0f});
+                CHECK(glm::length(me.hands[other]->wrist - top[other].point) < 0.13f);
+            }
+            // Turned round, the arm reaches in front of the chest to the seat
+            // back, the elbow below the hand: never behind the back.
+            const figure_arm reaching =
+                figure_arms(me, data.avatar_eye_height * me.scale, data.ball_visual_radius_meters)[planted];
+            const glm::vec3 chest = yaw_direction(game.player.yaw + me.look_back.twist);
+            CHECK(glm::dot(reaching.elbow - reaching.shoulder, chest) > 0.0f);
+            CHECK(glm::dot(reaching.wrist - reaching.shoulder, chest) > 0.0f);
+            CHECK(reaching.elbow.y < reaching.wrist.y - 0.05f);
             // The torso turns towards it; the head follows the view further.
             CHECK(me.look_back.twist * static_cast<float>(side) > 0.0f);
             CHECK(std::abs(me.head_yaw) > std::abs(me.look_back.twist));
@@ -198,6 +213,9 @@ TEST_CASE("seat look: the hand on the side turned to rests on the seat back's to
                 CHECK(std::abs(on_screen->x) < 1.0f);
                 CHECK(std::abs(on_screen->y) < 1.0f);
                 CHECK(on_screen->x * static_cast<float>(side) < 0.0f);
+                // My forearm comes up to it from below.
+                const auto elbow_on_screen = project_to_screen(view_proj, reaching.elbow);
+                CHECK((!elbow_on_screen || elbow_on_screen->y < on_screen->y));
             }
         }
     }
@@ -223,28 +241,60 @@ TEST_CASE("hands: every arm ends in a hand, walking, seated and in a mirror, but
     game.ride = cart_ride{};
     game.player.position = seat_position(game.cart.pose, cart_seat::driver, game.tuning.cart);
     game.player.yaw = game.cart.pose.yaw;
-    // At the wheel each fist closes round the rim, fingers towards the hub,
-    // and rolls with the wheel as it turns.
-    std::array<glm::vec3, 2> straight_fingers{};
-    for (const float steer : {0.0f, 1.0f}) {
+    // At the wheel each fist closes round the rim: the palm against it, the
+    // fingers past it and curled back round, so the rim runs through the fist
+    // and no part of the hand. Held straight the palm faces the hub and the
+    // fingers point away from me; as the wheel turns each fist rolls round
+    // the rim in line with its forearm, so the wrist stays straight even
+    // across the top. The forearm ends where the hand starts.
+    for (const float steer : {0.0f, 1.0f, -1.0f}) {
         game.cart.steer = steer;
         data = make_render_data(game, shipped_text_assets(), shipped_content().skills, {}, test_props(), 60, true);
         REQUIRE(data.my_figure);
         REQUIRE(data.my_figure->wheel_hands);
+        REQUIRE(data.carts.size() == 1U);
+        const auto grips = cart_wheel_grips(data.carts[0], test_props().at(data.carts[0].model));
+        const std::array<figure_arm, 2> held = figure_arms(*data.my_figure, data.avatar_eye_height * data.my_figure->scale,
+            data.ball_visual_radius_meters);
         for (std::size_t i = 0; i < 2; ++i) {
             REQUIRE(data.my_figure->hands[i]);
             const dap_hand_pose& hand = *data.my_figure->hands[i];
-            const glm::vec3 grip = (*data.my_figure->wheel_hands)[i];
-            CHECK(near(hand.palm, grip, 0.0001f));
-            CHECK(glm::dot(hand.fingers, glm::normalize(data.my_figure->wheel_hub - grip)) > 0.99f);
-            // The palm against the rim's near side, facing away from me.
-            CHECK(glm::dot(hand.facing, yaw_direction(game.player.yaw)) > 0.3f);
+            const cart_wheel_grip& grip = grips[i];
+            // Where it holds the rim: its grip, or slid back along the rim
+            // from a grip turned out of the arm's reach, never out of reach.
+            const glm::vec3 across_face = hand.palm - grip.hub - grip.towards_driver * glm::dot(hand.palm - grip.hub, grip.towards_driver);
+            const glm::vec3 outward = glm::normalize(across_face);
+            const glm::vec3 held_at = grip.hub + outward * grip.wheel_radius;
+            const float reach = glm::length(figure_hanging_hand - figure_shoulder) * data.avatar_eye_height * data.my_figure->scale *
+                figure_height_scale;
+            CHECK(glm::length(hand.wrist - hand.shoulder) <= reach + 0.001f);
+            if (steer == 0.0f) { CHECK(near(held_at, grip.point, 0.005f)); }
+            const glm::vec3 along_rim = glm::normalize(glm::cross(grip.towards_driver, outward));
+            CHECK(std::abs(glm::dot(hand.fingers, along_rim)) < 0.05f);
+            CHECK(std::abs(glm::dot(hand.facing, along_rim)) < 0.05f);
             if (steer == 0.0f) {
-                straight_fingers[i] = hand.fingers;
-            } else {
-                // Turned left a full lock: each hand has gone round with the rim.
-                CHECK(glm::dot(hand.fingers, straight_fingers[i]) < 0.0f);
+                CHECK(glm::dot(hand.facing, -outward) > 0.9f);
+                CHECK(glm::dot(hand.fingers, -grip.towards_driver) > 0.9f);
             }
+            const glm::vec3 forearm = hand.wrist - hand.elbow;
+            CHECK(glm::dot(glm::normalize(forearm - along_rim * glm::dot(forearm, along_rim)), hand.fingers) > 0.99f);
+            // The thumb along the rim towards its top.
+            CHECK(glm::dot(hand.thumb_side, along_rim) * (i == 0U ? -1.0f : 1.0f) > 0.95f);
+            const auto blocks = dap_hand_blocks(hand);
+            for (const dap_hand_block& block : blocks) {
+                const glm::vec3 off = held_at - block.centre;
+                const bool inside = std::abs(glm::dot(off, block.across)) < block.half.x + 0.5f * grip.rim_radius &&
+                    std::abs(glm::dot(off, block.along)) < block.half.y + 0.5f * grip.rim_radius &&
+                    std::abs(glm::dot(off, block.through)) < block.half.z + 0.5f * grip.rim_radius;
+                CHECK(!inside);
+            }
+            // Against the palm's front, inside its length, where the fingers curl round.
+            const glm::vec3 from_palm = held_at - blocks[0].centre;
+            CHECK(std::abs(glm::dot(from_palm, blocks[0].through) - blocks[0].half.z - grip.rim_radius) < 0.002f);
+            CHECK(glm::dot(from_palm, blocks[0].along) > 0.0f);
+            CHECK(glm::dot(from_palm, blocks[0].along) < blocks[0].half.y);
+            CHECK(glm::dot(blocks[3].centre - blocks[0].centre, blocks[0].through) > 0.0f);
+            CHECK(near(held[i].wrist, hand.wrist, 0.0001f));
         }
     }
 

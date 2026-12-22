@@ -11,11 +11,13 @@
 #include "game/text_ids.h"
 #include "physics/cart_fall.h"
 #include "renderer/cart_batch.h"
+#include "renderer/hud_overlay.h"
 
 #include "test_support.h"
 
 #include <algorithm>
 
+#include <glm/gtc/matrix_transform.hpp>
 #include <glm/vec4.hpp>
 
 namespace {
@@ -517,4 +519,136 @@ TEST_CASE("scripted crowd carts are drawn and remembered like another player's")
     crowd.clear();
     CHECK(frame().carts.size() == carts_in_world(state).size());
     CHECK(fits.entries.size() == carts_in_world(state).size());
+}
+
+TEST_CASE("a cart's rear seats sit behind its front seats facing back, over the bag spots behind them") {
+    const game_tuning tuning = shipped_content().tuning;
+    const cart_tuning& seats = tuning.cart;
+    const cart_pose cart{glm::vec3(4.0f, 1.0f, -2.0f), 0.6f};
+    const glm::vec3 forward = yaw_direction(cart.yaw);
+    const glm::vec3 left = yaw_left(forward);
+    for (const cart_seat rear : {cart_seat::behind_driver, cart_seat::behind_passenger}) {
+        const cart_seat front = front_seat(rear);
+        CHECK(rear_seat(rear));
+        CHECK(!rear_seat(front));
+        CHECK(seat_behind(front) == rear);
+        const glm::vec3 offset = seat_position(cart, rear, seats) - seat_position(cart, front, seats);
+        CHECK(near(glm::dot(offset, forward), -seats.rear_seat_behind, 0.0001f));
+        CHECK(near(glm::dot(offset, left), 0.0f, 0.0001f));
+        // Facing the cart's back; the cart found again around someone sat there.
+        CHECK(near(glm::dot(yaw_direction(seat_yaw(cart, rear)), forward), -1.0f, 0.0001f));
+        const cart_pose around = cart_around_seat(seat_position(cart, rear, seats), cart.yaw, rear, seats);
+        CHECK(near(around.position, cart.position, 0.0001f));
+        // Its bag spot is the one behind its front seat.
+        CHECK(near(bag_spot(cart, rear, seats), bag_spot(cart, front, seats)));
+        // Its door is beside it, not beside the front seat.
+        const glm::vec3 out = step_out_position(cart, rear, seats);
+        CHECK(at_seat_door(cart, rear, out, seats));
+        CHECK(!at_seat_door(cart, front, out, seats));
+    }
+    CHECK(glm::dot(seat_position(cart, cart_seat::behind_driver, seats) - cart.position, left) > 0.0f);
+    CHECK(glm::dot(seat_position(cart, cart_seat::behind_passenger, seats) - cart.position, left) < 0.0f);
+}
+
+TEST_CASE("another's rear door seats me facing back while its bag spot is empty; a bag or a rider there takes it") {
+    game_state state = online_with_other_cart(glm::vec3(30.0f, 0.0f, 0.0f));
+    state.bag = bag_place{};
+    const cart_pose theirs = *shown_cart(state, other);
+    stand_at_door(state, theirs, cart_seat::behind_passenger);
+    const std::optional<seat_door> door = seat_door_at(state);
+    REQUIRE(door.has_value());
+    CHECK(door->owner == other);
+    CHECK(door->seat == cart_seat::behind_passenger);
+    CHECK(!seat_door_taken(state, *door));
+    // A bag strapped behind their passenger's seat, theirs or mine, sits there.
+    state.online.bags[other] = room_bag{bag_place{bag_where::on_cart, cart_seat::passenger, 0, glm::vec3(0.0f), 0.0f}, "driver", {"driver"}, std::nullopt, 0};
+    CHECK(seat_door_taken(state, *door));
+    state.online.bags.erase(other);
+    state.bag = bag_place{bag_where::on_cart, cart_seat::passenger, other, glm::vec3(0.0f), 0.0f};
+    CHECK(seat_door_taken(state, *door));
+    state.bag = bag_place{};
+    // So does someone already sat in it; the other rear seat stays free.
+    state.online.carts[other].behind_passenger = 3;
+    CHECK(seat_door_taken(state, *door));
+    CHECK(!seat_door_taken(state, seat_door{other, cart_seat::behind_driver, cart_seat::behind_driver}));
+    state.online.carts[other].behind_passenger = 0;
+
+    state.net_commands.clear();
+    walk_in(state);
+    REQUIRE(state.ride.has_value());
+    CHECK(state.ride->owner == other);
+    CHECK(state.ride->seat == cart_seat::behind_passenger);
+    const net_command* boarded = find_command(state, net_command_type::board_cart);
+    REQUIRE(boarded != nullptr);
+    CHECK(boarded->cart_owner == other);
+    CHECK(boarded->seat == cart_seat::behind_passenger);
+    state.online.carts[other].behind_passenger = me;
+    for (int i = 0; i < 100 && state.ride && state.ride->step; ++i) {
+        update_game(state, game_input{}, 0.02f);
+    }
+    REQUIRE(state.ride.has_value());
+    CHECK(state.ride->confirmed);
+    CHECK(near(horizontal(state.player.position), horizontal(seat_position(theirs, cart_seat::behind_passenger, state.tuning.cart)), 0.001f));
+    CHECK(near(glm::dot(yaw_direction(state.player.yaw), yaw_direction(theirs.yaw)), -1.0f, 0.001f));
+
+    // My own cart's rear is no door: my place in it is at its wheel.
+    game_state mine = online_with_other_cart(glm::vec3(30.0f, 0.0f, 0.0f));
+    stand_at_door(mine, mine.cart.pose, cart_seat::behind_driver);
+    CHECK(!seat_door_at(mine).has_value());
+}
+
+TEST_CASE("B at a bag spot whose rear seat someone sits in says there is no room") {
+    game_state state = online_with_other_cart(glm::vec3(30.0f, 0.0f, 0.0f));
+    state.bag = bag_place{};
+    state.online.carts[other].behind_driver = 3;
+    state.player.position =
+        anchor_on_terrain(state.area, bag_spot(*shown_cart(state, other), cart_seat::driver, state.tuning.cart));
+    update_game(state, pressing(&game_input::move_bag), 0.016f);
+    CHECK(bag_on_back(state));
+    REQUIRE(state.world_words.size() == 1U);
+    CHECK(state.world_words.front().text_key == text_hud_taken);
+    // Behind the other seat there is room.
+    state.world_words.clear();
+    state.player.position =
+        anchor_on_terrain(state.area, bag_spot(*shown_cart(state, other), cart_seat::passenger, state.tuning.cart));
+    update_game(state, pressing(&game_input::move_bag), 0.016f);
+    CHECK(state.bag.where == bag_where::on_cart);
+    CHECK(state.bag.seat == cart_seat::passenger);
+}
+
+TEST_CASE("another player in a cart's rear seat is drawn there, facing back, on its side") {
+    constexpr std::uint64_t rider = 3;
+    game_state state = online_with_other_cart(glm::vec3(30.0f, 0.0f, 0.0f));
+    room_cart& row = state.online.carts[other];
+    row.position = anchor_on_terrain(state.area, row.position);
+    row.behind_passenger = rider;
+    const cart_pose theirs = pose_of(row);
+    room_player them;
+    them.name = "RIDER";
+    net_motion motion;
+    motion.mode = motion_mode::ride;
+    motion.position = seat_position(theirs, cart_seat::behind_passenger, state.tuning.cart);
+    them.motion = motion;
+    them.motion_at = state.online.server_now;
+    state.online.players[rider] = them;
+    update_game(state, game_input{}, 0.02f);
+    const render_data data = frame_for(state);
+    const auto drawn = std::find_if(data.remote_avatars.begin(), data.remote_avatars.end(),
+                                    [](const render_remote_avatar& figure) { return figure.player_id == rider; });
+    REQUIRE(drawn != data.remote_avatars.end());
+    CHECK(drawn->seated);
+    CHECK(drawn->seat == cart_seat::behind_passenger);
+    CHECK(near(horizontal(drawn->position), horizontal(seat_position(theirs, cart_seat::behind_passenger, state.tuning.cart)), 0.001f));
+    // From 4 m behind the cart, looking along it: on the screen's right (the
+    // cart's right), facing me.
+    const glm::vec3 forward = yaw_direction(theirs.yaw);
+    const glm::vec3 eye = theirs.position - forward * 4.0f + world_up * 1.5f;
+    const glm::mat4 view_proj = glm::perspective(glm::radians(60.0f), 4.0f / 3.0f, 0.03f, 100.0f) *
+        glm::lookAt(eye, theirs.position + world_up * 0.8f, world_up);
+    const glm::vec3 head = drawn->position + world_up * 1.2f;
+    const auto seen = project_to_screen(view_proj, head);
+    REQUIRE(seen.has_value());
+    CHECK(seen->x > 0.05f);
+    const glm::vec3 nose = head + yaw_direction(drawn->yaw) * 0.3f;
+    CHECK(glm::length(nose - eye) < glm::length(head - eye) - 0.2f);
 }

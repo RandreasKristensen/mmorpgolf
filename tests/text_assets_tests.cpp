@@ -6,6 +6,7 @@
 #include "game/utf8.h"
 #include "game/content_files.h"
 #include "game/json_util.h"
+#include "test_support.h"
 
 #include <fstream>
 #include <optional>
@@ -336,4 +337,24 @@ TEST_CASE("text styles parse with defaults and reject bad values") {
     CHECK(!parse_text_styles(R"({"styles": {"a": {"fill": 0.5, "wrap": 1, "color": [1, 1, 1]}}})").has_value());
     CHECK(!parse_text_styles(R"({"styles": {"a": {"fill": 0.5, "color": [1, 1, 1], "align": "justify"}}})").has_value());
     CHECK(!parse_text_styles(R"({"styles": {"a": {"fill": 0.5, "color": [1, 1, 1], "valign": "middle"}}})").has_value());
+}
+
+TEST_CASE("controller prompts: every pad entry stands in for a keyboard string with the same placeholders") {
+    const text_assets text = *load_text_assets(asset_root());
+    const string_table pad = with_pad_prompts(text.strings);
+    std::size_t entries = 0;
+    for (const auto& [key, value] : text.strings.entries) {
+        if (key.rfind("pad.", 0) != 0) { continue; }
+        ++entries;
+        const std::string replaced = key.substr(4);
+        REQUIRE(text.strings.entries.count(replaced) == 1);
+        CHECK(pad.entries.at(replaced) == value);
+        for (const char* placeholder : {"{name}", "{reason}", "{club}", "{key}", "{action}"}) {
+            CHECK((value.find(placeholder) == std::string::npos) ==
+                  (text.strings.entries.at(replaced).find(placeholder) == std::string::npos));
+        }
+    }
+    CHECK(entries > 0);
+    CHECK(lookup_text(pad, text_prompt_key_interact) == "SQUARE");
+    CHECK(lookup_text(text.strings, text_prompt_key_interact) == "F");
 }

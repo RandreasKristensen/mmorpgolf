@@ -240,6 +240,13 @@ void record_flag_action(game_state& state, const flag_action& action) {
     push_command(state, std::move(command));
 }
 
+void record_care_xp(game_state& state) {
+    if (is_online(state)) {
+        return;
+    }
+    apply_progress_update(state, award_xp(state.save, state.rewards.course_care, current_xp_effects(state)));
+}
+
 void record_god_strike(game_state& state, const bool knock_out) {
     net_command command;
     command.type = net_command_type::god_strike;
@@ -389,13 +396,14 @@ void record_hole_given_up(game_state& state) {
     push_online_command(state, net_command_type::give_up_hole);
 }
 
-void record_cart_boarded(game_state& state, const std::uint64_t owner) {
+void record_cart_boarded(game_state& state, const std::uint64_t owner, const cart_seat seat) {
     if (!is_online(state)) {
         return;
     }
     net_command command;
     command.type = net_command_type::board_cart;
     command.cart_owner = owner;
+    command.seat = seat;
     push_command(state, std::move(command));
 }
 

@@ -11,11 +11,13 @@
 
 #include "renderer/gl_storage.h"
 #include <cstdint>
+#include <vector>
 #include <string>
 
 #include <glm/mat4x4.hpp>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
+#include <glm/vec4.hpp>
 
 #include "game/lighting_loader.h"
 #include "profiling/profiling.h"
@@ -40,7 +42,11 @@ struct grass_frame {
     float clock_seconds = 0.0f;
     int target_height = 1;  // pixels of the view being drawn
     hidden_disc hidden;     // blocks wholly inside it are not drawn
+    // Where play has cut or pressed the grass (core/render_marks.h): blades
+    // rooted within a stroke grow none. Pairs of (x, z, radius, 0) and (x, z, 0, 0).
+    const std::vector<glm::vec4>* cleared = nullptr;
 };
+
 
 class grass_renderer {
 public:

@@ -58,7 +58,7 @@ bool board(live_check& run, const std::size_t peer, const std::uint64_t owner, c
         input.look_yaw = s.ride ? 0.0f : wrap_angle(yaw_towards(s.player.position, pose->position) - s.player.yaw);
         const auto row = s.online.carts.find(row_owner);
         return s.ride && s.ride->confirmed && !s.ride->step && row != s.online.carts.end() &&
-            (seat == cart_seat::driver ? row->second.driver : row->second.passenger) == account;
+            seat_rider(row->second, seat) == account;
     }, 20.0f);
     input = {};
     return run.require(seat == cart_seat::driver ? "walking into my cart's door seats me at its wheel"

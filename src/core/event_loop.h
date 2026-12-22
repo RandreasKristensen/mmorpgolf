@@ -2,10 +2,12 @@
 
 #include <SDL3/SDL.h>
 
+#include "core/gamepad.h"
 #include "core/input.h"
 
-// Reads every pending SDL event into the next frame's input.
-input_state poll_events(const input_state& previous);
+// Reads every pending SDL event into the next frame's keyboard and mouse, and
+// the controller (any connected gamepad, opened as it is plugged in).
+input_state poll_events(const input_state& previous, gamepad_state& pad);
 
 // Hides the cursor and keeps it in the window, the mouse only moving
 // (input_state::mouse_dx and mouse_dy), or gives the cursor back. SDL lets

@@ -1,5 +1,6 @@
 #include "renderer/terrain_renderer.h"
 
+#include "renderer/depth_layers.h"
 #include "renderer/gl_loader.h"
 
 #include <cstddef>
@@ -14,10 +15,8 @@ namespace {
 constexpr std::uint32_t draw_merge_gap_indices = 6144;
 constexpr std::size_t max_terrain_draw_ranges = 256;
 constexpr std::size_t max_material_overlay_draw_ranges = 64;
-// The drawn zone shapes sit a few centimetres over the ground; this pulls them
-// further forward in depth so far-off ones never flicker under it.
-constexpr float material_overlay_offset_factor = -1.0f;
-constexpr float material_overlay_offset_units = -2.0f;
+// The drawn zone shapes are pulled forward in depth (renderer/depth_layers.h)
+// so far-off ones never flicker under the ground.
 
 void attribute(const GLuint location, const GLint size, const GLenum type, const bool normalized, const std::size_t offset) {
     glEnableVertexAttribArray(location);

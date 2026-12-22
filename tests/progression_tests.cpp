@@ -149,7 +149,7 @@ TEST_CASE("one shot pays every listed skill the same xp in one update, each thro
 
 TEST_CASE("the shot reward loader needs a non-empty list of distinct skills and a positive xp") {
     const auto rewards_with = [](const std::string& shot) {
-        return R"({"dap_xp":{"skill":"social","xp":10},"shot_xp":)" + shot +
+        return R"({"dap_xp":{"skill":"social","xp":10},"course_care_xp":{"skill":"fitness","xp":15},"shot_xp":)" + shot +
                R"(,"movement_xp":{"walking":{"skill":"fitness","meters_per_xp":10},"cart_on_road":{"skill":"cart_driving","meters_per_xp":20}}})";
     };
     const std::optional<reward_rules> good = parse_rewards_from_text(rewards_with(R"({"skills":["golf_swing","strength"],"xp":25})"));

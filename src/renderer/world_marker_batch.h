@@ -205,6 +205,30 @@ struct render_collectible {
     std::uint32_t index = 0;
 };
 
+// What play left on the ground (game/ground_marks.h), draped on it by core
+// (core/render_marks.h): triangles by their paint, counter-clockwise seen
+// from above, drawn a layer above the ground they lie on.
+enum class ground_paint : std::uint8_t { soil, sand_fill, green_dent, turf_track, sand_shadow };
+inline constexpr std::size_t ground_paint_count = 5;
+struct render_ground_marks {
+    std::array<std::vector<glm::vec3>, ground_paint_count> triangles;
+};
+
+// What a box on the ground or in hand is painted: turf (grass up, soil
+// sides), a rake's wood, a sand bottle.
+enum class ground_box_paint : std::uint8_t { turf, rake, sand_bottle };
+
+// A box: a divot's turf lying, flying, held or one clod of a broken one; a
+// piece of a rake; a sand bottle in a cart's holder or in hand.
+struct render_turf_piece {
+    glm::vec3 position{0.0f};  // the middle of its underside
+    float yaw = 0.0f;
+    float length = 0.0f;
+    float width = 0.0f;
+    float thickness = 0.0f;  // how tall it stands
+    ground_box_paint paint = ground_box_paint::turf;
+};
+
 // What the marker pass draws this frame. Vector pointers are non-owning and
 // may be null (treated as empty).
 struct world_marker_scene {
@@ -217,6 +241,8 @@ struct world_marker_scene {
     // pin_visual_height_meters tall.
     const std::vector<float>* pin_marker_heights = nullptr;
     const std::vector<render_collectible>* collectibles = nullptr;
+    const render_ground_marks* ground_marks = nullptr;
+    const std::vector<render_turf_piece>* turf_pieces = nullptr;
     // Cups without their flag, and the flagsticks lying beside them.
     const std::vector<glm::vec3>* flags_out = nullptr;
     const std::vector<std::pair<glm::vec3, glm::vec3>>* lying_flags = nullptr;

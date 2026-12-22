@@ -53,7 +53,7 @@ public:
     // `weather` roughens them (surface_wind and surface_rain); each surface
     // samples its real mirrored scene from `reflections`.
     void draw_surfaces(const render_water* water, const std::vector<water_candidate>& candidates, const glm::mat4& view_proj,
-                       const draw_target& target, const water_style& style, const render_weather& weather, const std::vector<water_reflection>& reflections, float clock_seconds, gl_timer_pool& timers,
+                       const draw_target& target, const water_style& style, const render_weather& weather, const std::vector<mirror_image>& reflections, float clock_seconds, gl_timer_pool& timers,
                        frame_profile* profile);
     // `target`'s picture seen from under a pond whose surface
     // is at `water_level`, redrawn over itself; draw after the scene, before

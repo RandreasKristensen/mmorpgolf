@@ -80,6 +80,9 @@ Every header's first comment says what it is for; read it before changing it.
 - `physics` depends on nothing; `game` on physics; core and GL-free renderer pieces
   on game. Game reads intents, never keys. Only the executable touches SDL/GL.
   No game logic in renderer, rendering in game, or `src/net/` includes in game/menus.
+- Every control works by mouse and keyboard, touchpad and keyboard, and a PS5
+  controller (owner): a new key gets a controller button and a row in the
+  gameplay rules' controller table, and its prompts a `pad.` text.
 - Server authority uses the game's simulation and progress rules. Progress changes
   go through `mode_dispatch`; read through `active_progress`. Offline and online
   progress never mix. Offline needs no server, account or Steam; ship the server.

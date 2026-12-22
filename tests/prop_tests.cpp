@@ -39,6 +39,9 @@ std::map<std::string, std::string> with_required(std::map<std::string, std::stri
         "colors": {"glass": [0,0,0], "digits": [0,1,0], "steel": [0.5,0.5,0.5], "brushed": [0.7,0.7,0.7]},
         "points": {"board_center": [0,0,0], "board_size": [0.03,0.012,0], "board_normal": [0,0,1], "lug_end": [0,0.0175,0.004]},
         "numbers": {"first_person_magnification": 1, "strap_width": 0.02, "strap_thickness": 0.003}})";
+    files["compass"] = R"({"kind": "compass",
+        "colors": {"case": [0,0,0], "dial": [1,1,1], "marks": [0,0,0], "north": [1,0,0], "south": [1,1,1]},
+        "parts": [{"shape": "box", "at": [0, 0.01, 0], "size": [0.003, 0.02, 0.001], "color": "north", "tag": "needle"}]})";
     return files;
 }
 

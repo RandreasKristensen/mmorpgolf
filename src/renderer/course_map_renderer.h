@@ -7,6 +7,7 @@
 
 #include "profiling/profiling.h"
 #include "game/lighting_loader.h"
+#include "renderer/course_map_layout.h"
 #include "renderer/course_map_sheet.h"
 #include "renderer/dynamic_buffer.h"
 #include "renderer/gl_storage.h"
@@ -25,11 +26,12 @@ public:
     bool init(const std::string& vertex_path, const std::string& fragment_path);
     void shutdown();
 
-    // Draws `sheet` in `inks` (paint_course_map_sheet) over the rectangle `center` +/- `half_size` (overlay clip space, blended).
+    // Draws `window` of `sheet` in `inks` (paint_course_map_sheet) over the rectangle `center` +/- `half_size` (overlay clip
+    // space, blended): the whole sheet, or the part a zoomed map shows.
     // `inks_revision` changes whenever `inks` does. Flush the overlay batch
     // first so painter's order holds.
     void draw(const course_map_sheet& sheet, const map_inks& inks, std::uint64_t inks_revision, glm::vec2 center, glm::vec2 half_size,
-              frame_profile* profile);
+              const course_map_window& window, frame_profile* profile);
 
 private:
     // What the texture was painted from.

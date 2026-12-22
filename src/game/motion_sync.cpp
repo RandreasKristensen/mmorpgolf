@@ -36,8 +36,8 @@ bool same_intent(const net_motion& a, const net_motion& b, const net_tuning& tun
         seated_gaze(a, tuning.seated_gaze_send_radians) == seated_gaze(b, tuning.seated_gaze_send_radians) &&
         direction(a.speed, still_speed) == direction(b.speed, still_speed) &&
         direction(a.turn_rate, still_turn_rate) == direction(b.turn_rate, still_turn_rate) &&
-        a.crouched == b.crouched && a.watch.held == b.watch.held &&
-        (!a.watch.held || (a.gaze_yaw == b.gaze_yaw && a.gaze_pitch == b.gaze_pitch)) &&
+        a.crouched == b.crouched && a.watch.held == b.watch.held && a.compass.held == b.compass.held &&
+        (!(a.watch.held || a.compass.held) || (a.gaze_yaw == b.gaze_yaw && a.gaze_pitch == b.gaze_pitch)) &&
         (!on_foot_mode(a.mode) || a.speed == b.speed) && (!at_ball(a.mode) || a.setup == b.setup);
 }
 
@@ -100,6 +100,7 @@ net_motion current_motion(const game_state& state) {
     }
     motion.crouched = on_foot_mode(motion.mode) && reading_green(state);
     motion.watch = state.watch;
+    motion.compass = state.compass;
     motion.gaze_yaw = state.mode == game_mode::addressing
         ? address_view_yaw(state.address.setup, state.address.look) : view_yaw(state);
     motion.gaze_pitch = state.mode == game_mode::addressing ? state.address.look.pitch : state.look.pitch;

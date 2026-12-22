@@ -1,0 +1,26 @@
+{
+  "marks": {
+    "divot_hole_seconds": 3600.0, "filled_divot_seconds": 3600.0, "pitch_mark_seconds": 1800.0,
+    "green_tyre_seconds": 300.0, "tyre_seconds": 300.0, "footprint_seconds": 1800.0,
+    "sand_crater_seconds": 1800.0, "turf_piece_seconds": 1800.0, "rain_sand_life_share": 0.1,
+    "place_max": 400, "record_max": 48, "record_radius_meters": 250.0,
+    "divot_min_loft_degrees": 20.0, "divot_min_backswing": 0.5, "divot_width_share": 0.85,
+    "divot_depth_meters": 0.015, "divot_min_depth_meters": 0.003, "divot_timing_depth": 1.0,
+    "divot_min_attack_degrees": 1.5, "divot_length_share": 0.65, "divot_rough_scale": 0.8, "divot_wet_scale": 1.3, "divot_size_spread": 0.3,
+    "divot_whole_dry": 0.25, "divot_whole_wet": 0.85, "divot_whole_rough_scale": 0.7,
+    "turf_throw_min_meters": 1.5, "turf_throw_max_meters": 5.0, "turf_throw_scatter_degrees": 20.0,
+    "pitch_speed_mps": 6.0, "pitch_wet_speed_scale": 0.6, "pitch_depth_per_mps": 0.0006,
+    "pitch_max_depth_meters": 0.007, "pitch_radius_meters": 0.019, "pitch_min_radius_meters": 0.01, "pitch_stretch": 0.1,
+    "sand_landing_radius_meters": 0.05, "sand_landing_depth_meters": 0.02,
+    "explosion_length_meters": 0.35, "explosion_width_meters": 0.15, "explosion_depth_meters": 0.03,
+    "footprint_length_meters": 0.30, "footprint_width_meters": 0.11, "footprint_depth_meters": 0.03,
+    "footprint_wet_depth_meters": 0.012, "footprint_stride_meters": 0.75,
+    "tyre_width_meters": 0.2, "green_rut_depth_meters": 0.003, "green_rut_wet_depth_meters": 0.01,
+    "sand_rut_depth_meters": 0.05, "rut_slide_depth_scale": 0.5, "rut_segment_meters": 2.0,
+    "tracks_min_wetness": 0.5,
+    "divot_speed_loss": 0.06, "filled_grip_share": 0.5, "sand_mark_speed_scale": 0.75,
+    "sand_mark_spin_scale": 0.6, "sand_mark_plug_scale": 0.6, "green_mark_stimp_scale": 0.6,
+    "repair_seconds": 1.5, "rake_radius_meters": 0.8, "care_reach_meters": 1.2, "rake_off_edge_meters": 0.6,
+    "care_stance_meters": 1.5, "care_line_meters": 5.0, "care_line_half_width_meters": 0.3, "tyre_repairable": 0
+  }
+}

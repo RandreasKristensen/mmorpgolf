@@ -246,6 +246,9 @@ typedef struct stdb_motion {
     float gaze_pitch;
     int64_t swing_started_at;
     uint64_t righting_owner;  // avatar motion only: whose tipped cart they hold up
+    bool compass_held;        // avatar motion only
+    int64_t compass_changed_at;
+    float compass_from;
 } stdb_motion;
 
 // A run of fixed steps with the same input (game/movement_step.h move_run).
@@ -356,6 +359,8 @@ typedef struct stdb_golf_cart {
     float fall_yaw_rate;
     float fall_roll_rate;
     int64_t fell_at_ms;  // shared clock
+    uint64_t behind_driver;  // the rear seats' riders, 0: nobody
+    uint64_t behind_passenger;
 } stdb_golf_cart;
 
 // A setup to play (game/shot_setup.h), and the holes whose flag the
@@ -800,7 +805,7 @@ void stdb_play_ball(stdb_client* client, uint64_t expected_room, uint64_t spare_
 void stdb_place_practice_ball(stdb_client* client, uint64_t expected_room, float x, float y, float z);
 void stdb_take_wheel(stdb_client* client, uint64_t expected_room);
 void stdb_leave_wheel(stdb_client* client, uint64_t expected_room);
-void stdb_board_cart(stdb_client* client, uint64_t expected_room, uint64_t owner);
+void stdb_board_cart(stdb_client* client, uint64_t expected_room, uint64_t owner, uint8_t seat);
 void stdb_leave_cart(stdb_client* client, uint64_t expected_room);
 void stdb_hold_cart(stdb_client* client, uint64_t expected_room, uint64_t owner);
 void stdb_release_cart(stdb_client* client, uint64_t expected_room);

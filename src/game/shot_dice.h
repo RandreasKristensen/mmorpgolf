@@ -6,6 +6,7 @@
 // Online the server picks the seed; offline a counter in the round does.
 // Pure.
 
+#include "game/ground_marks.h"
 #include "game/shot_setup.h"
 #include "game/shot_snapshot.h"
 
@@ -17,6 +18,8 @@
 float dice_uniform(std::uint64_t seed, int step, std::uint64_t draw);
 
 inline constexpr int shot_strike_step = -1;
+// The marks a shot leaves on the ground (game/shot_marks.h).
+inline constexpr int shot_marks_step = -2;
 
 // Near-normal (mean 0, deviation 1, within +-6): twelve uniforms from
 // draw `first` on, less six.
@@ -44,6 +47,8 @@ struct shot_record {
     shot_setup setup;
     std::uint64_t seed = 0;
     std::vector<snapshot_entry> snapshot;
+    // The marks on the ground it plays against (ground_marks.h marks_for_record).
+    std::vector<ground_mark> marks{};
 };
 
 // The seed of shot number `count` of a round begun with `round_seed`.

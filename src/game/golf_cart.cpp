@@ -5,6 +5,7 @@
 #include "game/cart_toppling.h"
 #include "game/contact_play.h"
 #include "game/game_state.h"
+#include "game/golf_bag.h"
 #include "game/mode_dispatch.h"
 #include "game/statistics.h"
 #include "game/motion_sync.h"
@@ -31,10 +32,10 @@ const room_cart* server_cart(const game_state& state, const std::uint64_t owner)
     return cart != state.online.carts.end() ? &cart->second : nullptr;
 }
 
-// The server has me in the passenger seat of `owner`'s cart.
+// The server has me in a seat of `owner`'s cart, not at its wheel.
 bool server_seats_me(const game_state& state, const std::uint64_t owner) {
     const room_cart* cart = server_cart(state, owner);
-    return cart != nullptr && cart->passenger == state.online.account_id && state.online.account_id != 0;
+    return cart != nullptr && rider_seat(*cart, state.online.account_id).has_value();
 }
 
 cart_motion stopped_motion(cart_motion motion) {
@@ -66,6 +67,8 @@ cart_pose departure_pose(const game_state& state, const std::uint64_t owner, con
 void place_player(game_state& state, const glm::vec3& feet, const float yaw, frame_profile* profile) {
     state.player.position = feet;
     state.player.position.y = terrain_height(state.area, feet, profile);
+    state.player.vertical = vertical_body{state.player.position.y, 0.0f, true};
+    state.player.chain = hop_chain{};
     state.player.yaw = yaw;
 }
 
@@ -89,17 +92,18 @@ void play_step(game_state& state, const cart_pose& cart, const float dt, frame_p
     const float seconds = tuning.step_seconds + (scoots ? tuning.scoot_seconds : 0.0f);
     const float t = tuning.step_seconds > 0.0f ? clamp01(step.elapsed / tuning.step_seconds) : 1.0f;
     const glm::vec3 seat = seat_position(cart, ride.seat, tuning);
+    const float facing = seat_yaw(cart, ride.seat);
     if (step.getting_in) {
         // Into the seat by the door, then across to mine.
         const glm::vec3 door_seat = seat_position(cart, step.entered, tuning);
-        const float yaw = step.from_yaw + wrap_angle(cart.yaw - step.from_yaw) * eased(t);
+        const float yaw = step.from_yaw + wrap_angle(facing - step.from_yaw) * eased(t);
         const float across = scoots && tuning.scoot_seconds > 0.0f
             ? clamp01((step.elapsed - tuning.step_seconds) / tuning.scoot_seconds)
             : 0.0f;
         const glm::vec3 at = t < 1.0f ? glm::mix(step.from, door_seat, eased(t)) : glm::mix(door_seat, seat, eased(across));
         place_player(state, at, wrap_angle(yaw), profile);
     } else {
-        place_player(state, glm::mix(seat, step_out_position(cart, ride.seat, tuning), eased(t)), cart.yaw, profile);
+        place_player(state, glm::mix(seat, step_out_position(cart, ride.seat, tuning), eased(t)), facing, profile);
     }
     if (step.elapsed < seconds) {
         return;
@@ -263,7 +267,7 @@ void park_at_hole_one(game_state& state) {
 // Sat beside another player, carried as they drive: my motion is theirs, so
 // others carry me on with the cart.
 void ride_along(game_state& state, const cart_pose& cart, frame_profile* profile) {
-    place_player(state, seat_position(cart, state.ride->seat, state.tuning.cart), cart.yaw, profile);
+    place_player(state, seat_position(cart, state.ride->seat, state.tuning.cart), seat_yaw(cart, state.ride->seat), profile);
     const auto owner = state.online.players.find(state.ride->owner);
     if (owner != state.online.players.end() && owner->second.motion && owner->second.motion->mode == motion_mode::cart) {
         state.player.speed = owner->second.motion->speed;
@@ -293,10 +297,47 @@ void step_in_at(game_state& state, const seat_door& door) {
             command.type = net_command_type::take_wheel;
             state.net_commands.push_back(command);
         } else {
-            record_cart_boarded(state, door.owner);
+            record_cart_boarded(state, door.owner, door.seat);
         }
     }
     state.ride = cart_ride{door.owner, door.seat, cart_step{state.player.position, state.player.yaw, 0.0f, true, door.door}, false};
+}
+
+// Let go, a rising cart sinks back this many times faster than it rose; it
+// rises no further than this share of the turn from lying to upright, its
+// tipping point, before it is stood up.
+constexpr float righting_sink_rate = 2.0f;
+constexpr float righting_tipping_share = 0.6f;
+
+// Whether `owner`'s tipped cart is truly being lifted, as far as I can tell:
+// held by me with the Strength to lift it alone, or by two golfers.
+bool seen_lifted(const game_state& state, const std::uint64_t owner) {
+    const bool mine_holds = state.righting && state.righting->owner == owner;
+    if (mine_holds &&
+        skill_level(state.skills, active_progress(state).skills, skill_strength) >= state.tuning.cart.lone_right_strength_level) {
+        return true;
+    }
+    if (!is_online(state)) {
+        return false;
+    }
+    const std::uint64_t account = owner == 0 ? state.online.account_id : owner;
+    int holders = mine_holds ? 1 : 0;
+    for (const auto& [id, player] : state.online.players) {
+        if (id != state.online.account_id && player.motion && player.motion->righting_owner == account) {
+            ++holders;
+        }
+    }
+    return holders >= 2;
+}
+
+// `lying` lifted `share` of the way from lying to its tipping point.
+cart_pose lifted_pose(const cart_pose& lying, const float share) {
+    if (!lying.lying || share <= 0.0f) {
+        return lying;
+    }
+    cart_pose lifted = lying;
+    lifted.lying = glm::slerp(*lying.lying, glm::angleAxis(lying.yaw, world_up), righting_tipping_share * eased(clamp01(share)));
+    return lifted;
 }
 
 // Going over, on my side or another's: its fall plays from where it began
@@ -307,10 +348,15 @@ void update_fall(game_state& state, const std::uint64_t owner, const cart_condit
     cart_fall_shown& shown = state.cart_falls[owner];
     const bool tipping = cart_tipped(condition) && !cart_tipped(shown.seen);
     const toppling_world world{state.area, state.tuning, spec, nullptr};
+    const float right_seconds = std::max(spec.right_seconds, 0.001f);
     if (cart_tipped(shown.seen) && !cart_tipped(condition) && shown.lying && !cart_on_wheels(*shown.lying, world)) {
-        shown.turning = cart_turning_up{*shown.lying, 0.0f};
+        // Turning up from where it had risen to, not from where it lay.
+        shown.turning = cart_turning_up{lifted_pose(*shown.lying, shown.lifting / right_seconds), 0.0f};
         push_audio_event(state, audio_event_type::cart_righted, shown.lying->position);
     }
+    shown.lifting = cart_tipped(condition) && !shown.falling
+        ? std::clamp(shown.lifting + (seen_lifted(state, owner) ? dt : -righting_sink_rate * dt), 0.0f, right_seconds)
+        : 0.0f;
     shown.seen = condition;
     shown.lying = cart_tipped(condition) ? shown_cart(state, owner) : std::nullopt;
     if (tipping) {
@@ -368,6 +414,10 @@ std::optional<cart_pose> falling_pose(const game_state& state, const std::uint64
                          glm::slerp(*turning->from.lying, glm::angleAxis(standing->yaw, world_up), share)};
     }
     if (!shown->second.falling) {
+        // Rising as it is held up.
+        if (shown->second.lifting > 0.0f && shown->second.lying) {
+            return lifted_pose(*shown->second.lying, shown->second.lifting / std::max(spec.right_seconds, 0.001f));
+        }
         return std::nullopt;
     }
     return toppling_pose(*shown->second.falling, toppling_world{state.area, state.tuning, spec, nullptr});
@@ -475,10 +525,10 @@ std::optional<cart_pose> shown_cart(const game_state& state, const std::uint64_t
     return pose_of(*cart);
 }
 
-std::optional<std::uint64_t> cart_ridden_by(const game_state& state, const std::uint64_t account) {
+std::optional<ridden_seat> cart_ridden_by(const game_state& state, const std::uint64_t account) {
     for (const auto& [owner, cart] : state.online.carts) {
-        if (account != 0 && cart.passenger == account) {
-            return owner;
+        if (const std::optional<cart_seat> seat = rider_seat(cart, account)) {
+            return ridden_seat{owner, *seat};
         }
     }
     return std::nullopt;
@@ -496,7 +546,11 @@ bool seat_door_taken(const game_state& state, const seat_door& door) {
     const room_cart* row = door.owner != 0 ? server_cart(state, door.owner)
                                            : (is_online(state) ? server_cart(state, state.online.account_id) : nullptr);
     // Through the passenger's door with someone sat there, or through the
-    // driver's at another's cart with them at the wheel: no way past.
+    // driver's at another's cart with them at the wheel: no way past. A rear
+    // seat is taken by whoever sits in it or a bag strapped in its spot.
+    if (rear_seat(door.seat)) {
+        return (row != nullptr && seat_rider(*row, door.seat) != 0) || bag_strapped_at(state, door.owner, front_seat(door.seat));
+    }
     const bool passenger_sat = row != nullptr && row->passenger != 0;
     return door.owner == 0 ? door.door == cart_seat::passenger && passenger_sat
                            : passenger_sat || (door.door == cart_seat::driver && driver_seated(state, door.owner));
@@ -509,11 +563,16 @@ std::optional<seat_door> seat_door_at(const game_state& state) {
     const cart_tuning& tuning = state.tuning.cart;
     std::optional<seat_door> found;
     float best = 0.0f;
+    // `seat`: where its front doors take me. Only another's rear doors are
+    // doors: my place in my own cart is at its wheel.
     const auto consider = [&](const std::uint64_t owner, const cart_pose& cart, const cart_seat seat) {
-        for (const cart_seat door : {cart_seat::driver, cart_seat::passenger}) {
+        for (const cart_seat door : cart_seats) {
+            if (rear_seat(door) && owner == 0) {
+                continue;
+            }
             const float distance = horizontal_distance(seat_position(cart, door, tuning), state.player.position);
             if (at_seat_door(cart, door, state.player.position, tuning) && (!found || distance < best)) {
-                found = seat_door{owner, door, seat};
+                found = seat_door{owner, door, rear_seat(door) ? door : seat};
                 best = distance;
             }
         }
@@ -554,7 +613,8 @@ void walk_into_seat(game_state& state, const game_input& input, const float dt) 
     if (!same) {
         state.door_push = door_push{*door, 0.0f};
     }
-    state.door_push->seconds += dt;
+    // Stepping in waits for my feet on the ground.
+    if (state.player.vertical.grounded) { state.door_push->seconds += dt; }
     if (state.door_push->seconds >= state.tuning.cart.door_push_seconds) {
         state.door_push.reset();
         step_in_at(state, *door);
@@ -585,6 +645,16 @@ std::optional<reachable_tipped_cart> nearest_tipped_cart(const game_state& state
     return best;
 }
 
+float righting_lift(const game_state& state, const std::uint64_t owner) {
+    const auto shown = state.cart_falls.find(owner);
+    if (shown == state.cart_falls.end()) {
+        return 0.0f;
+    }
+    const float right_seconds = owner == 0 || is_mine(state, owner) ? my_cart_spec(state).right_seconds
+                                                                    : cart_spec_of(state, others_cart_item(state, owner)).right_seconds;
+    return clamp01(shown->second.lifting / std::max(right_seconds, 0.001f));
+}
+
 bool can_stand_cart_up(const game_state& state) {
     return is_online(state) ||
         skill_level(state.skills, active_progress(state).skills, skill_strength) >= state.tuning.cart.lone_right_strength_level;
@@ -608,23 +678,32 @@ void keep_righting(game_state& state, const bool held) {
     }
 }
 
-std::optional<glm::vec3> righting_point(const game_state& state, const std::uint64_t account, const glm::vec3& from) {
-    std::uint64_t owner = 0;
+std::optional<std::uint64_t> held_cart(const game_state& state, const std::uint64_t account) {
     if (is_mine(state, account)) {
-        if (!state.righting) {
-            return std::nullopt;
-        }
-        owner = state.righting->owner;
-    } else {
-        const auto player = state.online.players.find(account);
-        if (player == state.online.players.end() || !player->second.motion || player->second.motion->righting_owner == 0) {
-            return std::nullopt;
-        }
-        owner = player->second.motion->righting_owner;
+        return state.righting ? std::optional<std::uint64_t>(state.righting->owner) : std::nullopt;
     }
+    const auto player = state.online.players.find(account);
+    if (player == state.online.players.end() || !player->second.motion || player->second.motion->righting_owner == 0) {
+        return std::nullopt;
+    }
+    const std::uint64_t owner = player->second.motion->righting_owner;
+    return is_mine(state, owner) ? 0 : owner;
+}
+
+std::optional<glm::vec3> righting_point(const game_state& state, const std::uint64_t account, const glm::vec3& from) {
+    const std::optional<std::uint64_t> held = held_cart(state, account);
+    if (!held) {
+        return std::nullopt;
+    }
+    const std::uint64_t owner = *held;
     const std::optional<cart_pose> cart = shown_cart(state, owner);
     return cart && cart_tipped(cart_condition_of(state, owner)) ? std::optional<glm::vec3>(nearest_footprint_point(*cart, from, state.tuning.cart))
                                                                 : std::nullopt;
+}
+
+float holder_lift(const game_state& state, const std::uint64_t account) {
+    const std::optional<std::uint64_t> held = held_cart(state, account);
+    return held ? righting_lift(state, *held) : 0.0f;
 }
 
 void update_carts(game_state& state, const float dt) {

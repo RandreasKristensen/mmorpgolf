@@ -9,10 +9,10 @@ course coordinates, where hole 1's start is the reference (its tee sits at
 its `position.y`). The cell is the DEM's: 2 m on the Danish lidar, where it
 shows green contours and bunker lips, 20 m on Terrarium.
 
-The grid covers the world box: the course map's view of the holes, turned
-and shaped as the game's paper shows it, plus a margin, so the map is land to
-its edges and a hole at the course's edge looks out over more of it. The
-aerial reading covers the same box.
+The grid covers the world box: the course map's view of the holes, north up
+on paper shaped as the game shapes it for the course, plus a margin, so the
+map is land to its edges and a hole at the course's edge looks out over more
+of it. The aerial reading covers the same box.
 
 The grid is written as `heights_cm`, one array per row in whole centimetres:
 a row's first entry is its height and every next one the step from the one
@@ -47,96 +47,30 @@ def placed_hole_points(world: dict, holes: list[dict]) -> list[tuple[float, floa
     return points
 
 
-# The course map's paper is this much wider than tall, and shows at most
-# this much more than the holes' span either way, its margin round them
-# (course_map_paper_aspect in src/renderer/course_map_layout.h and
-# map_margin_share in course_map_layout.cpp).
-MAP_PAPER_ASPECT = 1.5
+# The course map is north up on paper as much wider than tall as the course,
+# from square to at most this wide, and shows at most this much more than the
+# holes' span either way, its margin round them (course_map_least_aspect and
+# course_map_most_aspect in src/renderer/course_map_layout.h).
+MAP_ASPECT_LEAST = 1.0
+MAP_ASPECT_MOST = 2.4
 MAP_PAPER_SLACK = 1.1
-# Between the paper's edge and the course on it, as a share of the paper's
-# half height, on every side (map_margin_share in course_map_layout.cpp).
-MAP_MARGIN_SHARE = 0.08
-# What the course may fill of the paper, in paper heights: it fits inside the margin.
-MAP_DRAWABLE = (MAP_PAPER_ASPECT - MAP_MARGIN_SHARE, 1.0 - MAP_MARGIN_SHARE)
-
-
-def _map_turned(x: float, z: float, cos_t: float, sin_t: float) -> tuple[float, float]:
-    """A course point on the map's axes (turned_point in course_map_layout.cpp):
-    course +X to the left, +Z up, turned counter-clockwise."""
-    px, pz = -x, z
-    return px * cos_t - pz * sin_t, px * sin_t + pz * cos_t
-
-
-def map_fit_scale(points: list[tuple[float, float]], degrees: float,
-                  drawable: tuple[float, float] = MAP_DRAWABLE) -> float:
-    """The scale (drawable units per metre) at which `points`, turned `degrees`
-    counter-clockwise, just fit `drawable` (course_map_fit_scale)."""
-    radians = degrees * math.pi / 180.0
-    turned = [_map_turned(x, z, math.cos(radians), math.sin(radians)) for x, z in points]
-    width = max(max(p[0] for p in turned) - min(p[0] for p in turned), 1.0)
-    height = max(max(p[1] for p in turned) - min(p[1] for p in turned), 1.0)
-    return min(drawable[0] / width, drawable[1] / height)
-
-
-def map_turn_degrees(points: list[tuple[float, float]],
-                     drawable: tuple[float, float] = MAP_DRAWABLE) -> float:
-    """The turn, in degrees, at which the course round `points` fits the map's
-    paper at the largest scale (course_map_turn_degrees in
-    course_map_layout.cpp): the best whole degree from -89 to 90, refined to a
-    tenth; scales equal but for rounding go to the smaller turn, and to the
-    counter-clockwise one of two equal turns."""
-    best_tenths, best_scale = 0, map_fit_scale(points, 0.0, drawable)
-
-    def consider(tenths: int) -> None:
-        nonlocal best_tenths, best_scale
-        scale = map_fit_scale(points, tenths * 0.1, drawable)
-        tolerance = best_scale * 1.0e-9
-        if scale > best_scale + tolerance:
-            beats = True
-        elif scale >= best_scale - tolerance:
-            beats = abs(tenths) < abs(best_tenths) if abs(tenths) != abs(best_tenths) else tenths > best_tenths
-        else:
-            beats = False
-        if beats:
-            best_tenths, best_scale = tenths, scale
-
-    for degrees in range(-89, 91):
-        consider(degrees * 10)
-    coarse = best_tenths
-    for offset in range(-9, 10):
-        consider(coarse + offset)
-    return best_tenths * 0.1
-
-
-def map_turn(points: list[tuple[float, float]]) -> tuple[float, float]:
-    """The map's turn (cosine, sine) of the course round `points`."""
-    radians = map_turn_degrees(points) * math.pi / 180.0
-    return math.cos(radians), math.sin(radians)
 
 
 def world_box(points: list[tuple[float, float]], margin: float) -> tuple[float, float, float, float]:
     """(min_x, min_z, max_x, max_z) round the map's view of the holes at
-    `points`: their box on the map's axes grown to the paper round them, then
-    `margin` more on every side, back in course axes."""
+    `points`: their box grown to the course's paper round them, then `margin`
+    more on every side."""
     if not points:
         raise ValueError("a world box needs at least one point")
-    cos_t, sin_t = map_turn(points)
-    turned = [_map_turned(x, z, cos_t, sin_t) for x, z in points]
-    low_u, high_u = min(p[0] for p in turned), max(p[0] for p in turned)
-    low_v, high_v = min(p[1] for p in turned), max(p[1] for p in turned)
-    paper_width = max(high_u - low_u, (high_v - low_v) * MAP_PAPER_ASPECT) * MAP_PAPER_SLACK
+    low_x, high_x = min(p[0] for p in points), max(p[0] for p in points)
+    low_z, high_z = min(p[1] for p in points), max(p[1] for p in points)
+    wide, deep = max(high_x - low_x, 1.0), max(high_z - low_z, 1.0)
+    aspect = min(max(wide / deep, MAP_ASPECT_LEAST), MAP_ASPECT_MOST)
+    paper_width = max(wide, deep * aspect) * MAP_PAPER_SLACK
     width = paper_width + 2.0 * margin
-    height = paper_width / MAP_PAPER_ASPECT + 2.0 * margin
-    mid_u, mid_v = (low_u + high_u) * 0.5, (low_v + high_v) * 0.5
-    corners = []
-    for su in (-0.5, 0.5):
-        for sv in (-0.5, 0.5):
-            u, v = mid_u + su * width, mid_v + sv * height
-            # Turned back, then course +X is the map's left.
-            px, pz = u * cos_t + v * sin_t, -u * sin_t + v * cos_t
-            corners.append((-px, pz))
-    return (min(c[0] for c in corners), min(c[1] for c in corners),
-            max(c[0] for c in corners), max(c[1] for c in corners))
+    depth = paper_width / aspect + 2.0 * margin
+    mid_x, mid_z = (low_x + high_x) * 0.5, (low_z + high_z) * 0.5
+    return (mid_x - width * 0.5, mid_z - depth * 0.5, mid_x + width * 0.5, mid_z + depth * 0.5)
 
 
 def ground_grid(world: dict,

@@ -13,4 +13,4 @@
 // setup's swipe numbers size a swipe. In the bag the wheel chooses a bag
 // head; E still selects among carried clubs.
 game_input game_input_from_keys(const input_state& keys, float mouse_look_radians, const setup_tuning& setup,
-                                bool bag_open = false);
+                                bool bag_open = false, bool map_open = false);

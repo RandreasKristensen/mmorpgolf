@@ -9,7 +9,9 @@ picture_size picture_size_for_window(const int window_width, const int window_he
     const int lines = std::max(1, scene_lines);
     const int ui = std::max(1, ui_lines);
     picture_size size;
-    size.factor = std::max(1, (height + lines / 2) / lines);
+    // Rounded to the nearest line count, but never so coarse the UI gets
+    // fewer than `ui_lines` rows: menus are laid out for at least that many.
+    size.factor = std::max(1, std::min((height + lines / 2) / lines, height / ui));
     const int ui_window_rows = size.factor * ui;
     size.unit = std::max(1, height / ui_window_rows);
     const int cell = size.factor * size.unit;

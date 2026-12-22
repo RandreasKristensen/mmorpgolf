@@ -19,7 +19,6 @@ namespace {
 constexpr float icon_gap_pixels = 2.0f;
 constexpr float badge_gap_pixels = 7.0f;
 
-const glm::vec3 map_background(0.028f, 0.034f, 0.030f);
 const glm::vec3 map_frame(0.42f, 0.44f, 0.40f);
 const glm::vec3 tee_mark(0.88f, 0.80f, 0.48f);
 const glm::vec3 first_tee_mark(0.98f, 0.96f, 0.90f);

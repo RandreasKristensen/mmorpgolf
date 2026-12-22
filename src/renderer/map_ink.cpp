@@ -23,5 +23,5 @@ glm::vec3 map_material_ink(const map_inks& inks, const terrain_material material
 glm::vec3 map_hole_ink(const map_inks& inks, const terrain_material material, const bool own_hole) {
     const glm::vec3 ink = map_material_ink(inks, material);
     const bool hazard = material == terrain_material::bunker || material == terrain_material::water;
-    return own_hole || hazard ? ink : glm::mix(ink, inks.paper, inks.other_hole_fade);
+    return own_hole || hazard ? ink : glm::mix(ink, inks.sign_ground, inks.other_hole_fade);
 }

@@ -275,7 +275,12 @@ struct map_inks {
     glm::vec3 ball{0.0f};
     glm::vec3 player{0.0f};
     glm::vec3 bag{0.0f};
-    // How far another hole's fairway, rough and green fade towards the paper
+    // A hole sign's map: the ground off every hole, the outline round its
+    // shapes and its tee box, the tee box and the line of play.
+    glm::vec3 sign_ground{0.0f};
+    glm::vec3 sign_outline{0.0f};
+    glm::vec3 sign_aim{0.0f};
+    // How far another hole's fairway, rough and green fade into the ground
     // on a hole sign's map, 0..1.
     float other_hole_fade = 0.0f;
 };
@@ -291,6 +296,17 @@ struct marker_colors {
     glm::vec3 cup{0.0f};
     glm::vec3 pin_pole{0.0f};
     glm::vec3 flag{0.0f};
+    // What play leaves on the ground (game/ground_marks.h): a divot hole's
+    // soil, sand filling one, a dent in a green, tyre tracks on turf, the
+    // shade of a mark in sand, and a divot's turf on top.
+    glm::vec3 divot_soil{0.0f};
+    glm::vec3 divot_sand{0.0f};
+    glm::vec3 green_dent{0.0f};
+    glm::vec3 turf_track{0.0f};
+    glm::vec3 sand_shadow{0.0f};
+    glm::vec3 turf_grass{0.0f};
+    glm::vec3 rake{0.0f};  // a bunker's rake, handle and head
+    glm::vec3 sand_bottle{0.0f};
 };
 
 // Other players: every figure's clothes, a shirt per player and a cap per

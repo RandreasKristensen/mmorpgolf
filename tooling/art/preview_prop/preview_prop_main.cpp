@@ -114,7 +114,7 @@ bool photograph_club(renderer& draw, window& display, const game_state& game, co
     bool ok = true;
     for (std::size_t view = 0; view < shots.size(); ++view) {
         render_data frame;
-        frame.handled_props.push_back(render_handled_prop{id, std::nullopt, shots[view].frame, shots[view].frame, 0.0f, 0.0f, loft, {}});
+        frame.handled_props.push_back(render_handled_prop{id, std::nullopt, shots[view].frame, shots[view].frame, 0.0f, 0.0f, loft, 1.0f, {}});
         frame.camera_position = shots[view].eye;
         frame.camera_target = shots[view].target;
         frame.camera_fov_degrees = 40; frame.viewmodel_fov_degrees = 40;
@@ -215,7 +215,11 @@ int main(const int argc, char** argv) {
     }
     play_area area;
     const bool watch = model->kind == "wristwatch";
-    area.props = {{id, watch ? glm::vec3(0, .08f, 0) : glm::vec3(0)}};
+    // A cart is drawn as the game draws one (wheels, steering wheel), a bag
+    // strapped on its passenger's side, its paint the first, with riders in
+    // its passenger's seat and the rear seat behind the driver.
+    const bool cart = model->kind == "cart";
+    if (!cart) { area.props = {{id, watch ? glm::vec3(0, .08f, 0) : glm::vec3(0)}}; }
     // The book shows its title; the bus the longest shipped destination.
     std::string label = argc == 4 ? argv[3] : model->kind == "hub_book" ? lookup_text(*text, text_hub_book_title) : "";
     for (const auto& course : content.content->courses) {
@@ -230,8 +234,8 @@ int main(const int argc, char** argv) {
     // Built hub things are photographed from a distance that fits their size (4 m across: the usual 12 m).
     const bool fixture = model->kind == "hub_fixture" || model->kind == "hub_sign";
     const glm::vec3 extent = fixture ? model->point("body_max") - model->point("body_min") : glm::vec3(4);
-    const float fit = fixture ? std::clamp(std::max({extent.x, extent.y, extent.z}) / 4.0f, 0.25f, 3.0f) : 1.0f;
-    const float centre_height = fixture ? std::max(0.3f, model->point("body_max").y * 0.45f) : model->kind == "hub_book" ? 1.0f : 1.5f;
+    const float fit = fixture ? std::clamp(std::max({extent.x, extent.y, extent.z}) / 4.0f, 0.25f, 3.0f) : cart ? 0.5f : 1.0f;
+    const float centre_height = cart ? 0.9f : fixture ? std::max(0.3f, model->point("body_max").y * 0.45f) : model->kind == "hub_book" ? 1.0f : 1.5f;
     std::vector<glm::vec3> eyes{{-12*fit,1.7f,0}, {0,1.7f,12*front*fit},
         {-8.485281f*fit,1.7f,8.485281f*front*fit}, {-17.67767f*fit,1.7f,17.67767f*front*fit}, {0,1.7f,-12*front*fit},
         {0, std::max(1.7f, board.y), board.z + 3*front}};
@@ -259,6 +263,23 @@ int main(const int argc, char** argv) {
         render_data frame;
         frame.world_props = &area.props; frame.trees_revision = 1 + view;
         frame.hole_signs = &boards;
+        if (cart) {
+            render_cart drawn = cart_on_ground(glm::vec3(0), 0.0f, *model, [](const glm::vec3&) { return 0.0f; });
+            drawn.model = id;
+            drawn.bags["passenger_bag"] = render_strapped_bag{"golf_bag", gear_paint{}, {}};
+            frame.carts.push_back(drawn);
+            const cart_pose pose{drawn.position, drawn.yaw};
+            frame.avatar_eye_height = game.tuning.camera.walking_eye_height;
+            for (const cart_seat seat : {cart_seat::passenger, cart_seat::behind_driver}) {
+                render_remote_avatar rider;
+                rider.position = seat_position(pose, seat, game.tuning.cart);
+                rider.yaw = seat_yaw(pose, seat);
+                rider.seated = true;
+                rider.seat = seat;
+                rider.player_id = static_cast<std::uint64_t>(seat) + 1;
+                frame.remote_avatars.push_back(rider);
+            }
+        }
         frame.camera_position = eyes[view];
         frame.camera_target = targets[view];
         frame.camera_fov_degrees = 50; frame.viewmodel_fov_degrees = 50;

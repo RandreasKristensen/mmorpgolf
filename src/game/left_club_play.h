@@ -25,7 +25,7 @@ struct lying_club {
 };
 std::vector<lying_club> clubs_lying_here(const game_state& state);
 
-// Stepping up to my ball: the spares are laid behind me.
+// Stepping up to my ball: the spares are laid in front of me, beyond it.
 void lay_spare_clubs(game_state& state);
 // How far the nearest of my clubs lying in reach is, while my hands have room.
 std::optional<float> left_clubs_in_reach(const game_state& state);

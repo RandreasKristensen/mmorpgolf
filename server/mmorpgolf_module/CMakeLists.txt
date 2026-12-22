@@ -111,6 +111,10 @@ set(MMORPGOLF_SHARED_SOURCES
   src/game/course_loader.cpp
   src/game/course_world_loader.cpp
   src/game/delivery.cpp
+  src/game/ground_marks.cpp
+  src/game/shot_marks.cpp
+  src/game/care_rules.cpp
+  src/game/movement_marks.cpp
   src/game/golfer.cpp
   src/game/shot_ability.cpp
   src/game/shot_dice.cpp

@@ -472,7 +472,7 @@ shot replayed by a client, the award sum against `golfer_skill`.
 | `skill_unlocks.md` | NPC unlock tables for existing items | `hub_shop.md` |
 | `items.md` (exists) | Every item, what unlocks it and at which level | - |
 | `gear.md` (exists) | Bags, carry capacity, club tiers | `hub_shop.md` |
-| `course_care.md` | Divots, pitch marks, bunker raking | - |
+| `course_care.md` (exists) | Divots, pitch marks, cart tracks, bunker raking, pushing carts out | - |
 | `reputation.md` | Rep and course entry | `course_care.md` |
 | `handicap.md` | WHS, course rating and slope from the importer | `global_course_pipeline.md` |
 | `tournaments.md` (exists) | Tournaments, their entry and XP multipliers | `handicap.md`, `reputation.md` |

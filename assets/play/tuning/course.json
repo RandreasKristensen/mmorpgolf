@@ -21,10 +21,10 @@
     "edge_inset": 0.6,
     "forward_offset": 0.0,
     "look_ahead": 30.0,
-    "board_width": 2.25,
-    "board_height": 1.5,
+    "board_width": 1.2,
+    "board_height": 2.0,
     "board_thickness": 0.12,
-    "board_lift": 0.675,
+    "board_lift": 0.45,
     "post_radius": 0.09
   },
   "way_sign": {

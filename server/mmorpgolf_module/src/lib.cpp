@@ -27,6 +27,7 @@
 #include "lightning_check_rules.h"
 #include "game/hole_sign.h"
 #include "game/play_area.h"
+#include "game/tee_box.h"
 #include "game/progress_rules.h"
 #include "game/progression.h"
 #include "game/round_state.h"
@@ -381,14 +382,22 @@ struct avatar_motion_row {
     std::int64_t swing_started_at = 0;
     // On foot: whose tipped cart they hold F at to stand it up (hold_cart), 0 for none.
     std::uint64_t righting_owner = 0;
+    // Their compass held up in the hand without the watch, on the watch's timeline.
+    bool compass_held = false;
+    std::int64_t compass_changed_at = 0;
+    float compass_from = 0.0f;
 };
 SPACETIMEDB_STRUCT(avatar_motion_row, account_id, room_id, mode, x, y, z, yaw, speed, turn_rate, client_time, setup_aim,
                    setup_face_open, setup_ball_position, setup_backswing, crouched, server_time, area_x, area_z, area_key,
-                   watch_held, watch_changed_at, watch_from, gaze_yaw, gaze_pitch, swing_started_at, righting_owner)
+                   watch_held, watch_changed_at, watch_from, gaze_yaw, gaze_pitch, swing_started_at, righting_owner,
+                   compass_held, compass_changed_at, compass_from)
 SPACETIMEDB_TABLE(avatar_motion_row, avatar_motion, Private)
 FIELD_PrimaryKey(avatar_motion, account_id)
 FIELD_Index(avatar_motion, room_id)
 FIELD_Index(avatar_motion, area_key)
+FIELD_Default(avatar_motion, compass_held, false)
+FIELD_Default(avatar_motion, compass_changed_at, std::int64_t{0})
+FIELD_Default(avatar_motion, compass_from, 0.0f)
 
 #include "dap_schema.h"
 #include "radio_schema.h"
@@ -451,7 +460,8 @@ FIELD_Index(practice_ball, room_id)
 // A player's golf cart (game/golf_cart.h), there while they are in the
 // room: parked beside hole 1 when they join (free_parking_slot), then where
 // their last motion at its wheel left it (x, y, z the ground under the
-// middle of its seat). `passenger` rides in its other seat (board_cart).
+// middle of its seat). `passenger` rides in its other front seat and
+// `behind_driver` and `behind_passenger` in its rear seats (board_cart).
 // `condition` is a cart_condition (physics/cart_dynamics.h): the server's
 // steps of its driver tip or sink it (update_motion), anyone beside it
 // rights it (hold_cart: two golfers, or one strong enough, finish_righting), and a sunk one is towed back (tow_cart). Tipped,
@@ -487,15 +497,21 @@ struct golf_cart_row {
     std::int32_t area_x;
     std::int32_t area_z;
     std::string area_key;
+    std::uint64_t behind_driver;     // 0: nobody
+    std::uint64_t behind_passenger;  // 0: nobody
 };
 SPACETIMEDB_STRUCT(golf_cart_row, owner, room_id, x, y, z, yaw, passenger, condition, driver, motion_id, lying_x, lying_y, lying_z,
                    lying_w, fall_x, fall_y, fall_z, fall_yaw, fall_vx, fall_vz, fall_yaw_rate, fall_roll_rate, fell_at_ms, area_x,
-                   area_z, area_key)
+                   area_z, area_key, behind_driver, behind_passenger)
 SPACETIMEDB_TABLE(golf_cart_row, golf_cart, Private)
 FIELD_PrimaryKey(golf_cart, owner)
 FIELD_Index(golf_cart, room_id)
 FIELD_Index(golf_cart, passenger)
 FIELD_Index(golf_cart, area_key)
+FIELD_Index(golf_cart, behind_driver)
+FIELD_Index(golf_cart, behind_passenger)
+FIELD_Default(golf_cart, behind_driver, std::uint64_t{0})
+FIELD_Default(golf_cart, behind_passenger, std::uint64_t{0})
 
 // Tows `owner`'s sunk cart back beside hole 1, its spec's tow_seconds after
 // it sank. Removing the cart cancels it (cancel_tows), so it never tows the
@@ -541,8 +557,8 @@ SPACETIMEDB_SCHEDULE(cart_settle, 1, settle_cart)
 // The server's view of a player's movement (movement_rules.h mover_state):
 // where its steps have them and how they move up and down, the last step
 // played and the last motion accepted, the time saved up for more steps,
-// their cart's motion while they drive it, and their movement XP: meters not yet earned, and earned this
-// hour (from hour_started).
+// their cart's motion while they drive it, their movement XP: meters not yet earned, and earned this
+// hour (from hour_started), and their hops' chain (game/movement_step.h hop_chain).
 struct motion_state_row {
     std::uint64_t account_id;
     float x;
@@ -570,13 +586,22 @@ struct motion_state_row {
     // Metres walked and driven not yet in the statistics (server.distance_count_meters).
     float walked_uncounted;
     float driven_uncounted;
+    float hop_speed;
+    float hop_window_left;
+    float hop_strafe_turn;
+    std::uint16_t hop_yaw;
 };
 SPACETIMEDB_STRUCT(motion_state_row, account_id, x, y, z, mode, server_time, walk_meters_pending,
                    cart_meters_pending, step, credit_seconds, client_time, vertical_speed, grounded, cart_velocity_x,
                    cart_velocity_z, cart_yaw_rate, cart_lift_seconds, cart_vertical_speed, cart_grounded, hour_started,
-                   walk_meters_this_hour, cart_meters_this_hour, step_time_ms, walked_uncounted, driven_uncounted)
+                   walk_meters_this_hour, cart_meters_this_hour, step_time_ms, walked_uncounted, driven_uncounted,
+                   hop_speed, hop_window_left, hop_strafe_turn, hop_yaw)
 SPACETIMEDB_TABLE(motion_state_row, motion_state, Private)
 FIELD_PrimaryKey(motion_state, account_id)
+FIELD_Default(motion_state, hop_speed, 0.0f)
+FIELD_Default(motion_state, hop_window_left, 0.0f)
+FIELD_Default(motion_state, hop_strafe_turn, 0.0f)
+FIELD_Default(motion_state, hop_yaw, std::uint16_t{0})
 
 // What moved that a shot could meet, as it stood when it was hit
 // (game/shot_snapshot.h snapshot_entry).
@@ -949,6 +974,8 @@ room_cart cart_value(const golf_cart_row& row) {
     cart.toppling.start = cart_fall_start{glm::vec3(row.fall_x, row.fall_y, row.fall_z), row.fall_yaw,
                                           glm::vec2(row.fall_vx, row.fall_vz), row.fall_yaw_rate, row.fall_roll_rate};
     cart.toppling.began_ms = row.fell_at_ms;
+    cart.behind_driver = row.behind_driver;
+    cart.behind_passenger = row.behind_passenger;
     return cart;
 }
 
@@ -956,12 +983,18 @@ cart_pose pose_of(const golf_cart_row& cart) {
     return pose_of(cart_value(cart));
 }
 
-// Takes `account` out of any passenger seat in `room_id`. False when they had none.
-bool leave_passenger_seat(ReducerContext& ctx, const std::uint64_t room_id, const std::uint64_t account) {
+// Takes `account` out of any seat they ride in in `room_id`. False when they had none.
+bool leave_rider_seat(ReducerContext& ctx, const std::uint64_t room_id, const std::uint64_t account) {
     bool left = false;
     for (golf_cart_row cart : ctx.db[golf_cart_room_id].filter(room_id)) {
-        if (cart.passenger == account) {
-            cart.passenger = 0;
+        bool changed = false;
+        for (std::uint64_t* rider : {&cart.passenger, &cart.behind_driver, &cart.behind_passenger}) {
+            if (*rider == account) {
+                *rider = 0;
+                changed = true;
+            }
+        }
+        if (changed) {
             ctx.db[golf_cart_owner].update(cart);
             left = true;
         }
@@ -988,6 +1021,7 @@ mover_state mover_of(const motion_state_row& row) {
     mover.cart_yaw_rate = row.cart_yaw_rate;
     mover.cart_lift_seconds = row.cart_lift_seconds;
     mover.cart_vertical = vertical_body{0.0f, row.cart_vertical_speed, row.cart_grounded};
+    mover.chain = hop_chain{row.hop_speed, row.hop_window_left, row.hop_strafe_turn, row.hop_yaw};
     return mover;
 }
 
@@ -1008,6 +1042,10 @@ void write_mover(motion_state_row& row, const mover_state& mover) {
     row.cart_lift_seconds = mover.cart_lift_seconds;
     row.cart_vertical_speed = mover.cart_vertical.speed;
     row.cart_grounded = mover.cart_vertical.grounded;
+    row.hop_speed = mover.chain.speed;
+    row.hop_window_left = mover.chain.window_left;
+    row.hop_strafe_turn = mover.chain.strafe_turn;
+    row.hop_yaw = mover.chain.yaw;
 }
 
 // A player just in the room at `spawn`: a full time saved up.
@@ -1015,7 +1053,7 @@ motion_state_row joined_motion_state(const std::uint64_t account, const glm::vec
     const server_tuning& tuning = cached_content()->tuning.server;
     motion_state_row row{account, spawn.x, spawn.y, spawn.z, static_cast<std::uint8_t>(motion_mode::idle), now,
                          0.0f, 0.0f, 0, tuning.max_motion_gap_seconds, 0.0, 0.0f, true,
-                         0.0f, 0.0f, 0.0f, 0.0f, 0.0f, true, now, 0.0f, 0.0f, 0, 0.0f, 0.0f};
+                         0.0f, 0.0f, 0.0f, 0.0f, 0.0f, true, now, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0};
     return row;
 }
 
@@ -1330,7 +1368,7 @@ void leave_room_state(ReducerContext& ctx, const std::uint64_t account_id) {
         }
     }
     leave_group_state(ctx, *member);
-    leave_passenger_seat(ctx, member->room_id, account_id);
+    leave_rider_seat(ctx, member->room_id, account_id);
     std::vector<std::uint64_t> held_flags;
     for (const green_flag_row& flag : ctx.db[green_flag_room_id].filter(member->room_id)) {
         if (flag.carrier == account_id) { held_flags.push_back(flag.id); }
@@ -1340,8 +1378,10 @@ void leave_room_state(ReducerContext& ctx, const std::uint64_t account_id) {
         if (const auto course = member_course(ctx, *member)) {
             set_down_bags_from(ctx, member->room_id, account_id, pose_of(*cart), *course);
         }
-        if (cart->passenger != 0) {
-            leave_passenger_seat(ctx, member->room_id, cart->passenger);
+        for (const cart_seat seat : rider_seats) {
+            if (const std::uint64_t rider = seat_rider(cart_value(*cart), seat); rider != 0) {
+                leave_rider_seat(ctx, member->room_id, rider);
+            }
         }
     }
     ctx.db[golf_cart_owner].delete_by_key(account_id);
@@ -2418,6 +2458,7 @@ namespace {
 void write_cart(golf_cart_row& row, const room_cart& cart) {
     row.x = cart.position.x; row.y = cart.position.y; row.z = cart.position.z;
     row.yaw = cart.yaw; row.passenger = cart.passenger;
+    row.behind_driver = cart.behind_driver; row.behind_passenger = cart.behind_passenger;
     row.condition = static_cast<std::uint8_t>(cart.condition);
     row.driver = cart.driver; row.motion_id = cart.motion_id;
     row.lying_x = cart.lying.x; row.lying_y = cart.lying.y; row.lying_z = cart.lying.z; row.lying_w = cart.lying.w;
@@ -2455,8 +2496,9 @@ move_world room_move_world(ReducerContext& ctx, const room_member_row& member, c
         if (cart.owner != account) {
             others.push_back(pose_of(cart));
         }
-        if (cart.passenger == account) {
+        if (const std::optional<cart_seat> seat = rider_seat(cart_value(cart), account)) {
             world.ridden = pose_of(cart);
+            world.ridden_seat = *seat;
         }
     }
     std::vector<glm::vec3> people;
@@ -2493,12 +2535,13 @@ void schedule_tow(ReducerContext& ctx, const std::uint64_t owner) {
     ctx.db[cart_tow].insert(cart_tow_row{0, ScheduleAt::time(towed_at), owner});
 }
 
-// Takes `rider` out of `cart`'s passenger seat, standing beside it.
-void put_out_rider(ReducerContext& ctx, const std::uint64_t rider, const room_cart& cart, const server_course& course) {
+// Takes `rider` out of `seat` of `cart`, standing beside it.
+void put_out_rider(ReducerContext& ctx, const std::uint64_t rider, const cart_seat seat, const room_cart& cart,
+                   const server_course& course) {
     ctx.db[ride_motion_rider].delete_by_key(rider);
     if (const std::optional<room_member_row> member = ctx.db[room_member_account_id].find(rider)) {
         const game_tuning& tuning = cached_content()->tuning;
-        const glm::vec3 out = step_out_position(departure_pose(cart), cart_seat::passenger, tuning.cart);
+        const glm::vec3 out = step_out_position(departure_pose(cart), seat, tuning.cart);
         const glm::vec3 spot(out.x, terrain_height(course.area, out), out.z);
         place_player(ctx, *member, cart_tipped(cart.condition) ? clear_of_cart(spot, pose_of(cart), course.area, tuning) : spot);
     }
@@ -2586,7 +2629,7 @@ SPACETIMEDB_REDUCER(update_motion,
                     std::int16_t setup_face_open,
                     std::int8_t setup_ball_position,
                     std::uint16_t setup_backswing,
-                    bool crouched, bool watch_held, float gaze_yaw, float gaze_pitch) {
+                    bool crouched, bool watch_held, float gaze_yaw, float gaze_pitch, bool compass_held) {
     const member_result me = caller_member(ctx);
     if (!me.member) {
         return refused(me);
@@ -2643,13 +2686,16 @@ SPACETIMEDB_REDUCER(update_motion,
         return Err(moved.error);
     }
     if (own_cart && moved.cart) {
-        const std::uint64_t rider = own_cart->passenger;
+        const room_cart before = cart_value(*own_cart);
         const bool had_wheel = own_cart->driver == account;
         write_cart(*own_cart, *moved.cart);
-        if (rider != 0 && own_cart->passenger == 0) {
-            put_out_rider(ctx, rider, cart_value(*own_cart), *course);
-        } else if (had_wheel && own_cart->driver != account) {
-            ctx.db[ride_motion_rider].delete_by_key(rider);
+        for (const cart_seat seat : rider_seats) {
+            const std::uint64_t rider = seat_rider(before, seat);
+            if (rider != 0 && seat_rider(*moved.cart, seat) == 0) {
+                put_out_rider(ctx, rider, seat, cart_value(*own_cart), *course);
+            } else if (had_wheel && own_cart->driver != account) {
+                ctx.db[ride_motion_rider].delete_by_key(rider);
+            }
         }
         if (moved.overturned && own_cart->condition == static_cast<std::uint8_t>(cart_condition::sunk)) {
             schedule_tow(ctx, account);
@@ -2695,6 +2741,17 @@ SPACETIMEDB_REDUCER(update_motion,
     avatar.watch_held = watch.held;
     avatar.watch_changed_at = watch.changed_at;
     avatar.watch_from = watch.from;
+    // The compass is in the other hand: the dap's when right-handed, and down
+    // for a swing or with both hands on a tipped cart.
+    const watch_state prior_compass = previous
+        ? watch_state{previous->compass_held, previous->compass_changed_at, previous->compass_from} : watch_state{};
+    const bool busy_hand = shown.mode == motion_mode::swing || (previous && previous->righting_owner != 0) ||
+        (golfer && golfer->hand == static_cast<std::uint8_t>(handedness::right) && dap_busy(ctx, account));
+    const watch_state compass = busy_hand ? watch_state{}
+        : watch_changed(prior_compass, compass_held, now, cached_content()->tuning.player.compass);
+    avatar.compass_held = compass.held;
+    avatar.compass_changed_at = compass.changed_at;
+    avatar.compass_from = compass.from;
     avatar.gaze_yaw = wrap_angle(gaze_yaw);
     avatar.gaze_pitch = std::clamp(gaze_pitch, -cached_content()->tuning.player.max_look_pitch,
         cached_content()->tuning.player.max_look_pitch);
@@ -2761,7 +2818,7 @@ SPACETIMEDB_REDUCER(take_wheel, ReducerContext ctx, std::uint64_t expected_room)
     if (!mover) { return Err(error_not_in_room); }
     const cart_decision decision = take_wheel_rule(cart_value(*cart), account, position_of(*mover), cached_content()->tuning);
     if (!decision.cart) { return Err(decision.error); }
-    leave_passenger_seat(ctx, me.member->room_id, account);
+    leave_rider_seat(ctx, me.member->room_id, account);
     write_cart(*cart, *decision.cart);
     ctx.db[golf_cart_owner].update(*cart);
     // It starts standing, as the game takes it from its row.
@@ -2785,25 +2842,33 @@ SPACETIMEDB_REDUCER(leave_wheel, ReducerContext ctx, std::uint64_t expected_room
     if (!decision.cart) { return Err(decision.error); }
     write_cart(*cart, *decision.cart);
     ctx.db[golf_cart_owner].update(*cart);
-    ctx.db[ride_motion_rider].delete_by_key(cart->passenger);
+    for (const cart_seat seat : rider_seats) {
+        ctx.db[ride_motion_rider].delete_by_key(seat_rider(cart_value(*cart), seat));
+    }
     stand_out_of(ctx, me.member->account_id, pose_of(*cart), cart_seat::driver, *me.member);
     return Ok();
 }
 
-// Into the passenger seat of `owner`'s cart in my room, from beside it, when
-// nobody sits there.
-SPACETIMEDB_REDUCER(board_cart, ReducerContext ctx, std::uint64_t expected_room, std::uint64_t owner) {
+// Into `seat` (a cart_seat, not the driver's) of `owner`'s cart in my room,
+// from beside it, when nobody sits there; a rear seat only while no bag is
+// strapped in its spot.
+SPACETIMEDB_REDUCER(board_cart, ReducerContext ctx, std::uint64_t expected_room, std::uint64_t owner, std::uint8_t seat) {
     const member_result me = caller_member(ctx);
     if (!me.member) {
         return refused(me);
     }
     if (me.member->room_id != expected_room) { return Err(error_not_in_room); }
     if (dap_busy(ctx, me.member->account_id)) { return Err(error_not_available); }
+    const std::optional<cart_seat> wanted = cart_seat_from_index(seat);
+    if (!wanted || *wanted == cart_seat::driver) {
+        return Err(error_invalid_motion);
+    }
     std::optional<golf_cart_row> cart = ctx.db[golf_cart_owner].find(owner);
     if (!cart || cart->room_id != me.member->room_id || owner == me.member->account_id) {
         return Err(error_unknown_cart);
     }
-    if (cart->passenger != 0) {
+    if (seat_rider(cart_value(*cart), *wanted) != 0 ||
+        (rear_seat(*wanted) && bag_spot_taken(ctx, me.member->room_id, owner, front_seat(*wanted), 0))) {
         return Err(error_seat_taken);
     }
     if (cart->condition != static_cast<std::uint8_t>(cart_condition::upright)) {
@@ -2813,16 +2878,19 @@ SPACETIMEDB_REDUCER(board_cart, ReducerContext ctx, std::uint64_t expected_room,
     if (!mover) {
         return Err(error_not_in_room);
     }
-    if (!within_seat_reach(pose_of(*cart), cart_seat::passenger, position_of(*mover), cached_content()->tuning)) {
+    if (!within_seat_reach(pose_of(*cart), *wanted, position_of(*mover), cached_content()->tuning)) {
         return Err(error_too_far);
     }
-    leave_passenger_seat(ctx, me.member->room_id, me.member->account_id);
-    cart->passenger = me.member->account_id;
+    leave_rider_seat(ctx, me.member->room_id, me.member->account_id);
+    cart = ctx.db[golf_cart_owner].find(owner);
+    room_cart boarded = cart_value(*cart);
+    set_seat_rider(boarded, *wanted, me.member->account_id);
+    write_cart(*cart, boarded);
     ctx.db[golf_cart_owner].update(*cart);
     return Ok();
 }
 
-// Out of the passenger seat I sit in.
+// Out of the seat I ride in.
 SPACETIMEDB_REDUCER(leave_cart, ReducerContext ctx, std::uint64_t expected_room) {
     const member_result me = caller_member(ctx);
     if (!me.member) {
@@ -2830,19 +2898,21 @@ SPACETIMEDB_REDUCER(leave_cart, ReducerContext ctx, std::uint64_t expected_room)
     }
     if (me.member->room_id != expected_room) { return Err(error_not_in_room); }
     std::optional<cart_pose> riding;
+    cart_seat seat = cart_seat::passenger;
     for (const golf_cart_row& cart : ctx.db[golf_cart_room_id].filter(me.member->room_id)) {
-        if (cart.passenger == me.member->account_id) {
+        if (const std::optional<cart_seat> sat = rider_seat(cart_value(cart), me.member->account_id)) {
             riding = pose_of(cart);
+            seat = *sat;
         }
     }
-    if (!leave_passenger_seat(ctx, me.member->room_id, me.member->account_id)) {
+    if (!leave_rider_seat(ctx, me.member->room_id, me.member->account_id)) {
         return Err(error_not_in_cart);
     }
-    stand_out_of(ctx, me.member->account_id, *riding, cart_seat::passenger, *me.member);
+    stand_out_of(ctx, me.member->account_id, *riding, seat, *me.member);
     return Ok();
 }
 
-// My seat at my cart's wheel for the one riding with me (ride_motion):
+// My seat at my cart's wheel for those riding with me (ride_motion):
 // only while the server has me driving with them aboard, and no further
 // from my last accepted motion than my cart could have gone since
 // (ride_motion_plausible). Presentation only: it moves nothing.
@@ -2871,7 +2941,7 @@ SPACETIMEDB_REDUCER(update_ride,
     if (!cart || !mover || cart->driver != account || mover->mode != static_cast<std::uint8_t>(motion_mode::cart)) {
         return Err(error_not_in_cart);
     }
-    if (cart->passenger == 0) {
+    if (!has_riders(cart_value(*cart))) {
         return Ok();
     }
     const server_content& content = *cached_content();
@@ -2882,13 +2952,19 @@ SPACETIMEDB_REDUCER(update_ride,
                                content.tuning.server)) {
         return Err(error_too_fast);
     }
-    const ride_motion_row row{cart->passenger, account, static_cast<std::uint8_t>(motion_mode::cart), x, y, z, yaw,
-                              clamp_motion_speed(static_cast<std::uint8_t>(motion_mode::cart), speed, moving, content.tuning.server),
-                              clamp_turn_rate(turn_rate, moving), client_time, ctx.timestamp};
-    if (ctx.db[ride_motion_rider].find(cart->passenger)) {
-        ctx.db[ride_motion_rider].update(row);
-    } else {
-        ctx.db[ride_motion].insert(row);
+    for (const cart_seat seat : rider_seats) {
+        const std::uint64_t rider = seat_rider(cart_value(*cart), seat);
+        if (rider == 0) {
+            continue;
+        }
+        const ride_motion_row row{rider, account, static_cast<std::uint8_t>(motion_mode::cart), x, y, z, yaw,
+                                  clamp_motion_speed(static_cast<std::uint8_t>(motion_mode::cart), speed, moving, content.tuning.server),
+                                  clamp_turn_rate(turn_rate, moving), client_time, ctx.timestamp};
+        if (ctx.db[ride_motion_rider].find(rider)) {
+            ctx.db[ride_motion_rider].update(row);
+        } else {
+            ctx.db[ride_motion].insert(row);
+        }
     }
     return Ok();
 }
@@ -3056,7 +3132,11 @@ SPACETIMEDB_REDUCER(tee_up, ReducerContext ctx, std::uint64_t expected_room, std
                 static_cast<ball_kind>(other.kind), other.tee_mat};
         }
         if (tee_in_use(balls, me.member->account_id, hole_index, true)) { return Err(error_tee_in_use); }
-        const auto tee = resting_ball_position(course->area, mat.position, tuning.scale.ball_physics_radius_meters);
+        // Where they stand on the mat, or its usual spot from off it (game/tee_box.h).
+        const float radius = tuning.scale.ball_physics_radius_meters;
+        const tee_box* box = hole_tee_box(course->area.tee_boxes, static_cast<std::size_t>(hole_index));
+        const std::optional<glm::vec3> standing = box ? tee_where_standing(*box, position_of(*mover), 2.0f * radius) : std::nullopt;
+        const auto tee = resting_ball_position(course->area, standing.value_or(mat.position), radius);
         const ball_row prepared{me.member->account_id, expected_room, -1, tee.x, tee.y, tee.z, 0, 0, ctx.timestamp, false,
             static_cast<std::uint8_t>(ball_kind::practice), hole_index, ctx.timestamp.micros_since_epoch()};
         put_new_ball_in_play(ctx, prepared, course->course.rules.balls_out);
@@ -3122,7 +3202,10 @@ SPACETIMEDB_REDUCER(tee_up, ReducerContext ctx, std::uint64_t expected_room, std
             }
         }
     }
-    const glm::vec3 tee = resting_ball_position(course->area, warmup ? station : course->holes[index].tee_position, radius);
+    // Where they stand in the teeing area, or its usual spot from off it (game/tee_box.h).
+    const tee_box* box = warmup ? nullptr : hole_tee_box(course->area.tee_boxes, index);
+    const std::optional<glm::vec3> standing = box ? tee_where_standing(*box, position_of(*mover), 2.0f * radius) : std::nullopt;
+    const glm::vec3 tee = resting_ball_position(course->area, warmup ? station : standing.value_or(course->holes[index].tee_position), radius);
     const ball_row teed{account, me.member->room_id, hole_index, tee.x, tee.y, tee.z, 0, 0, ctx.timestamp, false, static_cast<std::uint8_t>(warmup ? ball_kind::warmup : ball_kind::scored), -1,
         ctx.timestamp.micros_since_epoch()};
     if (own) {
@@ -3345,7 +3428,7 @@ SPACETIMEDB_REDUCER(place_bag, ReducerContext ctx, std::uint64_t expected_room, 
     }
     const std::optional<bag_where> wanted_place = bag_where_from_index(place);
     const std::optional<cart_seat> wanted_seat = cart_seat_from_index(seat);
-    if (!wanted_place || !wanted_seat) {
+    if (!wanted_place || !wanted_seat || rear_seat(*wanted_seat)) {
         return Err(error_invalid_motion);
     }
     const std::uint64_t account = me.member->account_id;
@@ -3356,7 +3439,9 @@ SPACETIMEDB_REDUCER(place_bag, ReducerContext ctx, std::uint64_t expected_room, 
     if (onto && onto->condition != static_cast<std::uint8_t>(cart_condition::upright)) {
         return Err(error_cart_overturned);
     }
-    const bool taken = onto && bag_spot_taken(ctx, room_id, onto->owner, to.seat, account);
+    // A bag spot is taken by another's bag or by someone sat in its rear seat.
+    const bool taken = onto && (bag_spot_taken(ctx, room_id, onto->owner, to.seat, account) ||
+                                seat_rider(cart_value(*onto), seat_behind(to.seat)) != 0);
     const std::string error =
         check_bag_move(bag_of(*bag), to, position_of(*mover), bag_cart_pose(ctx, bag_of(*bag), account, room_id),
                        onto ? std::optional<cart_pose>(pose_of(*onto)) : std::nullopt, taken, cached_content()->tuning);
@@ -3861,7 +3946,13 @@ std::set<std::uint64_t> retained_motion_accounts(const ViewContext& ctx, const r
     return ::retained_motion_accounts(member.account_id, member.room_id, member.group_id,
         [&](const std::uint64_t group) { return ctx.db[room_member_group_id].filter(group); },
         [&](const std::uint64_t account) { return ctx.db[golf_cart_owner].find(account); },
-        [&](const std::uint64_t account) { return ctx.db[golf_cart_passenger].filter(account); });
+        [&](const std::uint64_t account) {
+            std::vector<golf_cart_row> ridden;
+            for (const golf_cart_row& cart : ctx.db[golf_cart_passenger].filter(account)) { ridden.push_back(cart); }
+            for (const golf_cart_row& cart : ctx.db[golf_cart_behind_driver].filter(account)) { ridden.push_back(cart); }
+            for (const golf_cart_row& cart : ctx.db[golf_cart_behind_passenger].filter(account)) { ridden.push_back(cart); }
+            return ridden;
+        });
 }
 
 std::optional<room_member_row> viewer_member(const ViewContext& ctx) {

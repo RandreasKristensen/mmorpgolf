@@ -1,0 +1,171 @@
+{
+  "website_folder": "scene",
+  "course": "deep_woods",
+  "frames_per_photo": 20,
+  "views": [
+    {
+      "name": "green",
+      "eye": [
+        -587.2,
+        165.6
+      ],
+      "eye_height_meters": 1.9,
+      "look_at": [
+        -587.2,
+        65.6
+      ],
+      "look_height_meters": 20,
+      "fov_degrees": 64,
+      "cart": {
+        "at": [
+          -580.2,
+          153.6
+        ],
+        "yaw_degrees": 130.0
+      },
+      "shot": {
+        "from": [
+          -429.9,
+          77.7
+        ],
+        "toward": [
+          -579.6,
+          118.9
+        ],
+        "club": "seven_iron"
+      }
+    },
+    {
+      "name": "pond",
+      "eye": [
+        357.2,
+        365.3
+      ],
+      "eye_height_meters": 1.9,
+      "look_at": [
+        357.2,
+        265.3
+      ],
+      "look_height_meters": 22,
+      "fov_degrees": 64,
+      "cart": {
+        "at": [
+          364.2,
+          353.3
+        ],
+        "yaw_degrees": 130.0
+      },
+      "shot": {
+        "from": [
+          217.2,
+          408.5
+        ],
+        "toward": [
+          349.6,
+          294.0
+        ],
+        "club": "five_iron"
+      }
+    }
+  ],
+  "dates": [
+    {
+      "name": "spring",
+      "date": "1989-04-25"
+    },
+    {
+      "name": "summer",
+      "date": "1989-07-05"
+    },
+    {
+      "name": "autumn",
+      "date": "1989-10-12"
+    },
+    {
+      "name": "winter",
+      "date": "1989-12-20"
+    }
+  ],
+  "weathers": [
+    {
+      "name": "clear",
+      "kind": "clear",
+      "wind": 2,
+      "wetness": 0
+    },
+    {
+      "name": "cloudy",
+      "kind": "cloudy",
+      "wind": 4,
+      "wetness": 0
+    },
+    {
+      "name": "fog",
+      "kind": "fog",
+      "wind": 0,
+      "wetness": 0.3
+    },
+    {
+      "name": "rain",
+      "kind": "rain",
+      "wind": 5,
+      "wetness": 0.9
+    },
+    {
+      "name": "storm",
+      "kind": "thunderstorm",
+      "wind": 9,
+      "wetness": 1
+    }
+  ],
+  "hours": [
+    0.0,
+    0.5,
+    1.0,
+    1.5,
+    2.0,
+    2.5,
+    3.0,
+    3.5,
+    4.0,
+    4.5,
+    5.0,
+    5.5,
+    6.0,
+    6.5,
+    7.0,
+    7.5,
+    8.0,
+    8.5,
+    9.0,
+    9.5,
+    10.0,
+    10.5,
+    11.0,
+    11.5,
+    12.0,
+    12.5,
+    13.0,
+    13.5,
+    14.0,
+    14.5,
+    15.0,
+    15.5,
+    16.0,
+    16.5,
+    17.0,
+    17.5,
+    18.0,
+    18.5,
+    19.0,
+    19.5,
+    20.0,
+    20.5,
+    21.0,
+    21.5,
+    22.0,
+    22.5,
+    23.0,
+    23.5
+  ]
+}

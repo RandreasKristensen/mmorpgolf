@@ -133,10 +133,10 @@ water_check_result check_water(const check_course& course, const lighting_palett
         backdrop.draw(view, proj, 3.0f, render_lightning{});
         const auto candidates = water.candidates(&pond, proj * view, eye, palette.water, surface, nullptr);
         const draw_target target{scene.id(), width, height, false};
-        reflections.draw(view, proj, eye, target, candidates, [&](const water_reflection_view& reflected) {
+        reflections.draw(view, proj, eye, target, water_mirrors(candidates), [&](const mirror_view& reflected) {
             scene_haze mirrored_haze = backdrop.prepare(&course.game.place.backdrop, reflected.eye,
                                                               course.game.area.extent, light.haze_tint);
-            mirrored_haze.reflection_level = reflected.level;
+            mirrored_haze.mirror_plane = reflected.plane;
             lighting.upload(light, mirrored_haze, {}, nullptr);
             backdrop.draw(reflected.view, reflected.sky_projection, 3.0f, render_lightning{}, true);
         });

@@ -406,6 +406,7 @@ pub enum Reducer {
     BoardCart {
         expected_room: u64,
         owner: u64,
+        seat: u8,
     },
     BookTee {
         room_id: u64,
@@ -626,6 +627,7 @@ pub enum Reducer {
         watch_held: bool,
         gaze_yaw: f32,
         gaze_pitch: f32,
+        compass_held: bool,
     },
     UpdateRide {
         expected_room: u64,
@@ -762,9 +764,11 @@ impl __sdk::Reducer for Reducer {
             Reducer::BoardCart {
                 expected_room,
                 owner,
+                seat,
             } => __sats::bsatn::to_vec(&board_cart_reducer::BoardCartArgs {
                 expected_room: expected_room.clone(),
                 owner: owner.clone(),
+                seat: seat.clone(),
             }),
             Reducer::BookTee {
                 room_id,
@@ -1141,6 +1145,7 @@ impl __sdk::Reducer for Reducer {
                 watch_held,
                 gaze_yaw,
                 gaze_pitch,
+                compass_held,
             } => __sats::bsatn::to_vec(&update_motion_reducer::UpdateMotionArgs {
                 expected_room: expected_room.clone(),
                 mode: mode.clone(),
@@ -1165,6 +1170,7 @@ impl __sdk::Reducer for Reducer {
                 watch_held: watch_held.clone(),
                 gaze_yaw: gaze_yaw.clone(),
                 gaze_pitch: gaze_pitch.clone(),
+                compass_held: compass_held.clone(),
             }),
             Reducer::UpdateRide {
                 expected_room,

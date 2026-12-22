@@ -90,17 +90,45 @@ posture's shaft angle. Only the
 watch is enlarged in my view, and only as it comes up. It is worn as a real
 watch: on the back of the wrist, `from_wrist_meters` up the forearm from the hand,
 square to it, its strap drawn round that arm's own thickness (`watch_pose.h`);
-raised, the forearm crosses the line of sight level on screen. At a cart's wheel the
-driver's hands hold the rim at ten and two and turn with it (`cart_wheel_grips`).
+raised, the forearm crosses the line of sight level on screen. Holding N raises
+my compass (`renderer/compass_pose.h`, `player.compass`) in the hand without the
+watch: flat in the open palm in front of the chest, the view tilting down to
+it, its needle turned to true north (world -Z) whichever way it is held;
+everyone sees it raised, on the watch's shared timeline. At a cart's wheel the
+driver's hands hold the rim at ten and two and turn with it (`cart_wheel_grips`):
+each fist closes round the rim, the palm against it and the fingers curled
+back round it as far as its thickness lets them, the thumb along it towards
+the top, and the forearm ends where the hand starts. As the wheel turns each
+fist rolls round the rim in line with its forearm, so the wrist stays straight
+even across the top; turned further than the arm reaches, it slides back
+along the rim to the nearest place it does rather than stretch the arm. A
+hand going from one pose to another (the wheel, the lap, the seat back, the
+raised watch) turns as a whole the shortest way on the same easing as its
+wrist, never by blending directions, so it cannot snap or spin; where that
+turn would be more than a forearm makes directly, it passes through the hand
+relaxed onto its forearm first, so the wrist never bends back (the watch
+raised from a wheel turned to full lock). The raised watch is held where I
+look but no further round from the chest than an arm reaches, so looking
+back from a seat it comes round with the body. `tests/hand_motion_tests.cpp`
+bounds every such change per frame and keeps the arm from stretching or the
+wrist from folding back.
 Every arm ends in a hand, seen by everyone and in first person (owner, 2026-12-16):
 where no grip, dap or raised watch gives it one, it is the watch's fist at the
 arm's end (`renderer/figure_arms.h`, one arm path for the figure, my forearms,
 the arm the watch rises from and the hands). Looking back from either seat past
-`cart.look_back_degrees` (`game/seat_look.h`), the torso turns on the seat by
-`look_twist_degrees` and the arm on that side lifts clear, goes over and rests
-its wrist on the seat back's top on that side of the body as turned round:
-turning right, the right hand is on the cart's left and the screen's right
-(the cart model's `seat_back_*_wrist`, mirrored for the passenger) while the head follows the view; the pelvis stays seated.
+`cart.look_back_degrees` (`game/seat_look.h`), the torso turns round on the seat
+by `look_twist_degrees`, far enough that the seat back is before the chest, and
+the arm on that side lifts clear and rests its wrist on the seat back's top on
+that side of the body as turned round: turning right, the right hand is on the
+cart's left and the screen's right (the cart model's `seat_back_*_wrist`, and
+`rear_seat_back_*_wrist` from the rear seat behind the driver, mirrored on the
+passenger's side). The hand lets go, is drawn in before the chest and
+carried round as the body turns, then swings round beside the shoulder the way
+the body turns, arcing over the seat back clear of it and down onto the top
+in one movement before the fingers settle over it: the
+elbow below the hand and in front of the chest, never behind the back or in
+the seat back, and the fingers over the top. The driver's other hand slides to the wheel's top and holds it there; the
+head follows the view; the pelvis stays seated.
 Changing shoulders lifts the planted hand, unwinds, then reaches with the other
 arm, and near directly behind the shoulder looked over holds until the view is
 `look_cross_degrees` past it. Others see it from the gaze in my motion, sent
@@ -254,15 +282,24 @@ and the hole signs' faces classify the ground by `surface_at`
 (`src/game/area_surface.h`, the one rule `sample_area` plays by: zone, else the
 hole's ribbon, else rough) and print it in the maps' own inks (`lighting.json`
 `map`, `src/renderer/map_ink.h`), never the 3D ground's colours, as flat ink. A
-hole sign's map prints a zone's or a hole's ground and leaves the rest paper;
-the course map prints every texel with ground in the surface's ink, the rough
+hole sign's map (`renderer/hole_sign_map.h`) prints a zone's or a hole's ground
+on the sign's own dark ground (`sign_ground`), turned as the hole is played up
+the upright board (tee at the bottom, pin at the top, a north arrow in the
+corner that hides least of the hole) and drawn to be read at a glance: greens,
+bunkers, water and the hole's fairway outlined (`sign_outline`), the tee box
+and an arrow the way it points, the line of play dashed up to the green
+(`sign_aim`), and a big flag on the pin (owner, 2026-12-21); the course map prints every texel with ground in the surface's ink, the rough
 included, and shows paper only where there is no ground. Trees on the course
 map are canopy discs of the crown's real radius (at least `least_tree_radius`
 texels) with a shadow to the lower right and a one-texel outline round the wood
 they form; a flag marks every pin (`src/renderer/map_texels.h` is the printing
-they share). The course map's turn is the angle (a degree, refined to a tenth)
-at which the course fits its paper largest; the importer's `map_turn` chooses
-the same, to size the ground. The course map's
+they share). The course map is always north up (owner, 2026-12-21), on paper
+shaped to the course: as much wider than tall as the course, from square to
+`course_map_most_aspect`, so it is as large as fits; the importer's
+`world_box` shapes the land the same way. Open, the wheel or a touchpad's two
+fingers up and down zoom it about the point under the cursor, out to the whole
+course and in to `setup.map_zoom_most` (`game/course_map_view.h`); the sheet is
+magnified, not repainted, and what lies off the paper is not drawn. The course map's
 sheet (`src/renderer/course_map_sheet.h`) is built from the `play_area` alone once per
 course load and painted with `overlay_raster.h`; it is static, never picking out
 the hole played or drawing lines of play (only the player, ball, bag and left-club icons
@@ -342,7 +379,8 @@ parity at 30 fps. HUD and menus are added afterwards. The line count is art dire
 setting (owner, 2026-12-06: the earlier finer preset was removed because the
 standard picture looks better). Each scene line is a whole
 number of window rows (`picture_size.h`); square pixels and even scaling hold at
-every window size. Effect sizes keep their size on screen: tape effects (grain, blur, wobble,
+every window size. The factor never leaves the UI fewer than `ui_lines` rows, so a
+window between whole multiples (a maximized window) gets a finer scene, not a cramped UI. Effect sizes keep their size on screen: tape effects (grain, blur, wobble,
 dropouts, tracking, head switch), bloom, smear and halation are fractions of the
 picture height; the HUD, text, the camcorder's gain grain and the TV's
 horizontal beam blur are in "UI pixels", blocks of `unit` scene pixels
@@ -430,6 +468,19 @@ a different scene. The rendered water check includes an off-screen tree and
 compares every cropped mirror with the whole-picture one, and compares frozen-wave
 camera motion with a
 twice-resolution mirror.
+
+**The cart's rear-view mirror reflects the real scene too.** Its glass is the
+cart model's one `mirror_glass` panel; the ponds' plane-mirror path
+(`plane_mirror.h`, `reflection_pass.h`) captures it at the same quarter scale,
+cropped to the glass, with the haze and low mist following the physical path
+in front of the glass (the lighting block's `mirror` plane). One glass is
+captured per view: the nearest within the model's `mirror_reach` whose face
+the eye is in front of (`cart_mirror.h`); every other glass shows its lit
+`mirror` colour. The prop shader draws the captured glass from its capture
+times `mirror_reflectance`, the one exception to every prop being lit the same
+way. A pond's reflection shows the glass in its lit colour; the glass's own
+view leaves it out. Ponds are not drawn inside the cart mirror's view, as in a
+pond's (owner, 2026-12-21: left out until nested reflections are worth their cost).
 
 **The ground has coarser levels for mirrors.** At course load each terrain chunk gets `terrain_lod.levels`
 index lists on the same vertices (`render_mesh_lod.h`), thinned by collapsing vertices that touch no other

@@ -14,6 +14,7 @@
 #include <optional>
 
 #include <glm/vec3.hpp>
+#include <glm/vec4.hpp>
 
 struct scene_haze {
     glm::vec3 color{0.0f};
@@ -24,7 +25,8 @@ struct scene_haze {
     glm::vec3 eye{0.0f};
     // World height the low mist lies on: the area's lowest ground.
     float mist_floor = 0.0f;
-    std::optional<float> reflection_level;
+    // A mirrored view's plane (renderer/plane_mirror.h); `eye` is then the mirrored eye.
+    std::optional<glm::vec4> mirror_plane;
 };
 
 // The haze over `backdrop` seen from `eye`: its colour times the time of

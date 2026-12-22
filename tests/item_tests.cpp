@@ -178,7 +178,7 @@ TEST_CASE("a club item needs its whole spec within real limits, and a variant ch
         "effective_mass_kg": 0.29, "face_cor": 0.74, "face_friction": 0.4, "face_grip": 0.27, "face_share": 0.75, "spin_scale": 1,
         "gear_effect": 0, "face_centre_height_meters": 0.019, "delivered_loft_degrees": 22.8, "speed_at_99": 42.4,
         "stock_attack_degrees": -3.9,
-        "stock_ball_position": 0, "stock_backswing": 1, "sole_bounce_degrees": 4, "forgiveness": 0.5,
+        "stock_ball_position": 0, "stock_backswing": 1, "sole_bounce_degrees": 4, "head_length_meters": 0.08, "forgiveness": 0.5,
         "max_face_open_degrees": 22, "max_face_closed_degrees": 15, "sand_face_open_degrees": 0})";
     const std::string head = R"({"model": "club_iron", "name": "item.seven_iron.name", "label": "7I",
         "class": "short_irons", "hit_sound": "club_hit_iron", "mishit_sound": "club_mishit_iron", "bag_order": 6,

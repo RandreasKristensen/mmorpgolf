@@ -1,9 +1,11 @@
 #include "game/course_session.h"
+#include "game/course_care.h"
 
 #include "game/content_files.h"
 #include "game/golf_bag.h"
 #include "game/hub_flow.h"
 #include "game/hub_scene.h"
+#include "game/tee_box.h"
 #include "game/online_play.h"
 #include "game/mode_dispatch.h"
 #include "game/net_types.h"
@@ -63,6 +65,7 @@ bool start_loaded_course(game_state& state, const course_definition& course,
     state.holes = place_holes(world, holes);
     state.course_holes = std::move(holes);
     state.flags_out.clear();
+    enter_place_marks(state);
     mark_terrain_render_dirty(state);
     state.round = start_round(state.course_holes.size());
     state.history_round.reset();
@@ -120,7 +123,10 @@ bool tee_up(game_state& state, const std::size_t hole_index, const bool give_up)
     end_ball_play(state);
     state.round->current_hole_index = hole_index;
     const float radius = state.tuning.scale.ball_physics_radius_meters;
-    const glm::vec3 tee = resting_ball_position(state.area, state.holes[hole_index].tee_position, radius);
+    // Where I stand in the teeing area, or its usual spot from off it.
+    const tee_box* box = hole_tee_box(state.area.tee_boxes, hole_index);
+    const std::optional<glm::vec3> standing = box ? tee_where_standing(*box, state.player.position, 2.0f * radius) : std::nullopt;
+    const glm::vec3 tee = resting_ball_position(state.area, standing.value_or(state.holes[hole_index].tee_position), radius);
     state.ball = my_ball{hole_index, tee, 0, ball_place::teed};
     const glm::vec3 pin = pin_anchor_position(state, hole_index);
     state.player.position = tee_stance_position(state.area, tee, pin, state.tuning.player.ball_stand_off_distance);

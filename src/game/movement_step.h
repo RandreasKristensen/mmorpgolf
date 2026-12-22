@@ -79,15 +79,28 @@ float steer_of(std::int16_t steer);
 
 // --- On foot ---------------------------------------------------------------
 
-// Me on foot: my feet, up and down (game/player_jump.h), and how I moved
+// Bunny hopping (player.bunny_hop, an owner departure from real golf): the
+// speed my hops have built, 0 for none; the seconds left after landing to
+// hop on time; how far this air time has turned into the strafe held
+// (radians); and the last step's yaw (quantise_yaw), which the next step's
+// turn is from.
+struct hop_chain {
+    float speed = 0.0f;
+    float window_left = 0.0f;
+    float strafe_turn = 0.0f;
+    std::uint16_t yaw = 0;
+};
+
+// Me on foot: my feet, up and down (game/player_jump.h), how I moved
 // on the last step: speed along my facing turned by move_angle (negative
-// walking backwards), and whether I pressed against something.
+// walking backwards), whether I pressed against something, and my hops' chain.
 struct walker {
     glm::vec3 position{0.0f};
     vertical_body vertical;
     float speed = 0.0f;
     float move_angle = 0.0f;  // in [-pi/2, pi/2], positive left
     bool against_obstacle = false;
+    hop_chain chain;
 };
 
 struct walk_world {
@@ -106,7 +119,9 @@ struct walk_step {
 // W and S walk where I face, A and D step sideways, at walking speed in any
 // direction, run_factor times it running; pacing and crouching use their
 // tuned fractions of walking speed (the slower if both). Crouching prevents
-// running and hopping. Backwards I keep facing forward.
+// running and hopping. Backwards I keep facing forward. Hops chained on time
+// after strafing in the air go faster (hop_chain); a late hop or walking on
+// past the landing window drops back to walking speed.
 // Kept clear of what stands in my way; a hop leaves the ground, and off an
 // edge higher than a step I fall.
 walk_step step_walker(const walker& in, const move_input& input, const walk_world& world);

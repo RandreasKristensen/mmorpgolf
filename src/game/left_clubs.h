@@ -1,8 +1,9 @@
 #pragma once
 
 // Clubs laid on the ground: at address only the club in hand is held, so the
-// other carried clubs are laid in a row behind the golfer, where they stay
-// until their owner picks them up. Pure; offline play and the server share it.
+// other carried clubs are laid in a row in front of the golfer, beyond the
+// ball and in plain sight so they are not forgotten, where they stay until
+// their owner picks them up. Pure; offline play and the server share it.
 
 #include "game/club_carry_rules.h"
 #include "game/club_holdings.h"
@@ -18,7 +19,11 @@ struct laid_clubs {
     std::vector<left_club> laid;
 };
 
-// The club in hand kept, the others laid behind feet at `yaw`, side by side.
+// The club in hand kept, the others laid side by side in front of feet
+// facing `yaw`: beyond the ball at address (the furthest a stance stands from
+// it is less than club_carry.laid_ahead), within reach, each head there and
+// its shaft pointing away from the golfer, across the line of play, never
+// along it where it could aim a stroke (Rules of Golf 10.2b(3)).
 inline laid_clubs lay_spare_clubs(const club_inventory& clubs, const std::string& place_id, const glm::vec3& feet,
                                   const float yaw, const play_area& area, const club_carry_tuning& tuning) {
     laid_clubs result;
@@ -30,7 +35,7 @@ inline laid_clubs lay_spare_clubs(const club_inventory& clubs, const std::string
     for (const std::string& id : clubs.carried) {
         if (id == held) { continue; }
         const float slot = static_cast<float>(result.laid.size()) - middle;
-        glm::vec3 at = feet - forward * tuning.laid_behind + left * (slot * tuning.laid_apart);
+        glm::vec3 at = feet + forward * tuning.laid_ahead + left * (slot * tuning.laid_apart);
         at.y = terrain_height(area, at);
         result.laid.push_back(left_club{id, place_id, at, yaw});
     }

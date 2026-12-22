@@ -49,7 +49,9 @@ void walk_steps(game_state& state, const game_input& input, const float dt, fram
         player.hop_pending = false;
         record_step(state, step);
         const walk_step walked = step_walker(
-            walker{player.position, player.vertical, player.step_speed, player.step_move_angle, player.against_obstacle}, step,
+            walker{player.position, player.vertical, player.step_speed, player.step_move_angle, player.against_obstacle,
+                   player.chain},
+            step,
             world);
         const float traveled = horizontal_distance(player.position, walked.after.position) * state.tuning.scale.meters_per_world_unit;
         player.position = walked.after.position;
@@ -58,6 +60,7 @@ void walk_steps(game_state& state, const game_input& input, const float dt, fram
         player.step_speed = walked.after.speed;
         player.step_move_angle = walked.after.move_angle;
         player.against_obstacle = walked.after.against_obstacle;
+        player.chain = walked.after.chain;
         if (walked.bumped) {
             push_audio_event(state, audio_event_type::player_bump, player.position);
         }
@@ -79,4 +82,12 @@ void stop_walking(game_state& state) {
     player.hop_pending = false;
     player.step_speed = 0.0f;
     player.step_move_angle = 0.0f;
+}
+
+void hold_on_foot(game_state& state, const float dt, frame_profile* profile) {
+    if (state.player.vertical.grounded) {
+        stop_walking(state);
+    } else {
+        walk_steps(state, {}, dt, profile);
+    }
 }

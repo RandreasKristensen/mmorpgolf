@@ -117,7 +117,7 @@ TEST_CASE("a figure pushing at a cart leans towards it, hands out to it, seen fr
     // The cart's side is off to the figure's left and ahead: it turns to it.
     const glm::vec3 point(1.0f, 0.0f, 1.0f);
     render_remote_avatar pushing = rest;
-    pose_for_push(pushing, point);
+    pose_for_push(pushing, point, 0.0f, 0);
     CHECK(near(pushing.yaw, glm::radians(45.0f), 0.001f));
     CHECK(pushing.push.has_value());
 

@@ -1,0 +1,137 @@
+{
+  "website_folder": "swing",
+  "course": "wet_flats",
+  "frames_per_photo": 20,
+  "tracer_width_scale": 2.5,
+  "views": [
+    {
+      "name": "flight",
+      "eye": [
+        -175.3,
+        88.8
+      ],
+      "eye_height_meters": 3.0,
+      "look_at": [
+        -230.8,
+        4.8
+      ],
+      "look_height_meters": 8,
+      "fov_degrees": 50,
+      "shot": {
+        "from": [
+          -172.6,
+          73.4
+        ],
+        "toward": [
+          -276.1,
+          -48.6
+        ],
+        "club": "seven_iron"
+      }
+    },
+    {
+      "name": "setup",
+      "eye": [
+        -168.7,
+        78.0
+      ],
+      "eye_height_meters": 1.7,
+      "look_at": [
+        -230.8,
+        4.8
+      ],
+      "look_height_meters": 1,
+      "fov_degrees": 45,
+      "shot": {
+        "from": [
+          -172.6,
+          73.4
+        ],
+        "toward": [
+          -276.1,
+          -48.6
+        ],
+        "club": "seven_iron"
+      },
+      "address": true
+    }
+  ],
+  "dates": [
+    {
+      "name": "summer",
+      "date": "1989-07-05"
+    }
+  ],
+  "weathers": [
+    {
+      "name": "clear",
+      "kind": "clear",
+      "wind": 1,
+      "wetness": 0
+    }
+  ],
+  "hours": [
+    17.5
+  ],
+  "setup_dials": [
+    {
+      "dial": "face_open_degrees",
+      "steps": [
+        {
+          "name": "veryclosed",
+          "value": -8
+        },
+        {
+          "name": "closed",
+          "value": -4
+        },
+        {
+          "name": "square",
+          "value": 0
+        },
+        {
+          "name": "open",
+          "value": 4
+        },
+        {
+          "name": "veryopen",
+          "value": 8
+        }
+      ]
+    },
+    {
+      "dial": "ball_position",
+      "steps": [
+        {
+          "name": "back",
+          "value": -0.7
+        },
+        {
+          "name": "middle",
+          "value": 0
+        },
+        {
+          "name": "forward",
+          "value": 0.7
+        }
+      ]
+    },
+    {
+      "dial": "backswing",
+      "steps": [
+        {
+          "name": "half",
+          "value": 0.5
+        },
+        {
+          "name": "threequarter",
+          "value": 0.75
+        },
+        {
+          "name": "full",
+          "value": 1.0
+        }
+      ]
+    }
+  ]
+}

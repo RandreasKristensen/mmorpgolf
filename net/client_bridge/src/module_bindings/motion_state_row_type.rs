@@ -32,6 +32,10 @@ pub struct MotionStateRow {
     pub step_time_ms: i64,
     pub walked_uncounted: f32,
     pub driven_uncounted: f32,
+    pub hop_speed: f32,
+    pub hop_window_left: f32,
+    pub hop_strafe_turn: f32,
+    pub hop_yaw: u16,
 }
 
 impl __sdk::InModule for MotionStateRow {
@@ -67,6 +71,10 @@ pub struct MotionStateRowCols {
     pub step_time_ms: __sdk::__query_builder::Col<MotionStateRow, i64>,
     pub walked_uncounted: __sdk::__query_builder::Col<MotionStateRow, f32>,
     pub driven_uncounted: __sdk::__query_builder::Col<MotionStateRow, f32>,
+    pub hop_speed: __sdk::__query_builder::Col<MotionStateRow, f32>,
+    pub hop_window_left: __sdk::__query_builder::Col<MotionStateRow, f32>,
+    pub hop_strafe_turn: __sdk::__query_builder::Col<MotionStateRow, f32>,
+    pub hop_yaw: __sdk::__query_builder::Col<MotionStateRow, u16>,
 }
 
 impl __sdk::__query_builder::HasCols for MotionStateRow {
@@ -113,6 +121,10 @@ impl __sdk::__query_builder::HasCols for MotionStateRow {
             step_time_ms: __sdk::__query_builder::Col::new(table_name, "step_time_ms"),
             walked_uncounted: __sdk::__query_builder::Col::new(table_name, "walked_uncounted"),
             driven_uncounted: __sdk::__query_builder::Col::new(table_name, "driven_uncounted"),
+            hop_speed: __sdk::__query_builder::Col::new(table_name, "hop_speed"),
+            hop_window_left: __sdk::__query_builder::Col::new(table_name, "hop_window_left"),
+            hop_strafe_turn: __sdk::__query_builder::Col::new(table_name, "hop_strafe_turn"),
+            hop_yaw: __sdk::__query_builder::Col::new(table_name, "hop_yaw"),
         }
     }
 }

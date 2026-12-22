@@ -73,6 +73,8 @@ void record_shot(game_state& state, const shot_setup& setup);
 // Offline: at once. Online: handle_flag, from where the server has me; the
 // room's rows say when it is.
 void record_flag_action(game_state& state, const flag_action& action);
+// Offline: a mark put right pays rewards.course_care (game/care_rules.h care_pays).
+void record_care_xp(game_state& state);
 
 // The god menu's strike on me, online: god_strike, which the server refuses
 // unless it allows god commands. (Offline: strike_me, game/lightning_play.h.)
@@ -140,10 +142,10 @@ void record_tee_up(game_state& state, std::size_t hole_index, bool give_up);
 // give_up_hole. Offline needs nothing.
 void record_hole_given_up(game_state& state);
 
-// Stepping into the passenger seat of `owner`'s cart, and out of it again.
-// Online: board_cart and leave_cart, which the server checks (reach, a free
-// seat). Offline there is only my own cart: nothing.
-void record_cart_boarded(game_state& state, std::uint64_t owner);
+// Stepping into `seat` of `owner`'s cart, and out of it again. Online:
+// board_cart and leave_cart, which the server checks (reach, a free seat, a
+// rear seat's bag spot empty). Offline there is only my own cart: nothing.
+void record_cart_boarded(game_state& state, std::uint64_t owner, cart_seat seat);
 void record_cart_left(game_state& state);
 
 // I hold F at someone's tipped cart (`owner`, 0 mine) to stand it up, and let

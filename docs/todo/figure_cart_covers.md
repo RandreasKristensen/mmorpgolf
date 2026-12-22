@@ -214,21 +214,12 @@ clip; the dap's existing placement tests kept through its port.
 
 ## 4. The cart
 
-**Today:** `golf_cart.json`, twelve boxes and cylinders; wheels in
-`cart_batch.cpp`.
-
-Ask the owner: the era and shape (rounded 1980s fibreglass two-seater?),
-bumpers, dash, bag well, windscreen, roof shape; the favourite-colour paint
-keeps painting the body?
-
-Seats, doors, the steering wheel, bag mounts and the solid box are gameplay
-(`cart_seats.h` is shared with the server). Keep them unless the real
-measurements say otherwise; if they move, change `cart_seats.h`, the server
-and their tests together.
-
-**Tests:** seated figures' hands on the wheel and hips on the seat, projected;
-the rolled cart's lowest point and bag mounts still where the existing tests
-put them.
+**Decided and built (owner, 2026-12-19):** a 1990s Club Car DS with a
+rear-facing flip seat (four seats, gameplay rules), its body in the owner's
+paint, a tinted windscreen; `golf_cart.json`, wheels in `cart_batch.cpp`.
+Left: bring it into part 1's design language once that is approved, keeping
+its seats, doors, steering wheel, bag mounts and solid box (`cart_seats.h` is
+shared with the server).
 
 ## 5. The headcovers: one per club
 

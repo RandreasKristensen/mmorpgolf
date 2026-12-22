@@ -8,6 +8,7 @@
 
 #include "game/club_definition.h"
 #include "game/game_tuning.h"
+#include "game/ground_marks.h"
 #include "game/shot_setup.h"
 #include "physics/impact.h"
 
@@ -40,6 +41,7 @@ struct ball_on_lie {
     stance_slope stance;
     float wetness = 0.0f;
     handedness hand = handedness::right;
+    std::optional<ground_mark> mark{};  // the mark it lies in (ground_marks.h strike_from_mark)
 };
 
 // The part of a stance's slope the club takes: each angle clamped to

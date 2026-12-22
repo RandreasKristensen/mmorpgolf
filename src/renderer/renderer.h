@@ -139,9 +139,16 @@ private:
     bool ensure_framebuffer_size(int screen_width, int screen_height);
     // The low-res target's perspective at `fov_degrees`, far enough for the area.
     glm::mat4 scene_projection(float fov_degrees, float area_extent) const;
+    // What a scene view is: the picture, its zoom, a pond's mirror or the
+    // captured rear-view glass's (`mirror` given for both mirrors).
+    enum class scene_kind { picture, zoom, water_mirror, cart_mirror };
     void render_scene(const glm::mat4& view, const glm::mat4& proj, const render_data& data, const draw_target& target,
-                      frame_profile* profile, bool reflected = false, const glm::mat4* sky_projection = nullptr, float reflection_level = 0.0f,
-                      bool zoomed = false, const hidden_disc& hidden = hidden_disc{});
+                      frame_profile* profile, scene_kind kind = scene_kind::picture, const mirror_view* mirror = nullptr,
+                      const hidden_disc& hidden = hidden_disc{});
+    // The rear-view glass this frame captures (prop_frame::mirror), seen from a
+    // picture or zoom view, into cart_mirror_pass_; nothing when it does not show.
+    void capture_cart_mirror(const glm::mat4& view, const glm::mat4& proj, const render_data& data, const draw_target& target,
+                             frame_profile* profile);
     // Whether any pond's surface may show in a view: its pixels look up what lies beside them (water.frag).
     bool water_may_show(const render_data& data, const glm::mat4& view_proj) const;
     void render_viewmodel(const glm::mat4& view, const render_data& data, frame_profile* profile);
@@ -151,7 +158,7 @@ private:
     void stage_frame_geometry(const render_data& data, frame_profile* profile);
     // The models of this view from the uploads (a mirrored view differs from the main one in mine):
     // their opaque pieces or their blended ones.
-    void draw_scene_props(bool reflected, const glm::mat4& view_proj, bool blended, frame_profile* profile);
+    void draw_scene_props(scene_kind kind, const glm::mat4& view_proj, bool blended, frame_profile* profile);
     void advance_bus_doors(const render_data& data, bool snap);
     void render_flight_path(const glm::mat4& view, const glm::mat4& proj, const render_data& data,
                             const draw_target& target, frame_profile* profile);
@@ -190,6 +197,7 @@ private:
     floodlight_renderer floodlight_renderer_{storage_};
     water_renderer water_renderer_{storage_};
     reflection_pass reflection_pass_{storage_};
+    reflection_pass cart_mirror_pass_{storage_};
     weather_renderer weather_renderer_{storage_};
     world_bolt_renderer world_bolt_renderer_{storage_};
     world_marker_renderer world_marker_renderer_{storage_};

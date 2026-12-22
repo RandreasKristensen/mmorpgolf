@@ -18,7 +18,7 @@ void set_window_icon(SDL_Window* window, const std::string& icon_path) {
 }
 
 bool window::init(const char* title, const int width, const int height, const bool vsync, const std::string& icon_path, const bool hidden) {
-    if (!SDL_Init(SDL_INIT_VIDEO)) {
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         SDL_Log("SDL_Init failed: %s", SDL_GetError());
         return false;
     }

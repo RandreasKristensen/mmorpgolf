@@ -13,32 +13,18 @@ afstand p� F Clubs B bag st�rre
 
 ## **Wishlist before Alpha 0.4: Pro Edition (første public release)**
 
-- The cart camera can be wrong after its pushed up again. Pushing it up is real buggy, it should be like automatic when you go up to it and have an animation. You should be able to push up a cart from bunkers, same requirements as now.
+- COUCH COOP???
 - The relief system is bugged
 Much better UI in the book.
-- Loading screen!!!!! the background sky should be PART OF THE LOGO SCREEN. so its never there without the background
-- ground reflected in the water is too blurry, it becomes big triangles. Should probably just not be reflected? or whatever reflected should be smoothed somehow.
 - RENAME DB!!
-- weather on course info in teebook
 - better login expereince? Can you do it on your own page, but through the spacetimedb? so the email and pages are prettier, but the underlying logic is the same?
-- new name and logo.
 - new release strategy: page hosted on vercel, private repo. Small video for the page, downloads page. Specific email database? Do we get those for like release emails and stuff later, or do we need a signup form? 
 - new importer more courses, better tees
 - Scrambles, best ball, closest to the pin, mulligans, pick up and drop ball rules, new names
 - background from sorrounding area on the map? would be so cool
-- no finer res
 - some sound for missing stuff like crashes, and maybe some volume mixing, like playing the different sounds at different volumes by default. maybe a mixer.json or something.
-- remove fine? I dont think i like it haha it makes the difference between the fidelity of assets too jarring
 - clean the build folder
-- Starting a shot shouldn't point at the flag its cheating.
-- should teetimes be local time?
-- F1 and F2 menus authorization?
-- error messages only for error message - move loading screens to and fro courses, ball dropping, +x for water or hitting stuff to other places
-- does cart path affect the ball differently? It should
 - the hub needs one more run through - the teepads, the clubhouse, remove the clocks
-- clean up ui? the date and shit on the screen, the club selection, the club display.
-- achievements and titles (like bitchass, ace, randreas. Make the achievement table and titles table (maybe its one table? or should they have foreign keys (like some dont have one, some have several?) extend only, so progress is always kept from this point on, even through release. So if I get a hole in one now, we keep the title. Also make alpha tester and beta tester achievement, with "alpha" and "beta" titles. 
-- save state i client af hvordan man har sat op i skuddet
 - name reset så kristian ikke hedder rand lmao
 - fjern releases indtil nu, kun gem dem lokalt så du har dem (og de er I hisotrikken af git, skal det måske fjernes?) sådan man fra nu af ikke kan se rigtige baners navne.
 - the R look up should be a little different especially for putting. It should be like facing the ball and looking over your shoulder or at the hole so youre still looking down a bit. for putting the "look up" should basically just target the hole.
@@ -147,6 +133,10 @@ voice acting!!
 - Tapping it in when its close enough? the gameplay is not that fun at very close putts. At least being able to say good-good, or tapping it in when solo?
 - In game proximity chat? Would be so fucking sick. Maybe just in parties, but you and a caddie or just a group on proximity ingame would be amazing.
 - skate 3 type replay editor!
+- rotating courses online.
+couch co-op? up to 4 people? starts being a game worth selling one off as well!!! with a online server support.
+Maybe two games? The one time buy and then the MORPG extra pack that costs a couple bucs a month and unlocks skll progression and stuff?
+
 
 ## **story**
 

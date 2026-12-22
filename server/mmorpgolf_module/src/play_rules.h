@@ -44,7 +44,8 @@ std::vector<int> tee_round_strokes(const std::vector<int>& strokes, std::size_t 
 // below this is a valid mode.
 inline constexpr std::uint8_t motion_mode_count = static_cast<std::uint8_t>(motion_mode::swing) + 1;
 
-// How fast the game moves a player: running speed on foot, their cart's
+// How fast the game moves a player: running speed on foot or bunny hopping's
+// ceiling (player.bunny_hop), whichever is faster, their cart's
 // top speed (its item's spec) with what items do to both now, and the
 // fastest the player, their aim or their cart turns (at its top speed, full
 // lock).

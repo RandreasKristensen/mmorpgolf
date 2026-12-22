@@ -528,7 +528,7 @@ TEST_CASE("moving or acting takes over from the shot camera, and the ball plays 
     CHECK(state.mode == game_mode::following_shot);
 }
 
-TEST_CASE("the map toggles while the rangefinder and scorecard remain held controls") {
+TEST_CASE("the map toggles while the scorecard is held, and the rangefinder stays down over either") {
     game_state state = started_hole();
 
     game_input input;
@@ -536,7 +536,7 @@ TEST_CASE("the map toggles while the rangefinder and scorecard remain held contr
     input.toggle_course_map = true;
     input.scorecard_held = true;
     update_game(state, input, 0.016f);
-    CHECK(state.rangefinder_active);
+    CHECK(!state.rangefinder_active);
     CHECK(state.course_map_active);
     CHECK(state.scorecard_active);
 
@@ -554,7 +554,9 @@ TEST_CASE("the map toggles while the rangefinder and scorecard remain held contr
     CHECK(!state.course_map_active);
 
     sit_in_cart(state);
-    update_game(state, input, 0.016f);
+    game_input ranging;
+    ranging.rangefinder_held = true;
+    update_game(state, ranging, 0.016f);
     CHECK(state.rangefinder_active);
 
     game_state addressing = started_hole();

@@ -33,6 +33,8 @@ pub struct GolfCartRow {
     pub area_x: i32,
     pub area_z: i32,
     pub area_key: String,
+    pub behind_driver: u64,
+    pub behind_passenger: u64,
 }
 
 impl __sdk::InModule for GolfCartRow {
@@ -69,6 +71,8 @@ pub struct GolfCartRowCols {
     pub area_x: __sdk::__query_builder::Col<GolfCartRow, i32>,
     pub area_z: __sdk::__query_builder::Col<GolfCartRow, i32>,
     pub area_key: __sdk::__query_builder::Col<GolfCartRow, String>,
+    pub behind_driver: __sdk::__query_builder::Col<GolfCartRow, u64>,
+    pub behind_passenger: __sdk::__query_builder::Col<GolfCartRow, u64>,
 }
 
 impl __sdk::__query_builder::HasCols for GolfCartRow {
@@ -101,6 +105,8 @@ impl __sdk::__query_builder::HasCols for GolfCartRow {
             area_x: __sdk::__query_builder::Col::new(table_name, "area_x"),
             area_z: __sdk::__query_builder::Col::new(table_name, "area_z"),
             area_key: __sdk::__query_builder::Col::new(table_name, "area_key"),
+            behind_driver: __sdk::__query_builder::Col::new(table_name, "behind_driver"),
+            behind_passenger: __sdk::__query_builder::Col::new(table_name, "behind_passenger"),
         }
     }
 }
@@ -110,6 +116,8 @@ impl __sdk::__query_builder::HasCols for GolfCartRow {
 /// Provides typed access to indexed columns for query building.
 pub struct GolfCartRowIxCols {
     pub area_key: __sdk::__query_builder::IxCol<GolfCartRow, String>,
+    pub behind_driver: __sdk::__query_builder::IxCol<GolfCartRow, u64>,
+    pub behind_passenger: __sdk::__query_builder::IxCol<GolfCartRow, u64>,
     pub owner: __sdk::__query_builder::IxCol<GolfCartRow, u64>,
     pub passenger: __sdk::__query_builder::IxCol<GolfCartRow, u64>,
     pub room_id: __sdk::__query_builder::IxCol<GolfCartRow, u64>,
@@ -120,6 +128,8 @@ impl __sdk::__query_builder::HasIxCols for GolfCartRow {
     fn ix_cols(table_name: &'static str) -> Self::IxCols {
         GolfCartRowIxCols {
             area_key: __sdk::__query_builder::IxCol::new(table_name, "area_key"),
+            behind_driver: __sdk::__query_builder::IxCol::new(table_name, "behind_driver"),
+            behind_passenger: __sdk::__query_builder::IxCol::new(table_name, "behind_passenger"),
             owner: __sdk::__query_builder::IxCol::new(table_name, "owner"),
             passenger: __sdk::__query_builder::IxCol::new(table_name, "passenger"),
             room_id: __sdk::__query_builder::IxCol::new(table_name, "room_id"),

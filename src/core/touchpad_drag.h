@@ -13,6 +13,8 @@
 //   ways, which app moves the cursor by; a one-finger move or a held left
 //   button keeps it free setup.touchpad_cursor_grace_seconds, to click.
 // - bag (looking into my bag): whole steps both ways, one axis a gesture.
+// - map (the course map open): nothing here; key_bindings zooms the map by
+//   their travel, and the cursor stays where it is.
 // The mouse's own right button wins while it is used. Pure; GL-free.
 
 #include "core/input.h"
@@ -20,7 +22,7 @@
 
 #include <glm/vec2.hpp>
 
-enum class touchpad_use { drag, pointer, bag };
+enum class touchpad_use { drag, pointer, bag, map };
 
 enum class touchpad_axis { undecided, sideways, up_down };
 

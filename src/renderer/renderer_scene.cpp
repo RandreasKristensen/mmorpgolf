@@ -9,8 +9,10 @@
 #include <glm/vec4.hpp>
 
 void renderer::render_scene(const glm::mat4& view, const glm::mat4& proj, const render_data& data, const draw_target& target,
-                            frame_profile* profile, const bool reflected, const glm::mat4* sky_projection, const float reflection_level,
-                            const bool zoomed, const hidden_disc& hidden) {
+                            frame_profile* profile, const scene_kind kind, const mirror_view* mirror, const hidden_disc& hidden) {
+    const bool reflected = kind == scene_kind::water_mirror || kind == scene_kind::cart_mirror;
+    const bool menu = data.startup_menu.screen != startup_menu_screen::none;
+    if (!reflected && !menu) { capture_cart_mirror(view, proj, data, target, profile); }
     const glm::mat4 view_proj = proj * view;
     const float lowest_terrain = data.terrain_mesh != nullptr && data.terrain_mesh->bounds.valid
         ? data.terrain_mesh->bounds.min.y
@@ -18,11 +20,11 @@ void renderer::render_scene(const glm::mat4& view, const glm::mat4& proj, const 
     const render_sky_weather& weather = data.lighting.weather;
     scene_haze haze = backdrop_pass_.prepare(data.backdrop, data.camera_position, data.area_extent, data.lighting.haze_tint);
     haze.mist_floor = lowest_terrain;
-    if (reflected) { haze.reflection_level = reflection_level; }
+    if (mirror) { haze.mirror_plane = mirror->plane; }
     lighting_uniforms_.upload(data.lighting,
                               weathered_haze(haze, weather_haze{weather.haze_gain, weather.haze_distance_share, weather.haze_grey}),
                               data.lights, profile);
-    if (data.startup_menu.screen != startup_menu_screen::none) {
+    if (menu) {
         cull_stats_ = {};
         gpu_timers_.begin(gpu_profile_stage::sky);
         backdrop_pass_.draw(view, proj, data.clock_seconds, data.weather.lightning, false, menu_sky_block_, target.height);
@@ -89,16 +91,17 @@ void renderer::render_scene(const glm::mat4& view, const glm::mat4& proj, const 
     gpu_timers_.end();
 
     cup_renderer_.draw(cup_batch_, marker_view::scene, view_proj, glow, profile);
-    const marker_view markers = reflected ? marker_view::mirror : zoomed ? marker_view::zoom : marker_view::scene;
+    const marker_view markers = reflected ? marker_view::mirror : kind == scene_kind::zoom ? marker_view::zoom : marker_view::scene;
     world_marker_renderer_.draw(world_marker_batch_, markers, view_proj, glow, profile,
                                 glm::vec4(data.camera_position, 2.0f / (proj[1][1] * target.height)));
 
     // Behind everything solid, before anything blends over it.
     gpu_timers_.begin(gpu_profile_stage::sky);
-    backdrop_pass_.draw(view, sky_projection ? *sky_projection : proj, data.clock_seconds, data.weather.lightning, reflected);
+    backdrop_pass_.draw(view, mirror ? mirror->sky_projection : proj, data.clock_seconds, data.weather.lightning,
+                        kind == scene_kind::water_mirror);
     gpu_timers_.end();
 
-    draw_scene_props(reflected, view_proj, false, profile);
+    draw_scene_props(kind, view_proj, false, profile);
     if (data.show_ball) {
         const float radius = ball_draw_radius(data.ball_visual_radius_meters, data.ball_position, data.camera_position,
                                                2.0f / (proj[1][1] * target.height));
@@ -120,23 +123,23 @@ void renderer::render_scene(const glm::mat4& view, const glm::mat4& proj, const 
     grass_renderer_.draw(grass_frame{data.grass, view_proj,
                                      data.camera_position,
                                      colors_.ground.rough, glm::vec2(data.weather.surface_wind.x, data.weather.surface_wind.z),
-                                     data.clock_seconds, target.height, hidden},
+                                     data.clock_seconds, target.height, hidden, &data.grass_cleared},
                          grass_style_, shadow_map_pass_, shadow_map_unit, gpu_timers_, profile);
 
     // After the sky and the grass: smoke and beer blend over them.
-    draw_scene_props(reflected, view_proj, true, profile);
+    draw_scene_props(kind, view_proj, true, profile);
     render_flight_path(view, proj, data, target, profile);
     std::vector<water_candidate> candidates;
     if (!reflected && data.water && !data.water->triangles.empty()) {
         gpu_timers_.begin(gpu_profile_stage::reflection);
         candidates = water_renderer_.candidates(data.water, view_proj, data.camera_position, water_style_, data.weather, profile);
         const auto main_cull=cull_stats_;
-        if (!reflection_pass_.draw(view, proj, data.camera_position, target, candidates,
-            [&](const water_reflection_view& mirror) {
+        if (!reflection_pass_.draw(view, proj, data.camera_position, target, water_mirrors(candidates),
+            [&](const mirror_view& pond) {
                 const bool zoom = profile && profile->work.active_pass == profile_pass::zoom;
                 const profile_pass_scope pass(profile, zoom ? profile_pass::zoom_reflection : profile_pass::reflection);
-                const render_data mirrored=make_reflected_scene(data,mirror.eye);
-                render_scene(mirror.view,mirror.projection,mirrored,mirror.target,profile,true,&mirror.sky_projection,mirror.level);
+                const render_data mirrored=make_reflected_scene(data,pond.eye);
+                render_scene(pond.view,pond.projection,mirrored,pond.target,profile,scene_kind::water_mirror,&pond);
             }, profile)) {SDL_Log("Cannot allocate the water reflection target.");}
         cull_stats_=main_cull;
         lighting_uniforms_.upload(data.lighting,
@@ -154,6 +157,26 @@ void renderer::render_scene(const glm::mat4& view, const glm::mat4& proj, const 
     if (!reflected) {
         world_bolt_renderer_.draw(data.weather.lightning, data.camera_position, view_proj, profile);
     }
+    gpu_timers_.end();
+}
+
+void renderer::capture_cart_mirror(const glm::mat4& view, const glm::mat4& proj, const render_data& data,
+                                   const draw_target& target, frame_profile* profile) {
+    const std::optional<cart_mirror>& glass = prop_frame_.mirror();
+    const std::optional<glm::vec4> coverage = glass ? cart_mirror_coverage(*glass, proj * view) : std::nullopt;
+    if (!coverage) {
+        cart_mirror_pass_.draw(view, proj, data.camera_position, target, {}, [](const mirror_view&) {}, profile);
+        return;
+    }
+    // The ponds' stage: the same real scene, mirrored by the glass instead.
+    gpu_timers_.begin(gpu_profile_stage::reflection);
+    if (!cart_mirror_pass_.draw(view, proj, data.camera_position, target, {mirror_candidate{glass->plane, 0, *coverage}},
+        [&](const mirror_view& reflected) {
+            const bool zoom = profile && profile->work.active_pass == profile_pass::zoom;
+            const profile_pass_scope pass(profile, zoom ? profile_pass::zoom_reflection : profile_pass::reflection);
+            render_scene(reflected.view, reflected.projection, make_reflected_scene(data, reflected.eye), reflected.target, profile,
+                         scene_kind::cart_mirror, &reflected);
+        }, profile)) { SDL_Log("Cannot allocate the cart mirror target."); }
     gpu_timers_.end();
 }
 

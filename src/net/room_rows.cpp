@@ -17,6 +17,7 @@ net_motion motion_of(const stdb_motion& m) {
     motion.setup = sent_setup{m.setup.aim, m.setup.face_open, m.setup.ball_position, m.setup.backswing};
     motion.crouched = m.crouched;
     motion.watch = watch_state{m.watch_held, m.watch_changed_at, m.watch_from};
+    motion.compass = watch_state{m.compass_held, m.compass_changed_at, m.compass_from};
     motion.gaze_yaw = m.gaze_yaw;
     motion.gaze_pitch = m.gaze_pitch;
     motion.swing_started_at = m.swing_started_at;
@@ -247,8 +248,11 @@ bool room_rows::apply(const stdb_event& event,
         cart.toppling.start = cart_fall_start{glm::vec3(c.fall_x, c.fall_y, c.fall_z), c.fall_yaw, glm::vec2(c.fall_vx, c.fall_vz),
                                               c.fall_yaw_rate, c.fall_roll_rate};
         cart.toppling.began_ms = c.fell_at_ms;
+        cart.behind_driver = c.behind_driver;
+        cart.behind_passenger = c.behind_passenger;
         apply_view_change(carts_, c.owner, change, cart, [](const room_cart& left, const room_cart& right) {
             return left.position == right.position && left.yaw == right.yaw && left.passenger == right.passenger &&
+                left.behind_driver == right.behind_driver && left.behind_passenger == right.behind_passenger &&
                 left.condition == right.condition && left.driver == right.driver && left.motion_id == right.motion_id &&
                 left.lying == right.lying && left.toppling.began_ms == right.toppling.began_ms;
         });
@@ -358,8 +362,7 @@ void room_rows::publish(game_state& state) {
         players.emplace(account, std::move(player));
     }
     const auto ridden = ride_ ? carts_.find(ride_->owner) : carts_.end();
-    state.online.ride = ridden != carts_.end() && ridden->second.passenger == state.online.account_id
-        ? ride_ : std::nullopt;
+    state.online.ride = ridden != carts_.end() && rider_seat(ridden->second, state.online.account_id) ? ride_ : std::nullopt;
     state.online.shots.insert(state.online.shots.end(), shots_.begin(), shots_.end());
     state.online.contacts.insert(state.online.contacts.end(), contacts_.begin(), contacts_.end());
     state.online.flag_changes.insert(state.online.flag_changes.end(), flag_changes_.begin(), flag_changes_.end());

@@ -327,9 +327,9 @@ pub unsafe extern "C" fn stdb_join_course(client: *mut StdbClient, course_id: *c
 /// # Safety
 /// See `client`.
 #[no_mangle]
-pub unsafe extern "C" fn stdb_board_cart(client: *mut StdbClient, expected_room: u64, owner: u64) {
+pub unsafe extern "C" fn stdb_board_cart(client: *mut StdbClient, expected_room: u64, owner: u64, seat: u8) {
     if let Some(c) = self::client(client) {
-        c.call("board_cart", |conn, done| conn.reducers.board_cart_then(expected_room, owner, done));
+        c.call("board_cart", |conn, done| conn.reducers.board_cart_then(expected_room, owner, seat, done));
     }
 }
 
@@ -396,7 +396,8 @@ pub unsafe extern "C" fn stdb_update_motion(client: *mut StdbClient, expected_ro
     c.call("update_motion", |conn, done| {
         conn.reducers.update_motion_then(expected_room, m.mode, m.x, m.y, m.z, m.yaw, m.speed, m.turn_rate, m.client_time, s.first_step,
                                          s.start_x, s.start_y, s.start_z, runs, s.first_time_ms, m.setup.aim, m.setup.face_open,
-                                         m.setup.ball_position, m.setup.backswing, m.crouched, m.watch_held, m.gaze_yaw, m.gaze_pitch, done)
+                                         m.setup.ball_position, m.setup.backswing, m.crouched, m.watch_held, m.gaze_yaw, m.gaze_pitch,
+                                         m.compass_held, done)
     })
 }
 

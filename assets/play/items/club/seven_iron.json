@@ -26,6 +26,7 @@
     "stock_ball_position": 0.0,
     "stock_backswing": 1.0,
     "sole_bounce_degrees": 4,
+    "head_length_meters": 0.08,
     "forgiveness": 0.5,
     "max_face_open_degrees": 22,
     "max_face_closed_degrees": 15,

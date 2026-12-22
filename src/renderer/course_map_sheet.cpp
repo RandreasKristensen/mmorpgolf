@@ -70,11 +70,13 @@ void gather_marks(course_map_sheet& sheet, const play_area& area) {
 course_map_sheet build_course_map_sheet(const play_area& area, const int lines, const std::uint64_t revision) {
     course_map_sheet sheet;
     sheet.revision = revision;
-    sheet.height = std::max(1, static_cast<int>(std::lround(2.0f * course_map_paper_half_height * static_cast<float>(lines) * 0.5f)));
-    sheet.width = std::max(1, static_cast<int>(std::lround(static_cast<float>(sheet.height) * course_map_paper_aspect)));
-    // A wide picture, so the paper is not narrowed (course_map_layout.cpp).
+    // A wide picture, so the paper is narrowed no more than it is anywhere
+    // (course_map_layout.cpp); a texel for each of its pixels.
     const overlay_grid grid{(lines * 16 + 8) / 9, lines};
     sheet.layout = make_course_map_layout(area.holes_outline, area.center, grid);
+    const glm::vec2 pixels = sheet.layout.half_size * 2.0f * pixels_per_clip(grid);
+    sheet.width = std::max(1, static_cast<int>(std::lround(pixels.x)));
+    sheet.height = std::max(1, static_cast<int>(std::lround(pixels.y)));
     sheet.texel_size = 1.0f / (sheet.layout.scale.y * pixels_per_clip(grid).y);
     sheet.ground.assign(static_cast<std::size_t>(sheet.width * sheet.height), sheet_no_ground);
     if (area.holes_outline.size() < 3 || area.holes.empty()) {

@@ -100,6 +100,7 @@ mover_state placed_mover(mover_state mover, const glm::vec3& position) {
     mover.cart_yaw_rate = 0.0f;
     mover.cart_lift_seconds = 0.0f;
     mover.cart_vertical = vertical_body{};
+    mover.chain = hop_chain{};
     return mover;
 }
 
@@ -229,9 +230,10 @@ move_outcome play_move(const mover_state& mover, const std::optional<room_cart>&
                 }
                 first_walk = false;
                 const glm::vec3 from = m.position;
-                const walk_step walked = step_walker(walker{m.position, m.vertical, 0.0f, 0.0f, false}, input, walking);
+                const walk_step walked = step_walker(walker{m.position, m.vertical, 0.0f, 0.0f, false, m.chain}, input, walking);
                 m.position = walked.after.position;
                 m.vertical = walked.after.vertical;
+                m.chain = walked.after.chain;
                 walked_speed = walked.after.speed;
                 walked_angle = walked.after.move_angle;
                 walked_yaw = input.yaw;
@@ -258,11 +260,13 @@ move_outcome play_move(const mover_state& mover, const std::optional<room_cart>&
                 out.road_meters += meters;
             }
             if (body.motion.condition != cart_condition::upright) {
-                // Over under me: out of it beside its driver's door, and its rider out too.
+                // Over under me: out of it beside its driver's door, and its riders out too.
                 out.overturned = true;
                 commit_cart();
                 my_cart->driver = 0;
                 my_cart->passenger = 0;
+                my_cart->behind_driver = 0;
+                my_cart->behind_passenger = 0;
                 m = placed_mover(m, tumbled_to(body, world));
                 driving = false;
                 out.cart = my_cart;
@@ -311,7 +315,7 @@ move_outcome play_move(const mover_state& mover, const std::optional<room_cart>&
             std::optional<glm::vec3> placed;
             if (mode == motion_mode::ride) {
                 if (world.ridden) {
-                    placed = on_ground(world.area, seat_position(*world.ridden, cart_seat::passenger, tuning.cart));
+                    placed = on_ground(world.area, seat_position(*world.ridden, world.ridden_seat, tuning.cart));
                 }
             } else {
                 shown.setup = world.club ? clamped_sent_setup(asked.setup, *world.club, tuning.setup) : asked.setup;

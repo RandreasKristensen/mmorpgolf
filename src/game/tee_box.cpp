@@ -32,6 +32,17 @@ bool on_tee_box(const tee_box& box, const glm::vec3& position) {
         std::abs(glm::dot(offset, box.down_hole)) <= box.half_length;
 }
 
+std::optional<glm::vec3> tee_where_standing(const tee_box& box, const glm::vec3& feet, const float margin) {
+    if (!on_tee_box(box, feet)) {
+        return std::nullopt;
+    }
+    const glm::vec3 offset = horizontal(feet - box.center);
+    const glm::vec3 across = across_of(box.down_hole);
+    const float sideways = std::clamp(glm::dot(offset, across), -std::max(box.half_width - margin, 0.0f), std::max(box.half_width - margin, 0.0f));
+    const float along = std::clamp(glm::dot(offset, box.down_hole), -std::max(box.half_length - margin, 0.0f), std::max(box.half_length - margin, 0.0f));
+    return box.center + across * sideways + box.down_hole * along;
+}
+
 float distance_from_tee_box(const tee_box& box, const glm::vec3& position) {
     const glm::vec3 offset = horizontal(position - box.center);
     const float across = std::max(std::abs(glm::dot(offset, across_of(box.down_hole))) - box.half_width, 0.0f);

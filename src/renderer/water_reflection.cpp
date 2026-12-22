@@ -1,40 +1,8 @@
 #include "renderer/water_reflection.h"
 #include "renderer/frustum.h"
 #include "renderer/render_data.h"
-#include <algorithm>
-#include <cmath>
 #include <glm/common.hpp>
-#include <glm/geometric.hpp>
-#include <glm/matrix.hpp>
 #include <glm/vec4.hpp>
-
-glm::mat4 water_mirror(const float level) {
-    glm::mat4 mirror(1.0f);
-    mirror[1][1] = -1.0f;
-    mirror[3][1] = 2.0f * level;
-    return mirror;
-}
-
-water_reflection_view reflect_water_view(const glm::mat4& view, const glm::mat4& projection,
-                                          const glm::vec3& eye, const float level, const glm::mat4& crop) {
-    water_reflection_view reflected;
-    const glm::mat4 mirror = water_mirror(level);
-    reflected.level = level;
-    reflected.view = view * mirror;
-    reflected.eye = glm::vec3(mirror * glm::vec4(eye, 1.0f));
-    reflected.projection = projection;
-    // Replace the near clipping plane with y >= level. In clip space the
-    // near plane is row2 + row3; its opposite far corner stays on z = w.
-    const glm::vec4 plane = glm::transpose(glm::inverse(reflected.view)) * glm::vec4(0, 1, 0, -level);
-    const auto sign = [](const float x) { return x < 0.0f ? -1.0f : 1.0f; };
-    const glm::vec4 far = glm::inverse(projection) * glm::vec4(sign(plane.x), sign(plane.y), 1, 1);
-    const float denominator = glm::dot(plane, far);
-    const glm::vec4 near = plane * (2.0f / std::max(denominator,1.0e-6f));
-    for (int column = 0; column < 4; ++column) { reflected.projection[column][2] = near[column] - projection[column][3]; }
-    reflected.projection = crop * reflected.projection;
-    reflected.sky_projection = crop * projection;
-    return reflected;
-}
 
 std::vector<water_candidate> water_candidates(const render_water& water, const glm::mat4& view_proj, const glm::vec3& eye,
                                               const water_lookup_reach& reach) {
@@ -66,6 +34,15 @@ std::vector<water_candidate> water_candidates(const render_water& water, const g
         }
     }
     return candidates;
+}
+
+std::vector<mirror_candidate> water_mirrors(const std::vector<water_candidate>& candidates) {
+    std::vector<mirror_candidate> mirrors;
+    mirrors.reserve(candidates.size());
+    for (const water_candidate& candidate : candidates) {
+        mirrors.push_back({water_plane(candidate.level), candidate.query, candidate.coverage});
+    }
+    return mirrors;
 }
 
 render_remote_avatar mirrored_figure(const render_data& scene) {

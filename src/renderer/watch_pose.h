@@ -28,14 +28,16 @@ struct render_remote_avatar;
 watch_pose watch_pose_at(const glm::vec3& feet, float yaw, float eye_height,
     const eye_view& eye, bool left_handed, float raised, float meters_per_unit,
     const watch_tuning& tuning, const dap_hand_size& hand_size,
-    const std::optional<swing_arm_pose>& resting_arm = std::nullopt);
-// My watch as I read it from `eye`: grown `magnification` times as it comes
-// up, drawn that many times nearer the eye along its line of sight rather
-// than scaled in place, so it looks as big without cutting into the arm it is
-// on. Its case and its digits (renderer/watch_display.h) share this frame.
+    const std::optional<swing_arm_pose>& resting_arm = std::nullopt,
+    const std::optional<dap_hand_pose>& resting_hand = std::nullopt);
+// My watch as I read it from `eye`: grown up to `magnification` times as it
+// comes up and turns to the eye, drawn that many times nearer the eye along
+// its line of sight rather than scaled in place, so it looks as big without
+// cutting into the arm it is on. Its case and its digits
+// (renderer/watch_display.h) share this frame.
 glm::mat4 read_watch_frame(const watch_pose& pose, const glm::vec3& eye, float magnification);
 // How many times larger the case looks. The strap keeps the physical wrist frame.
-float read_watch_size(const watch_pose& pose, float magnification);
+float read_watch_size(const watch_pose& pose, const glm::vec3& eye, float magnification);
 // The wristwatch model's strap, from its lugs (`lug_end`, mirrored at six)
 // round an arm `wrist_radius` (world units) thick under the case back at
 // `frame`'s origin, the arm along the frame's x. The model carries only the case.

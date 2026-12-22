@@ -1,0 +1,139 @@
+{
+  "website_folder": "scene",
+  "course": "wet_flats",
+  "frames_per_photo": 20,
+  "views": [
+    {
+      "name": "woods",
+      "eye": [
+        101.1,
+        233.1
+      ],
+      "eye_height_meters": 1.9,
+      "look_at": [
+        101.1,
+        133.1
+      ],
+      "look_height_meters": 14,
+      "fov_degrees": 60,
+      "cart": {
+        "at": [
+          95.1,
+          223.1
+        ],
+        "yaw_degrees": 130.0
+      },
+      "shot": {
+        "from": [
+          14.7,
+          54.1
+        ],
+        "toward": [
+          109.3,
+          195.7
+        ],
+        "club": "six_iron"
+      }
+    }
+  ],
+  "dates": [
+    {
+      "name": "spring",
+      "date": "1989-04-25"
+    },
+    {
+      "name": "summer",
+      "date": "1989-07-05"
+    },
+    {
+      "name": "autumn",
+      "date": "1989-10-12"
+    },
+    {
+      "name": "winter",
+      "date": "1989-12-20"
+    }
+  ],
+  "weathers": [
+    {
+      "name": "clear",
+      "kind": "clear",
+      "wind": 2,
+      "wetness": 0
+    },
+    {
+      "name": "cloudy",
+      "kind": "cloudy",
+      "wind": 4,
+      "wetness": 0
+    },
+    {
+      "name": "fog",
+      "kind": "fog",
+      "wind": 0,
+      "wetness": 0.3
+    },
+    {
+      "name": "rain",
+      "kind": "rain",
+      "wind": 5,
+      "wetness": 0.9
+    },
+    {
+      "name": "storm",
+      "kind": "thunderstorm",
+      "wind": 9,
+      "wetness": 1
+    }
+  ],
+  "hours": [
+    0.0,
+    0.5,
+    1.0,
+    1.5,
+    2.0,
+    2.5,
+    3.0,
+    3.5,
+    4.0,
+    4.5,
+    5.0,
+    5.5,
+    6.0,
+    6.5,
+    7.0,
+    7.5,
+    8.0,
+    8.5,
+    9.0,
+    9.5,
+    10.0,
+    10.5,
+    11.0,
+    11.5,
+    12.0,
+    12.5,
+    13.0,
+    13.5,
+    14.0,
+    14.5,
+    15.0,
+    15.5,
+    16.0,
+    16.5,
+    17.0,
+    17.5,
+    18.0,
+    18.5,
+    19.0,
+    19.5,
+    20.0,
+    20.5,
+    21.0,
+    21.5,
+    22.0,
+    22.5,
+    23.0,
+    23.5
+  ]
+}

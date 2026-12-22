@@ -259,8 +259,8 @@ TEST_CASE("a mirrored projection crops what it sees and keeps the clip plane and
     const glm::mat4 view = glm::lookAt(eye, glm::vec3(0, 3, 20), glm::vec3(0, 1, 0));
     const glm::mat4 proj = glm::perspective(glm::radians(60.0f), 1.5f, 0.1f, 1000.0f);
     const reflection_crop crop = snap_reflection_crop(glm::vec4(0.3f, 0.2f, 0.7f, 0.5f), 160, 90);
-    const auto whole = reflect_water_view(view, proj, eye, level);
-    const auto cropped = reflect_water_view(view, proj, eye, level, reflection_crop_matrix(crop));
+    const auto whole = reflect_view(view, proj, eye, water_plane(level));
+    const auto cropped = reflect_view(view, proj, eye, water_plane(level), reflection_crop_matrix(crop));
     CHECK(cropped.sky_projection != proj);
     // The cropped frustum no longer sees a point the whole one sees at the picture's corner...
     const glm::vec4 corner_point(-8, 8, 20, 1);

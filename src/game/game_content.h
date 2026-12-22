@@ -11,6 +11,7 @@
 #include "game/cursor_art.h"
 #include "game/effect_catalog.h"
 #include "game/game_tuning.h"
+#include "game/gamepad_tuning.h"
 #include "game/item_catalog.h"
 #include "game/loadout.h"
 #include "game/pixel_icon.h"
@@ -40,6 +41,7 @@ struct game_content {
     loadout default_loadout;  // fits `items`
     std::vector<setting_definition> settings;  // settings screen order
     cursor_art cursor;  // one size and colour per value of their settings
+    gamepad_tuning gamepad;
 };
 
 struct game_content_load_result {

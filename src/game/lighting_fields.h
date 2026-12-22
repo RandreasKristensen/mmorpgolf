@@ -370,6 +370,9 @@ inline constexpr color_field<map_inks> map_ink_fields[] = {
     {"ball", &map_inks::ball},
     {"player", &map_inks::player},
     {"bag", &map_inks::bag},
+    {"sign_ground", &map_inks::sign_ground},
+    {"sign_outline", &map_inks::sign_outline},
+    {"sign_aim", &map_inks::sign_aim},
 };
 
 inline constexpr share_field<map_inks> map_share_fields[] = {
@@ -383,6 +386,14 @@ inline constexpr color_field<marker_colors> marker_fields[] = {
     {"cup", &marker_colors::cup},
     {"pin_pole", &marker_colors::pin_pole},
     {"flag", &marker_colors::flag},
+    {"divot_soil", &marker_colors::divot_soil},
+    {"divot_sand", &marker_colors::divot_sand},
+    {"green_dent", &marker_colors::green_dent},
+    {"turf_track", &marker_colors::turf_track},
+    {"sand_shadow", &marker_colors::sand_shadow},
+    {"turf_grass", &marker_colors::turf_grass},
+    {"rake", &marker_colors::rake},
+    {"sand_bottle", &marker_colors::sand_bottle},
 };
 
 inline constexpr color_field<figure_colors> figure_fields[] = {

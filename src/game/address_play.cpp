@@ -1,4 +1,5 @@
 #include "game/address_play.h"
+#include "game/course_care.h"
 #include "game/relief_tee.h"
 #include "game/left_club_play.h"
 #include "game/walking.h"
@@ -179,10 +180,12 @@ void launch_shot(game_state& state) {
     } else {
         shot_course course = current_shot_course(state);
         course.weather = course_weather_at(state, setup.shot_at);
-        const shot_record record{setup, next_shot_seed(state), offline_snapshot(state, setup.ball_start)};
+        const shot_record record{setup, next_shot_seed(state), offline_snapshot(state, setup.ball_start), course.marks};
         offline_record = record;
         ++state.shots_hit;
+        state.last_stroke_ms = setup.shot_at;
         result = simulate_struck_shot(record, my_golfer(state), course, state.tuning, state.clubs);
+        add_shot_marks(state, marks_from_shot(record, result, *club, course, state.tuning));
         if (const event_effect_definition* dazed = state.event_effects.find(dazed_effect_id)) {
             state.effects = effects_after_hits(running_effects(std::move(state.effects), shot_unix_ms(state)),
                                                hit_consequences(result, record.snapshot, state.tuning, record.seed), *dazed,
@@ -256,6 +259,10 @@ void step_up_to_ball(game_state& state) {
     // Owner, 2026-12-09: a golfer holding a flag lays it down before addressing.
     if (carrying_flag(state)) {
         push_world_word(state, text_hud_flag_in_hand, state.ball->position);
+        return;
+    }
+    if (holding_care_item(state)) {
+        push_world_word(state, text_hud_hands_full, state.ball->position);
         return;
     }
     const float aim = view_yaw(state);
@@ -363,7 +370,8 @@ shot_preview preview_shot(const game_state& state, const shot_setup& setup) {
     course.weather.wind = glm::vec3(0.0f);
     if (club->club_class == "putter") {
         const ball_on_lie on =
-            ball_on_lie_at(state.area, setup.ball_start, setup.aim_angle, setup.hand, club->spec, course.weather.wetness, state.tuning);
+            ball_on_lie_at(state.area, setup.ball_start, setup.aim_angle, setup.hand, club->spec, course.weather.wetness, state.tuning,
+                           course.marks);
         const glm::vec3 along = yaw_direction(club_strike(*club, setup, on, state.tuning).launch.direction);
         const shot_preview_tuning& tuning = state.tuning.shot_preview;
         const float unit = state.tuning.scale.meters_per_world_unit;

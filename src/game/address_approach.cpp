@@ -1,4 +1,5 @@
 #include "game/address_play.h"
+#include "game/course_care.h"
 #include "game/effects.h"
 #include "game/body_contact.h"
 #include "game/flag_play.h"
@@ -13,7 +14,7 @@
 
 bool approach_ball(game_state& state, const game_input& input, const float dt, frame_profile* profile) {
     if (!state.address.approaching) { return false; }
-    if (input.cancel || !state.ball || bag_on_back(state) || carrying_flag(state)) {
+    if (input.cancel || !state.ball || bag_on_back(state) || hands_full(state)) {
         state.address.approaching = false;
         return true;
     }

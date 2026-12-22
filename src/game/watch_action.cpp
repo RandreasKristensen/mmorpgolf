@@ -15,6 +15,20 @@ void update_watch(game_state& state, const game_input& input) {
         shared_unix_ms(state, state.local_unix_ms) * 1000, state.tuning.player.watch);
 }
 
+void update_compass(game_state& state, const game_input& input) {
+    const bool swinging = state.mode == game_mode::addressing &&
+        (state.address.meter_elapsed || state.address.swing_elapsed);
+    // The dap is the right hand's; the compass is in the hand without the watch.
+    const bool hand_in_dap = state.hand == handedness::right && active_dap(state, state.online.account_id) != nullptr;
+    if (swinging || hand_in_dap || state.righting) { state.compass = {}; return; }
+    state.compass = watch_changed(state.compass, input.compass_held,
+        shared_unix_ms(state, state.local_unix_ms) * 1000, state.tuning.player.compass);
+}
+
+float my_compass_raise(const game_state& state) {
+    return watch_raise_at(state.compass, shared_unix_ms(state, state.local_unix_ms) * 1000, state.tuning.player.compass);
+}
+
 float my_watch_raise(const game_state& state) {
     return watch_raise_at(state.watch, shared_unix_ms(state, state.local_unix_ms) * 1000, state.tuning.player.watch);
 }

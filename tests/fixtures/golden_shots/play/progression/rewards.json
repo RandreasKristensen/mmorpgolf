@@ -1,5 +1,6 @@
 {
   "dap_xp": { "skill": "social", "xp": 10 },
+  "course_care_xp": { "skill": "fitness", "xp": 15 },
   "shot_xp": { "skills": ["golf_swing", "strength"], "xp": 25 },
   "movement_xp": {
     "walking": { "skill": "fitness", "meters_per_xp": 10.0 },

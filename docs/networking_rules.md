@@ -69,7 +69,7 @@ the player's own rows or their room's, never a whole table (SpacetimeDB bills
 the traffic). Hot motion tables are Private: `my_avatar_motion` and
 `my_golf_carts` read their room/cell indexes for the caller's spatial cell
 and its eight neighbours (`server.motion_cell_meters`), plus self, group
-members and their occupied seats through account/group/passenger indexes.
+members and their occupied seats through account/group/rider-seat indexes.
 Cells follow accepted positions, including placement and cart towing, not
 hole order or the ball in play. View eviction removes presentation, while
 membership and scorecards remain; collision and shot snapshots use the
@@ -94,10 +94,10 @@ saved up (`server.max_motion_gap_seconds`) are passed over unplayed. Where
 nothing is stepped the rows place a player, never their claim: at address or
 in the swing at `stance_at_address` for their own resting ball (from beside
 it) and the sent setup clamped to the club in hand; riding along in the
-confirmed passenger seat. Steps on foot may start at the claimed XZ within
+confirmed seat (passenger or rear). Steps on foot may start at the claimed XZ within
 `server.step_start_tolerance` (put out of a seat), stopped by anything
 solid, with the server's vertical state, spending the time it takes. The
-server puts a player out of a seat itself (leaving the wheel or a passenger
+server puts a player out of a seat itself (leaving the wheel or a rider's
 seat, a cart going over). When the server's steps disagree with the
 prediction, the server wins and later steps
 replay on top; motions are not refused for drifting. What stops a predicted

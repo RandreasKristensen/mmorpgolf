@@ -77,17 +77,19 @@ private:
 
 // Vertices `append` adds for one `mesh`.
 std::size_t prop_mesh_vertex_count(prop_mesh mesh);
-// Vertices append_prop_model adds for `model`.
+// Opaque vertices append_prop_model adds for `model` (its seen-through parts
+// are blended, and cast no shadow).
 std::size_t prop_model_vertex_count(const prop_model& model);
 
 // Every part of `model` in `frame` (its own frame in the world), each at
 // the glow floor it names; a part tagged "ember" in `ember_color` when given;
 // its painted parts in `paint` (their share of it) when given; tagged parts
-// in their animated `pose` when given.
+// in their animated `pose` when given; none tagged `left_out` when given.
 void append_prop_model(prop_batch& batch, const prop_model& model, const glm::mat4& frame, const glow_floors& glow,
                        const std::optional<glm::vec3>& ember_color = std::nullopt,
                        const std::optional<glm::vec3>& paint = std::nullopt,
-                       const std::optional<prop_part_pose>& pose = std::nullopt);
+                       const std::optional<prop_part_pose>& pose = std::nullopt,
+                       const char* left_out = nullptr);
 
 // What a painted part of `part` shows in `paint`.
 glm::vec3 painted_color(const prop_part& part, const std::optional<glm::vec3>& paint);

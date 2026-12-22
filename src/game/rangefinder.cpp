@@ -197,7 +197,9 @@ rangefinder_reading weathered_reading(const rangefinder_reading& clean, const gl
 }
 
 bool rangefinder_raised(const game_state& state, const game_input& input) {
-    return input.rangefinder_held && state.mode == game_mode::walking && owns_rangefinder(active_progress(state));
+    // Never through the course map, the scorecard or my open bag.
+    const bool looking_elsewhere = state.course_map_active || state.scorecard_active || state.bag_view.has_value();
+    return input.rangefinder_held && state.mode == game_mode::walking && !looking_elsewhere && owns_rangefinder(active_progress(state));
 }
 
 void update_rangefinder(game_state& state, const game_input& input, const float dt) {

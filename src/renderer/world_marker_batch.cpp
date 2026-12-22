@@ -1,4 +1,7 @@
 #include "renderer/world_marker_batch.h"
+
+#include "renderer/depth_layers.h"
+#include "renderer/ground_mark_batch.h"
 #include "renderer/pixel_floor.h"
 
 #include "physics/vector_math.h"
@@ -29,7 +32,6 @@ constexpr float lying_lift = 0.01f;
 constexpr float flag_hang_radians = 0.35f;
 constexpr float flag_waves = 0.75f;
 constexpr float flag_phase_per_metre = 0.37f;
-constexpr float no_glow = 0.0f;
 // No pole is drawn, or shades, shorter than this.
 constexpr float least_pin_height = 0.1f;
 // A cup's hole: its round in this many sides; the cylinder that finds its
@@ -413,6 +415,8 @@ void append_lying_flagstick(world_marker_batch& batch, const glm::vec3& foot, co
     const glm::vec3 along = safe_normalize(tip - foot, glm::vec3(1.0f, 0.0f, 0.0f));
     const glm::vec3 across = safe_normalize(glm::cross(world_up, along), glm::vec3(0.0f, 0.0f, 1.0f)) * lying_half_width;
     const glm::vec3 lift = world_up * lying_lift;
+    // Flat on the ground, so drawn forward of the greens' overlay as marks are.
+    batch.set_layer(ground_marks_layer);
     batch.append_world_quad(foot + lift - across, tip + lift - across, tip + lift + across, foot + lift + across, colors.pin_pole,
                             glow.pin_pole, true);
     // The flag lies flat by the tip, out to one side.
@@ -420,6 +424,7 @@ void append_lying_flagstick(world_marker_batch& batch, const glm::vec3& foot, co
     const glm::vec3 hoist = tip - along * (2.0f * flag_half_height) + lift * 2.0f;
     batch.append_world_quad(hoist, tip + lift * 2.0f, tip + lift * 2.0f + side * flag_length,
                             hoist + side * flag_length, colors.flag, glow.flag, true);
+    batch.set_layer(0);
 }
 
 namespace {
@@ -471,6 +476,7 @@ void build_world_marker_batch(world_marker_batch& batch, const world_marker_scen
         }
     }
     batch.end_part(marker_part::flagsticks);
+    append_ground_marks(batch, scene, marks);
     if (scene.collectibles != nullptr) {
         for (const render_collectible& collectible : *scene.collectibles) {
             append_collectible(batch, collectible, scene.ball_visual_radius_meters, marks, colors.glow.ball);

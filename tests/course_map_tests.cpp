@@ -55,54 +55,62 @@ TEST_CASE("the course map fits the course's holes to its paper, square on screen
         // The course fills the paper along its longer side, less a small margin.
         const glm::vec2 fill = (high - low) / (layout.half_size * 2.0f);
         CHECK(std::max(fill.x, fill.y) > 0.8f);
-        // Its 900 m way lies across the paper, its 400 m way up it.
+        // North up: its 900 m north to south lies up the paper, its 400 m across it.
         const glm::vec2 pixels = (high - low) * glm::vec2(static_cast<float>(grid.width), static_cast<float>(grid.height));
-        CHECK(pixels.x > pixels.y * 2.0f);
+        CHECK(pixels.y > pixels.x * 2.0f);
     }
 }
 
-// The same points and angle as MapTurnTests in tooling/osm_import/test_osm_golf_convert.py, with
-// the paper's drawable part in paper heights (osm_ground.MAP_DRAWABLE).
-TEST_CASE("the course map's turn is the angle of the largest scale, the one the importer chooses") {
-    const std::vector<glm::vec3> points = [] {
-        std::vector<glm::vec3> made;
-        for (const glm::vec2 xz : {glm::vec2(0, 0), glm::vec2(900, 500), glm::vec2(1400, 1200), glm::vec2(400, 200),
-                                   glm::vec2(1000, 0), glm::vec2(100, 600), glm::vec2(1250, 900), glm::vec2(-200, 350),
-                                   glm::vec2(700, 820), glm::vec2(1500, 1000)}) {
-            made.emplace_back(xz.x, 0.0f, xz.y);
-        }
-        return made;
-    }();
-    const glm::vec2 drawable(1.42f, 0.92f);
-    const double chosen = course_map_turn_degrees(points, drawable);
-    CHECK(std::abs(chosen - 6.9) < 1.0e-9);
-    const double scale = course_map_fit_scale(points, chosen, drawable);
-    for (int degrees = -89; degrees <= 90; ++degrees) {
-        CHECK(scale >= course_map_fit_scale(points, degrees, drawable));
-    }
-    // Equal scales go to the smaller turn: a square fits as well turned a quarter way round.
-    CHECK(course_map_turn_degrees(box_outline(glm::vec3(0.0f), glm::vec3(100.0f, 0.0f, 100.0f)), drawable) == 0.0);
-}
-
-TEST_CASE("the course map turns a course lying corner to corner to the angle that fits it largest") {
+TEST_CASE("the course map is always north up, east to the right, however the course lies") {
     render_data data;
     // 1000 m long and 150 m wide, running north-east.
-    const glm::vec3 along = glm::normalize(glm::vec3(1.0f, 0.0f, 1.0f));
+    const glm::vec3 along = glm::normalize(glm::vec3(1.0f, 0.0f, -1.0f));
     const glm::vec3 across(-along.z, 0.0f, along.x);
     data.course_map_outline = {-along * 500.0f - across * 75.0f, along * 500.0f - across * 75.0f,
                                along * 500.0f + across * 75.0f, -along * 500.0f + across * 75.0f};
     for (const overlay_grid grid : {overlay_grid{554, 416}, overlay_grid{640, 360}, overlay_grid{733, 314}}) {
         const course_map_layout layout = make_course_map_layout(data, grid);
-        const glm::vec2 drawable = course_map_drawable(grid);
-        const double degrees = std::atan2(static_cast<double>(layout.turn.y), static_cast<double>(layout.turn.x)) * 180.0 / 3.14159265358979;
-        CHECK(std::abs(degrees - course_map_turn_degrees(data.course_map_outline, drawable)) < 0.001);
-        // At least as large as at any whole degree, and larger than unturned or with its length level.
-        const double scale = layout.scale.y * pixels_per_clip(grid).y;
-        for (int turn = -89; turn <= 90; ++turn) {
-            CHECK(scale >= course_map_fit_scale(data.course_map_outline, turn, drawable) * 0.9999);
-        }
-        CHECK(scale > course_map_fit_scale(data.course_map_outline, 0.0, drawable));
-        CHECK(scale > course_map_fit_scale(data.course_map_outline, -45.0, drawable));
+        const glm::vec2 pixels = glm::vec2(static_cast<float>(grid.width), static_cast<float>(grid.height)) * 0.5f;
+        const glm::vec3 here = layout.world_center;
+        const auto towards = [&](const glm::vec3& step) {
+            return glm::normalize((map_point(layout, here + step) - map_point(layout, here)) * pixels);
+        };
+        CHECK(glm::length(towards(glm::vec3(0.0f, 0.0f, -100.0f)) - glm::vec2(0.0f, 1.0f)) < 0.0001f);
+        CHECK(glm::length(towards(glm::vec3(100.0f, 0.0f, 0.0f)) - glm::vec2(1.0f, 0.0f)) < 0.0001f);
+        CHECK(glm::length(course_map_north(layout) - glm::vec2(0.0f, 1.0f)) < 0.0001f);
+        // Its north-east end is up and to the right.
+        const glm::vec2 end = map_point(layout, along * 500.0f) - layout.center;
+        CHECK((end.x > 0.0f && end.y > 0.0f));
+    }
+}
+
+TEST_CASE("each course's paper is shaped to the course: as wide as it is for its height, from square to most wide") {
+    const overlay_grid grid{640, 360};
+    const auto paper_of = [&](const float east_west, const float north_south) {
+        render_data data;
+        data.course_map_outline = box_outline(glm::vec3(0.0f), glm::vec3(east_west, 0.0f, north_south));
+        const course_map_layout layout = make_course_map_layout(data, grid);
+        return layout.half_size * glm::vec2(320.0f, 180.0f);
+    };
+    // A course twice as wide as it is long fills its paper both ways, less the margins.
+    const glm::vec2 wide = paper_of(1000.0f, 500.0f);
+    const glm::vec2 square = paper_of(500.0f, 500.0f);
+    CHECK(wide.x / wide.y > square.x / square.y * 1.5f);
+    CHECK(std::abs(square.x / square.y - 1.0f) < 0.01f);
+    // A long course north to south gets square paper, never narrower.
+    const glm::vec2 tall = paper_of(200.0f, 900.0f);
+    CHECK(std::abs(tall.x / tall.y - course_map_least_aspect) < 0.01f);
+    // A very wide one gets the widest paper, and still on screen.
+    const glm::vec2 widest = paper_of(3000.0f, 300.0f);
+    CHECK(std::abs(widest.x / widest.y - course_map_most_aspect) < 0.01f);
+    CHECK(widest.x <= 320.0f);
+    // The same shape at every window.
+    for (const overlay_grid other : {overlay_grid{554, 416}, overlay_grid{733, 314}}) {
+        render_data data;
+        data.course_map_outline = box_outline(glm::vec3(0.0f), glm::vec3(1000.0f, 0.0f, 500.0f));
+        const course_map_layout layout = make_course_map_layout(data, other);
+        const glm::vec2 paper = layout.half_size * glm::vec2(static_cast<float>(other.width), static_cast<float>(other.height));
+        CHECK(std::abs(paper.x / paper.y - wide.x / wide.y) < 0.01f);
     }
 }
 
@@ -118,7 +126,7 @@ TEST_CASE("walking off the course map never moves it; an arrow at its edge point
             walked.player_position = away;
             const course_map_layout layout = make_course_map_layout(walked, grid);
             CHECK((layout.center == on_course.center && layout.half_size == on_course.half_size &&
-                   layout.world_center == on_course.world_center && layout.turn == on_course.turn && layout.scale == on_course.scale));
+                   layout.world_center == on_course.world_center && layout.scale == on_course.scale));
             overlay_batch batch;
             batch.grid = grid;
             draw_course_map_marks(batch, shipped_text_assets(), layout, walked, inks());

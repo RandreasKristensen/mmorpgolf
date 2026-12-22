@@ -36,7 +36,10 @@
     "swipe_wheel_amount": 3.0,
     "touchpad_grace_seconds": 0.25,
     "touchpad_cursor_grace_seconds": 1.0,
-    "touchpad_axis_lock_amount": 0.3
+    "touchpad_axis_lock_amount": 0.3,
+    "map_zoom_most": 6.0,
+    "map_zoom_per_notch": 1.25,
+    "map_zoom_per_travel": 1.12
   },
   "shot_preview": {
     "step_seconds": 0.05,

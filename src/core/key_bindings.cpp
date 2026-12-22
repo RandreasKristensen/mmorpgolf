@@ -2,9 +2,20 @@
 
 #include <algorithm>
 
-game_input game_input_from_keys(const input_state& keys, const float mouse_look_radians, const setup_tuning& setup,
-                                const bool bag_open) {
+game_input game_input_from_keys(const input_state& given, const float mouse_look_radians, const setup_tuning& setup,
+                                const bool bag_open, const bool map_open) {
     game_input input;
+    // The open map takes the wheel and a touchpad's two fingers to zoom: they
+    // change no club, setup or bag.
+    input_state keys = given;
+    if (map_open) {
+        const bool touchpad = given.touchpad_travel != glm::vec2(0.0f);
+        input.map_zoom_notches = touchpad ? 0 : given.wheel_steps;
+        input.map_zoom_travel = -given.touchpad_travel.y;
+        keys.wheel_steps = 0;
+        keys.touchpad_travel = glm::vec2(0.0f);
+        keys.touchpad_steps = glm::ivec2(0);
+    }
     input.forward_held = keys.key_w.is_down;
     input.run_held = keys.left_shift.is_down || keys.right_shift.is_down;
     input.back_held = keys.key_s.is_down;
@@ -39,12 +50,13 @@ game_input game_input_from_keys(const input_state& keys, const float mouse_look_
     // down step the backswing and my bag's highlight, and sideways the swap
     // mark, but never the carried club.
     input.backswing_steps = keys.wheel_steps + keys.touchpad_steps.y;
-    input.carried_steps = static_cast<int>(keys.key_e.pressed) - (bag_open ? 0 : keys.wheel_steps);
-    // Looking into my bag A and D (or the arrows) move the swap mark along the
-    // club display: Q stays the watch and E the next carried club.
-    input.replacement_steps = static_cast<int>(keys.key_d.pressed) - static_cast<int>(keys.key_a.pressed) +
-        static_cast<int>(keys.right.pressed) - static_cast<int>(keys.left.pressed) - (input.run_held ? keys.wheel_steps : 0) +
-        keys.touchpad_steps.x;
+    // Looking into my bag Q and E (or the arrows) move the swap mark along the
+    // club display, back and on as they page everywhere else; otherwise Q is
+    // the watch and E the next carried club.
+    const int paging = static_cast<int>(keys.key_e.pressed) - static_cast<int>(keys.key_q.pressed);
+    input.carried_steps = bag_open ? 0 : static_cast<int>(keys.key_e.pressed) - keys.wheel_steps;
+    input.replacement_steps = (bag_open ? paging : 0) + static_cast<int>(keys.right.pressed) - static_cast<int>(keys.left.pressed) -
+        (input.run_held ? keys.wheel_steps : 0) + keys.touchpad_steps.x;
     input.bag_steps = keys.wheel_steps + static_cast<int>(keys.key_w.pressed) - static_cast<int>(keys.key_s.pressed) +
         static_cast<int>(keys.up.pressed) - static_cast<int>(keys.down.pressed);
     if (input.run_held) { input.bag_steps -= keys.wheel_steps; }
@@ -67,7 +79,8 @@ game_input game_input_from_keys(const input_state& keys, const float mouse_look_
     input.rangefinder_held = keys.ctrl.is_down;
     input.toggle_course_map = keys.key_m.pressed;
     input.scorecard_held = keys.tab.is_down;
-    input.watch_held = keys.key_q.is_down;
+    input.watch_held = keys.key_q.is_down && !bag_open;
+    input.compass_held = keys.key_n.is_down && !bag_open;
     input.toggle_pacing = keys.caps_lock.pressed;
     input.crouch_held = keys.key_c.is_down;
     return input;

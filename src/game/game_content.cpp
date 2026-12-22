@@ -116,6 +116,12 @@ game_content_load_result load_game_content(const std::string& asset_root) {
         return fail(std::string("cannot load ") + cursor_art_path + " with a size and colour per setting value");
     }
     content.cursor = std::move(*cursor);
+    const std::optional<std::string> gamepad_text = read_text_file(root / gamepad_tuning_path);
+    const std::optional<gamepad_tuning> gamepad = gamepad_text ? parse_gamepad_tuning_from_text(*gamepad_text) : std::nullopt;
+    if (!gamepad) {
+        return fail(std::string("cannot load ") + gamepad_tuning_path);
+    }
+    content.gamepad = *gamepad;
 
     content.clubs = clubs_of(content.items);
     if (content.clubs.empty()) {

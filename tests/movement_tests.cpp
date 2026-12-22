@@ -4,10 +4,13 @@
 #include "game/body_contact.h"
 #include "game/cart_toppling.h"
 #include "game/game_state.h"
+#include "game/golf_bag.h"
 #include "game/golf_cart.h"
+#include "game/interactables.h"
 #include "game/motion_sync.h"
 #include "game/movement_step.h"
 #include "game/play_area.h"
+#include "game/player_jump.h"
 #include "game/sent_setup.h"
 #include "game/server_errors.h"
 #include "movement_rules.h"
@@ -16,6 +19,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -74,6 +78,40 @@ move_request request_of(const net_command& command, const double id) {
     net_motion motion = command.motion;
     motion.client_time = id;
     return move_request{motion, command.first_step, command.start, command.runs};
+}
+
+constexpr float hop_frame = 0.02f;
+
+// Space, then `pressed` on the next frame, in the air.
+void hop_then(game_state& state, const game_input& pressed) {
+    game_input jump;
+    jump.jump = true;
+    update_game(state, jump, hop_frame);
+    REQUIRE(!state.player.vertical.grounded);
+    update_game(state, pressed, hop_frame);
+    REQUIRE(!state.player.vertical.grounded);
+}
+
+// Frames of `input` until I land, `in_air` checked before each: the
+// seconds since the hop.
+float land(game_state& state, const game_input& input, const std::function<void(const game_state&)>& in_air) {
+    float elapsed = 2.0f * hop_frame;
+    while (!state.player.vertical.grounded && elapsed < 5.0f) {
+        in_air(state);
+        update_game(state, input, hop_frame);
+        elapsed += hop_frame;
+    }
+    return elapsed;
+}
+
+// Beside my bag on my cart, on the ground.
+game_state beside_bag() {
+    game_state state = started_hole();
+    state.player.position = bag_position(state) - yaw_direction(state.cart.pose.yaw) * 1.0f;
+    state.player.position.y = terrain_height(state.area, state.player.position);
+    state.player.vertical = vertical_body{state.player.position.y, 0.0f, true};
+    CHECK(nearest_interactable(state)->kind == interactable_kind::bag);
+    return state;
 }
 
 move_input walk_step_input(const float yaw) {
@@ -563,4 +601,228 @@ TEST_CASE("walking styles split runs and the server suppresses crouched running 
     const move_request invalid{motion, 1, before.position, {move_run{input, 1}}};
     CHECK(play_move(joined_at(before.position, state.tuning), std::nullopt, me, invalid, 1.0f,
                     server_world(state)).error == error_invalid_motion);
+}
+
+TEST_CASE("F at my bag in the air opens it as I land, after the hop's whole time") {
+    game_state state = beside_bag();
+    game_input press;
+    press.interact = true;
+    hop_then(state, press);
+    const float elapsed = land(state, game_input{}, [](const game_state& in_air) { CHECK(!in_air.bag_view); });
+    CHECK(near(elapsed, hop_seconds(state.tuning.player), 0.03f));
+    CHECK(state.bag_view.has_value());
+}
+
+TEST_CASE("my bag moved in the air goes on my back as I land") {
+    game_state state = beside_bag();
+    REQUIRE(!bag_on_back(state));
+    game_input move;
+    move.move_bag = true;
+    hop_then(state, move);
+    const float elapsed = land(state, game_input{}, [](const game_state& in_air) { CHECK(!bag_on_back(in_air)); });
+    CHECK(near(elapsed, hop_seconds(state.tuning.player), 0.03f));
+    CHECK(bag_on_back(state));
+}
+
+TEST_CASE("F held through a hop lifts a practice ball only its hold time after I land") {
+    // On the hub, my bag off my back and a practice ball dropped beside me.
+    game_state state = started_game(fixture_hub_course());
+    state.kind = place_kind::hub;
+    state.place.carts = false;
+    state.place.rules = place_rules{false, true, false, true, 10};
+    state.hub = hub_definition{};
+    state.round.reset();
+    state.holes.clear();
+    state.course_holes.clear();
+    park_cart(state);
+    strap_bag_on_cart(state);
+    game_input bag;
+    bag.move_bag = true;
+    update_game(state, bag, 0.016f);
+    finish_handling(state);
+    game_input drop;
+    drop.drop_practice_ball = true;
+    update_game(state, drop, 0.016f);
+    REQUIRE(state.ball.has_value());
+    game_input held;
+    held.interact_held = true;
+    game_input press = held;
+    press.interact = true;
+    hop_then(state, press);
+    land(state, held, [](const game_state& in_air) { CHECK(in_air.ball.has_value()); });
+    REQUIRE(state.ball.has_value());
+    float since_landing = 0.0f;
+    for (; state.ball && since_landing < 5.0f; since_landing += hop_frame) {
+        update_game(state, held, hop_frame);
+    }
+    CHECK(!state.ball.has_value());
+    CHECK(since_landing >= state.tuning.player.ball_pickup_hold_seconds - hop_frame);
+}
+
+TEST_CASE("walking into a cart door in the air steps in only once I am on the ground") {
+    game_state state = started_game(fixture_hub_course());
+    stand_at_door(state, state.cart.pose, cart_seat::driver);
+    REQUIRE(seat_door_at(state).has_value());
+    game_input forward;
+    forward.forward_held = true;
+    game_input jump = forward;
+    jump.jump = true;
+    update_game(state, jump, hop_frame);
+    REQUIRE(!state.player.vertical.grounded);
+    land(state, forward, [](const game_state& in_air) { CHECK(on_foot(in_air)); });
+    walk_in(state);
+    CHECK(!on_foot(state));
+}
+
+TEST_CASE("behind a screen online I come down from a hop at the normal time, and the server lands me alike") {
+    game_state state = online_walker();
+    const mover_state joined = joined_at(state.player.position, state.tuning);
+    game_input jump;
+    jump.jump = true;
+    update_game(state, jump, hop_frame);
+    REQUIRE(!state.player.vertical.grounded);
+    state.hub_flow.screen = hub_screen::book;
+    const float elapsed = land(state, game_input{}, [](const game_state&) {});
+    CHECK(state.hub_flow.screen == hub_screen::book);
+    CHECK(near(elapsed - hop_frame, hop_seconds(state.tuning.player), 0.03f));
+    send_motion_now(state);
+    mover_state mover = joined;
+    double id = 1.0;
+    for (const net_command& command : motions_from(state)) {
+        const move_outcome moved = play_move(mover, state.online.carts.at(me), me, request_of(command, id += 1.0), 1.0f,
+                                             server_world(state));
+        REQUIRE(moved.error.empty());
+        mover = moved.mover;
+    }
+    CHECK(mover.vertical.grounded);
+    CHECK(near(mover.position, state.player.position, 0.00001f));
+}
+
+namespace {
+// Bunny hops from where `state` stands, run on the ground: hop i taken
+// waits[i] steps after landing, and in the air A held turning left at
+// `turn` rad/s (none: W held, facing on). The walker after the last hop's
+// landing, and the fastest it went.
+struct hop_run {
+    walker after;
+    float fastest = 0.0f;
+};
+
+hop_run bunny_hops(const game_state& state, const std::vector<int>& waits, const float turn, const bool strafing = true) {
+    static const std::vector<solid> none;
+    const walk_world world{state.area, none, state.tuning, state.tuning.player.walk_speed};
+    hop_run run{walker{state.player.position, state.player.vertical}};
+    float yaw = state.player.yaw;
+    std::size_t hop = 0;
+    int waited = 0;
+    for (int i = 0; i < 100000 && (hop < waits.size() || !run.after.vertical.grounded); ++i) {
+        move_input input;
+        input.run = true;
+        if (run.after.vertical.grounded) {
+            input.forward = 1;
+            if (waited >= waits[hop]) {
+                input.jump = true;
+                ++hop;
+                waited = 0;
+            } else {
+                ++waited;
+            }
+        } else if (strafing) {
+            input.side = 1;
+            yaw = wrap_angle(yaw + turn * move_step_seconds);
+        } else {
+            input.forward = 1;
+        }
+        input.yaw = quantise_yaw(yaw);
+        run.after = step_walker(run.after, input, world).after;
+        run.fastest = std::max(run.fastest, std::abs(run.after.speed));
+    }
+    return run;
+}
+
+constexpr float strafe_turn = 3.0f;
+}
+
+TEST_CASE("bunny hopping: a perfectly timed strafed chain climbs to the ceiling and never past it") {
+    const game_state state = online_walker();
+    const bunny_hop_tuning& hop = state.tuning.player.bunny_hop;
+    const float running = state.tuning.player.walk_speed * state.tuning.player.run_factor;
+    REQUIRE(hop.ceiling > running);
+    const hop_run few = bunny_hops(state, std::vector<int>(3, 0), strafe_turn);
+    // The first hop starts the chain; each after it adds its gain.
+    CHECK(near(few.after.chain.speed, running + 2.0f * hop.gain, 0.0001f));
+    const hop_run chain = bunny_hops(state, std::vector<int>(60, 0), strafe_turn);
+    CHECK(chain.after.chain.speed == hop.ceiling);
+    CHECK(chain.fastest <= hop.ceiling + 0.0001f);
+    CHECK(chain.fastest > running + hop.gain);
+}
+
+TEST_CASE("bunny hopping: a hop late after landing gains nothing and drops the chain") {
+    const game_state state = online_walker();
+    const int window_steps = static_cast<int>(state.tuning.player.bunny_hop.landing_window_seconds / move_step_seconds);
+    std::vector<int> waits(6, 0);
+    REQUIRE(bunny_hops(state, waits, strafe_turn).after.chain.speed > 0.0f);
+    waits.back() = window_steps + 2;
+    CHECK(bunny_hops(state, waits, strafe_turn).after.chain.speed == 0.0f);
+    // Just inside the window still counts.
+    waits.back() = window_steps - 2;
+    CHECK(bunny_hops(state, waits, strafe_turn).after.chain.speed > 0.0f);
+}
+
+TEST_CASE("bunny hopping: landing and walking on drops back to walking speed") {
+    const game_state state = online_walker();
+    static const std::vector<solid> none;
+    const walk_world world{state.area, none, state.tuning, state.tuning.player.walk_speed};
+    walker after = bunny_hops(state, std::vector<int>(8, 0), strafe_turn).after;
+    REQUIRE(after.chain.speed > 0.0f);
+    move_input walk;
+    walk.forward = 1;
+    for (int i = 0; i < static_cast<int>(0.5f / move_step_seconds); ++i) {
+        after = step_walker(after, walk, world).after;
+    }
+    CHECK(after.chain.speed == 0.0f);
+    CHECK(near(after.speed, state.tuning.player.walk_speed, 0.0001f));
+}
+
+TEST_CASE("bunny hopping: without strafing into the turn no speed is gained") {
+    const game_state state = online_walker();
+    const std::vector<int> waits(10, 0);
+    CHECK(bunny_hops(state, waits, strafe_turn, false).after.chain.speed == 0.0f);  // W, no strafe
+    CHECK(bunny_hops(state, waits, 0.0f).after.chain.speed == 0.0f);                // A, no turn
+    CHECK(bunny_hops(state, waits, -strafe_turn).after.chain.speed == 0.0f);        // A, turning right
+    // Turning through less than the strafe's turn in a hop's air time.
+    const float too_slow = 0.8f * state.tuning.player.bunny_hop.strafe_turn_radians / hop_seconds(state.tuning.player);
+    CHECK(bunny_hops(state, waits, too_slow).after.chain.speed == 0.0f);
+}
+
+TEST_CASE("bunny hopping: the server steps my chain to exactly where I predicted it") {
+    game_state state = online_walker();
+    const mover_state joined = joined_at(state.player.position, state.tuning);
+    const float dt = 1.0f / 60.0f;
+    for (int i = 0; i < 600; ++i) {
+        game_input input;
+        input.run_held = true;
+        if (state.player.vertical.grounded) {
+            input.forward_held = true;
+            input.jump = true;
+        } else {
+            input.strafe_left_held = true;
+            input.look_yaw = strafe_turn * dt;
+        }
+        update_game(state, input, dt);
+    }
+    const float running = state.tuning.player.walk_speed * state.tuning.player.run_factor;
+    CHECK(state.player.chain.speed > running + state.tuning.player.bunny_hop.gain);
+    send_motion_now(state);
+    mover_state mover = joined;
+    double id = 1.0;
+    for (const net_command& command : motions_from(state)) {
+        const move_outcome moved = play_move(mover, state.online.carts.at(me), me, request_of(command, id += 1.0), 1.0f,
+                                             server_world(state));
+        REQUIRE(moved.error.empty());
+        mover = moved.mover;
+    }
+    CHECK(near(mover.position, state.player.position, 0.00001f));
+    CHECK(mover.chain.speed == state.player.chain.speed);
+    CHECK(mover.chain.yaw == state.player.chain.yaw);
 }

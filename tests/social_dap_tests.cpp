@@ -408,7 +408,7 @@ TEST_CASE("dap assembled local partner and observer frames use the same server t
     CHECK(seen.remote_avatars[1].dap->palm==frame.remote_avatars[0].dap->palm);
 }
 TEST_CASE("dap reward loader requires a positive reward and a listed earned Social skill") {
-    const std::string base=R"({"shot_xp":{"skills":["golf_swing"],"xp":25},"movement_xp":{"walking":{"skill":"fitness","meters_per_xp":10},"cart_on_road":{"skill":"cart_driving","meters_per_xp":20}})";
+    const std::string base=R"({"course_care_xp":{"skill":"fitness","xp":15},"shot_xp":{"skills":["golf_swing"],"xp":25},"movement_xp":{"walking":{"skill":"fitness","meters_per_xp":10},"cart_on_road":{"skill":"cart_driving","meters_per_xp":20}})";
     CHECK(!(parse_rewards_from_text(base+"}").has_value()));
     CHECK(!(parse_rewards_from_text(base+R"(,"dap_xp":{"skill":"social","xp":0}})").has_value()));
     CHECK(parse_rewards_from_text(base+R"(,"dap_xp":{"skill":"social","xp":10}})").has_value());

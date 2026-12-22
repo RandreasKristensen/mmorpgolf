@@ -64,6 +64,7 @@ struct input_state {
     button_state key_2;
     button_state key_v;  // the book
     button_state key_q;  // the book: back a spread
+    button_state key_n;  // hold: the compass
     button_state key_e;  // the book: on a spread
     button_state key_x;  // at address: the setup back to stock
     button_state key_t;  // also, with the profiler shown, scrubs the sky (core/sky_frame.h)

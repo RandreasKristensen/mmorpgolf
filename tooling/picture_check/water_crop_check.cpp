@@ -165,9 +165,9 @@ bool check_water_crops(const check_course& course, const lighting_palette& palet
             }
             const draw_target target{scene.id(), width, height, false};
             const draw_target capture_target{scene.id(), width * (mode == 2 ? 2 : 1), height * (mode == 2 ? 2 : 1), false};
-            reflections.draw(view, proj, shown.eye, capture_target, candidates, [&](const water_reflection_view& mirror) {
+            reflections.draw(view, proj, shown.eye, capture_target, water_mirrors(candidates), [&](const mirror_view& mirror) {
                 scene_haze mirrored = backdrop.prepare(&course.game.place.backdrop, mirror.eye, course.game.area.extent, light.haze_tint);
-                mirrored.reflection_level = mirror.level;
+                mirrored.mirror_plane = mirror.plane;
                 lighting.upload(light, mirrored, {}, nullptr);
                 if (striped) {
                     paint_stripes(mirror.crop);

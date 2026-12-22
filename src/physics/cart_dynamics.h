@@ -72,6 +72,9 @@ struct cart_ground {
 struct cart_controls {
     float throttle = 0.0f;
     float steer = 0.0f;
+    // Golfers on foot pushing it along its heading (N, forward positive;
+    // game/cart_push.h): its park brake off, nobody at the pedal.
+    float push_n = 0.0f;
 };
 
 struct cart_motion {

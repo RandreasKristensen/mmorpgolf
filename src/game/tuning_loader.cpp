@@ -359,17 +359,32 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     tuning.setup.touchpad_grace_seconds = setup.number("touchpad_grace_seconds");
     tuning.setup.touchpad_cursor_grace_seconds = setup.number("touchpad_cursor_grace_seconds");
     tuning.setup.touchpad_axis_lock_amount = setup.number("touchpad_axis_lock_amount");
+    tuning.setup.map_zoom_most = setup.number("map_zoom_most");
+    tuning.setup.map_zoom_per_notch = setup.number("map_zoom_per_notch");
+    tuning.setup.map_zoom_per_travel = setup.number("map_zoom_per_travel");
+    if (tuning.setup.map_zoom_most < 1.0f || tuning.setup.map_zoom_per_notch <= 1.0f || tuning.setup.map_zoom_per_travel <= 1.0f) {
+        missing.push_back("setup.map_zoom_*");
+    }
 
     const section_reader player = section("player");
+    const section_reader hop{player.section ? json_object(*player.section, "bunny_hop") : nullptr, "player.bunny_hop", &missing};
+    bunny_hop_tuning& bunny = tuning.player.bunny_hop;
+    bunny.landing_window_seconds = hop.number("landing_window_seconds");
+    bunny.gain = hop.number("gain");
+    bunny.ceiling = hop.number("ceiling");
+    bunny.strafe_turn_radians = hop.number("strafe_turn_radians");
+    if (bunny.landing_window_seconds <= 0.0f || bunny.gain <= 0.0f || bunny.ceiling <= 0.0f || bunny.strafe_turn_radians <= 0.0f) {
+        missing.push_back("player.bunny_hop");
+    }
     const section_reader carry{player.section ? json_object(*player.section, "club_carry") : nullptr, "player.club_carry", &missing};
     tuning.player.club_carry.second_total_level = carry.integer("second_total_level");
     tuning.player.club_carry.third_total_level = carry.integer("third_total_level");
-    tuning.player.club_carry.laid_behind = carry.number("laid_behind");
+    tuning.player.club_carry.laid_ahead = carry.number("laid_ahead");
     tuning.player.club_carry.laid_apart = carry.number("laid_apart");
     tuning.player.club_carry.pickup_reach = carry.number("pickup_reach");
     if (tuning.player.club_carry.second_total_level <= 0 ||
         tuning.player.club_carry.third_total_level <= tuning.player.club_carry.second_total_level ||
-        tuning.player.club_carry.laid_behind <= 0.0f || tuning.player.club_carry.laid_apart <= 0.0f ||
+        tuning.player.club_carry.laid_ahead <= 0.0f || tuning.player.club_carry.laid_apart <= 0.0f ||
         tuning.player.club_carry.pickup_reach <= 0.0f) {
         missing.push_back("player.club_carry");
     }
@@ -402,6 +417,16 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
             missing.push_back(std::string("player.watch.") + key);
         }
     }
+    const section_reader compass{player.section ? json_object(*player.section, "compass") : nullptr, "player.compass", &missing};
+    for (const auto& [key, field] : {std::pair<const char*, float*>{"raise_seconds", &tuning.player.compass.raise_seconds},
+        {"lower_seconds", &tuning.player.compass.lower_seconds}, {"ahead_meters", &tuning.player.compass.ahead_meters},
+        {"below_eye_meters", &tuning.player.compass.below_eye_meters}, {"side_meters", &tuning.player.compass.side_meters},
+        {"view_tilt_radians", &tuning.player.compass.view_tilt_radians}, {"grip", &tuning.player.compass.grip}}) {
+        *field = compass.number(key);
+        if (*field < 0.0f || (*field == 0.0f && std::string(key) != "side_meters" && std::string(key) != "grip")) {
+            missing.push_back(std::string("player.compass.") + key);
+        }
+    }
     tuning.player.walk_speed = player.number("walk_speed");
     tuning.player.run_factor = player.number("run_factor");
     tuning.player.turn_rate = player.number("turn_rate");
@@ -425,6 +450,7 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     tuning.cart.steering_wheel_rate = cart.number("steering_wheel_rate");
     tuning.cart.time_scale = cart.number("time_scale");
     tuning.cart.seat_offset = cart.number("seat_offset");
+    tuning.cart.rear_seat_behind = cart.number("rear_seat_behind");
     tuning.cart.bag_behind_seat = cart.number("bag_behind_seat");
     tuning.cart.board_reach = cart.number("board_reach");
     tuning.cart.door_depth = cart.number("door_depth");
@@ -445,6 +471,10 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     tuning.cart.fall.rest_seconds = cart.number("fall_rest_seconds");
     tuning.cart.fall.max_seconds = cart.number("fall_max_seconds");
     tuning.cart.lone_right_strength_level = cart.integer("lone_right_strength_level");
+    tuning.cart.push_force_n = cart.number("push_force_n");
+    tuning.cart.push_speed_mps = cart.number("push_speed_mps");
+    tuning.cart.push_reach = cart.number("push_reach");
+    tuning.cart.sand_bottle_at = cart.vec3("sand_bottle_at");
     tuning.cart.right_turn_seconds = cart.number("right_turn_seconds");
     tuning.cart.step_out_distance = cart.number("step_out_distance");
     tuning.cart.step_seconds = cart.number("step_seconds");
@@ -869,6 +899,79 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     tuning.lies.bunker_feet_dig_meters = lies.number("bunker_feet_dig_meters");
     tuning.lies.stance_tilt_share = lies.number("stance_tilt_share");
     tuning.lies.max_stance_degrees = lies.number("max_stance_degrees");
+
+    const section_reader marks = section("marks");
+    marks_tuning& m = tuning.marks;
+    m.divot_hole_seconds = marks.number("divot_hole_seconds");
+    m.filled_divot_seconds = marks.number("filled_divot_seconds");
+    m.pitch_mark_seconds = marks.number("pitch_mark_seconds");
+    m.green_tyre_seconds = marks.number("green_tyre_seconds");
+    m.tyre_seconds = marks.number("tyre_seconds");
+    m.footprint_seconds = marks.number("footprint_seconds");
+    m.sand_crater_seconds = marks.number("sand_crater_seconds");
+    m.turf_piece_seconds = marks.number("turf_piece_seconds");
+    m.rain_sand_life_share = marks.number("rain_sand_life_share");
+    m.place_max = marks.integer("place_max");
+    m.record_max = marks.integer("record_max");
+    m.record_radius_meters = marks.number("record_radius_meters");
+    m.divot_min_loft_degrees = marks.number("divot_min_loft_degrees");
+    m.divot_min_backswing = marks.number("divot_min_backswing");
+    m.divot_width_share = marks.number("divot_width_share");
+    m.divot_depth_meters = marks.number("divot_depth_meters");
+    m.divot_min_depth_meters = marks.number("divot_min_depth_meters");
+    m.divot_timing_depth = marks.number("divot_timing_depth");
+    m.divot_min_attack_degrees = marks.number("divot_min_attack_degrees");
+    m.divot_length_share = marks.number("divot_length_share");
+    m.divot_rough_scale = marks.number("divot_rough_scale");
+    m.divot_wet_scale = marks.number("divot_wet_scale");
+    m.divot_size_spread = marks.number("divot_size_spread");
+    m.divot_whole_dry = marks.number("divot_whole_dry");
+    m.divot_whole_wet = marks.number("divot_whole_wet");
+    m.divot_whole_rough_scale = marks.number("divot_whole_rough_scale");
+    m.turf_throw_min_meters = marks.number("turf_throw_min_meters");
+    m.turf_throw_max_meters = marks.number("turf_throw_max_meters");
+    m.turf_throw_scatter_degrees = marks.number("turf_throw_scatter_degrees");
+    m.pitch_speed_mps = marks.number("pitch_speed_mps");
+    m.pitch_wet_speed_scale = marks.number("pitch_wet_speed_scale");
+    m.pitch_depth_per_mps = marks.number("pitch_depth_per_mps");
+    m.pitch_max_depth_meters = marks.number("pitch_max_depth_meters");
+    m.pitch_radius_meters = marks.number("pitch_radius_meters");
+    m.pitch_min_radius_meters = marks.number("pitch_min_radius_meters");
+    m.pitch_stretch = marks.number("pitch_stretch");
+    m.sand_landing_radius_meters = marks.number("sand_landing_radius_meters");
+    m.sand_landing_depth_meters = marks.number("sand_landing_depth_meters");
+    m.explosion_length_meters = marks.number("explosion_length_meters");
+    m.explosion_width_meters = marks.number("explosion_width_meters");
+    m.explosion_depth_meters = marks.number("explosion_depth_meters");
+    m.footprint_length_meters = marks.number("footprint_length_meters");
+    m.footprint_width_meters = marks.number("footprint_width_meters");
+    m.footprint_depth_meters = marks.number("footprint_depth_meters");
+    m.footprint_wet_depth_meters = marks.number("footprint_wet_depth_meters");
+    m.footprint_stride_meters = marks.number("footprint_stride_meters");
+    m.tyre_width_meters = marks.number("tyre_width_meters");
+    m.green_rut_depth_meters = marks.number("green_rut_depth_meters");
+    m.green_rut_wet_depth_meters = marks.number("green_rut_wet_depth_meters");
+    m.sand_rut_depth_meters = marks.number("sand_rut_depth_meters");
+    m.rut_slide_depth_scale = marks.number("rut_slide_depth_scale");
+    m.rut_segment_meters = marks.number("rut_segment_meters");
+    m.tracks_min_wetness = marks.number("tracks_min_wetness");
+    m.divot_speed_loss = marks.number("divot_speed_loss");
+    m.filled_grip_share = marks.number("filled_grip_share");
+    m.sand_mark_speed_scale = marks.number("sand_mark_speed_scale");
+    m.sand_mark_spin_scale = marks.number("sand_mark_spin_scale");
+    m.sand_mark_plug_scale = marks.number("sand_mark_plug_scale");
+    m.green_mark_stimp_scale = marks.number("green_mark_stimp_scale");
+    m.repair_seconds = marks.number("repair_seconds");
+    m.rake_radius_meters = marks.number("rake_radius_meters");
+    m.care_reach_meters = marks.number("care_reach_meters");
+    m.rake_off_edge_meters = marks.number("rake_off_edge_meters");
+    m.care_stance_meters = marks.number("care_stance_meters");
+    m.care_line_meters = marks.number("care_line_meters");
+    m.care_line_half_width_meters = marks.number("care_line_half_width_meters");
+    m.tyre_repairable = marks.integer("tyre_repairable") != 0;
+    if (m.place_max <= 0 || m.record_max <= 0 || !(m.rut_segment_meters > 0.0f) || !(m.footprint_stride_meters > 0.0f)) {
+        missing.push_back("marks.place_max, record_max, rut_segment_meters and footprint_stride_meters (above 0)");
+    }
 
     if (!missing.empty()) {
         result.error = "game tuning is missing or has malformed fields:";

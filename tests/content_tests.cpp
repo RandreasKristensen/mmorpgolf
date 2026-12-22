@@ -1004,8 +1004,8 @@ TEST_CASE("the picture keeps whole window rows per line, and wider windows get m
                                                    {3840, 2160, 6, 640, 360, 0, 0},
                                                    {1366, 768, 2, 683, 384, 0, 0},
                                                    {2560, 1080, 3, 854, 360, 1, 0},
-                                                   {1001, 1001, 3, 334, 334, 0, 0},
-                                                   {1003, 1003, 3, 335, 335, 1, 1},
+                                                   {1001, 1001, 2, 501, 501, 0, 0},
+                                                   {1003, 1003, 2, 502, 502, 0, 0},
                                                    {320, 200, 1, 320, 200, 0, 0},
                                                    {0, 0, 1, 1, 1, 0, 0}}) {
         const picture_size size = picture_size_for_window(e.window_width, e.window_height, 360, 360);
@@ -1029,7 +1029,9 @@ TEST_CASE("the one picture keeps square whole-pixel lines and the UI on whole bl
     for (const expected& e : std::vector<expected>{{3440, 1440, 4, 1, 860, 360, 860, 360},
                                                    {1920, 1080, 3, 1, 640, 360, 640, 360},
                                                    {1280, 720, 2, 1, 640, 360, 640, 360},
-                                                   {3840, 2160, 6, 1, 640, 360, 640, 360}}) {
+                                                   {3840, 2160, 6, 1, 640, 360, 640, 360},
+                                                   // A maximized window under a 1080 screen's taskbar and title bar.
+                                                   {1920, 1001, 2, 1, 960, 501, 960, 501}}) {
         const picture_size size = picture_size_for_window(e.window_width, e.window_height, picture.scene_lines, picture.ui_lines);
         CHECK(size.factor == e.factor);
         CHECK(size.unit == e.unit);
@@ -1037,6 +1039,7 @@ TEST_CASE("the one picture keeps square whole-pixel lines and the UI on whole bl
         CHECK(size.height == e.height);
         CHECK(size.ui_width == e.ui_width);
         CHECK(size.ui_height == e.ui_height);
+        CHECK(size.ui_height >= picture.ui_lines);
         // The scene is whole UI blocks, covers the window and overhangs it by less than one block.
         CHECK(size.width == size.ui_width * size.unit);
         CHECK(size.height == size.ui_height * size.unit);
@@ -1617,10 +1620,7 @@ TEST_CASE("every shipped course's map shows its holes as large as fits, on land 
             // Every corner of the ground printed on the paper is on the land.
             for (const glm::vec2 sign : {glm::vec2(-1.0f, -1.0f), glm::vec2(1.0f, -1.0f), glm::vec2(1.0f, 1.0f),
                                          glm::vec2(-1.0f, 1.0f)}) {
-                const glm::vec2 paper = sign * (layout.half_size - glm::vec2(course_map_inset)) / layout.scale;
-                const glm::vec2 delta(paper.x * layout.turn.x + paper.y * layout.turn.y,
-                                      -paper.x * layout.turn.y + paper.y * layout.turn.x);
-                const glm::vec3 corner(layout.world_center.x - delta.x, 0.0f, layout.world_center.z + delta.y);
+                const glm::vec3 corner = map_world_point(layout, layout.center + sign * (layout.half_size - glm::vec2(course_map_inset)));
                 CHECK(glm::length(map_point(layout, corner) - layout.center -
                                   sign * (layout.half_size - glm::vec2(course_map_inset))) < 0.0001f);
                 CHECK(corner.x >= land_low.x);
@@ -1715,7 +1715,8 @@ TEST_CASE("every shipped hole sign's map frames its hole and shows what lies on 
             CHECK((seen.x <= corridor.x || seen.y <= corridor.y));
 
             // Every green, bunker and pond on the hole's corridor is on the map
-            // in its own ink, whichever hole it was mapped with.
+            // in its own ink, whichever hole it was mapped with, or all edge
+            // in its outlined ink.
             overlay_batch batch;
             draw_hole_sign_face(batch, text, make_hole_sign_labels(text, 1, 3, 100, false), area, sign, inks);
             const rgba_image face = rasterize_overlay_batch(batch, test_props().at("hole_sign").color("board"));
@@ -1752,7 +1753,8 @@ TEST_CASE("every shipped hole sign's map frames its hole and shows what lies on 
                 REQUIRE(there.has_value());
                 REQUIRE(spot.has_value());
                 CHECK(spot->material == *there);
-                CHECK(drawn(hole_sign_map_ink(inks, *spot)));
+                const glm::vec3 ink = hole_sign_map_ink(inks, *spot);
+                CHECK((drawn(ink) || drawn(glm::mix(ink, inks.sign_outline, 0.6f))));
             }
         }
     }

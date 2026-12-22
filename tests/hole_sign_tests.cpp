@@ -399,7 +399,7 @@ TEST_CASE("every way board's lettering is the same size and texel density whatev
     CHECK(batch.truncated_text_count == 0U);
 }
 
-TEST_CASE("a hole sign's map runs the hole across the face, tee on the right and pin on the left, fitted to the box") {
+TEST_CASE("a hole sign's map runs the hole up the face as it is played, tee at the bottom and pin at the top, fitted to the box") {
     hole_data hole = wide_hole(20.0f, 40.0f);
     hole.material_zones = {circle_zone(material_zone_type::green, hole.pin_position, 12.0f)};
     const play_area area = area_for(hole);
@@ -408,9 +408,13 @@ TEST_CASE("a hole sign's map runs the hole across the face, tee on the right and
 
     const glm::ivec2 tee = frame.texel(hole.tee_position);
     const glm::ivec2 pin = frame.texel(hole.pin_position);
-    CHECK(tee.x > hole_sign_map_width * 3 / 4);
-    CHECK(pin.x < hole_sign_map_width / 4);
-    CHECK(std::abs(tee.y - pin.y) <= 1);
+    CHECK(tee.y > hole_sign_map_height * 3 / 4);
+    CHECK(pin.y < hole_sign_map_height / 4);
+    CHECK(std::abs(tee.x - pin.x) <= 1);
+    // The flag on the pin has room above it.
+    CHECK(pin.y >= 7);
+    // The hole's right is the map's right.
+    CHECK(frame.texel(hole.pin_position + glm::vec3(-10.0f, 0.0f, 0.0f)).x > pin.x);
 
     // Every point of the hole's ribbon is on the map, and the hole spans it
     // along one axis less only the margin.
@@ -425,7 +429,64 @@ TEST_CASE("a hole sign's map runs the hole across the face, tee on the right and
     CHECK(low.y >= 0);
     CHECK(high.x < hole_sign_map_width);
     CHECK(high.y < hole_sign_map_height);
-    CHECK((high.x - low.x >= hole_sign_map_width - 6 || high.y - low.y >= hole_sign_map_height - 6));
+    CHECK((high.x - low.x >= hole_sign_map_width - 8 || high.y - low.y >= hole_sign_map_height - 12));
+}
+
+TEST_CASE("a hole sign's north arrow points where north lies on its map, whichever way the hole runs") {
+    // Played north to south (+Z), north lies behind the tee: down the map.
+    const play_area south = area_for(wide_hole(20.0f, 40.0f));
+    CHECK(glm::length(make_hole_sign_map_frame(south, south.signs.front()).north() - glm::vec2(0.0f, -1.0f)) < 0.001f);
+    // Played east (+X), north is on the golfer's left.
+    const play_area east = area_for(straight_hole(glm::vec3(0.0f), glm::vec3(120.0f, 0.0f, 0.0f), 20.0f));
+    CHECK(glm::length(make_hole_sign_map_frame(east, east.signs.front()).north() - glm::vec2(-1.0f, 0.0f)) < 0.001f);
+    // Played north (-Z), north is up the map.
+    const play_area north = area_for(straight_hole(glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, -120.0f), 20.0f));
+    CHECK(glm::length(make_hole_sign_map_frame(north, north.signs.front()).north() - glm::vec2(0.0f, 1.0f)) < 0.001f);
+}
+
+TEST_CASE("a hole sign's map shows its tee box, the way it points, the line of play, the flag and outlined shapes") {
+    hole_data hole = wide_hole(20.0f, 40.0f);
+    hole.material_zones = {circle_zone(material_zone_type::green, hole.pin_position, 12.0f),
+                           circle_zone(material_zone_type::bunker, glm::vec3(8.0f, 0.0f, 100.0f), 4.0f)};
+    const play_area area = area_for(hole);
+    const hole_sign& sign = area.signs.front();
+    const map_inks& inks = test_scene_colors().map;
+    const text_assets& text = shipped_text_assets();
+    overlay_batch batch;
+    draw_hole_sign_face(batch, text, make_hole_sign_labels(text, 1, 4, 120, false), area, sign, inks);
+    const rgba_image face = rasterize_overlay_batch(batch, test_props().at("hole_sign").color("board"));
+    // The raster's row 0 is the face's bottom.
+    const auto ink_at = [&](const glm::ivec2 map_texel) {
+        const int row = face.height - 1 - (hole_sign_map_top + map_texel.y);
+        const std::size_t i = static_cast<std::size_t>((row * face.width + hole_sign_map_left + map_texel.x) * 4);
+        return glm::vec3(face.pixels[i], face.pixels[i + 1], face.pixels[i + 2]) / 255.0f;
+    };
+    const auto same = [](const glm::vec3& a, const glm::vec3& b) { return glm::length(a - b) < 0.01f; };
+    const hole_sign_map_frame frame = make_hole_sign_map_frame(area, sign);
+
+    // The tee box, and the arrow from its front up the hole the way it points.
+    const glm::ivec2 tee = frame.texel(area.tee_boxes.front().center);
+    CHECK(same(ink_at(tee), inks.sign_aim));
+    int arrow = 0;
+    for (int up = 1; up < 12; ++up) {
+        arrow += same(ink_at(tee - glm::ivec2(0, up)), inks.sign_aim) ? 1 : 0;
+    }
+    CHECK(arrow >= 6);
+    // The line of play dashed on up the fairway.
+    int dashes = 0;
+    for (int row = tee.y - 12; row > frame.texel(hole.pin_position).y + 10; --row) {
+        dashes += same(ink_at(glm::ivec2(tee.x, row)), inks.sign_aim) ? 1 : 0;
+    }
+    CHECK(dashes > 6);
+    // The flag over the pin.
+    CHECK(count_texels(face, inks.flag) == 9U);
+    // The green and the bunker inside their outlines, the hole's fairway at its edge.
+    CHECK(count_texels(face, inks.green) > 4U);
+    CHECK(count_texels(face, glm::mix(inks.green, inks.sign_outline, 0.6f)) > 4U);
+    CHECK(count_texels(face, glm::mix(inks.bunker, inks.sign_outline, 0.6f)) > 2U);
+    CHECK(count_texels(face, glm::mix(inks.fairway, inks.sign_outline, 0.35f)) > 20U);
+    // Off every hole the sign's ground.
+    CHECK(same(ink_at(glm::ivec2(1, hole_sign_map_height / 2)), inks.sign_ground));
 }
 
 TEST_CASE("a hole sign's map is framed on its hole alone and shows the whole course in that frame") {

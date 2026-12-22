@@ -8,12 +8,14 @@
 // at their mouth (held_props.h). Each part of a figure and each ball is an
 // instance of a canonical mesh (world_marker_batch.h), never a placed vertex. GL-free.
 
+#include "game/cart_seats.h"
 #include "game/gear_paint.h"
 #include "game/seat_look.h"
 #include "renderer/bag_club.h"
 #include "renderer/dap_pose.h"
 #include "renderer/held_props.h"
 #include "renderer/swing_club.h"
+#include "renderer/compass_pose.h"
 #include "renderer/watch_pose.h"
 #include "renderer/world_marker_batch.h"
 
@@ -26,16 +28,27 @@
 
 #include <glm/vec3.hpp>
 
+// A fist on a steering wheel: the rim's middle where it holds it, the way
+// out from the hub there and that way with the wheel held straight, the way
+// the wheel's face looks (towards the driver), the hub and the wheel's
+// radius, and how the hand closes round the rim (dap_pose.h).
+struct render_wheel_hand {
+    glm::vec3 rim{0.0f};
+    glm::vec3 outward{0.0f};
+    glm::vec3 straight_outward{0.0f};
+    glm::vec3 towards_driver{0.0f};
+    glm::vec3 hub{0.0f};
+    float wheel_radius = 0.0f;
+    fist_round fist;
+};
+
 struct render_remote_avatar {
     glm::vec3 position{0.0f};  // feet, on the ground
     float yaw = 0.0f;          // see yaw_direction in physics/vector_math.h
     bool seated = false;    // in a cart's seat, `position` under it
     bool at_wheel = false;  // seated in the driver's seat
-    // At the wheel: where the left and right hands hold it (cart_wheel_grips),
-    // its hub and the way its face looks, away from the driver.
-    std::optional<std::array<glm::vec3, 2>> wheel_hands;
-    glm::vec3 wheel_hub{0.0f};
-    glm::vec3 wheel_away{0.0f};
+    // At the wheel: the left and right hands' fists round its rim (cart_wheel_grips).
+    std::optional<std::array<render_wheel_hand, 2>> wheel_hands;
     // How far the right hand has let go of the wheel for the lap (cart_ride::hand_off_wheel).
     float hand_off_wheel = 0.0f;
     // Seated: whose cart (render_cart::owner), looking back over a shoulder
@@ -43,6 +56,7 @@ struct render_remote_avatar {
     // facing (radians, left positive), and where each arm's wrist rests on
     // the seat back's top (left, right; reach_seat_backs in core/render_gear.h).
     std::uint64_t seat_cart = 0;
+    cart_seat seat = cart_seat::driver;
     seat_look_pose look_back{};
     float head_yaw = 0.0f;
     std::optional<std::array<glm::vec3, 2>> seat_back_wrists;
@@ -71,12 +85,20 @@ struct render_remote_avatar {
     std::optional<glm::vec3> reach;
     std::optional<dap_hand_pose> dap;
     std::optional<watch_pose> watch;
+    std::optional<compass_pose> compass;
     // How far they bend their knees (0 to 1): handling a bag or a club, or
     // crouched reading the green.
     float crouch = 0.0f;
     // Pushing at a tipped cart: leaning in, hands out to it, at this world
-    // point of its side (pose_for_push turns the figure to it).
+    // point of its side (pose_for_push turns the figure to it), the hands
+    // rising and the body straightening as far as the cart has risen
+    // (game/golf_cart.h righting_lift).
     std::optional<glm::vec3> push;
+    float push_lift = 0.0f;
+    std::uint64_t push_cart = 0;  // whose cart they push at (0: mine)
+    // Their hands (left, right) holding its roof's edge as it is drawn
+    // (core/render_gear.h grip_cart_roofs); open on the cart without.
+    std::optional<std::array<glm::vec3, 2>> push_hands;
     // The hands at their arms' ends that no other path draws (left, right;
     // renderer/figure_arms.h figure_hands): everyone's hands are always seen.
     std::array<std::optional<dap_hand_pose>, 2> hands;
@@ -108,8 +130,9 @@ void append_remote_ball(world_marker_batch& batch, const render_remote_ball& bal
 // partner, its right arm bent out to the pose's hand and nothing else in hand or mouth.
 void pose_for_dap(render_remote_avatar& figure, const dap_hand_pose& pose, const glm::vec3& feet);
 
-// A figure straining against a cart at `point`, turned to it.
-void pose_for_push(render_remote_avatar& figure, const glm::vec3& point);
+// A figure straining against `cart`'s (its owner, 0: mine) at `point`, turned
+// to it, the cart risen `lift`.
+void pose_for_push(render_remote_avatar& figure, const glm::vec3& point, float lift, std::uint64_t cart);
 
 // What they smoke and drink, held at their figure's mouth, its models from
 // `props`; none when they use nothing.

@@ -60,6 +60,8 @@ cart_decision tow_cart_rule(const room_cart& cart, const cart_pose& parking) {
     towed.condition = cart_condition::upright;
     towed.driver = 0;
     towed.passenger = 0;
+    towed.behind_driver = 0;
+    towed.behind_passenger = 0;
     return accepted(towed);
 }
 

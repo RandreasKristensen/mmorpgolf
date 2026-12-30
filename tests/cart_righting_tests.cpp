@@ -5,6 +5,7 @@
 #include "game/cart_righting.h"
 #include "game/cart_seats.h"
 #include "game/cart_toppling.h"
+#include "game/golf_cart.h"
 #include "game/server_errors.h"
 #include "renderer/figure_shape.h"
 #include "renderer/hud_overlay.h"
@@ -87,6 +88,38 @@ TEST_CASE("the server only lets a tipped cart be held up from within reach of wh
     CHECK(hold_cart_error(cart, cart.position + glm::vec3(3.0f * tuning.cart.board_reach, 0.0f, 0.0f), tuning) == error_too_far);
 }
 
+TEST_CASE("a cart on its side is lifted only from its roof's side, never pulled over from underneath") {
+    const game_tuning& tuning = shipped_content().tuning;
+    room_cart cart{glm::vec3(10.0f, 0.0f, 10.0f), 0.0f, 0, cart_condition::tipped};
+    // On its side, its roof facing -x.
+    cart.lying = glm::angleAxis(glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+    const cart_pose lying = pose_of(cart);
+    const glm::vec3 roof = horizontal(glm::mat3_cast(*lying.lying) * world_up);
+    REQUIRE(glm::length(roof) > 0.9f);
+    const glm::vec3 middle = cart_solid(lying, tuning.cart, 0.0f).base;
+    const glm::vec3 roof_side = middle + glm::normalize(roof) * 1.5f;
+    const glm::vec3 underside = middle - glm::normalize(roof) * 1.5f;
+    CHECK(at_roof_side(lying, roof_side, tuning.cart));
+    CHECK(!at_roof_side(lying, underside, tuning.cart));
+    CHECK(hold_cart_error(cart, roof_side, tuning).empty());
+    CHECK(hold_cart_error(cart, underside, tuning) == error_cart_roof_side);
+    // Upside down it has no roof's side.
+    cart.lying = glm::angleAxis(glm::radians(180.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+    CHECK(at_roof_side(pose_of(cart), underside, tuning.cart));
+
+    // My F offers it only from the roof's side.
+    game_state state = started_game(fixture_hub_course());
+    tip_my_cart(state, my_tip_roll_rate(state));
+    const cart_pose mine = state.cart.pose;
+    REQUIRE(mine.lying);
+    const glm::vec3 my_roof = glm::normalize(horizontal(glm::mat3_cast(*mine.lying) * world_up));
+    const glm::vec3 my_middle = cart_solid(mine, state.tuning.cart, 0.0f).base;
+    state.player.position = anchor_on_terrain(state.area, my_middle + my_roof * 1.6f);
+    CHECK(nearest_tipped_cart(state));
+    state.player.position = anchor_on_terrain(state.area, my_middle - my_roof * 1.6f);
+    CHECK(!nearest_tipped_cart(state));
+}
+
 TEST_CASE("a righted cart stands on the ground at its resting place, upright, yaw kept, not inside a solid") {
     game_state state = started_game(fixture_hub_course());
     const game_tuning& tuning = state.tuning;
@@ -117,7 +150,7 @@ TEST_CASE("a figure pushing at a cart leans towards it, hands out to it, seen fr
     // The cart's side is off to the figure's left and ahead: it turns to it.
     const glm::vec3 point(1.0f, 0.0f, 1.0f);
     render_remote_avatar pushing = rest;
-    pose_for_push(pushing, point, 0.0f, 0);
+    pose_for_push(pushing, point, 0.0f, 0, true, figure_push_settle_seconds);
     CHECK(near(pushing.yaw, glm::radians(45.0f), 0.001f));
     CHECK(pushing.push.has_value());
 
@@ -141,6 +174,7 @@ TEST_CASE("a figure pushing at a cart leans towards it, hands out to it, seen fr
     // Standing upright facing the same way, for the lean alone.
     render_remote_avatar upright = pushing;
     upright.push.reset();
+    upright.crouch = 0.0f;
     const glm::vec3 straight_head = head_of(upright);
     const glm::vec3 leaning_head = head_of(pushing);
     const glm::vec3 towards = glm::normalize(glm::vec3(point.x, 0.0f, point.z));

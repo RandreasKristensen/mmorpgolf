@@ -102,7 +102,8 @@ typedef enum stdb_table {
     STDB_TABLE_MY_COURSE_CHUNKS = 44,
     STDB_TABLE_MY_COURSE_ADMISSION = 45,
     STDB_TABLE_CART_RADIO = 46,
-    STDB_TABLE_RADIO_LISTENER = 47
+    STDB_TABLE_RADIO_LISTENER = 47,
+    STDB_TABLE_MY_SUPPORT_CODE = 48
 } stdb_table;
 
 typedef enum stdb_row_change {
@@ -709,7 +710,7 @@ typedef union stdb_row {
     stdb_dap_offer dap_offer;
     stdb_cart_radio cart_radio;
     stdb_radio_listener radio_listener;
-    stdb_link_code link_code;
+    stdb_link_code link_code;  // my_support_code's too
     stdb_link_status link_status;
     stdb_server_protocol server_protocol;
     stdb_server_content server_content;
@@ -832,6 +833,7 @@ void stdb_leave_cart_radio(stdb_client* client, uint64_t expected_room, uint64_t
 void stdb_use_item(stdb_client* client, uint64_t expected_room, const char* item_id, size_t len);
 void stdb_claim_collectible(stdb_client* client, uint64_t expected_room, const char* collectible_id, size_t len);
 void stdb_create_link_code(stdb_client* client);
+void stdb_create_support_code(stdb_client* client);
 void stdb_redeem_link_code(stdb_client* client, const char* code, size_t len);
 
 #ifdef __cplusplus

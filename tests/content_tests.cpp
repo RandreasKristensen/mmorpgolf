@@ -1362,6 +1362,11 @@ std::vector<std::string> online_messages(const text_assets& text) {
     return messages;
 }
 
+std::string shipped_privacy_url() {
+    const std::optional<std::string> text = read_text_file(asset_root() + "/" + online_config_path);
+    return text ? parse_online_config_from_text(*text)->privacy_url : std::string();
+}
+
 // Signed in with the longest name, a link code and a few minutes on it.
 online_menu_status busy_online(const std::size_t name_length) {
     online_menu_status online;
@@ -1371,6 +1376,9 @@ online_menu_status busy_online(const std::size_t name_length) {
     online.name = std::string(name_length, 'W');
     online.link_code = std::string(static_cast<std::size_t>(link_code_length), 'W');
     online.link_code_minutes_left = 99;
+    online.support_code = online.link_code;
+    online.support_code_hours_left = 999;
+    online.privacy_url = shipped_privacy_url();
     return online;
 }
 
@@ -1390,6 +1398,9 @@ std::vector<online_menu_status> login_statuses() {
     statuses[6].available = true;
     statuses[6].status = net_status::failed;
     statuses[6].failure_id = net_failure_content_mismatch;
+    for (online_menu_status& status : statuses) {
+        status.privacy_url = shipped_privacy_url();
+    }
     return statuses;
 }
 
@@ -1573,6 +1584,10 @@ TEST_CASE("every shipped course's map numbers each hole in the middle of the hol
                 CHECK(off_line < 2.0f);
                 for (std::size_t j = 0; j < i; ++j) {
                     const glm::vec2 gap = glm::abs(boxes[i].center - boxes[j].center) - (boxes[i].half_size + boxes[j].half_size);
+                    if (gap.x < 0.0f && gap.y < 0.0f) {
+                        std::fprintf(stderr, "%s: holes %zu and %zu overlap on a %dx%d map\n", course.id.c_str(), j + 1, i + 1,
+                                     grid.width, grid.height);
+                    }
                     CHECK((gap.x >= 0.0f || gap.y >= 0.0f));
                 }
             }
@@ -1772,6 +1787,12 @@ TEST_CASE("every shipped screen fits its text without cutting any off") {
             check_fits(grid, text, state, catalog, online_menu_status{});
             check_fits(grid, text, state, catalog, online);
         }
+        for (int tab = 0; tab < controls_scheme_count; ++tab) {
+            startup_flow_state state;
+            state.flow = startup_flow::help;
+            state.controls_tab = static_cast<controls_scheme>(tab);
+            check_fits(grid, text, state, catalog, online);
+        }
         for (const online_menu_status& status : login_statuses()) {
             startup_flow_state state;
             open_online_login(state);
@@ -1823,6 +1844,14 @@ TEST_CASE("every shipped screen fits its text without cutting any off") {
             CHECK(settings_batch.truncated_text_count == 0U);
         }
 
+        }
+
+        for (const account_code_kind code : {account_code_kind::link, account_code_kind::support}) {
+            startup_flow_state account;
+            account.flow = startup_flow::settings;
+            account.settings_view.tab = 4;
+            account.account_code = code;
+            check_fits(grid, text, account, catalog, online);
         }
 
         // Every page of the fullest book, at its widest.
@@ -1989,6 +2018,8 @@ TEST_CASE("the shipped online config loads, and dev overrides replace only what 
     CHECK(!config->server_uri.empty());
     CHECK(config->auth_scopes.find("openid") != std::string::npos);
     CHECK(!config->anonymous);
+    CHECK(config->privacy_url == "https://mmorpgolf.com/privacy/");
+    CHECK(with_overrides(*config, "", "other", false).config->privacy_url == config->privacy_url);
 
     const online_override_result resolved = with_overrides(*config, "http://localhost:3000", "", true);
     REQUIRE(resolved.config.has_value());
@@ -1996,6 +2027,11 @@ TEST_CASE("the shipped online config loads, and dev overrides replace only what 
     CHECK(local.server_uri == "http://localhost:3000");
     CHECK(local.database == config->database);
     CHECK(local.anonymous);
+    // Another server is someone else's: this notice does not speak for it.
+    CHECK(local.privacy_url.empty());
+    std::string plain = *text;
+    plain.replace(plain.find("https://mmorpgolf.com"), 8, "file:///");
+    CHECK(!parse_online_config_from_text(plain).has_value());
     CHECK(!parse_online_config_from_text("{\"server_uri\": \"x\"}").has_value());
 }
 
@@ -2355,6 +2391,15 @@ TEST_CASE("the XP rollup needs positive keeps and batch, run at least once per s
                   keep = server["xp_rollup_interval_hours"];
               }
           }).tuning);
+}
+
+TEST_CASE("records kept for a while need a positive keep, and link records at least their hour") {
+    for (const auto& [field, value] : std::vector<std::pair<const char*, double>>{
+             {"support_code_hours", 0.0}, {"link_record_keep_hours", 0.5}, {"tee_start_keep_days", 0.0}}) {
+        const game_tuning_parse_result result = parse_shipped_with_server([&](json& server) { server[field] = value; });
+        CHECK(!result.tuning);
+        CHECK(result.error.find("server record keeping") != std::string::npos);
+    }
 }
 
 TEST_CASE("slow walking factors are required finite fractions of walking speed") {

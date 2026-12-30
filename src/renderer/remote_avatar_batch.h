@@ -89,13 +89,15 @@ struct render_remote_avatar {
     // How far they bend their knees (0 to 1): handling a bag or a club, or
     // crouched reading the green.
     float crouch = 0.0f;
-    // Pushing at a tipped cart: leaning in, hands out to it, at this world
-    // point of its side (pose_for_push turns the figure to it), the hands
-    // rising and the body straightening as far as the cart has risen
-    // (game/golf_cart.h righting_lift).
+    // Lifting a tipped cart or pushing one along: hands out to it, at this
+    // world point of it (pose_for_push turns the figure to it), posed as far
+    // as a tipped one has risen (game/golf_cart.h righting_lift,
+    // renderer/figure_shape.h figure_push_bend); pushing along is risen 1.
     std::optional<glm::vec3> push;
     float push_lift = 0.0f;
     std::uint64_t push_cart = 0;  // whose cart they push at (0: mine)
+    bool push_tipped = false;     // lifting it: its lowest roof edge held
+    float push_bend = 0.0f;       // radians bent from the hips
     // Their hands (left, right) holding its roof's edge as it is drawn
     // (core/render_gear.h grip_cart_roofs); open on the cart without.
     std::optional<std::array<glm::vec3, 2>> push_hands;
@@ -130,9 +132,18 @@ void append_remote_ball(world_marker_batch& batch, const render_remote_ball& bal
 // partner, its right arm bent out to the pose's hand and nothing else in hand or mouth.
 void pose_for_dap(render_remote_avatar& figure, const dap_hand_pose& pose, const glm::vec3& feet);
 
-// A figure straining against `cart`'s (its owner, 0: mine) at `point`, turned
-// to it, the cart risen `lift`.
-void pose_for_push(render_remote_avatar& figure, const glm::vec3& point, float lift, std::uint64_t cart);
+// A figure straining against `cart` (its owner, 0: mine) at `point`, turned
+// to it: lifting it, `tipped`, risen `lift`, or pushing it along (lift 1);
+// `held_seconds` since it took hold, settling into the pose.
+void pose_for_push(render_remote_avatar& figure, const glm::vec3& point, float lift, std::uint64_t cart, bool tipped,
+                   float held_seconds);
+// My eyes from `eye` looking at `target`, moved as my figure squats and bends
+// over a cart (`eye_height` its walking eye height as drawn); as they were otherwise.
+struct eye_pose {
+    glm::vec3 position{0.0f};
+    glm::vec3 target{0.0f};
+};
+eye_pose push_eyes(const render_remote_avatar& figure, float eye_height, const glm::vec3& eye, const glm::vec3& target);
 
 // What they smoke and drink, held at their figure's mouth, its models from
 // `props`; none when they use nothing.

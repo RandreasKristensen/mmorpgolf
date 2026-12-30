@@ -56,7 +56,7 @@ prompt_line press_line(const game_state& state, const interactable& near) {
         return {prompt_key::press_f, text_prompt_left_clubs, {}};
     case interactable_kind::tipped_cart:
         return {prompt_key::hold_f, text_prompt_tipped_cart, {}};
-    case interactable_kind::stuck_cart:
+    case interactable_kind::cart_end:
         return {prompt_key::hold_f, text_prompt_push_cart, {}};
     case interactable_kind::care:
         if (const std::optional<care_action> care = my_care_action(state)) {
@@ -100,9 +100,12 @@ std::vector<prompt_line> prompts_here(const game_state& state) {
         const interactable near = *nearest_interactable(state);
         const bool hands_free = ((!bag_on_back(state) && !hands_full(state)) ||
             (near.kind != interactable_kind::ball && near.kind != interactable_kind::spare_ball)) &&
-            (near.kind != interactable_kind::tipped_cart || can_stand_cart_up(state)) &&
-            (near.kind != interactable_kind::stuck_cart || can_push_cart(state));
+            (near.kind != interactable_kind::tipped_cart || can_stand_cart_up(state));
         if (hands_free) { lines.push_back(press_line(state, near)); }
+        // At my cart's end with my bag in reach, a tap opens the bag and a hold pushes (game/cart_push.h).
+        if (hands_free && near.kind == interactable_kind::bag && can_push_cart(state) && cart_push_end_here(state)) {
+            lines.push_back({prompt_key::hold_f, text_prompt_push_cart, {}});
+        }
         hold_lifts = lifts_on_hold(state, near);
         if (hold_lifts) {
             lines.push_back({prompt_key::hold_f, text_prompt_pick_up_ball, {}});

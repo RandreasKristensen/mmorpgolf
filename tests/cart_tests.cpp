@@ -26,7 +26,12 @@
 namespace {
 // Stood beside my cart's wheel, where stepping out of it leaves me (where it
 // began going over, when it has).
+// Beside my cart's driver's door, or off its roof once it lies tipped.
 void stand_beside_my_cart(game_state& state) {
+    if (state.cart.pose.lying && cart_tipped(state.cart.motion.condition)) {
+        state.player.position = off_cart_roof(state.area, state.cart.pose, state.tuning.cart);
+        return;
+    }
     const cart_pose beside = state.cart.toppling ? cart_pose{state.cart.toppling->start.origin, state.cart.toppling->start.yaw}
                                                  : state.cart.pose;
     state.player.position = anchor_on_terrain(state.area, step_out_position(beside, cart_seat::driver, state.tuning.cart));

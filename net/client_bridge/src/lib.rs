@@ -313,6 +313,7 @@ pub unsafe extern "C" fn stdb_leave_cart(client: *mut StdbClient, expected_room:
     if let Some(c) = self::client(client) { c.call("leave_cart", |conn, done| conn.reducers.leave_cart_then(expected_room, done)); }
 }
 reducer!(stdb_create_link_code, "create_link_code", |conn, done| conn.reducers.create_link_code_then(done));
+reducer!(stdb_create_support_code, "create_support_code", |conn, done| conn.reducers.create_support_code_then(done));
 
 /// # Safety
 /// `course_id` must point to `len` readable bytes.

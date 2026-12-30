@@ -9,12 +9,13 @@
 // held button never turns into another key. The layout is listed in
 // docs/gameplay_rules.md and drawn nowhere yet. Pure; SDL-free.
 //
-// - Left stick: WASD; tilted past run_tilt, Shift too. In a menu, the arrows.
+// - Left stick: WASD; tilted past run_tilt, Shift too. In a menu, the arrows;
+//   at a cart's wheel, A and D only (steering), as R2 is W and L2 S.
 // - Right stick: the mouse. It looks; with the cursor shown it moves the
 //   cursor; with R2 (the right button) held a flick out from rest drags
 //   flick_swipes swipes that way (springing back drags nothing); with L2
 //   held over the ball it pulls.
-// - The touchpad: a laptop touchpad's two fingers, and the wheel.
+// - The touchpad: clicked only, by which half; its touch never drags (owner).
 
 #include "core/input.h"
 #include "game/game_tuning.h"
@@ -59,12 +60,12 @@ struct gamepad_state {
     float left_trigger = 0.0f;  // 0..1
     float right_trigger = 0.0f;
     std::optional<glm::vec2> finger;  // the first finger on the touchpad, 0..1 across and down
-    glm::vec2 finger_travel{0.0f};    // how far it moved this frame, in those units
 };
 
 enum class pad_layout {
     menu,     // a menu, the tee book, the results or a tour
-    on_foot,  // walking or in a cart with nothing open
+    on_foot,  // walking or in a cart's seat with nothing open
+    wheel,    // driving a cart with nothing open
     map,      // the course map open
     relief,   // choosing relief for my ball
     address,  // over my ball
@@ -91,13 +92,20 @@ struct gamepad_memory {
     input_state keys;  // the keys and buttons the controller held last frame
     float flick_reach = 0.0f;  // how far out the right stick is along its flick, signed
     float drag_counts = 0.0f;  // since R2 went down, as input_state::right_drag_counts
-    float wheel_travel = 0.0f;  // the touchpad's part of a wheel notch
+    bool moved_cursor = false;  // the right stick moved the shown cursor last frame
 };
+
+// What the player last played with: its prompts are shown.
+enum class input_device { keyboard, pad };
 
 struct pad_frame {
     input_state input;
     // How far the shown cursor moves, in window heights, right and down.
     glm::vec2 cursor_travel{0.0f};
+    // Played with this frame: a key, button, wheel or the mouse moved, or a
+    // controller's button or stick past stick_press. The keyboard's
+    // win a frame both play in.
+    std::optional<input_device> used;
 };
 
 // A key or button the controller can stand for, by its name in input_state.

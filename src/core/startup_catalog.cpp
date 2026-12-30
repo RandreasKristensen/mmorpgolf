@@ -82,7 +82,8 @@ startup_catalog_result load_startup_catalog(const game_content& content, const t
     catalog.name_chars = font_charset(text.font);
     catalog.name_max_length = static_cast<std::size_t>(content.tuning.server.name_max_length);
     catalog.settings = content.settings;
-    for (const char* key : {text_menu_main_link_login, text_menu_main_sign_out, "menu.settings.account.sign_in"}) {
+    for (const char* key : {text_menu_main_link_login, text_menu_main_support_code, text_menu_privacy, text_menu_main_sign_out,
+                            "menu.settings.account.sign_in"}) {
         catalog.account_labels.emplace(key, lookup_text(text, key));
     }
     for (const setting_definition& definition : content.settings) {

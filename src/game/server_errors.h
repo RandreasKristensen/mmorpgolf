@@ -19,6 +19,8 @@ inline constexpr const char* error_invalid_name = "invalid_name";
 inline constexpr const char* error_name_taken = "name_taken";
 inline constexpr const char* error_too_many_codes = "too_many_codes";
 inline constexpr const char* error_guest_cannot_link = "guest_cannot_link";
+inline constexpr const char* error_no_support_code = "no_support_code";
+inline constexpr const char* error_unknown_account = "unknown_account";
 
 // Rooms and groups
 inline constexpr const char* error_unknown_course = "unknown_course";
@@ -49,6 +51,7 @@ inline constexpr const char* error_seat_taken = "seat_taken";
 inline constexpr const char* error_not_in_cart = "not_in_cart";
 inline constexpr const char* error_cart_overturned = "cart_overturned";
 inline constexpr const char* error_cart_upright = "cart_upright";
+inline constexpr const char* error_cart_roof_side = "cart_roof_side";
 inline constexpr const char* error_club_not_in_hand = "club_not_in_hand";
 inline constexpr const char* error_bag_on_back = "bag_on_back";
 inline constexpr const char* error_flag_changed = "flag_changed";

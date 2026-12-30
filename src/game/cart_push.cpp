@@ -1,7 +1,9 @@
 #include "game/cart_push.h"
 
+#include "game/bag_view.h"
 #include "game/body_contact.h"
 #include "game/cart_seats.h"
+#include "game/golf_bag.h"
 #include "game/golf_cart.h"
 #include "game/mode_dispatch.h"
 #include "game/movement_step.h"
@@ -9,16 +11,9 @@
 
 #include <cmath>
 
-namespace {
-bool wheels_in_sand(const game_state& state) {
-    const terrain_sample under = sample_area(state.area, state.cart.pose.position);
-    return under.top_solid < 0 && under.material == terrain_material::bunker;
-}
-}
-
 std::optional<cart_push_end> cart_push_end_here(const game_state& state) {
     if (is_online(state) || !own_cart(state) || !on_foot(state) || state.mode != game_mode::walking ||
-        state.cart.motion.condition != cart_condition::upright || !wheels_in_sand(state)) {
+        state.cart.motion.condition != cart_condition::upright) {
         return std::nullopt;
     }
     const cart_tuning& tuning = state.tuning.cart;
@@ -46,21 +41,28 @@ bool can_push_cart(const game_state& state) {
 
 void start_cart_push(game_state& state) {
     if (can_push_cart(state) && cart_push_end_here(state)) {
-        state.pushing_cart = true;
+        state.pushing_cart = cart_brace{false, bag_in_reach(state).has_value()};
         state.cart.unstepped_seconds = 0.0f;
     }
 }
 
-void update_cart_push(game_state& state, const bool brace_held, const bool walking_on, const float dt) {
+void update_cart_push(game_state& state, const bool brace_held, const bool released, const bool walking_on,
+                      const float dt) {
     if (!state.pushing_cart) {
         return;
     }
     if (!brace_held || !on_foot(state) || state.cart.motion.condition != cart_condition::upright) {
-        state.pushing_cart = false;
+        const cart_brace brace = *state.pushing_cart;
+        state.pushing_cart.reset();
+        if (released && !brace.pushed && brace.bag_on_release && bag_in_reach(state)) {
+            open_bag_view(state);
+        }
         return;
     }
     const std::optional<cart_push_end> end = cart_push_end_here(state);
     const bool pushing = end && walking_on;
+    state.pushing_cart->pushed = state.pushing_cart->pushed || pushing;
+    state.pushing_cart->seconds += dt;
     const cart_spec spec = my_cart_spec(state);
     const std::vector<solid> others = cart_obstacles(state);
     const float grip_scale = cart_grip_scale(current_effects(state), shot_unix_ms(state));

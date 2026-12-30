@@ -5,6 +5,7 @@
 // edits in assets/ do not break them.
 
 #include "game/address_play.h"
+#include "game/cart_seats.h"
 #include "game/cart_toppling.h"
 #include "game/content_files.h"
 #include "game/course_definition.h"
@@ -36,6 +37,7 @@
 #include <vector>
 
 #include <glm/geometric.hpp>
+#include <glm/gtc/quaternion.hpp>
 #include <glm/vec3.hpp>
 
 inline std::string asset_root() {
@@ -196,6 +198,16 @@ inline float my_tip_roll_rate(const game_state& state) {
 // My cart gone over where it stands, turning at `roll_rate` (positive towards
 // its left side) and going at `velocity` (m/s), lying where it comes to rest
 // (offline as the world has it).
+// Where a golfer stands `out` beyond the side a lying cart's roof faces,
+// the side it is lifted from (game/cart_seats.h at_roof_side).
+inline glm::vec3 off_cart_roof(const play_area& area, const cart_pose& lying, const cart_tuning& tuning, const float out = 0.5f) {
+    const glm::vec3 roof = safe_normalize(horizontal(glm::mat3_cast(lying.lying.value_or(glm::quat(1.0f, 0.0f, 0.0f, 0.0f))) * world_up),
+                                          glm::vec3(1.0f, 0.0f, 0.0f));
+    const glm::vec3 middle = cart_solid(lying, tuning, 0.0f).base;
+    const glm::vec3 edge = nearest_footprint_point(lying, middle + roof * 10.0f, tuning);
+    return anchor_on_terrain(area, edge + roof * out);
+}
+
 inline void tip_my_cart(game_state& state, const float roll_rate, const glm::vec2& velocity = glm::vec2(0.0f)) {
     const cart_spec spec = my_cart_spec(state);
     state.cart.toppling = cart_toppling{

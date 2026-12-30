@@ -87,9 +87,6 @@ float solid_top(const solid& thing);
 // so a mover is tested only against those near it.
 struct solid_grid {
     float cell_size = 0.0f;
-    // The furthest any solid pushes a mover past its own footprint, less the
-    // mover's own size: how far beyond a query box a solid can still matter.
-    float reach = 0.0f;
     glm::vec2 origin{0.0f};  // the x/z corner of cell (0, 0)
     int columns = 0;
     int rows = 0;
@@ -117,6 +114,14 @@ std::optional<walkable_top> walkable_top_at(const std::vector<solid>& solids, co
 // Every solid whose footprint may reach the XZ box from `low` to `high`
 // grown by `margin`, ascending and once each.
 std::vector<std::uint32_t> solids_near(const solid_grid& grid, const glm::vec3& low, const glm::vec3& high, float margin);
+
+// Every solid a mover reaching `size` from its centre could touch on its way
+// through the XZ box from `low` to `high`, pushed up to `pushes` times: a
+// push leaves it within its size of the pusher's footprint, carried on by
+// the rest of its way, so the box grows only by what pushes near it (a giant
+// trunk's, not the course's biggest). Ascending and once each.
+std::vector<std::uint32_t> solids_reachable(const std::vector<solid>& solids, const solid_grid& grid, const glm::vec3& low,
+                                            const glm::vec3& high, float size, int pushes);
 
 // The ball after meeting `thing` where it stands (cylinders, cones, boxes):
 // pushed out along the contact normal and bounced by its restitution and

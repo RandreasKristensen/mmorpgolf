@@ -35,6 +35,9 @@ std::string hold_cart_error(const room_cart& cart, const glm::vec3& player, cons
                                tuning.server)) {
         return error_too_far;
     }
+    if (!at_roof_side(pose_of(cart), player, tuning.cart)) {
+        return error_cart_roof_side;
+    }
     return {};
 }
 

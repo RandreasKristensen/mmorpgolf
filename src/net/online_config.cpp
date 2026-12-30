@@ -20,14 +20,18 @@ std::optional<online_config> parse_online_config_from_text(const std::string& te
         {"auth_scopes", &config.auth_scopes},
         {"auth_authorization_endpoint", &config.auth_authorization_endpoint},
         {"auth_token_endpoint", &config.auth_token_endpoint},
+        {"privacy_url", &config.privacy_url},
     };
     for (const auto& [key, field] : fields) {
         std::optional<std::string> value = json_string(*root, key);
-        const bool may_be_empty = field == &config.auth_client_id;
+        const bool may_be_empty = field == &config.auth_client_id || field == &config.privacy_url;
         if (!value || (value->empty() && !may_be_empty)) {
             return std::nullopt;
         }
         *field = std::move(*value);
+    }
+    if (!config.privacy_url.empty() && config.privacy_url.rfind("https://", 0) != 0) {
+        return std::nullopt;
     }
     return config;
 }
@@ -130,6 +134,7 @@ online_override_result with_overrides(online_config config,
         }
         config.server_uri = server_uri;
         config.anonymous = true;
+        config.privacy_url.clear();
     } else {
         config.anonymous = anonymous;
     }

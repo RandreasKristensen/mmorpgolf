@@ -8,9 +8,9 @@ green contours, bunker lips, mounds and swales. The importer uses it for
 every course it covers (osm_golf_convert._make_elevation_sampler), and
 Terrarium (osm_elevation.py) elsewhere.
 
-It is served by Dataforsyningen's WCS, which needs a free token: put it in
-dataforsyning_token.txt next to this file (gitignored) or the
-DATAFORSYNINGEN_TOKEN environment variable. Data owner: Klimadatastyrelsen,
+It is served by Datafordeleren's WCS, which needs a free API key (made under
+IT-system at portal.datafordeler.dk): put it in datafordeler_api_key.txt next
+to this file (gitignored) or the DATAFORDELER_API_KEY environment variable. Data owner: Klimadatastyrelsen,
 licence CC BY 4.0; see docs/todo/launch_todo.md for the credit.
 
 The model is fetched in 1 km squares of the UTM 32N grid at `pixel_size`
@@ -33,10 +33,10 @@ from pathlib import Path
 import osm_cache
 
 DATASET = "dhm"
-WCS_URL = "https://api.dataforsyningen.dk/dhm_wcs_DAF"
+WCS_URL = "https://wcs.datafordeler.dk/DHMNedboer/dhm_wcs/1.0.0/WCS"
 COVERAGE = "dhm_terraen"
-TOKEN_FILE = Path(__file__).with_name("dataforsyning_token.txt")
-TOKEN_ENV = "DATAFORSYNINGEN_TOKEN"
+KEY_FILE = Path(__file__).with_name("datafordeler_api_key.txt")
+KEY_ENV = "DATAFORDELER_API_KEY"
 TILE_METRES = 1000
 # Where the model has data (its WCS envelope), in degrees.
 COVERAGE_LAT = (54.43, 57.77)
@@ -44,6 +44,10 @@ COVERAGE_LON = (8.00, 15.60)
 # Heights at or below this are no data (the sea and outside Denmark read 0
 # or a large negative fill; real Danish land is never this low).
 NO_DATA_BELOW = -50.0
+
+
+class SourceUnavailable(RuntimeError):
+    """A Danish source refused or failed a square: importing on would leave its heights or cover out."""
 
 
 # ── UTM 32N (ETRS89 / GRS80), Krüger series ───────────────────────────────────
@@ -118,11 +122,11 @@ def read_float_tiff(data: bytes) -> tuple[int, int, array]:
 
 # ── sampler ───────────────────────────────────────────────────────────────────
 
-def read_token() -> str | None:
-    token = os.environ.get(TOKEN_ENV, "").strip()
-    if not token and TOKEN_FILE.exists():
-        token = TOKEN_FILE.read_text(encoding="utf-8").strip()
-    return token or None
+def read_api_key() -> str | None:
+    api_key = os.environ.get(KEY_ENV, "").strip()
+    if not api_key and KEY_FILE.exists():
+        api_key = KEY_FILE.read_text(encoding="utf-8").strip()
+    return api_key or None
 
 
 def in_coverage(lat: float, lon: float) -> bool:
@@ -135,11 +139,11 @@ class DhmSampler:
     the model has no data. Same interface as osm_elevation.ElevationSampler.
     """
 
-    def __init__(self, token: str, cache_dir: Path | None = None, pixel_size: float = 1.0,
+    def __init__(self, api_key: str, cache_dir: Path | None = None, pixel_size: float = 1.0,
                  refresh: bool = False, verbose: bool = True):
         self.dataset = DATASET
         self.description = f"the Danish Elevation Model at {pixel_size:g} m"
-        self.token = token
+        self.api_key = api_key
         self.pixel_size = pixel_size
         self.tile_pixels = int(round(TILE_METRES / pixel_size))
         self.cache_dir = Path(cache_dir) / DATASET / f"{pixel_size:g}m" if cache_dir else None
@@ -149,12 +153,12 @@ class DhmSampler:
         self.tiles_from_cache = 0
         self._tiles: dict[tuple[int, int], array | None] = {}
 
-    def _download(self, east: int, north: int) -> bytes | None:
+    def _download(self, east: int, north: int) -> bytes:
         query = urllib.parse.urlencode({
             "service": "WCS", "request": "GetCoverage", "version": "1.0.0", "coverage": COVERAGE,
             "crs": "EPSG:25832", "format": "GTiff", "interpolation": "bilinear",
             "bbox": f"{east},{north - TILE_METRES},{east + TILE_METRES},{north}",
-            "width": self.tile_pixels, "height": self.tile_pixels, "token": self.token})
+            "width": self.tile_pixels, "height": self.tile_pixels, "apikey": self.api_key})
         for attempt in range(3):
             try:
                 with urllib.request.urlopen(f"{WCS_URL}?{query}", timeout=120) as response:
@@ -162,13 +166,14 @@ class DhmSampler:
                 if data[:2] in (b"II", b"MM"):
                     return data
                 reason = data[:120].decode("utf-8", "replace").strip()
-            except Exception as e:  # network or HTTP — retry, then give up
-                reason = str(e).replace(self.token, "<token>")
+            except Exception as e:  # network or HTTP — retry, then stop the import
+                reason = str(e).replace(self.api_key, "<api key>")
             if self.verbose:
                 print(f"  [warn] DHM square {east},{north} failed ({reason}); "
                       f"{'retrying' if attempt < 2 else 'giving up'}", file=sys.stderr)
             time.sleep(1.0 + attempt)
-        return None
+        raise SourceUnavailable(f"DHM square {east},{north} could not be downloaded ({reason}); "
+                                f"check the Datafordeleren API key in {KEY_FILE.name}")
 
     def _tile(self, column: int, row: int) -> array | None:
         """The square whose north-west corner is at (column, -row) km."""

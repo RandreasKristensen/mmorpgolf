@@ -1,188 +1,138 @@
 #include "renderer/controls_map.h"
 #include "game/text_ids.h"
-#include "renderer/control_icons.h"
 #include "renderer/pixel_font.h"
 #include "renderer/ui_rect.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
+#include <sstream>
+#include <string>
 #include <vector>
 
 namespace {
-enum class help_control_icon {
-    wasd,
-    arrows,
-    mouse,
-    key_f,
-    swing,
-    space,
-    shift,
-    key_m,
-    tab,
-    caps_lock,
-    escape,
-    key_1,
-    key_2,
-    key_v,
-    key_c,
-    key_q
-};
+enum class section { on_foot, cart, ball, menus };
 
-void draw_key_cap(overlay_batch& batch, const text_assets& text, const char* key, const glm::vec2 center, const glm::vec2 half_size) {
-    draw_key_button(batch, center, half_size);
-    draw_label(batch, text.font, find_text_style(text, style_control_key), lookup_text(text, key), ui_rect{center, half_size});
-}
-
-void draw_help_control_icon(overlay_batch& batch,
-                            const text_assets& text,
-                            const help_control_icon icon,
-                            const glm::vec2 center) {
-    const glm::vec2 small_half(0.066f, 0.052f);
-    const glm::vec2 wide_half(0.138f, 0.052f);
-    const glm::vec2 key_half(0.052f, 0.046f);
-
-    // WASD and the arrows as on the keyboard: one key over three.
-    const glm::vec2 cluster_half(0.040f, 0.040f);
-    const float column = 0.088f;
-    const glm::vec2 top = center + glm::vec2(0.0f, 0.047f);
-    const glm::vec2 bottom = center - glm::vec2(0.0f, 0.047f);
-    const glm::vec2 side(column, 0.0f);
-    const auto arrow_key = [&](const glm::vec2 at, const glm::vec2 direction) {
-        draw_key_button(batch, at, cluster_half);
-        draw_arrow_icon(batch, at, direction, cluster_half);
-    };
-
-    switch (icon) {
-    case help_control_icon::wasd:
-        draw_key_cap(batch, text, text_controls_key_w, top, cluster_half);
-        draw_key_cap(batch, text, text_controls_key_a, bottom - side, cluster_half);
-        draw_key_cap(batch, text, text_controls_key_s, bottom, cluster_half);
-        draw_key_cap(batch, text, text_controls_key_d, bottom + side, cluster_half);
-        break;
-    case help_control_icon::arrows:
-        arrow_key(top, glm::vec2(0.0f, 1.0f));
-        arrow_key(bottom - side, glm::vec2(-1.0f, 0.0f));
-        arrow_key(bottom, glm::vec2(0.0f, -1.0f));
-        arrow_key(bottom + side, glm::vec2(1.0f, 0.0f));
-        break;
-    case help_control_icon::mouse:
-        draw_key_cap(batch, text, text_controls_mouse, center, wide_half);
-        break;
-    case help_control_icon::key_f:
-        draw_key_cap(batch, text, text_controls_key_f, center, key_half);
-        break;
-    case help_control_icon::swing:
-        // R and X side by side about the centre.
-        draw_key_cap(batch, text, text_controls_key_r, center - glm::vec2(small_half.x + 0.006f, 0.0f), cluster_half);
-        draw_key_cap(batch, text, text_controls_key_x, center + glm::vec2(cluster_half.x + 0.006f, 0.0f), small_half);
-        break;
-    case help_control_icon::space:
-        draw_key_button(batch, center, wide_half);
-        draw_space_icon(batch, center, wide_half);
-        break;
-    case help_control_icon::shift:
-        draw_key_button(batch, center, small_half);
-        draw_shift_icon(batch, center, small_half);
-        break;
-    case help_control_icon::key_m:
-        draw_key_cap(batch, text, text_controls_key_m, center, small_half);
-        break;
-    case help_control_icon::tab:
-        draw_key_cap(batch, text, text_controls_key_tab, center, small_half);
-        break;
-    case help_control_icon::caps_lock:
-        draw_key_cap(batch, text, text_controls_key_caps_lock, center, small_half);
-        break;
-    case help_control_icon::escape:
-        draw_key_cap(batch, text, text_controls_key_escape, center, small_half);
-        break;
-    case help_control_icon::key_1:
-        draw_key_cap(batch, text, text_controls_key_1, center, key_half);
-        break;
-    case help_control_icon::key_2:
-        draw_key_cap(batch, text, text_controls_key_2, center, key_half);
-        break;
-    case help_control_icon::key_v:
-        draw_key_cap(batch, text, text_controls_key_v, center, key_half);
-        break;
-    case help_control_icon::key_q:
-        draw_key_cap(batch, text, text_controls_key_q, center, key_half);
-        break;
-    case help_control_icon::key_c:
-        draw_key_cap(batch, text, text_controls_key_c, center, key_half);
-        break;
+const char* section_heading(const section of) {
+    switch (of) {
+    case section::on_foot: return text_controls_section_on_foot;
+    case section::cart: return text_controls_section_cart;
+    case section::ball: return text_controls_section_ball;
+    case section::menus: return text_controls_section_menus;
     }
+    return text_controls_section_on_foot;
 }
 
-struct help_row {
-    help_control_icon icon;
-    glm::vec2 icon_center;
-    // The label's box runs from here down to the next row's label.
-    float label_top;
-    const char* key;
+const char* section_text(const controls_scheme scheme, const section of) {
+    constexpr std::array<std::array<const char*, 4>, controls_scheme_count> keys{{
+        {text_controls_mouse_on_foot, text_controls_mouse_cart, text_controls_mouse_ball, text_controls_mouse_menus},
+        {text_controls_touchpad_on_foot, text_controls_touchpad_cart, text_controls_touchpad_ball, text_controls_touchpad_menus},
+        {text_controls_controller_on_foot, text_controls_controller_cart, text_controls_controller_ball,
+         text_controls_controller_menus},
+    }};
+    return keys[static_cast<std::size_t>(scheme)][static_cast<std::size_t>(of)];
+}
+
+enum class row_kind { heading, subheading, control };
+
+struct row {
+    row_kind kind = row_kind::control;
+    std::string keys;    // a heading's or subheading's text
+    std::string action;  // a control's
 };
 
-// A column's labels sit between label_left and label_right.
-struct help_column {
-    float label_left;
-    float label_right;
-    std::vector<help_row> rows;
+// A section's rows: its heading, then a row per line of its text.
+std::vector<row> section_rows(const text_assets& text, const controls_scheme scheme, const section of) {
+    std::vector<row> rows{row{row_kind::heading, lookup_text(text, section_heading(of)), ""}};
+    std::istringstream lines(lookup_text(text, section_text(scheme, of)));
+    for (std::string line; std::getline(lines, line);) {
+        const std::size_t tab = line.find('\t');
+        if (tab == std::string::npos) {
+            rows.push_back(row{row_kind::subheading, line, ""});
+        } else {
+            rows.push_back(row{row_kind::control, line.substr(0, tab), line.substr(tab + 1)});
+        }
+    }
+    return rows;
+}
+
+struct column {
+    float left = 0.0f;
+    float right = 0.0f;
+    std::vector<row> rows;  // its sections', a blank row between them
 };
 
-constexpr float help_column_bottom = -0.80f;
-constexpr float help_row_gap = 0.02f;
+constexpr float map_top = 0.50f;
+constexpr float map_bottom = -0.88f;
+constexpr float keys_share = 0.34f;  // of a column's width, the keys' cell
 
-ui_rect help_label_box(const help_column& column, const std::size_t row) {
-    const float bottom = row + 1 < column.rows.size() ? column.rows[row + 1].label_top + help_row_gap : help_column_bottom;
-    return rect_from_edges(column.label_left, bottom, column.label_right, column.rows[row].label_top);
+text_style left_aligned(text_style style) {
+    style.align = text_align::left;
+    style.valign = text_valign::center;
+    return style;
 }
 
+struct cell {
+    const text_style* style = nullptr;
+    const std::string* text = nullptr;
+    ui_rect box;
+};
 }
 
-void draw_controls_map(overlay_batch& batch, const text_assets& text) {
-    const std::vector<help_column> columns{
-        {-0.46f, 0.14f, {
-            {help_control_icon::wasd, glm::vec2(-0.66f, 0.43f), 0.51f, text_help_wasd},
-            {help_control_icon::arrows, glm::vec2(-0.66f, 0.12f), 0.20f, text_help_arrows},
-            {help_control_icon::mouse, glm::vec2(-0.66f, -0.08f), -0.03f, text_help_mouse},
-            {help_control_icon::key_f, glm::vec2(-0.66f, -0.26f), -0.21f, text_help_key_f},
-            {help_control_icon::swing, glm::vec2(-0.66f, -0.45f), -0.40f, text_help_swing},
-            {help_control_icon::space, glm::vec2(-0.66f, -0.59f), -0.54f, text_help_space},
-            {help_control_icon::shift, glm::vec2(-0.66f, -0.73f), -0.68f, text_help_shift},
-        }},
-        {0.45f, 0.84f, {
-            {help_control_icon::key_m, glm::vec2(0.30f, 0.46f), 0.51f, text_help_key_m},
-            {help_control_icon::tab, glm::vec2(0.30f, 0.34f), 0.39f, text_help_tab},
-            {help_control_icon::caps_lock, glm::vec2(0.30f, 0.22f), 0.27f, text_help_caps_lock},
-            {help_control_icon::key_c, glm::vec2(0.30f, 0.10f), 0.15f, text_help_key_c},
-            {help_control_icon::key_v, glm::vec2(0.30f, -0.02f), 0.03f, text_help_key_v},
-            {help_control_icon::escape, glm::vec2(0.30f, -0.14f), -0.09f, text_help_escape},
-            {help_control_icon::key_1, glm::vec2(0.30f, -0.28f), -0.23f, text_help_key_1},
-            {help_control_icon::key_2, glm::vec2(0.30f, -0.40f), -0.35f, text_help_key_2},
-            {help_control_icon::key_q, glm::vec2(0.30f, -0.54f), -0.49f, text_help_key_q},
-        }},
-    };
+const char* controls_tab_text(const controls_scheme scheme) {
+    switch (scheme) {
+    case controls_scheme::mouse: return text_controls_tab_mouse;
+    case controls_scheme::touchpad: return text_controls_tab_touchpad;
+    case controls_scheme::controller: return text_controls_tab_controller;
+    }
+    return text_controls_tab_mouse;
+}
 
-    // One shared size, set by the label with the least room.
-    const text_style& style = find_text_style(text, style_body);
+void draw_controls_map(overlay_batch& batch, const text_assets& text, const controls_scheme scheme) {
+    std::array<column, 2> columns{column{-0.88f, -0.04f, {}}, column{0.04f, 0.88f, {}}};
+    const std::array<std::array<section, 2>, 2> placed{{{section::on_foot, section::cart}, {section::ball, section::menus}}};
+    std::size_t most_rows = 0;
+    for (std::size_t c = 0; c < columns.size(); ++c) {
+        for (const section of : placed[c]) {
+            if (!columns[c].rows.empty()) { columns[c].rows.push_back(row{row_kind::subheading, "", ""}); }
+            const std::vector<row> rows = section_rows(text, scheme, of);
+            columns[c].rows.insert(columns[c].rows.end(), rows.begin(), rows.end());
+        }
+        most_rows = std::max(most_rows, columns[c].rows.size());
+    }
+    const float row_height = (map_top - map_bottom) / static_cast<float>(std::max<std::size_t>(1, most_rows));
+
+    const text_style heading = left_aligned(find_text_style(text, style_heading));
+    const text_style subheading = left_aligned(find_text_style(text, style_menu_tab));
+    const text_style keys = left_aligned(find_text_style(text, style_control_key));
+    const text_style action = left_aligned(find_text_style(text, style_body));
+    std::vector<cell> cells;
+    for (const column& each : columns) {
+        const float split = each.left + (each.right - each.left) * keys_share;
+        for (std::size_t i = 0; i < each.rows.size(); ++i) {
+            const row& at = each.rows[i];
+            const float top = map_top - row_height * static_cast<float>(i);
+            const float bottom = top - row_height;
+            if (at.keys.empty() && at.action.empty()) { continue; }
+            if (at.kind == row_kind::control) {
+                cells.push_back(cell{&keys, &at.keys, rect_from_edges(each.left, bottom, split, top)});
+                cells.push_back(cell{&action, &at.action, rect_from_edges(split, bottom, each.right, top)});
+            } else {
+                cells.push_back(cell{at.kind == row_kind::heading ? &heading : &subheading, &at.keys,
+                                     rect_from_edges(each.left, bottom, each.right, top)});
+            }
+        }
+    }
+
+    // One shared size, set by the cell with the least room.
     int scale = 0;
-    for (const help_column& column : columns) {
-        for (std::size_t i = 0; i < column.rows.size(); ++i) {
-            const int fits = fit_text_scale(text.font, style, lookup_text(text, column.rows[i].key), help_label_box(column, i), batch.grid);
-            scale = scale == 0 ? fits : std::min(scale, fits);
-        }
+    for (const cell& each : cells) {
+        const int fits = fit_text_scale(text.font, *each.style, *each.text, each.box, batch.grid);
+        scale = scale == 0 ? fits : std::min(scale, fits);
     }
-    scale = std::max(scale, style.min_scale);
-
-    for (const help_column& column : columns) {
-        for (std::size_t i = 0; i < column.rows.size(); ++i) {
-            const help_row& row = column.rows[i];
-            draw_help_control_icon(batch, text, row.icon, row.icon_center);
-            draw_text_layout(batch,
-                             text.font,
-                             layout_text_at_scale(text.font, style, lookup_text(text, row.key), help_label_box(column, i), batch.grid, scale),
-                             style.color);
-        }
+    scale = std::max(scale, action.min_scale);
+    for (const cell& each : cells) {
+        draw_text_layout(batch, text.font, layout_text_at_scale(text.font, *each.style, *each.text, each.box, batch.grid, scale),
+                         each.style->color);
     }
 }
-

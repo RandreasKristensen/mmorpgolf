@@ -34,7 +34,8 @@ constexpr float least_tee_half_size = 0.014f;
 constexpr float tee_outline = 0.004f;
 // A hole number's box is twice as wide as tall, and as tall as the first of
 // these shares of the paper's height at which no two numbers overlap.
-constexpr std::array<float, 4> number_box_shares{1.0f / 14.0f, 1.0f / 18.0f, 1.0f / 22.0f, 1.0f / 26.0f};
+constexpr std::array<float, 6> number_box_shares{1.0f / 14.0f, 1.0f / 18.0f, 1.0f / 22.0f,
+                                                 1.0f / 26.0f, 1.0f / 30.0f, 1.0f / 34.0f};
 constexpr float number_box_aspect = 2.0f;
 constexpr float number_backing_alpha = 0.85f;
 // Where along its hole's line of play a number may sit, as shares of its

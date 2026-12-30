@@ -269,6 +269,9 @@ TEST_CASE("my cart crashed onto its side, B at its bag takes it off onto my back
     // The bag strapped where the cart now lies, in reach.
     state.player.position = anchor_on_terrain(state.area, bag_spot(state.cart.pose, cart_seat::driver, state.tuning.cart));
     CHECK(bag_on_fallen_cart_in_reach(state).has_value());
+    // Off its roof, the side it is lifted from, the bag still in reach.
+    state.player.position = off_cart_roof(state.area, state.cart.pose, state.tuning.cart, 0.2f);
+    CHECK(bag_on_fallen_cart_in_reach(state).has_value());
     const std::optional<interactable> near_me = nearest_interactable(state);
     REQUIRE(near_me.has_value());
     CHECK(near_me->kind == interactable_kind::tipped_cart);

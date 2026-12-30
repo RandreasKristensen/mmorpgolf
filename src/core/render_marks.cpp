@@ -7,13 +7,19 @@
 #include "renderer/swing_club.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdint>
+#include <unordered_map>
 
 namespace {
-// How far from me marks are drawn, how finely a rut follows the ground, and a
-// divot's turf in the air.
+// How far from me marks are drawn, how finely a track follows its curve and
+// the ground, how much of its width each softer shoulder takes, how near one
+// rut's end must be another's start to join it, and a divot's turf in the air.
 constexpr float drawn_within_meters = 160.0f;
 constexpr float rut_step_meters = 0.25f;
+constexpr float track_shoulder_share = 0.3f;
+constexpr float rut_join_share = 0.25f;
 constexpr int bowl_points = 12;
 // Marks lie on the full ground; a far chunk is drawn coarser and may rise over
 // it by its accepted error (renderer/render_mesh_lod.h), so, as the overlay is,
@@ -55,10 +61,7 @@ ground_paint paint_of(const ground_mark& mark) {
     case mark_kind::divot_hole: return ground_paint::soil;
     case mark_kind::filled_divot: return ground_paint::sand_fill;
     case mark_kind::pitch_mark: return ground_paint::green_dent;
-    case mark_kind::tyre_rut:
-        return mark.ground == terrain_material::green    ? ground_paint::green_dent
-             : mark.ground == terrain_material::bunker ? ground_paint::sand_shadow
-                                                       : ground_paint::turf_track;
+    case mark_kind::tyre_rut: return mark.ground == terrain_material::bunker ? ground_paint::sand_shadow : ground_paint::turf_track;
     case mark_kind::footprint:
     case mark_kind::sand_crater: return ground_paint::sand_shadow;
     }
@@ -90,28 +93,12 @@ void add_triangle(std::vector<glm::vec3>& out, const glm::vec3& a, const glm::ve
     out.push_back(up ? c : b);
 }
 
+// A mark other than a rut, as a shallow bowl on the ground round its centre.
 void drape(std::vector<glm::vec3>& out, const mark_ground& ground, const ground_mark& mark) {
     const glm::vec3 forward = yaw_direction(mark.yaw);
     const glm::vec3 left = yaw_left(forward);
     const float half_length = 0.5f * mark.length;
     const float half_width = 0.5f * mark.width;
-    if (mark.kind == mark_kind::tyre_rut) {
-        const int steps = std::max(1, static_cast<int>(std::ceil(mark.length / rut_step_meters)));
-        glm::vec3 last_left{0.0f};
-        glm::vec3 last_right{0.0f};
-        for (int i = 0; i <= steps; ++i) {
-            const glm::vec3 along = mark.centre + forward * (-half_length + mark.length * static_cast<float>(i) / static_cast<float>(steps));
-            const glm::vec3 to_left = ground.at(along + left * half_width);
-            const glm::vec3 to_right = ground.at(along - left * half_width);
-            if (i > 0) {
-                add_triangle(out, last_left, last_right, to_right);
-                add_triangle(out, last_left, to_right, to_left);
-            }
-            last_left = to_left;
-            last_right = to_right;
-        }
-        return;
-    }
     const glm::vec3 middle = ground.at(mark.centre);
     glm::vec3 last{0.0f};
     for (int i = 0; i <= bowl_points; ++i) {
@@ -121,6 +108,162 @@ void drape(std::vector<glm::vec3>& out, const mark_ground& ground, const ground_
             add_triangle(out, middle, last, edge);
         }
         last = edge;
+    }
+}
+
+// How far through its life a mark has faded, as a step of ground_fade_steps.
+std::size_t fade_of(const ground_mark& mark, const std::int64_t now) {
+    const double life = static_cast<double>(std::max<std::int64_t>(1, mark.expires_at_ms - mark.made_at_ms));
+    const double share = static_cast<double>(now - mark.made_at_ms) / life;
+    const auto step = static_cast<std::int64_t>(share * static_cast<double>(ground_fade_steps));
+    return static_cast<std::size_t>(std::clamp<std::int64_t>(step, 0, static_cast<std::int64_t>(ground_fade_steps) - 1));
+}
+
+// A rut's middle and shoulders: on a green pressed grass, darker where it
+// knocked off the wet, torn where it slid; in sand and on turf one shade.
+struct track_paint {
+    ground_paint middle;
+    ground_paint shoulder;
+};
+
+track_paint track_paint_of(const ground_mark& rut, const bool wet) {
+    if (rut.ground == terrain_material::green) {
+        const ground_paint middle = rut.torn ? ground_paint::torn_turf : wet ? ground_paint::green_track_wet : ground_paint::green_track;
+        return track_paint{middle, ground_paint::green_track_edge};
+    }
+    const ground_paint shade = paint_of(rut);
+    return track_paint{shade, shade};
+}
+
+// Which rut follows each, joined where one ends at another's start (as a
+// wheel lays them), or ruts.size() for none; starts are found by grid cell.
+std::vector<std::size_t> joined_ruts(const std::vector<const ground_mark*>& ruts, const std::vector<glm::vec3>& from,
+                                     const std::vector<glm::vec3>& to, const float cell) {
+    const auto key = [cell](const float x, const float z) {
+        return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(static_cast<std::int32_t>(std::floor(x / cell)))) << 32) |
+               static_cast<std::uint32_t>(static_cast<std::int32_t>(std::floor(z / cell)));
+    };
+    std::unordered_multimap<std::uint64_t, std::size_t> starts;
+    for (std::size_t i = 0; i < ruts.size(); ++i) {
+        starts.emplace(key(from[i].x, from[i].z), i);
+    }
+    const std::size_t none = ruts.size();
+    std::vector<std::size_t> next(ruts.size(), none);
+    std::vector<bool> has_previous(ruts.size(), false);
+    for (std::size_t i = 0; i < ruts.size(); ++i) {
+        std::size_t best = none;
+        float nearest = rut_join_share * ruts[i]->width;
+        for (int dx = -1; dx <= 1; ++dx) {
+            for (int dz = -1; dz <= 1; ++dz) {
+                const auto range = starts.equal_range(key(to[i].x + static_cast<float>(dx) * cell, to[i].z + static_cast<float>(dz) * cell));
+                for (auto it = range.first; it != range.second; ++it) {
+                    const float gap = horizontal_distance(from[it->second], to[i]);
+                    if (it->second != i && !has_previous[it->second] && gap <= nearest) {
+                        nearest = gap;
+                        best = it->second;
+                    }
+                }
+            }
+        }
+        if (best != none) {
+            next[i] = best;
+            has_previous[best] = true;
+        }
+    }
+    return next;
+}
+
+// One track, its ruts in order, as one strip through its joints: a smooth
+// curve (each stretch a Hermite curve along the joints' mean headings), so a
+// turn neither overlaps itself inside nor leaves a notch outside. Across it,
+// a softer shoulder either side of its pressed middle.
+void add_track(render_ground_marks& out, const mark_ground& ground, const std::vector<const ground_mark*>& chain,
+               const std::vector<glm::vec3>& joints, const std::int64_t now, const bool wet, const float step) {
+    const std::size_t count = joints.size();
+    const auto tangent = [&](const std::size_t k) {
+        const glm::vec3 span = horizontal(joints[std::min(k + 1, count - 1)] - joints[k == 0 ? 0 : k - 1]);
+        const float length = glm::length(span);
+        return length > 1.0e-6f ? span / length : yaw_direction(chain[std::min(k, chain.size() - 1)]->yaw);
+    };
+    const float middle_edge = 1.0f - 2.0f * track_shoulder_share;
+    const std::array<float, 4> across{1.0f, middle_edge, -middle_edge, -1.0f};
+    std::array<glm::vec3, 4> last{};
+    bool started = false;
+    for (std::size_t k = 0; k + 1 < count; ++k) {
+        const ground_mark& rut = *chain[k];
+        const track_paint paint = track_paint_of(rut, wet);
+        std::array<std::vector<glm::vec3>, ground_paint_count>& layer = out.triangles[fade_of(rut, now)];
+        const glm::vec3 p0 = joints[k];
+        const glm::vec3 p1 = joints[k + 1];
+        const float length = horizontal_distance(p0, p1);
+        const glm::vec3 m0 = tangent(k) * length;
+        const glm::vec3 m1 = tangent(k + 1) * length;
+        const int steps = std::max(1, static_cast<int>(std::ceil(length / step)));
+        for (int i = started ? 1 : 0; i <= steps; ++i) {
+            const float t = static_cast<float>(i) / static_cast<float>(steps);
+            const float t2 = t * t;
+            const float t3 = t2 * t;
+            const glm::vec3 at = (2.0f * t3 - 3.0f * t2 + 1.0f) * p0 + (t3 - 2.0f * t2 + t) * m0 + (-2.0f * t3 + 3.0f * t2) * p1 +
+                                 (t3 - t2) * m1;
+            const glm::vec3 heading = horizontal((6.0f * t2 - 6.0f * t) * p0 + (3.0f * t2 - 4.0f * t + 1.0f) * m0 +
+                                                 (-6.0f * t2 + 6.0f * t) * p1 + (3.0f * t2 - 2.0f * t) * m1);
+            const float heading_length = glm::length(heading);
+            const glm::vec3 left = yaw_left(heading_length > 1.0e-6f ? heading / heading_length : yaw_direction(rut.yaw));
+            std::array<glm::vec3, 4> section{};
+            for (std::size_t j = 0; j < 4; ++j) {
+                section[j] = ground.at(at + left * (0.5f * rut.width * across[j]));
+            }
+            if (started) {
+                for (std::size_t j = 0; j < 3; ++j) {
+                    std::vector<glm::vec3>& band = layer[static_cast<std::size_t>(j == 1 ? paint.middle : paint.shoulder)];
+                    add_triangle(band, last[j], last[j + 1], section[j + 1]);
+                    add_triangle(band, last[j], section[j + 1], section[j]);
+                }
+            }
+            last = section;
+            started = true;
+        }
+    }
+}
+
+// Every rut drawn, joined into tracks, each from its first rut (then any
+// left over: a track closed on itself).
+void add_tracks(render_ground_marks& out, const mark_ground& ground, const std::vector<const ground_mark*>& ruts, const std::int64_t now,
+                const bool wet) {
+    if (ruts.empty()) {
+        return;
+    }
+    std::vector<glm::vec3> from;
+    std::vector<glm::vec3> to;
+    for (const ground_mark* rut : ruts) {
+        const glm::vec3 half = yaw_direction(rut->yaw) * (0.5f * rut->length);
+        from.push_back(rut->centre - half);
+        to.push_back(rut->centre + half);
+    }
+    const std::vector<std::size_t> next = joined_ruts(ruts, from, to, std::max(1.0e-3f, ruts.front()->width));
+    std::vector<bool> has_previous(ruts.size(), false);
+    for (const std::size_t after : next) {
+        if (after < ruts.size()) {
+            has_previous[after] = true;
+        }
+    }
+    const float step = rut_step_meters / ground.unit;
+    std::vector<bool> drawn(ruts.size(), false);
+    for (int pass = 0; pass < 2; ++pass) {
+        for (std::size_t head = 0; head < ruts.size(); ++head) {
+            if (drawn[head] || (pass == 0 && has_previous[head])) {
+                continue;
+            }
+            std::vector<const ground_mark*> chain;
+            std::vector<glm::vec3> joints{from[head]};
+            for (std::size_t i = head; i < ruts.size() && !drawn[i]; i = next[i]) {
+                drawn[i] = true;
+                chain.push_back(ruts[i]);
+                const std::size_t after = next[i];
+                joints.push_back(after < ruts.size() && !drawn[after] ? 0.5f * (to[i] + from[after]) : to[i]);
+            }
+            add_track(out, ground, chain, joints, now, wet, step);
+        }
     }
 }
 
@@ -245,12 +388,19 @@ void add_ground_marks(render_data& data, const game_state& game) {
     const std::int64_t now = shot_unix_ms(game);
     const float within = drawn_within_meters / game.tuning.scale.meters_per_world_unit;
     const mark_ground ground{game.area, data.camera_position, game.tuning.scale.meters_per_world_unit};
+    std::vector<const ground_mark*> ruts;
     for (const ground_mark& mark : game.marks.marks) {
-        if (mark.made_at_ms <= now && horizontal_distance(mark.centre, game.player.position) <= within) {
-            drape(data.ground_marks.triangles[static_cast<std::size_t>(paint_of(mark))], ground,
-                  drawn_mark(mark, club_head_scale(game.tuning.scale)));
+        if (mark.made_at_ms > now || horizontal_distance(mark.centre, game.player.position) > within) {
+            continue;
         }
+        if (mark.kind == mark_kind::tyre_rut) {
+            ruts.push_back(&mark);
+            continue;
+        }
+        drape(data.ground_marks.triangles[0][static_cast<std::size_t>(paint_of(mark))], ground,
+              drawn_mark(mark, club_head_scale(game.tuning.scale)));
     }
+    add_tracks(data.ground_marks, ground, ruts, now, game.weather.wetness >= game.tuning.marks.tracks_min_wetness);
     add_pieces(data, game, now);
     add_grass_cleared(data, game, now);
     add_held(data, game);

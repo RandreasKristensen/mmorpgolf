@@ -9,6 +9,14 @@
 
 namespace {
 constexpr std::int64_t micros_per_minute = 60LL * 1000000LL;
+constexpr std::int64_t micros_per_hour = 60LL * micros_per_minute;
+
+// How many units the code still works, rounded up: one with seconds left
+// still shows one. 0 for no code, or an expired one.
+int code_left(const std::optional<account_code_info>& code, const std::int64_t now_micros, const std::int64_t unit) {
+    const std::int64_t left = code ? code->expires_at_micros - now_micros : 0;
+    return left > 0 ? static_cast<int>((left + unit - 1) / unit) : 0;
+}
 }
 
 online_session::online_session(net_client client) : net_(std::move(client)) {}
@@ -68,15 +76,14 @@ online_menu_status online_session::menu_status(const game_state& state, const st
     if (state.online.room && state.online.room_ready) {
         status.room_course_id = state.online.room->course_id;
     }
-    if (const std::optional<link_code_info>& code = net_.link_code()) {
-        const std::int64_t now_micros =
-            std::chrono::duration_cast<std::chrono::microseconds>(now.time_since_epoch()).count();
-        const std::int64_t left = code->expires_at_micros - now_micros;
-        if (left > 0) {
-            status.link_code = code->code;
-            // Rounded up: a code with seconds left still shows a minute.
-            status.link_code_minutes_left = static_cast<int>((left + micros_per_minute - 1) / micros_per_minute);
-        }
+    const std::int64_t now_micros = std::chrono::duration_cast<std::chrono::microseconds>(now.time_since_epoch()).count();
+    status.link_code_minutes_left = code_left(net_.link_code(), now_micros, micros_per_minute);
+    if (status.link_code_minutes_left > 0) {
+        status.link_code = net_.link_code()->code;
+    }
+    status.support_code_hours_left = code_left(net_.support_code(), now_micros, micros_per_hour);
+    if (status.support_code_hours_left > 0) {
+        status.support_code = net_.support_code()->code;
     }
     status.link_result = net_.link_result();
     status.link_results = net_.link_results();
@@ -107,6 +114,9 @@ void online_session::carry_out(const std::vector<online_request>& requests, game
             break;
         case online_request_type::create_link_code:
             net_.create_link_code();
+            break;
+        case online_request_type::create_support_code:
+            net_.create_support_code();
             break;
         case online_request_type::join_course:
             net_.join_course(request.text);

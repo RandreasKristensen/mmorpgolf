@@ -57,12 +57,17 @@ void main() {
     vec3 reach = tree_view_reach(toward, right, up);
     vec3 d = v_plane - u_box_centre;
     vec3 st = vec3(vec2(dot(d, right) / reach.x, dot(d, up) / reach.y) * 0.5 + 0.5,
-                   float(u_first_layer + v_view_index.y * u_azimuths + v_view_index.x));
-    vec4 colour = texture(u_albedo, st);
-    vec4 stored = texture(u_normal, st);
-    vec2 code = texture(u_leaf, st).rg;
+                   float(u_first_layer + v_view_index.y));
+    if (any(lessThan(st.xy, vec2(0.0))) || any(greaterThan(st.xy, vec2(1.0)))) {
+        discard;
+    }
+    // The azimuths' tiles lie side by side across the layer.
+    vec3 tile = vec3((float(v_view_index.x) + st.x) / float(u_azimuths), st.y, st.z);
+    vec4 colour = texture(u_albedo, tile);
+    vec4 stored = texture(u_normal, tile);
+    vec2 code = texture(u_leaf, tile).rg;
     float cover = colour.a;
-    if (any(lessThan(st.xy, vec2(0.0))) || any(greaterThan(st.xy, vec2(1.0))) || cover < 0.5 / 255.0) {
+    if (cover < 0.5 / 255.0) {
         discard;
     }
     vec3 point = u_box_centre + right * ((st.x * 2.0 - 1.0) * reach.x) + up * ((st.y * 2.0 - 1.0) * reach.y) +

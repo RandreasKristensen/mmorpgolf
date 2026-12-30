@@ -115,6 +115,7 @@ private:
     // and in a round my clicks on its face from a seat, where it is heard
     // from and what its face shows in `data`; stopped when I leave.
     void open_music_folder() const;
+    void carry_out_settings_action(const std::string& action) const;
     void update_radio(render_data& data, float dt);
     void stop_radio();
     static std::int64_t unix_now_ms();
@@ -171,15 +172,17 @@ private:
     std::optional<glm::vec2> bag_cursor_;
     book_view book_;  // the golfer's book (K)
     game_content content_;
-    text_assets text_;  // its strings the keyboard's or the controller's, by the button prompts setting
+    text_assets text_;  // its strings the keyboard's or the controller's, by which was played last
     string_table keyboard_strings_;
     string_table pad_strings_;
+    input_device prompts_ = input_device::keyboard;
     startup_catalog catalog_;
     startup_flow_state menu_;
     tee_book_state tee_book_;
     game_state game_;
     progress_saver progress_saver_;
     std::filesystem::path settings_path_;
+    std::string privacy_url_;  // the server's privacy notice; empty for none
     std::filesystem::path music_folder_;  // the cart radio's songs (game/radio_playlist.h)
     std::filesystem::path music_hashes_;  // their hashes (game/radio_index.h)
     std::filesystem::path grass_cache_dir_;  // empty: the grass field stays in memory

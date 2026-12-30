@@ -2,12 +2,14 @@
 #include "core/touchpad_drag.h"
 #include "core/app.h"
 #include "core/benchmark_driver.h"
+#include "core/controls_screen.h"
 #include "audio/sound_ids.h"
 #include "core/event_loop.h"
 #include "core/key_bindings.h"
 #include "core/mouse_cursor.h"
 #include "core/play_screen.h"
 #include "core/render_gear.h"
+#include "game/golf_cart.h"
 #include "renderer/course_map_layout.h"
 #include "game/settings.h"
 #include "game/text_ids.h"
@@ -40,10 +42,18 @@ input_state app::with_controller(const float dt) {
         place.layout = pad_layout::map;
     } else if (game_.relief) {
         place.layout = pad_layout::relief;
+    } else if (driving_cart(game_)) {
+        place.layout = pad_layout::wheel;
     } else {
         place.layout = pad_layout::on_foot;
     }
     pad_frame frame = with_gamepad(keyboard_, pad_, pad_memory_, place, content_.gamepad, game_.tuning.setup, dt);
+    // The prompts name the keys or buttons of whichever was played last.
+    if (frame.used) { note_controls_played(menu_.played, *frame.used, keyboard_); }
+    if (frame.used && *frame.used != prompts_) {
+        prompts_ = *frame.used;
+        text_.strings = prompts_ == input_device::pad ? pad_strings_ : keyboard_strings_;
+    }
     if (place.cursor_shown && frame.cursor_travel != glm::vec2(0.0f)) {
         int width = 1;
         int height = 1;

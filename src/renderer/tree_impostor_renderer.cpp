@@ -65,7 +65,16 @@ bool tree_impostor_renderer::init(const std::string& bake_vertex, const std::str
         shutdown();
         return false;
     }
-    const int layers = static_cast<int>(models) * views_per_model();
+    // A layer per model and elevation, its azimuths' tiles side by side: a
+    // layer per view would pass GL_MAX_ARRAY_TEXTURE_LAYERS (often 2048) with
+    // a dozen species.
+    const int layers = static_cast<int>(models) * elevations();
+    GLint most_layers = 0;
+    glGetIntegerv(GL_MAX_ARRAY_TEXTURE_LAYERS, &most_layers);
+    if (layers > most_layers) {
+        SDL_Log("Tree images need %d texture layers; this GPU holds %d.", layers, static_cast<int>(most_layers));
+        return false;
+    }
     unsigned int textures[3] = {};
     glGenTextures(3, textures);
     albedo_ = textures[0];
@@ -89,7 +98,8 @@ bool tree_impostor_renderer::init(const std::string& bake_vertex, const std::str
     const unsigned int pixel_formats[3] = {GL_RGBA, GL_RGBA, GL_RG};
     for (int i = 0; i < 3; ++i) {
         glBindTexture(GL_TEXTURE_2D_ARRAY, textures[i]);
-        storage_.texture_array(textures[i], formats[i], tile, tile, layers, pixel_formats[i], GL_UNSIGNED_BYTE, true);
+        storage_.texture_array(textures[i], formats[i], tile * style_.azimuths, tile, layers, pixel_formats[i],
+                               GL_UNSIGNED_BYTE, true);
         filter(textures[i]);
     }
     glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
@@ -112,7 +122,8 @@ bool tree_impostor_renderer::init(const std::string& bake_vertex, const std::str
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     texture_bytes_ = 0;
     for (int side = tile; side >= 1; side /= 2) {
-        texture_bytes_ += static_cast<std::size_t>(side) * static_cast<std::size_t>(side) * 10U * static_cast<std::size_t>(layers);
+        texture_bytes_ += static_cast<std::size_t>(side) * static_cast<std::size_t>(side) * 10U * static_cast<std::size_t>(layers) *
+                          static_cast<std::size_t>(style_.azimuths);
     }
 
     // A strip of rows across the picture: x is the side, y the height, both -1..1.
@@ -237,14 +248,15 @@ void tree_impostor_renderer::bake(const std::size_t model, const tree_image_sour
             glBindVertexArray(source.vao);
             glDrawElementsInstanced(GL_TRIANGLES, source.index_count, GL_UNSIGNED_INT, nullptr, 1);
             // Averaged into its tile.
-            const int layer = static_cast<int>(model) * views_per_model() + elevation * style_.azimuths + azimuth;
+            const int layer = static_cast<int>(model) * elevations() + elevation;
             glBindFramebuffer(GL_FRAMEBUFFER, framebuffer_);
             glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, albedo_, 0, layer);
             glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, normal_, 0, layer);
             glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT2, leaf_, 0, layer);
-            glViewport(0, 0, style_.tile_pixels, style_.tile_pixels);
+            glViewport(azimuth * style_.tile_pixels, 0, style_.tile_pixels, style_.tile_pixels);
             glDisable(GL_DEPTH_TEST);
             resolve_shader_.use();
+            resolve_shader_.set_int("u_tile_x", azimuth * style_.tile_pixels);
             glBindVertexArray(resolve_vao_);
             glDrawArrays(GL_TRIANGLES, 0, 3);
         }
@@ -308,7 +320,7 @@ void tree_impostor_renderer::draw(const std::vector<tree_image_run>& runs, const
         const model_images& images = models_[run.model];
         if (static_cast<int>(run.model) != last_model) {
             set_box(shader_, images.box);
-            shader_.set_int("u_first_layer", static_cast<int>(run.model) * views_per_model());
+            shader_.set_int("u_first_layer", static_cast<int>(run.model) * elevations());
             shader_.set_float("u_shine_through", images.shine_through);
             const float cell = static_cast<float>(style_.tile_pixels) / (2.0f * glm::max(images.box.half.x, images.box.half.y));
             shader_.set_float("u_cell_scale", cell);

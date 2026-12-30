@@ -17,7 +17,8 @@ to the next tee, along mapped paths where they lead that way.
 A made leg is the cheapest way across the grid, where a path OSM maps costs
 least, a path read from the aerial photos next, and plain rough more;
 fairways and tees cost much more (a path crosses one only when it must),
-ponds more still (a bridge), and greens and bunkers are never crossed.
+ponds and ground steeper than `steepest_grade` more still (a bridge, a bank
+no cart climbs), and greens and bunkers are never crossed.
 
 Each stretch of the network records its source: "osm", "aerial",
 "generated", or "bus_stop" for the path made from the club bus's stop to the
@@ -346,7 +347,7 @@ def _cut_at_bends(line, sharpest: float, reach: float):
     return [piece for piece in pieces if len(piece) >= 2]
 
 
-def build_network(holes, osm_paths, aerial_points, start, rules: dict, bus_stop=None) -> list[dict]:
+def build_network(holes, osm_paths, aerial_points, start, rules: dict, bus_stop=None, height_at=None) -> list[dict]:
     """The course's cart paths (course world `cart_roads`, polylines in local
     metres as [x, 0, z]) linking `start` (the clubhouse, or None) to the first
     tee, each hole's tee to its green and each green to the next tee, the
@@ -358,7 +359,8 @@ def build_network(holes, osm_paths, aerial_points, start, rules: dict, bus_stop=
     `holes`, in play order: {"tee": (x, z), "pin": (x, z), "par", "line": tee
     to pin, "greens", "bunkers", "waters", "fairways", "tees": rings}. `osm_paths`: {"line", "ref", "surface", "cartpath"} for each path
     OSM maps; `aerial_points`: the (x, z) of every cell the aerial photos read
-    as path (osm_aerial.paths), or None."""
+    as path (osm_aerial.paths), or None. `height_at(x, z)`: the ground's height
+    in metres (None where unknown), or None for flat ground."""
     if not holes:
         return []
     cell = float(rules["cell_meters"])
@@ -415,6 +417,18 @@ def build_network(holes, osm_paths, aerial_points, start, rules: dict, bus_stop=
 
     costs = rules["costs"]
     network = {}
+    steepest = float(rules["steepest_grade"])
+    grades = {}
+
+    def steep(index):
+        """Whether the ground's slope across the cell, over a cell either way, is past steepest_grade."""
+        if height_at is None:
+            return False
+        if index not in grades:
+            x, z = grid.centre(index)
+            around = [height_at(x + cell, z), height_at(x - cell, z), height_at(x, z + cell), height_at(x, z - cell)]
+            grades[index] = None in around or math.hypot(around[0] - around[1], around[2] - around[3]) / (2.0 * cell) > steepest
+        return grades[index] is True
 
     def base_cost(index):
         if index in blocked:
@@ -427,6 +441,8 @@ def build_network(holes, osm_paths, aerial_points, start, rules: dict, bus_stop=
             return float(costs["network"])
         if index in water:
             return float(costs["water"])
+        if steep(index):
+            return float(costs["steep"])
         if index in aerial:
             return float(costs["aerial"])
         if index in fairway:
@@ -464,8 +480,7 @@ def build_network(holes, osm_paths, aerial_points, start, rules: dict, bus_stop=
     def behind_tee(h):
         """Whether a cell is level with or behind `h`'s tee, so a path reaches
         it from beside or behind and never crosses its first shot. Only the
-        first tee's: the paths are laid with no idea of the ground's slope, and
-        another tee's behind may be a bank no cart climbs."""
+        first tee's: another tee's behind may be a bank no cart climbs."""
         line = h["line"]
         way = (line[1][0] - line[0][0], line[1][1] - line[0][1]) if len(line) >= 2 else (0.0, 0.0)
 

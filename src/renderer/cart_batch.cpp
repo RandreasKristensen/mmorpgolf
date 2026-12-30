@@ -101,7 +101,7 @@ std::array<cart_wheel_grip, 2> cart_wheel_grips(const render_cart& cart, const p
 }
 
 std::array<glm::vec3, 2> cart_roof_grips(const render_cart& cart, const prop_model& model, const glm::vec3& chest,
-                                         const float spacing) {
+                                         const float spacing, const bool lowest) {
     const glm::mat4 frame = cart_frame(cart);
     const glm::vec3 a = model.point("roof_left_front");
     const glm::vec3 b = model.point("roof_right_rear");
@@ -120,7 +120,8 @@ std::array<glm::vec3, 2> cart_roof_grips(const render_cart& cart, const prop_mod
         if (edge_length <= 0.0f) { continue; }
         const glm::vec3 way = edge / edge_length;
         const float t = glm::clamp(glm::dot(chest - corners[i], way), 0.0f, edge_length);
-        const float distance = glm::distance(corners[i] + way * t, chest);
+        const float distance = lowest ? 0.5f * (corners[i].y + corners[(i + 1) % corners.size()].y)
+                                      : glm::distance(corners[i] + way * t, chest);
         if (distance < nearest) {
             nearest = distance;
             start = corners[i];

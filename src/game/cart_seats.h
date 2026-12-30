@@ -88,6 +88,10 @@ solid cart_solid(const cart_pose& pose, const cart_tuning& tuning, float height)
 // and the nearest point of it.
 float cart_reach_distance(const cart_pose& cart, const glm::vec3& from, const cart_tuning& tuning);
 glm::vec3 nearest_footprint_point(const cart_pose& cart, const glm::vec3& from, const cart_tuning& tuning);
+// Whether `from` is on the side a tipped cart's roof faces, the only side it
+// is lifted from (owner, 2026-12-28): under its lowest roof edge, never
+// pulled over from its underside. Lying on its roof or its wheels, any side.
+bool at_roof_side(const cart_pose& cart, const glm::vec3& from, const cart_tuning& tuning);
 // The cart standing on its wheels over where it lies (its footprint's middle,
 // the same yaw); its height is as `cart`'s. An upright cart is itself.
 cart_pose upright_over(const cart_pose& cart, const cart_tuning& tuning);

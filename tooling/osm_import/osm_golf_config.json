@@ -371,6 +371,215 @@
         {"line": "W1310868063", "par": 4},
         {"line": "W1310868067", "par": 3}
       ]
+    },
+    "grassy_field": {
+      "display_name": "Grassy Field",
+      "sky": {"date": "05-25", "utc_offset_hours": 2, "clock_shift_hours": 0.5},
+      "air": {"mean_temperature_c": 12.0, "daily_temperature_range_c": 8.8},
+      "holes": [
+        {"line": "W1417946996"},
+        {"line": "W931883331"},
+        {"line": "W1418014475"},
+        {"line": "W1418019200"},
+        {"line": "W1418019209"},
+        {"line": "W1418024587"},
+        {"line": "W1418024596"},
+        {"line": "W1418045734"},
+        {"line": "W1418047804"},
+        {"line": "W1418050937"},
+        {"line": "W1418056892"},
+        {"line": "W1418056901"},
+        {"line": "W1418061952"},
+        {"line": "W1418061962"},
+        {"line": "W1418061969"},
+        {"line": "W1418159337"},
+        {"line": "W1418159348"},
+        {"line": "W1418159353"}
+      ]
+    },
+    "quiet_clearing": {
+      "display_name": "Quiet Clearing",
+      "cart_paths": {"made": false},
+      "sky": {"date": "07-30", "utc_offset_hours": 2, "clock_shift_hours": 3.25},
+      "air": {"mean_temperature_c": 17.1, "daily_temperature_range_c": 8.3},
+      "holes": [
+        {"line": "W1418068272", "par": 3},
+        {"line": "W1418068283", "par": 3},
+        {"line": "W1418068293", "par": 3},
+        {"line": "W1418068288", "par": 3},
+        {"line": "W1418068278", "par": 3}
+      ]
+    },
+    "bigger_leagues": {
+      "display_name": "Bigger Leagues",
+      "sky": {"date": "09-18", "utc_offset_hours": 2, "clock_shift_hours": 6.0},
+      "air": {"mean_temperature_c": 13.0, "daily_temperature_range_c": 6.8},
+      "holes": [
+        {"line": "W1090197239"},
+        {"line": "W1090197240"},
+        {"line": "W1090197241"},
+        {"line": "W1341815692"},
+        {"line": "W1341815693"},
+        {"line": "W1341815695"},
+        {"line": "W1341815696"},
+        {"line": "W1341815697"},
+        {"line": "W1341815699"},
+        {"line": "W1341815700"},
+        {"line": "W1341815701"},
+        {"line": "W1341815702"},
+        {"line": "W1341815703"},
+        {"line": "W1341815691"},
+        {"line": "W1341815704"},
+        {"line": "W1341815705"},
+        {"line": "W1341815706"},
+        {"line": "W1341815707"}
+      ]
+    },
+    "middleton": {
+      "display_name": "Middleton",
+      "sky": {"date": "03-08", "utc_offset_hours": 1, "clock_shift_hours": 8.5},
+      "air": {"mean_temperature_c": 2.8, "daily_temperature_range_c": 5.8},
+      "holes": [
+        {"line": "W1500150851"},
+        {"line": "W1500150847"},
+        {"line": "W1500150848"},
+        {"line": "W1500150849"},
+        {"line": "W1500150850"},
+        {"line": "W1500150846"},
+        {"line": "W1500150845"},
+        {"line": "W1500150844"},
+        {"line": "W1500150853"}
+      ]
+    },
+    "wide_winds": {
+      "display_name": "Wide Winds",
+      "sky": {"date": "06-12", "utc_offset_hours": 2, "clock_shift_hours": 11.25},
+      "air": {"mean_temperature_c": 13.8, "daily_temperature_range_c": 8.6},
+      "holes": [
+        {"line": "W1493373545"},
+        {"line": "W1493373551"},
+        {"line": "W1493373546"},
+        {"line": "W1493373550"},
+        {"line": "W1493373548"},
+        {"line": "W1493373549"},
+        {"line": "W1493373547"},
+        {"line": "W1493373543"},
+        {"line": "W1493373544"},
+        {"line": "W1549624254"},
+        {"line": "W1549624265"},
+        {"line": "W1493358028"},
+        {"line": "W1493358027"},
+        {"line": "W1493358026"},
+        {"line": "W1493358025"},
+        {"line": "W1549921557"},
+        {"line": "W1549928265"},
+        {"line": "W1549970415"}
+      ]
+    },
+    "sea_land": {
+      "display_name": "Sea Land",
+      "sky": {"date": "08-20", "utc_offset_hours": 2, "clock_shift_hours": 14.0},
+      "air": {"mean_temperature_c": 16.4, "daily_temperature_range_c": 7.9},
+      "holes": [
+        {"line": "W1410334814"},
+        {"line": "W1410336636"},
+        {"line": "W1410326467"},
+        {"line": "W1410324352"},
+        {"line": "W1410424587"},
+        {"line": "W1410424594"},
+        {"line": "W1410433432"},
+        {"line": "W1410502904"},
+        {"line": "W1410502912"},
+        {"line": "W1410317072"},
+        {"line": "W1410353567"},
+        {"line": "W1410353569"},
+        {"line": "W1410358268"},
+        {"line": "W1410362484"},
+        {"line": "W1410366924"},
+        {"line": "W1410348255"},
+        {"line": "W1410343867"},
+        {"line": "W1410332164"}
+      ]
+    },
+    "unnamed_07": {
+      "display_name": "Unnamed 07",
+      "sky": {"date": "10-05", "utc_offset_hours": 2, "clock_shift_hours": 16.5},
+      "air": {"mean_temperature_c": 11.0, "daily_temperature_range_c": 6.0}
+    },
+    "cold_shower": {
+      "display_name": "Cold Shower",
+      "sky": {"date": "05-01", "utc_offset_hours": 2, "clock_shift_hours": 19.25},
+      "air": {"mean_temperature_c": 9.2, "daily_temperature_range_c": 8.6},
+      "holes": [
+        {"line": "W860502445"},
+        {"line": "W860467442"},
+        {"line": "W860434164"},
+        {"line": "W860434165"},
+        {"line": "W860467466"},
+        {"line": "W860467464"},
+        {"line": "W860467460"},
+        {"line": "W860467451"},
+        {"line": "W860502440"},
+        {"line": "W860502452"},
+        {"line": "W860502460"},
+        {"line": "W860511127"},
+        {"line": "W860511135"},
+        {"line": "W860511138"},
+        {"line": "W860511131"},
+        {"line": "W860511115"},
+        {"line": "W860502415"},
+        {"line": "W860502435"}
+      ]
+    },
+    "eastsouthwest": {
+      "display_name": "Eastsouthwest",
+      "sky": {"date": "07-04", "utc_offset_hours": 2, "clock_shift_hours": 21.75},
+      "air": {"mean_temperature_c": 16.2, "daily_temperature_range_c": 8.6},
+      "holes": [
+        {"line": "W179492002", "par": 3},
+        {"line": "W179492005", "par": 4},
+        {"line": "W1324945220", "par": 4},
+        {"line": "W1324945221", "par": 4},
+        {"line": "W1324945222", "par": 5},
+        {"line": "W1324945223", "par": 4},
+        {"line": "W1324945224", "par": 3},
+        {"line": "W1324945225", "par": 5},
+        {"line": "W1324945226", "par": 4},
+        {"line": "W179186109", "par": 4},
+        {"line": "W179186117", "par": 5},
+        {"line": "W179186106", "par": 4},
+        {"line": "W179186116", "par": 3},
+        {"line": "W179186102", "par": 5},
+        {"line": "W179186135", "par": 3},
+        {"line": "W179186103", "par": 4},
+        {"line": "W179186100", "par": 4},
+        {"line": "W179186093", "par": 4}
+      ]
+    },
+    "holiday_park": {
+      "display_name": "Holiday Park",
+      "sky": {"date": "12-28", "utc_offset_hours": 1, "clock_shift_hours": 23.5},
+      "air": {"mean_temperature_c": 2.2, "daily_temperature_range_c": 4.0},
+      "holes": [
+        {"line": "W1051398636"},
+        {"line": "W1051398616"},
+        {"line": "W1051398614"},
+        {"line": "W1051398612"},
+        {"line": "W1051398610"},
+        {"line": "W1051398640"},
+        {"line": "W1051398628"},
+        {"line": "W1051398637"},
+        {"line": "W1051399294"},
+        {"line": "W1051398620"},
+        {"line": "W1051398626"},
+        {"line": "W1051398622"},
+        {"line": "W1051399293"},
+        {"line": "W1051398624"},
+        {"line": "W1051398634"},
+        {"line": "W1051398632"},
+        {"line": "W1051398629"},
+        {"line": "W1051398618"}
+      ]
     }
   }
 }

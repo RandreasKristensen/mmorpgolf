@@ -48,8 +48,9 @@ std::vector<std::size_t> stdb_header_layout();
 // The id part of a failure ("id: detail").
 std::string failure_id(const std::string& failure);
 
-// My account's link code (the my_link_code view).
-struct link_code_info {
+// My account's link code or support code (the my_link_code and
+// my_support_code views).
+struct account_code_info {
     std::string code;
     std::int64_t expires_at_micros = 0;  // server clock, since the Unix epoch
 };
@@ -87,6 +88,8 @@ public:
     void join_course(const std::string& course_id);
     void leave_room();
     void create_link_code();
+    // The code that shows support which account is mine.
+    void create_support_code();
     void redeem_link_code(const std::string& code);
 
     // Sends `state`'s net_commands, advances the connection and applies what
@@ -103,7 +106,8 @@ public:
     // The oldest refused menu reducer not taken yet.
     std::optional<reducer_failure> take_reducer_failure();
 
-    const std::optional<link_code_info>& link_code() const { return link_code_; }
+    const std::optional<account_code_info>& link_code() const { return link_code_; }
+    const std::optional<account_code_info>& support_code() const { return support_code_; }
     // How the last redeem_link_code went (link_* in account_rules.h), and
     // how many outcomes have arrived: a new one changes the count.
     const std::string& link_result() const { return link_result_; }
@@ -160,7 +164,8 @@ private:
     bool session_ended_ = false;
     std::uint64_t content_hash_;
     std::deque<reducer_failure> reducer_failures_;  // oldest first
-    std::optional<link_code_info> link_code_;
+    std::optional<account_code_info> link_code_;
+    std::optional<account_code_info> support_code_;
     std::string link_result_;
     std::uint64_t link_results_ = 0;
 

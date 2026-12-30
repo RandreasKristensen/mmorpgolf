@@ -31,8 +31,6 @@ gamepad_tuning test_pad() {
     tuning.pull_counts_per_second = 100.0f;
     tuning.flick_swipes = 1.2f;
     tuning.cursor_heights_per_second = 1.0f;
-    tuning.touchpad_units_across = 8.0f;
-    tuning.touchpad_height_share = 0.5f;
     tuning.touchpad_split = 0.5f;
     return tuning;
 }
@@ -157,6 +155,60 @@ TEST_CASE("the left stick walks as WASD, runs tilted all the way and lets go wit
     CHECK(diagonal.key_s.is_down);
 }
 
+TEST_CASE("at a cart's wheel R2 is the throttle, L2 is S, the left stick only steers, R1 frees the cursor") {
+    const pad_place wheel = at(pad_layout::wheel);
+    gamepad_memory memory;
+    gamepad_state pad = connected();
+    pad.right_trigger = 1.0f;
+    pad.left_stick = glm::vec2(-1.0f, 1.0f);
+    const input_state driving = frame_of(pad, memory, wheel);
+    const game_input throttle = game_input_from_keys(driving, 0.0f, setup);
+    CHECK(throttle.forward_held);
+    CHECK(!throttle.back_held);
+    CHECK(!throttle.run_held);
+    CHECK(throttle.strafe_left_held);
+    CHECK(!driving.mouse_right.is_down);
+    pad.right_trigger = 0.0f;
+    pad.left_trigger = 1.0f;
+    pad.left_stick = glm::vec2(0.0f, -1.0f);
+    const game_input braking = game_input_from_keys(frame_of(pad, memory, wheel), 0.0f, setup);
+    CHECK(braking.back_held);
+    CHECK(!braking.forward_held);
+    CHECK(!braking.rangefinder_held);
+    CHECK(pressed_once(pad_button::r1, wheel).mouse_right.pressed);
+    // With the cursor freed for the radio the triggers still drive; cross clicks.
+    gamepad_memory freed;
+    gamepad_state l2 = connected();
+    l2.left_trigger = 1.0f;
+    const input_state radio = frame_of(l2, freed, at(pad_layout::wheel, true));
+    CHECK(radio.key_s.pressed);
+    CHECK(!radio.mouse_left.is_down);
+    CHECK(pressed_once(pad_button::cross, at(pad_layout::wheel, true)).mouse_left.pressed);
+}
+
+TEST_CASE("the last played of the keyboard and the controller is told, the right stick's own cursor warp aside") {
+    gamepad_memory memory;
+    CHECK(!with_gamepad({}, connected(), memory, at(pad_layout::on_foot), pad_tuning, setup, dt).used);
+    CHECK(with_gamepad({}, holding(pad_button::cross), memory, at(pad_layout::on_foot), pad_tuning, setup, dt).used ==
+          input_device::pad);
+    // Held on, it is no new play.
+    CHECK(!with_gamepad({}, holding(pad_button::cross), memory, at(pad_layout::on_foot), pad_tuning, setup, dt).used);
+    gamepad_state resting = connected();
+    resting.right_stick = glm::vec2(0.05f, 0.0f);
+    CHECK(!with_gamepad({}, resting, memory, at(pad_layout::on_foot), pad_tuning, setup, dt).used);
+    input_state typed;
+    typed.played = true;
+    CHECK(with_gamepad(typed, connected(), memory, at(pad_layout::on_foot), pad_tuning, setup, dt).used == input_device::keyboard);
+    input_state moved;
+    moved.mouse_dx = 3.0f;
+    CHECK(with_gamepad(moved, connected(), memory, at(pad_layout::on_foot), pad_tuning, setup, dt).used == input_device::keyboard);
+
+    gamepad_state cursor = connected();
+    cursor.right_stick = glm::vec2(1.0f, 0.0f);
+    CHECK(with_gamepad({}, cursor, memory, at(pad_layout::menu, true), pad_tuning, setup, dt).used == input_device::pad);
+    CHECK(!with_gamepad(moved, connected(), memory, at(pad_layout::menu, true), pad_tuning, setup, dt).used);
+}
+
 TEST_CASE("in a menu the stick and D-pad step once a push, cross accepts, circle backs out, L1 and R1 page") {
     const pad_place menu = at(pad_layout::menu, true);
     gamepad_memory memory;
@@ -261,23 +313,16 @@ TEST_CASE("R2 tapped is a right click: looking up it aims at the view; dragged i
     CHECK(frame_of(pad, memory, address, mouse).right_drag_counts == 500.0f);
 }
 
-TEST_CASE("the touchpad is a laptop's two fingers: a swipe across, wheel steps up and down") {
+TEST_CASE("a finger moving on the controller's touchpad drags, scrolls and plays nothing") {
     gamepad_memory memory;
     gamepad_state pad = connected();
-    pad.finger = glm::vec2(0.5f, 0.5f);
-    // A swipe's scroll units, across the pad.
-    pad.finger_travel = glm::vec2(setup.swipe_wheel_amount / pad_tuning.touchpad_units_across, 0.0f);
-    const input_state across = frame_of(pad, memory, at(pad_layout::address));
-    CHECK(near(across.touchpad_travel.x, setup.swipe_wheel_amount, 0.0001f));
-    touchpad_drag drag;
-    const game_input swiped = game_input_from_keys(with_touchpad_drag(across, drag, setup, touchpad_use::drag, dt), 0.01f, setup);
-    CHECK(near(swiped.swipe, 1.0f, 0.0001f));
-
-    // Pushed away a notch's worth: one wheel step away.
-    pad.finger_travel = glm::vec2(0.0f, -1.0f / (pad_tuning.touchpad_units_across * pad_tuning.touchpad_height_share));
-    const input_state away = frame_of(pad, memory, at(pad_layout::menu));
-    CHECK(away.wheel_steps == 1);
-    CHECK(away.touchpad_travel.y < 0.0f);
+    for (const glm::vec2 spot : {glm::vec2(0.2f, 0.5f), glm::vec2(0.9f, 0.1f)}) {
+        pad.finger = spot;
+        const pad_frame frame = with_gamepad({}, pad, memory, at(pad_layout::address), pad_tuning, setup, dt);
+        CHECK(frame.input.touchpad_travel == glm::vec2(0.0f));
+        CHECK(frame.input.wheel_steps == 0);
+        CHECK(!frame.used);
+    }
 }
 
 TEST_CASE("the touchpad clicked: the scorecard on its left, the compass on its right, a click with the cursor shown") {
@@ -361,8 +406,8 @@ TEST_CASE("every key the game reads has a controller button, or is kept keyboard
         &input_state::key_d, &input_state::up, &input_state::down, &input_state::left, &input_state::right,
         &input_state::left_shift};
     for (std::size_t button = 0; button < pad_button_count; ++button) {
-        for (const pad_layout layout : {pad_layout::menu, pad_layout::on_foot, pad_layout::map, pad_layout::relief,
-                                        pad_layout::address, pad_layout::panel}) {
+        for (const pad_layout layout : {pad_layout::menu, pad_layout::on_foot, pad_layout::wheel, pad_layout::map,
+                                        pad_layout::relief, pad_layout::address, pad_layout::panel}) {
             for (const bool cursor : {false, true}) {
                 for (const float across : {0.2f, 0.8f}) {
                     reached.push_back(pad_binding_for(static_cast<pad_button>(button), at(layout, cursor), across, pad_tuning).key);

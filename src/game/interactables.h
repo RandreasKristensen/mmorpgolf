@@ -3,7 +3,7 @@
 // Everything a tap of F acts on, in reach of me on foot: my ball (practice or
 // scored), a collectible, a nearby online golfer, an unplayed hole's tee (every station's on a practice
 // ground), my bag, my bag on a cart that has gone over, my clubs laid down, a
-// tipped cart.
+// tipped cart, my cart's end to push.
 // Anything in reach can be used at any time; the nearest wins, and where two
 // are as near, the kind listed first. Cart seats are walked into, not F'd
 // (golf_cart.h walk_into_seat).
@@ -32,7 +32,7 @@ enum class interactable_kind {
     left_clubs,   // my clubs laid down here, while my hands have room: pick them up
     tipped_cart,  // a cart on its side: stand it back up
     care,         // putting the ground right (game/care_rules.h): held, like a flag
-    stuck_cart    // my cart in sand, at its front or back end: brace and push it out (game/cart_push.h)
+    cart_end      // my cart, at its front or back end: brace and push it (game/cart_push.h)
 };
 
 struct interactable {

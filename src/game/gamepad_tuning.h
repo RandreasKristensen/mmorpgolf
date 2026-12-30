@@ -29,10 +29,6 @@ struct gamepad_tuning {
     float flick_swipes = 0.0f;
     // Window heights a second the stick moves a shown cursor at full tilt.
     float cursor_heights_per_second = 0.0f;
-    // A laptop touchpad's scroll units for a finger across the whole pad.
-    float touchpad_units_across = 0.0f;
-    // The pad's height for its width (SDL reads both 0..1).
-    float touchpad_height_share = 0.0f;
     // A touchpad click left of this share of its width, or right of it.
     float touchpad_split = 0.0f;
 };

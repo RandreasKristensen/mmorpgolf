@@ -9,13 +9,15 @@ uniform sampler2D u_albedo;
 uniform sampler2D u_normal;
 uniform sampler2D u_leaf;
 uniform int u_scale;
+// Where the tile starts across its layer (its azimuth's place).
+uniform int u_tile_x;
 
 layout(location = 0) out vec4 o_albedo;
 layout(location = 1) out vec4 o_normal;
 layout(location = 2) out vec4 o_leaf;
 
 void main() {
-    ivec2 first = ivec2(gl_FragCoord.xy) * u_scale;
+    ivec2 first = (ivec2(gl_FragCoord.xy) - ivec2(u_tile_x, 0)) * u_scale;
     vec4 albedo = vec4(0.0);
     vec4 normal = vec4(0.0);
     vec2 leaf = vec2(0.0);

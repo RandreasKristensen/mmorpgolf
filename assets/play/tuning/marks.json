@@ -17,6 +17,7 @@
     "footprint_wet_depth_meters": 0.012, "footprint_stride_meters": 0.75,
     "tyre_width_meters": 0.2, "green_rut_depth_meters": 0.003, "green_rut_wet_depth_meters": 0.01,
     "sand_rut_depth_meters": 0.05, "rut_slide_depth_scale": 0.5, "rut_segment_meters": 2.0,
+    "rut_turn_degrees": 6.0, "rut_tear_slide_mps": 1.5,
     "tracks_min_wetness": 0.5,
     "divot_speed_loss": 0.06, "filled_grip_share": 0.5, "sand_mark_speed_scale": 0.75,
     "sand_mark_spin_scale": 0.6, "sand_mark_plug_scale": 0.6, "green_mark_stimp_scale": 0.6,

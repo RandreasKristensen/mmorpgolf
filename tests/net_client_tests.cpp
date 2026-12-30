@@ -499,8 +499,9 @@ TEST_CASE("menu actions call their reducers") {
     client.leave_room();
     client.create_link_code();
     client.redeem_link_code("ab2c-d3ef");
+    client.create_support_code();
     const std::vector<std::string> expected{"stdb_claim_name", "stdb_join_course", "stdb_leave_room",
-                                            "stdb_create_link_code", "stdb_redeem_link_code"};
+                                            "stdb_create_link_code", "stdb_redeem_link_code", "stdb_create_support_code"};
     CHECK(fake_bridge().call_names() == expected);
     CHECK(fake_bridge().calls[0].text == "Alpha");
     CHECK(fake_bridge().calls[1].text == "goldwood");
@@ -579,6 +580,7 @@ TEST_CASE("content hash: no account or gameplay is read or sent before content m
     client.leave_room();
     client.create_link_code();
     client.redeem_link_code("CODE");
+    client.create_support_code();
     CHECK(fake_bridge().calls.size() == before_commands);
     net_command command;
     command.type = net_command_type::take_wheel;

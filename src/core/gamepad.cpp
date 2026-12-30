@@ -78,6 +78,7 @@ pad_binding pad_binding_for(const pad_button button, const pad_place& place, con
         }
     }
     const bool address = place.layout == pad_layout::address;
+    const bool wheel = place.layout == pad_layout::wheel;
     const bool arrows = address || place.layout == pad_layout::panel || place.layout == pad_layout::relief;
     const bool map = place.layout == pad_layout::map;
     switch (button) {
@@ -88,11 +89,14 @@ pad_binding pad_binding_for(const pad_button button, const pad_place& place, con
     case pad_button::triangle: return bind(&input_state::key_v);
     case pad_button::create: return bind(&input_state::key_m);
     case pad_button::l1: return bind(&input_state::key_q);
-    case pad_button::r1: return bind(&input_state::key_e);
+    // At the wheel R1 is the right button (the radio), as the triggers always drive.
+    case pad_button::r1: return bind(wheel ? &input_state::mouse_right : &input_state::key_e);
     case pad_button::l3: return bind(address ? &input_state::key_x : &input_state::key_c);
     case pad_button::r3: return bind(address ? &input_state::key_r : &input_state::caps_lock);
-    case pad_button::l2: return bind(place.cursor_shown || address ? &input_state::mouse_left : &input_state::ctrl);
-    case pad_button::r2: return bind(&input_state::mouse_right);
+    case pad_button::l2:
+        if (wheel) { return bind(&input_state::key_s); }
+        return bind(place.cursor_shown || address ? &input_state::mouse_left : &input_state::ctrl);
+    case pad_button::r2: return bind(wheel ? &input_state::key_w : &input_state::mouse_right);
     case pad_button::touchpad:
         if (place.cursor_shown) { return bind(&input_state::mouse_left); }
         return bind(touch_across < tuning.touchpad_split ? &input_state::tab : &input_state::key_n);
@@ -110,10 +114,11 @@ pad_binding pad_binding_for(const pad_button button, const pad_place& place, con
 
 pad_frame with_gamepad(const input_state& keys, const gamepad_state& pad, gamepad_memory& memory, const pad_place& place,
                        const gamepad_tuning& tuning, const setup_tuning& setup, const float dt) {
-    pad_frame frame{keys, glm::vec2(0.0f)};
+    pad_frame frame{keys, glm::vec2(0.0f), std::nullopt};
     input_state& out = frame.input;
     input_state now;  // what the controller holds this frame
 
+    bool pad_played = false;
     std::array<bool, pad_button_count> held{};
     if (pad.connected) {
         held = pad.held;
@@ -124,6 +129,7 @@ pad_frame with_gamepad(const input_state& keys, const gamepad_state& pad, gamepa
     }
     for (std::size_t i = 0; i < pad_button_count; ++i) {
         if (held[i] && !memory.held[i]) {
+            pad_played = true;
             const float across = pad.finger ? pad.finger->x : 0.0f;
             memory.bound[i] = pad_binding_for(static_cast<pad_button>(i), place, across, tuning);
             out.wheel_steps += memory.bound[i].wheel;
@@ -136,17 +142,20 @@ pad_frame with_gamepad(const input_state& keys, const gamepad_state& pad, gamepa
     }
     memory.held = held;
 
-    // The left stick as keys: the arrows in a menu, else WASD and Shift.
+    // The left stick as keys: the arrows in a menu, at the wheel A and D, else WASD and Shift.
     const bool menu = place.layout == pad_layout::menu;
+    const bool wheel = place.layout == pad_layout::wheel;
     const glm::vec2 walk = pad.connected ? pad.left_stick : glm::vec2(0.0f);
     const float along[4] = {-walk.x, walk.x, -walk.y, walk.y};
     const key ways[4] = {menu ? &input_state::left : &input_state::key_a, menu ? &input_state::right : &input_state::key_d,
                          menu ? &input_state::up : &input_state::key_w, menu ? &input_state::down : &input_state::key_s};
     for (std::size_t way = 0; way < 4; ++way) {
-        memory.stick_keys[way] = stick_key(memory.stick_keys[way], along[way], tuning);
-        if (memory.stick_keys[way]) { (now.*ways[way]).is_down = true; }
+        const bool was = memory.stick_keys[way];
+        memory.stick_keys[way] = stick_key(was, along[way], tuning);
+        pad_played = pad_played || (memory.stick_keys[way] && !was);
+        if (memory.stick_keys[way] && !(wheel && way >= 2)) { (now.*ways[way]).is_down = true; }
     }
-    if (!menu && glm::length(walk) >= tuning.run_tilt) { now.left_shift.is_down = true; }
+    if (!menu && !wheel && glm::length(walk) >= tuning.run_tilt) { now.left_shift.is_down = true; }
 
     for (const pad_key& each : pad_keys()) { merge(out.*each.key, (now.*each.key).is_down, (memory.keys.*each.key).is_down); }
     const bool right_was_held = memory.keys.mouse_right.is_down;
@@ -154,6 +163,7 @@ pad_frame with_gamepad(const input_state& keys, const gamepad_state& pad, gamepa
 
     // The right stick as the mouse.
     const glm::vec2 look = pad.connected ? pad.right_stick : glm::vec2(0.0f);
+    pad_played = pad_played || glm::length(look) > tuning.stick_press;
     const bool dragging = now.mouse_right.is_down;
     if (dragging && !right_was_held) { memory.drag_counts = 0.0f; }
     if (place.cursor_shown) {
@@ -181,15 +191,13 @@ pad_frame with_gamepad(const input_state& keys, const gamepad_state& pad, gamepa
         out.right_drag_counts = memory.drag_counts;
     }
 
-    // The touchpad as a laptop's: its travel in scroll units, right and towards
-    // me positive, and the wheel's notches away.
-    if (pad.connected) {
-        const glm::vec2 travel = pad.finger_travel * glm::vec2(1.0f, tuning.touchpad_height_share) * tuning.touchpad_units_across;
-        out.touchpad_travel += travel;
-        memory.wheel_travel -= travel.y;
-        const float notches = std::trunc(memory.wheel_travel);
-        memory.wheel_travel -= notches;
-        out.wheel_steps += static_cast<int>(notches);
+    // The cursor the right stick warped last frame moves the mouse this one: no play of the mouse.
+    const bool mouse_moved = !memory.moved_cursor && (keys.mouse_dx != 0.0f || keys.mouse_dy != 0.0f);
+    memory.moved_cursor = frame.cursor_travel != glm::vec2(0.0f);
+    if (keys.played || mouse_moved || keys.touchpad_travel != glm::vec2(0.0f)) {
+        frame.used = input_device::keyboard;
+    } else if (pad_played) {
+        frame.used = input_device::pad;
     }
     return frame;
 }

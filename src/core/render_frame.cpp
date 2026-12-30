@@ -46,6 +46,7 @@
 #include "physics/vector_math.h"
 #include "renderer/cart_batch.h"
 #include "renderer/dap_pose.h"
+#include "renderer/figure_shape.h"
 #include "renderer/remote_avatar_batch.h"
 #include "renderer/swing_club.h"
 #include "renderer/world_marker_batch.h"
@@ -123,7 +124,10 @@ render_remote_avatar my_figure(const game_state& game, const render_data& data, 
         }
     }
     if (const std::optional<glm::vec3> pushed = righting_point(game, 0, game.player.position)) {
-        pose_for_push(me, *pushed, holder_lift(game, 0), held_cart(game, 0).value_or(0));
+        pose_for_push(me, *pushed, holder_lift(game, 0), held_cart(game, 0).value_or(0), true,
+                      game.righting ? game.righting->elapsed : figure_push_settle_seconds);
+    } else if (game.pushing_cart) {
+        pose_for_push(me, game.cart.pose.position, 1.0f, 0, false, game.pushing_cart->seconds);
     }
     if (bag_on_back(game)) {
         me.bag_model = bag_model_of(game, 0);
@@ -491,6 +495,13 @@ render_data make_render_data(const game_state& game,
     hold_wheels(data, props, golfer_hand_size(game.tuning));
     reach_seat_backs(data, props);
     grip_cart_roofs(data, props);
+    // Lifting or pushing a cart my eyes go down and forward with my figure.
+    if (data.my_figure) {
+        const eye_pose eyes =
+            push_eyes(*data.my_figure, data.avatar_eye_height * data.my_figure->scale, data.camera_position, data.camera_target);
+        data.camera_position = eyes.position;
+        data.camera_target = eyes.target;
+    }
     add_watches(data, game);
     return data;
 }

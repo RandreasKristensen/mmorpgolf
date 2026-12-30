@@ -10,6 +10,8 @@ pub mod accept_dap_reducer;
 pub mod account_login_row_type;
 pub mod achievement_row_type;
 pub mod activate_course_revision_reducer;
+pub mod admin_delete_account_reducer;
+pub mod admin_rename_account_reducer;
 pub mod admin_set_config_reducer;
 pub mod avatar_motion_row_type;
 pub mod ball_contact_event_row_type;
@@ -47,6 +49,7 @@ pub mod course_revision_row_type;
 pub mod course_transfer_row_type;
 pub mod course_world_row_type;
 pub mod create_link_code_reducer;
+pub mod create_support_code_reducer;
 pub mod dap_offer_row_type;
 pub mod dap_offer_table;
 pub mod dap_pair_table;
@@ -116,6 +119,7 @@ pub mod my_link_status_table;
 pub mod my_round_history_table;
 pub mod my_skills_table;
 pub mod my_statistics_table;
+pub mod my_support_code_table;
 pub mod my_tee_book_status_table;
 pub mod my_tee_reservation_table;
 pub mod my_tee_slots_table;
@@ -167,6 +171,8 @@ pub mod shot_event_table;
 pub mod skill_level_entry_type;
 pub mod snapshot_row_entry_type;
 pub mod start_booked_round_reducer;
+pub mod support_code_expiry_row_type;
+pub mod support_code_row_type;
 pub mod take_bus_reducer;
 pub mod take_club_reducer;
 pub mod take_relief_reducer;
@@ -193,6 +199,8 @@ pub use accept_dap_reducer::accept_dap;
 pub use account_login_row_type::AccountLoginRow;
 pub use achievement_row_type::AchievementRow;
 pub use activate_course_revision_reducer::activate_course_revision;
+pub use admin_delete_account_reducer::admin_delete_account;
+pub use admin_rename_account_reducer::admin_rename_account;
 pub use admin_set_config_reducer::admin_set_config;
 pub use avatar_motion_row_type::AvatarMotionRow;
 pub use ball_contact_event_row_type::BallContactEventRow;
@@ -230,6 +238,7 @@ pub use course_revision_row_type::CourseRevisionRow;
 pub use course_transfer_row_type::CourseTransferRow;
 pub use course_world_row_type::CourseWorldRow;
 pub use create_link_code_reducer::create_link_code;
+pub use create_support_code_reducer::create_support_code;
 pub use dap_offer_row_type::DapOfferRow;
 pub use dap_offer_table::*;
 pub use dap_pair_table::*;
@@ -299,6 +308,7 @@ pub use my_link_status_table::*;
 pub use my_round_history_table::*;
 pub use my_skills_table::*;
 pub use my_statistics_table::*;
+pub use my_support_code_table::*;
 pub use my_tee_book_status_table::*;
 pub use my_tee_reservation_table::*;
 pub use my_tee_slots_table::*;
@@ -350,6 +360,8 @@ pub use shot_event_table::*;
 pub use skill_level_entry_type::SkillLevelEntry;
 pub use snapshot_row_entry_type::SnapshotRowEntry;
 pub use start_booked_round_reducer::start_booked_round;
+pub use support_code_expiry_row_type::SupportCodeExpiryRow;
+pub use support_code_row_type::SupportCodeRow;
 pub use take_bus_reducer::take_bus;
 pub use take_club_reducer::take_club;
 pub use take_relief_reducer::take_relief;
@@ -389,6 +401,13 @@ pub enum Reducer {
         revision: String,
         expected_revision: String,
         expected_pending: String,
+    },
+    AdminDeleteAccount {
+        account_id: u64,
+    },
+    AdminRenameAccount {
+        account_id: u64,
+        name: String,
     },
     AdminSetConfig {
         auth_issuer: String,
@@ -436,6 +455,7 @@ pub enum Reducer {
         profile_digest: String,
     },
     CreateLinkCode,
+    CreateSupportCode,
     GiveUpHole {
         expected_room: u64,
     },
@@ -660,6 +680,8 @@ impl __sdk::Reducer for Reducer {
         match self {
             Reducer::AcceptDap { .. } => "accept_dap",
             Reducer::ActivateCourseRevision { .. } => "activate_course_revision",
+            Reducer::AdminDeleteAccount { .. } => "admin_delete_account",
+            Reducer::AdminRenameAccount { .. } => "admin_rename_account",
             Reducer::AdminSetConfig { .. } => "admin_set_config",
             Reducer::BeginCourseUpload { .. } => "begin_course_upload",
             Reducer::BoardCart { .. } => "board_cart",
@@ -671,6 +693,7 @@ impl __sdk::Reducer for Reducer {
             Reducer::ClearCourseTransfer => "clear_course_transfer",
             Reducer::ConfirmCoursePackage { .. } => "confirm_course_package",
             Reducer::CreateLinkCode => "create_link_code",
+            Reducer::CreateSupportCode => "create_support_code",
             Reducer::GiveUpHole { .. } => "give_up_hole",
             Reducer::GodStrike { .. } => "god_strike",
             Reducer::HandleFlag { .. } => "handle_flag",
@@ -737,6 +760,17 @@ impl __sdk::Reducer for Reducer {
                     expected_pending: expected_pending.clone(),
                 },
             ),
+            Reducer::AdminDeleteAccount { account_id } => {
+                __sats::bsatn::to_vec(&admin_delete_account_reducer::AdminDeleteAccountArgs {
+                    account_id: account_id.clone(),
+                })
+            }
+            Reducer::AdminRenameAccount { account_id, name } => {
+                __sats::bsatn::to_vec(&admin_rename_account_reducer::AdminRenameAccountArgs {
+                    account_id: account_id.clone(),
+                    name: name.clone(),
+                })
+            }
             Reducer::AdminSetConfig {
                 auth_issuer,
                 auth_audience,
@@ -821,6 +855,9 @@ impl __sdk::Reducer for Reducer {
             }),
             Reducer::CreateLinkCode => {
                 __sats::bsatn::to_vec(&create_link_code_reducer::CreateLinkCodeArgs {})
+            }
+            Reducer::CreateSupportCode => {
+                __sats::bsatn::to_vec(&create_support_code_reducer::CreateSupportCodeArgs {})
             }
             Reducer::GiveUpHole { expected_room } => {
                 __sats::bsatn::to_vec(&give_up_hole_reducer::GiveUpHoleArgs {
@@ -1252,6 +1289,7 @@ pub struct DbUpdate {
     my_round_history: __sdk::TableUpdate<RoundHistoryRow>,
     my_skills: __sdk::TableUpdate<GolferSkillRow>,
     my_statistics: __sdk::TableUpdate<GolferStatisticRow>,
+    my_support_code: __sdk::TableUpdate<LinkCodeView>,
     my_tee_book_status: __sdk::TableUpdate<TeeBookStatusRow>,
     my_tee_reservation: __sdk::TableUpdate<TeeReservationView>,
     my_tee_slots: __sdk::TableUpdate<TeeSlotRow>,
@@ -1379,6 +1417,9 @@ impl TryFrom<__ws::v2::TransactionUpdate> for DbUpdate {
                 "my_statistics" => db_update
                     .my_statistics
                     .append(my_statistics_table::parse_table_update(table_update)?),
+                "my_support_code" => db_update
+                    .my_support_code
+                    .append(my_support_code_table::parse_table_update(table_update)?),
                 "my_tee_book_status" => db_update
                     .my_tee_book_status
                     .append(my_tee_book_status_table::parse_table_update(table_update)?),
@@ -1571,6 +1612,8 @@ impl __sdk::DbUpdate for DbUpdate {
         diff.my_skills = cache.apply_diff_to_table::<GolferSkillRow>("my_skills", &self.my_skills);
         diff.my_statistics =
             cache.apply_diff_to_table::<GolferStatisticRow>("my_statistics", &self.my_statistics);
+        diff.my_support_code =
+            cache.apply_diff_to_table::<LinkCodeView>("my_support_code", &self.my_support_code);
         diff.my_tee_book_status = cache.apply_diff_to_table::<TeeBookStatusRow>(
             "my_tee_book_status",
             &self.my_tee_book_status,
@@ -1697,6 +1740,9 @@ impl __sdk::DbUpdate for DbUpdate {
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 "my_statistics" => db_update
                     .my_statistics
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
+                "my_support_code" => db_update
+                    .my_support_code
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 "my_tee_book_status" => db_update
                     .my_tee_book_status
@@ -1864,6 +1910,9 @@ impl __sdk::DbUpdate for DbUpdate {
                 "my_statistics" => db_update
                     .my_statistics
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
+                "my_support_code" => db_update
+                    .my_support_code
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 "my_tee_book_status" => db_update
                     .my_tee_book_status
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
@@ -1964,6 +2013,7 @@ pub struct AppliedDiff<'r> {
     my_round_history: __sdk::TableAppliedDiff<'r, RoundHistoryRow>,
     my_skills: __sdk::TableAppliedDiff<'r, GolferSkillRow>,
     my_statistics: __sdk::TableAppliedDiff<'r, GolferStatisticRow>,
+    my_support_code: __sdk::TableAppliedDiff<'r, LinkCodeView>,
     my_tee_book_status: __sdk::TableAppliedDiff<'r, TeeBookStatusRow>,
     my_tee_reservation: __sdk::TableAppliedDiff<'r, TeeReservationView>,
     my_tee_slots: __sdk::TableAppliedDiff<'r, TeeSlotRow>,
@@ -2122,6 +2172,11 @@ impl<'r> __sdk::AppliedDiff<'r> for AppliedDiff<'r> {
         callbacks.invoke_table_row_callbacks::<GolferStatisticRow>(
             "my_statistics",
             &self.my_statistics,
+            event,
+        );
+        callbacks.invoke_table_row_callbacks::<LinkCodeView>(
+            "my_support_code",
+            &self.my_support_code,
             event,
         );
         callbacks.invoke_table_row_callbacks::<TeeBookStatusRow>(
@@ -2883,6 +2938,7 @@ impl __sdk::SpacetimeModule for RemoteModule {
         my_round_history_table::register_table(client_cache);
         my_skills_table::register_table(client_cache);
         my_statistics_table::register_table(client_cache);
+        my_support_code_table::register_table(client_cache);
         my_tee_book_status_table::register_table(client_cache);
         my_tee_reservation_table::register_table(client_cache);
         my_tee_slots_table::register_table(client_cache);
@@ -2936,6 +2992,7 @@ impl __sdk::SpacetimeModule for RemoteModule {
         "my_round_history",
         "my_skills",
         "my_statistics",
+        "my_support_code",
         "my_tee_book_status",
         "my_tee_reservation",
         "my_tee_slots",

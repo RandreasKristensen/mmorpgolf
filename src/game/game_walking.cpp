@@ -62,7 +62,7 @@ void interact(game_state& state) {
     case interactable_kind::care:
         state.ball_holding = ball_hold{};
         return;
-    case interactable_kind::stuck_cart:
+    case interactable_kind::cart_end:
         start_cart_push(state);
         return;
     case interactable_kind::ball:
@@ -71,7 +71,12 @@ void interact(game_state& state) {
         begin_ball_hold(state);
         return;
     case interactable_kind::bag:
-        open_bag_view(state);
+        // At my cart's end a tap still opens it, when the brace lets go unpushed (game/cart_push.h).
+        if (can_push_cart(state) && cart_push_end_here(state)) {
+            start_cart_push(state);
+        } else {
+            open_bag_view(state);
+        }
         return;
     case interactable_kind::collectible:
         send_motion_now(state);

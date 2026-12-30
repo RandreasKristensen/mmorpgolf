@@ -7,8 +7,8 @@ sampled onto the importer's local grid.
 
 Spring photos are flown before the long grass greens up, so mown grass
 stands out from the rough in the near infrared; the surface above the
-terrain is the height of trees and buildings. Both come from Dataforsyningen
-with the same token as the heights (osm_dhm.py). Data owner: Klimadatastyrelsen,
+terrain is the height of trees and buildings. Both come from Datafordeleren
+with the same API key as the heights (osm_dhm.py). Data owner: Klimadatastyrelsen,
 licence CC BY 4.0; see docs/todo/launch_todo.md for the credit.
 
 Every layer is fetched in squares of the UTM 32N grid, each downloaded once
@@ -33,7 +33,7 @@ import osm_dhm
 
 NAME = "dk"
 DESCRIPTION = "the Danish spring orthophoto and elevation model"
-WMS_URL = "https://api.dataforsyningen.dk/orto_foraar_DAF"
+WMS_URL = "https://wms.datafordeler.dk/GeoDanmarkOrto/orto_foraar/1.0.0/WMS"
 WCS_URL = osm_dhm.WCS_URL
 # Square side in metres, and the pixel the squares are fetched at.
 SQUARE_METRES = 500
@@ -50,11 +50,11 @@ def in_coverage(lat: float, lon: float) -> bool:
 
 
 def available() -> bool:
-    return osm_dhm.read_token() is not None
+    return osm_dhm.read_api_key() is not None
 
 
-def _fetch(url: str, query: dict, token: str, is_image) -> bytes | None:
-    full = f"{url}?{urllib.parse.urlencode({**query, 'token': token})}"
+def _fetch(url: str, query: dict, api_key: str, is_image) -> bytes:
+    full = f"{url}?{urllib.parse.urlencode({**query, 'apikey': api_key})}"
     for attempt in range(3):
         try:
             with urllib.request.urlopen(full, timeout=180) as response:
@@ -63,33 +63,34 @@ def _fetch(url: str, query: dict, token: str, is_image) -> bytes | None:
                 return data
             reason = data[:120].decode("utf-8", "replace").strip()
         except Exception as e:  # network or HTTP — retry, then give up
-            reason = str(e).replace(token, "<token>")
+            reason = str(e).replace(api_key, "<api key>")
         print(f"  [warn] aerial square failed ({reason}); {'retrying' if attempt < 2 else 'giving up'}",
               file=sys.stderr)
         time.sleep(1.0 + attempt)
-    return None
+    raise osm_dhm.SourceUnavailable(f"an aerial square could not be downloaded ({reason}); "
+                                    f"check the Datafordeleren API key in {osm_dhm.KEY_FILE.name}")
 
 
 class _Squares:
     """One layer's squares, decoded on first use; None where none came."""
 
-    def __init__(self, layer: str, kind: str, token: str, cache_dir: Path | None, refresh: bool):
-        self.layer, self.kind, self.token, self.refresh = layer, kind, token, refresh
+    def __init__(self, layer: str, kind: str, api_key: str, cache_dir: Path | None, refresh: bool):
+        self.layer, self.kind, self.api_key, self.refresh = layer, kind, api_key, refresh
         self.cache_dir = Path(cache_dir) / "aerial_dk" / layer if cache_dir else None
         self.pixels = int(round(SQUARE_METRES / PIXEL_METRES))
         self._squares: dict[tuple[int, int], np.ndarray | None] = {}
 
-    def _download(self, east: int, north: int) -> bytes | None:
+    def _download(self, east: int, north: int) -> bytes:
         bbox = f"{east},{north - SQUARE_METRES},{east + SQUARE_METRES},{north}"
         if self.kind == "photo":
             return _fetch(WMS_URL, {"service": "WMS", "version": "1.3.0", "request": "GetMap", "layers": self.layer,
                                     "styles": "", "crs": "EPSG:25832", "bbox": bbox, "width": self.pixels,
                                     "height": self.pixels, "format": "image/png"},
-                          self.token, lambda d: d[:8] == b"\x89PNG\r\n\x1a\n")
+                          self.api_key, lambda d: d[:8] == b"\x89PNG\r\n\x1a\n")
         return _fetch(WCS_URL, {"service": "WCS", "request": "GetCoverage", "version": "1.0.0", "coverage": self.layer,
                                 "crs": "EPSG:25832", "format": "GTiff", "interpolation": "bilinear", "bbox": bbox,
                                 "width": self.pixels, "height": self.pixels},
-                      self.token, lambda d: d[:2] in (b"II", b"MM"))
+                      self.api_key, lambda d: d[:2] in (b"II", b"MM"))
 
     def square(self, column: int, row: int) -> np.ndarray | None:
         """The square whose north-west corner is at easting column·side, northing −row·side."""
@@ -156,7 +157,7 @@ def layers(to_latlon, box: tuple[float, float, float, float], cell: float,
     """The aerial layers over `box` (x0, z0, x1, z1 in local metres, which
     `to_latlon(x, z)` places) on a grid of `cell` metres, each cell the mean
     of the photo's pixels in it."""
-    token = osm_dhm.read_token()
+    api_key = osm_dhm.read_api_key()
     x0, z0, x1, z1 = box
     columns, rows = int(math.ceil((x1 - x0) / cell)), int(math.ceil((z1 - z0) / cell))
     # Sample at every fetched pixel's spacing and average down to the cell.
@@ -164,9 +165,9 @@ def layers(to_latlon, box: tuple[float, float, float, float], cell: float,
     east, north = _utm_of_grid(rows * sub, columns * sub, x0, z0, cell / sub, to_latlon)
     def mean(a):
         return a.reshape(rows, sub, columns, sub, *a.shape[2:]).mean(axis=(1, 3))
-    got = {name: mean(_Squares(layer, "photo", token, cache_dir, refresh).sample(east, north))
+    got = {name: mean(_Squares(layer, "photo", api_key, cache_dir, refresh).sample(east, north))
            for name, layer in PHOTO_LAYERS.items()}
-    got.update({name: mean(_Squares(layer, "height", token, cache_dir, refresh).sample(east, north))
+    got.update({name: mean(_Squares(layer, "height", api_key, cache_dir, refresh).sample(east, north))
                 for name, layer in HEIGHT_LAYERS.items()})
     return osm_aerial.Layers(x0=x0, z0=z0, cell=cell, rgb=got["rgb"], nir=got["cir"][..., 0], red=got["cir"][..., 1],
                              height=np.clip(got["surface"] - got["terrain"], 0.0, None), source=NAME)

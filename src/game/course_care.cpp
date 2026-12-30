@@ -95,7 +95,7 @@ void update_movement_marks(game_state& state) {
     }
     if (own_cart(state) && state.cart.motion.condition == cart_condition::upright) {
         trail_step step = tyres_step(state.cart_trail, state.area, state.cart.pose.position, state.cart.motion.yaw,
-                                     state.cart.motion.velocity, my_cart_spec(state).track_m, now, state.weather, state.tuning);
+                                     state.cart.motion.velocity, my_cart_spec(state), now, state.weather, state.tuning);
         state.cart_trail = step.trail;
         add_marks(state, std::move(step.marks));
     }

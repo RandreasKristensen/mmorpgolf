@@ -477,5 +477,5 @@ def audit_from_osm(course_ref: str, course_id: str, config: dict,
         return None
     fences, ranges = conv._fetch_fences(course_el, config["fence"])
     origin = conv._centroid([p for el in elements for p in conv._element_geom(el)])
-    elements = conv.select_course_by_ref_prefix(elements, config.get("ref_prefix", ""), *origin)
+    elements = conv.select_course(elements, config.get("ref_prefix", ""), config.get("holes"), *origin)
     return audit_elements(elements, course_el, course_id, config, scorecard, fences, ranges), course_el

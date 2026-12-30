@@ -340,6 +340,12 @@ void net_client::create_link_code() {
     }
 }
 
+void net_client::create_support_code() {
+    if (status_ == net_status::connected) {
+        stdb_create_support_code(client_.get());
+    }
+}
+
 void net_client::redeem_link_code(const std::string& code) {
     if (status_ == net_status::connected) {
         stdb_redeem_link_code(client_.get(), code.data(), code.size());
@@ -743,7 +749,7 @@ void net_client::handle_row(const stdb_event& event, game_state& state) {
             status_ = net_status::connected;
             account_subscription_ =
                 subscribe(client_.get(), {"SELECT * FROM my_account", "SELECT * FROM my_link_code", "SELECT * FROM my_link_status",
-                         "SELECT * FROM my_knockout_notice"});
+                         "SELECT * FROM my_support_code", "SELECT * FROM my_knockout_notice"});
         }
         break;
     case STDB_TABLE_MY_ACCOUNT:
@@ -815,12 +821,15 @@ void net_client::handle_row(const stdb_event& event, game_state& state) {
         }
         break;
     case STDB_TABLE_MY_LINK_CODE:
+    case STDB_TABLE_MY_SUPPORT_CODE: {
+        std::optional<account_code_info>& code = event.table == STDB_TABLE_MY_LINK_CODE ? link_code_ : support_code_;
         if (change == STDB_ROW_DELETE) {
-            link_code_.reset();
+            code.reset();
         } else {
-            link_code_ = link_code_info{text_of(row.link_code.code), row.link_code.expires_at_micros};
+            code = account_code_info{text_of(row.link_code.code), row.link_code.expires_at_micros};
         }
         break;
+    }
     case STDB_TABLE_MY_KNOCKOUT_NOTICE:
         // The server has ended my session: a ball knocked me out. A notice from
         // an earlier session is deleted when a connection starts, so any that
@@ -1045,6 +1054,7 @@ void net_client::forget_session(game_state& state) {
     self_subscription_ = 0;
     room_subscription_ = 0;
     link_code_.reset();
+    support_code_.reset();
     forget_progress(state);
 }
 

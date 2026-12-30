@@ -3,11 +3,13 @@
 
 #include "core/startup_flow.h"
 #include "game/net_types.h"
+#include "game/settings.h"
 #include "game/text_ids.h"
 #include "renderer/menu_overlay.h"
 
 #include "test_support.h"
 
+#include <algorithm>
 #include <optional>
 #include <string>
 #include <vector>
@@ -286,7 +288,7 @@ TEST_CASE("LINK ANOTHER LOGIN shows the code, asking for one only when there is 
     state.flow = startup_flow::settings; state.settings_view.tab = 4;
     online_menu_status online = signed_in_as("ANNA");
     startup_menu_result result = update(state, enter(), online);
-    CHECK(state.account_code);
+    CHECK(state.account_code == account_code_kind::link);
     CHECK(requested(result, online_request_type::create_link_code));
     CHECK(render(state, online).message == "MAKING A CODE...");
 
@@ -299,7 +301,7 @@ TEST_CASE("LINK ANOTHER LOGIN shows the code, asking for one only when there is 
     return_to_main_menu(state);
     state.flow = startup_flow::settings; state.settings_view.tab = 4;
     result = update(state, enter(), online);
-    CHECK(state.account_code);
+    CHECK(state.account_code == account_code_kind::link);
     CHECK(result.requests.empty());
 
     // Refused: says why, and does not ask again.
@@ -310,6 +312,81 @@ TEST_CASE("LINK ANOTHER LOGIN shows the code, asking for one only when there is 
     result = update(state, input_state{}, online);
     CHECK(result.requests.empty());
     CHECK(render(state, online).message == "LINKING LOGINS IS OFF ON THIS SERVER");
+}
+
+TEST_CASE("SUPPORT CODE shows the account's support code, and never the link code") {
+    startup_flow_state state;
+    state.flow = startup_flow::settings; state.settings_view.tab = 4; state.settings_view.selection = 1;
+    online_menu_status online = signed_in_as("ANNA");
+    online.link_code = "ABCD2345";
+    const startup_menu_result result = update(state, enter(), online);
+    CHECK(state.account_code == account_code_kind::support);
+    CHECK(requested(result, online_request_type::create_support_code));
+    CHECK(render(state, online).code.empty());
+
+    online.support_code = "WXYZ6789";
+    online.support_code_hours_left = 168;
+    render_startup_menu menu = render(state, online);
+    CHECK(menu.code == "WXYZ6789");
+    CHECK(menu.message.find("168") != std::string::npos);
+    update(state, enter(), online);
+    CHECK(state.account_code == account_code_kind::none);
+
+    // A guest's account is gone when they leave: there is nothing to ask support about.
+    online.guest = true;
+    menu = render(state, online);
+    for (const render_startup_tile& tile : menu.tiles) {
+        CHECK(tile.title != "SUPPORT CODE");
+    }
+}
+
+TEST_CASE("the privacy notice opens before signing in, before naming and from the account tab, by key or mouse") {
+    const auto open_from = [](startup_flow_state state, const online_menu_status& online) {
+        const render_startup_menu menu = render(state, online);
+        const auto tile = std::find_if(menu.tiles.begin(), menu.tiles.end(),
+                                       [](const render_startup_tile& each) { return each.title == "PRIVACY"; });
+        REQUIRE(tile != menu.tiles.end());
+        CHECK(tile->subtitle == "OPENS GOLF.EXAMPLE/PRIVACY");
+        const int index = static_cast<int>(tile - menu.tiles.begin());
+        const int count = static_cast<int>(menu.tiles.size());
+        const menu_pointer click{std::nullopt, startup_tile_center(menu.screen, index, count)};
+        startup_flow_state clicked = state;
+        CHECK(update_startup_menu(clicked, input_state{}, click, one_course(), online).settings_action == setting_action_open_privacy);
+        CHECK(clicked.flow == state.flow);
+        (state.flow == startup_flow::settings ? state.settings_view.selection : state.selection) = index;
+        const startup_menu_result result = update(state, enter(), online);
+        CHECK(result.settings_action == setting_action_open_privacy);
+        CHECK(result.requests.empty());
+    };
+    online_menu_status online = signed_out();
+    online.privacy_url = "https://golf.example/privacy/";
+    startup_flow_state login;
+    open_online_login(login);
+    open_from(login, online);
+
+    online_menu_status nameless = signed_in_as("");
+    nameless.privacy_url = online.privacy_url;
+    open_from(at_name_entry(), nameless);
+    nameless.guest = true;
+    open_from(at_name_entry(), nameless);
+
+    startup_flow_state account;
+    account.flow = startup_flow::settings; account.settings_view.tab = 4;
+    open_from(account, online);
+    online_menu_status named = signed_in_as("ANNA");
+    named.privacy_url = online.privacy_url;
+    open_from(account, named);
+}
+
+TEST_CASE("the account tab's tiles stay on screen without touching") {
+    for (int count = 1; count <= 5; ++count) {
+        const glm::vec2 half = startup_tile_half_size(startup_menu_screen::account, count);
+        for (int i = 0; i < count; ++i) {
+            const float y = startup_tile_center(startup_menu_screen::account, i, count).y;
+            CHECK(y - half.y >= -0.85f);
+            if (i > 0) { CHECK(startup_tile_center(startup_menu_screen::account, i - 1, count).y - y > 2.0f * half.y); }
+        }
+    }
 }
 
 TEST_CASE("replacing a menu message replaces its severity: a retry never inherits an earlier error") {

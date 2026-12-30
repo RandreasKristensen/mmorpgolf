@@ -14,6 +14,7 @@
 #include "game/net_types.h"
 #include "game/settings.h"
 #include "game/text_assets.h"
+#include "renderer/controls_map.h"
 #include "renderer/menu_overlay.h"
 #include "renderer/text_input.h"
 
@@ -105,14 +106,34 @@ struct online_menu_status {
     std::string room_course_id;    // empty outside a room
     std::string link_code;         // my link code; empty when there is none
     int link_code_minutes_left = 0;
+    std::string support_code;      // my support code; empty when there is none
+    int support_code_hours_left = 0;
     std::string link_result;       // how the last redeem_link_code went
     std::uint64_t link_results = 0;  // changes with every outcome
     std::vector<reducer_failure> reducer_failures;  // refused this frame
+    std::string privacy_url;     // the server's privacy notice; empty for none
     double clock_seconds = 0.0;  // any running clock: the text cursor blinks with it
 };
 
 // Signed in with an account (named or not).
 bool signed_in(const online_menu_status& online);
+// The privacy notice's address as its tile shows it, so it can be read
+// where no browser opens.
+std::string privacy_hint(const text_assets& text, const online_menu_status& online);
+
+// The code the Account tab shows instead of its tiles.
+enum class account_code_kind {
+    none,
+    link,
+    support
+};
+
+// The way last played, which the controls screen opens on: the controller,
+// or the keyboard with the pointer last told apart (core/controls_screen.h).
+struct controls_played {
+    controls_scheme last = controls_scheme::mouse;
+    controls_scheme pointer = controls_scheme::mouse;
+};
 
 struct startup_flow_state {
     startup_flow flow = startup_flow::main;
@@ -120,8 +141,12 @@ struct startup_flow_state {
     bool pause_active = false;
     int pause_selection = 0;
     bool pause_settings = false;
+    bool pause_controls = false;
     bool settings_controls = false;
-    bool account_code = false;
+    controls_scheme controls_tab = controls_scheme::mouse;
+    // Kept across every screen; app tells it each frame.
+    controls_played played;
+    account_code_kind account_code = account_code_kind::none;
     int licence_page = 0;
     // The settings screen's, from the main menu or the in-round menu.
     ::settings_view settings_view;
@@ -172,6 +197,7 @@ enum class online_request_type {
     claim_name,
     redeem_link_code,
     create_link_code,
+    create_support_code,
     join_course,
     leave_room
 };
@@ -198,6 +224,7 @@ struct startup_menu_result {
 
 struct pause_menu_result {
     bool home = false;
+    bool main_menu = false;
     bool quit = false;
     bool relief = false;
     std::vector<online_request> requests;

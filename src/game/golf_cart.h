@@ -62,12 +62,21 @@ struct cart_state {
     float exit_correction_left = 0.0f;
 };
 
-// Holding F at `owner`'s tipped cart (0: mine) to stand it up. Offline,
-// `elapsed` runs to the cart's right_seconds; online the server stands it up
-// and the row says so.
+// Holding F at `owner`'s tipped cart (0: mine) to stand it up, for `elapsed`
+// seconds (my figure settles into its squat by it). Offline it stands at the
+// cart's right_seconds; online the server stands it up and the row says so.
 struct cart_righting {
     std::uint64_t owner = 0;
     float elapsed = 0.0f;
+};
+
+// Braced against my cart's end to push it (game/cart_push.h): whether W has
+// pushed it yet, and whether my bag was in reach too, so letting go of a
+// brace that never pushed opens it instead.
+struct cart_brace {
+    bool pushed = false;
+    bool bag_on_release = false;
+    float seconds = 0.0f;  // braced: my figure leans into it by then
 };
 
 // A step into or out of a seat: where it started, and how far into it.
@@ -190,7 +199,7 @@ bool seat_door_taken(const game_state& state, const seat_door& door);
 void walk_into_seat(game_state& state, const game_input& input, float dt);
 
 // The nearest tipped cart within cart.board_reach of where it lies (its
-// footprint) while I walk.
+// footprint), with me on its roof's side (cart_seats.h at_roof_side), while I walk.
 std::optional<reachable_tipped_cart> nearest_tipped_cart(const game_state& state);
 // Whether F at a tipped cart can stand it up: online always (the server
 // judges who holds it), offline only for a golfer strong enough alone.

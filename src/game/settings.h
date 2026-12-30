@@ -30,7 +30,6 @@ inline constexpr const char* setting_tape_wear = "tape_wear";    // from a fresh
 // 0 the shadow map's lowest resolution; each step doubles it (renderer/shadow_map_pass.h).
 inline constexpr const char* setting_shadow_quality = "shadow_quality";
 inline constexpr const char* setting_interact_prompt = "interact_prompt";  // 0 off, 1 the F key shown when F would act
-inline constexpr const char* setting_button_prompts = "button_prompts";  // 0 the keyboard's keys, 1 a controller's buttons
 inline constexpr const char* setting_handedness = "handedness";  // 0 right-handed, 1 left-handed
 // 0 any, else the paint my bag and cart wear (game/gear_paint.h).
 inline constexpr const char* setting_favourite_colour = "favourite_colour";
@@ -71,6 +70,7 @@ struct setting_definition {
 // What an action tile does.
 inline constexpr const char* setting_action_open_music_folder = "open_music_folder";
 inline constexpr const char* setting_action_show_controls = "show_controls";
+inline constexpr const char* setting_action_open_privacy = "open_privacy";
 
 // The player's values by setting id. A setting missing here has its default.
 using settings_values = std::map<std::string, int>;

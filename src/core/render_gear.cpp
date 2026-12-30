@@ -386,7 +386,8 @@ void grip_cart_roofs(render_data& data, const prop_catalog& props) {
         if (model == props.end()) { return; }
         const float h = data.avatar_eye_height * figure.scale * figure_height_scale;
         const glm::vec3 chest = figure.position + world_up * (figure_shoulder.y * h);
-        const std::array<glm::vec3, 2> hands = cart_roof_grips(*cart, model->second, chest, 2.0f * figure_shoulder.x * h);
+        const std::array<glm::vec3, 2> hands =
+            cart_roof_grips(*cart, model->second, chest, 2.0f * figure_shoulder.x * h, figure.push_tipped);
         const glm::vec3 to = horizontal(0.5f * (hands[0] + hands[1]) - figure.position);
         if (glm::dot(to, to) > 0.0f) {
             figure.yaw = det_atan2(to.x, to.z);

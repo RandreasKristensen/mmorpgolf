@@ -560,6 +560,7 @@ mmorpgolf_library(mmorpgolf-app-logic
     src/core/startup_flow.cpp
     src/core/startup_catalog.cpp
     src/core/settings_flow.cpp
+    src/core/controls_screen.cpp
     src/core/visual_tour.cpp
     src/core/scene_photos.cpp
     src/core/startup_options.cpp
@@ -888,6 +889,7 @@ if (MMORPGOLF_BUILD_TESTS)
         tests/lie_tests.cpp
         tests/ground_marks_tests.cpp
         tests/cart_push_tests.cpp
+        tests/tyre_track_tests.cpp
         tests/floodlight_tests.cpp
         tests/relief_tests.cpp
     tests/gameplay_tests.cpp
@@ -920,6 +922,7 @@ if (MMORPGOLF_BUILD_TESTS)
         tests/mode_dispatch_tests.cpp
         tests/net_client_tests.cpp
         tests/interest_rules_tests.cpp
+        tests/privacy_inventory_tests.cpp
         tests/progress_rollup_tests.cpp
         tests/online_menus_tests.cpp
         tests/name_tag_zoom_tests.cpp

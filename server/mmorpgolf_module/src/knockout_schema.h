@@ -3,8 +3,8 @@
 
 // A knocked-out golfer lying where they fell (game/fallen_body.h): room-scoped
 // and Public, so a room's clients see it. It belongs to the world, not to the
-// golfer: leaving, reconnecting or deleting the account never removes it; only
-// its body_expiry does, `expires_at` after it fell. Times are server microseconds.
+// golfer: leaving, reconnecting or a guest's account ending never removes it; only
+// its body_expiry does, `expires_at` after it fell, or admin_delete_account. Times are server microseconds.
 struct body_row {
     std::uint64_t id;
     std::uint64_t account_id;

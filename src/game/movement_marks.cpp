@@ -34,7 +34,7 @@ float rut_depth(const terrain_material ground, const float wetness, const marks_
 }
 
 ground_mark rut_between(const glm::vec3& start, const glm::vec3& end, const terrain_material ground, const float depth,
-                        const std::int64_t now, const weather_state& weather, const game_tuning& tuning) {
+                        const bool torn, const std::int64_t now, const weather_state& weather, const game_tuning& tuning) {
     const float unit = tuning.scale.meters_per_world_unit;
     ground_mark mark;
     mark.kind = mark_kind::tyre_rut;
@@ -46,6 +46,7 @@ ground_mark rut_between(const glm::vec3& start, const glm::vec3& end, const terr
     mark.depth = depth / unit;
     mark.made_at_ms = now;
     mark.expires_at_ms = expiry(mark_kind::tyre_rut, ground, now, weather, tuning.marks);
+    mark.torn = torn;
     return mark;
 }
 }
@@ -82,27 +83,32 @@ trail_step footprints_step(const mark_trail& trail, const play_area& area, const
 }
 
 trail_step tyres_step(const mark_trail& trail, const play_area& area, const glm::vec3& position, const float yaw,
-                      const glm::vec2& velocity, const float track_m, const std::int64_t now_ms, const weather_state& weather,
+                      const glm::vec2& velocity, const cart_spec& spec, const std::int64_t now_ms, const weather_state& weather,
                       const game_tuning& tuning) {
     trail_step out{trail, {}};
     const float unit = tuning.scale.meters_per_world_unit;
     const marks_tuning& marks = tuning.marks;
     const glm::vec3 forward = yaw_direction(yaw);
     const glm::vec3 left = yaw_left(forward);
+    // The rear axle, as cart_ground_under places the wheels about the body's middle.
+    const glm::vec3 axle = position + forward * ((0.5f * (tuning.cart.body_front - tuning.cart.body_back) - 0.5f * spec.wheelbase_m) / unit);
     const float slide = std::abs(glm::dot(glm::vec3(velocity.x, 0.0f, velocity.y), left));
     const bool moving = glm::length(velocity) > 0.05f;
     for (std::size_t side = 0; side < 2; ++side) {
-        const glm::vec3 wheel = position + left * ((side == 0 ? 0.5f : -0.5f) * track_m / unit);
+        const glm::vec3 wheel = axle + left * ((side == 0 ? 0.5f : -0.5f) * spec.track_m / unit);
         const terrain_sample ground = sample_area(area, wheel);
         const float depth = ground.top_solid >= 0 ? 0.0f : rut_depth(ground.material, weather.wetness, marks);
         std::optional<glm::vec3>& start = out.trail.rut_start[side];
         const bool same = start && out.trail.rut_ground[side] == ground.material && depth > 0.0f && moving;
         const float laid = start ? horizontal_distance(*start, wheel) : 0.0f;
+        const bool turned = start && std::abs(wrap_angle(yaw - out.trail.rut_yaw[side])) > glm::radians(marks.rut_turn_degrees);
         // A rut under way ends where its ground changes, where it reaches a
-        // segment's length, or where the cart stops.
-        if (start && (!same || laid >= marks.rut_segment_meters / unit)) {
+        // segment's length or turns, or where the cart stops; the next one
+        // starts where it ended, so a pass draws as one unbroken track.
+        if (start && (!same || turned || laid >= marks.rut_segment_meters / unit)) {
             if (laid > 0.5f * marks.tyre_width_meters / unit) {
-                out.marks.push_back(rut_between(*start, wheel, out.trail.rut_ground[side], out.trail.rut_depth[side], now_ms, weather, tuning));
+                out.marks.push_back(rut_between(*start, wheel, out.trail.rut_ground[side], out.trail.rut_depth[side],
+                                                out.trail.rut_torn[side], now_ms, weather, tuning));
             }
             start.reset();
         }
@@ -110,9 +116,12 @@ trail_step tyres_step(const mark_trail& trail, const play_area& area, const glm:
             start = ground.point;
             out.trail.rut_ground[side] = ground.material;
             out.trail.rut_depth[side] = 0.0f;
+            out.trail.rut_yaw[side] = yaw;
+            out.trail.rut_torn[side] = false;
         }
         if (start) {
             out.trail.rut_depth[side] = std::max(out.trail.rut_depth[side], depth * (1.0f + marks.rut_slide_depth_scale * slide));
+            out.trail.rut_torn[side] = out.trail.rut_torn[side] || (ground.material != terrain_material::bunker && slide > marks.rut_tear_slide_mps);
         }
     }
     return out;

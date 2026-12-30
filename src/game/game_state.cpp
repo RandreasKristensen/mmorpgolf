@@ -226,6 +226,7 @@ void update_game(game_state& state, const game_input& input, const float raw_dt,
     update_loose_shots(state, dt);
     keep_righting(state, scope != input_scope::none && input.interact_held);
     update_cart_push(state, scope != input_scope::none && input.interact_held,
+                     scope != input_scope::none && input.interact_released,
                      scope != input_scope::none && walk_direction(actions) > 0.0f, dt);
     update_carts(state, dt);
     update_movement_marks(state);

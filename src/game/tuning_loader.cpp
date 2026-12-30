@@ -651,6 +651,13 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     tuning.server.link_code_minutes = server.number("link_code_minutes");
     tuning.server.link_codes_per_hour = server.integer("link_codes_per_hour");
     tuning.server.link_failures_per_hour = server.integer("link_failures_per_hour");
+    tuning.server.support_code_hours = server.number("support_code_hours");
+    tuning.server.link_record_keep_hours = server.number("link_record_keep_hours");
+    tuning.server.tee_start_keep_days = server.number("tee_start_keep_days");
+    if (!(tuning.server.support_code_hours > 0.0f) || !(tuning.server.link_record_keep_hours >= 1.0f) ||
+        !(tuning.server.tee_start_keep_days > 0.0f)) {
+        missing.push_back("server record keeping (a positive support code and tee start keep; link records at least an hour)");
+    }
     tuning.server.motion_speed_scale = server.number("motion_speed_scale");
     tuning.server.motion_distance_slack = server.number("motion_distance_slack");
     tuning.server.max_motion_gap_seconds = server.number("max_motion_gap_seconds");
@@ -954,6 +961,8 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     m.sand_rut_depth_meters = marks.number("sand_rut_depth_meters");
     m.rut_slide_depth_scale = marks.number("rut_slide_depth_scale");
     m.rut_segment_meters = marks.number("rut_segment_meters");
+    m.rut_turn_degrees = marks.number("rut_turn_degrees");
+    m.rut_tear_slide_mps = marks.number("rut_tear_slide_mps");
     m.tracks_min_wetness = marks.number("tracks_min_wetness");
     m.divot_speed_loss = marks.number("divot_speed_loss");
     m.filled_grip_share = marks.number("filled_grip_share");
@@ -969,8 +978,9 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     m.care_line_meters = marks.number("care_line_meters");
     m.care_line_half_width_meters = marks.number("care_line_half_width_meters");
     m.tyre_repairable = marks.integer("tyre_repairable") != 0;
-    if (m.place_max <= 0 || m.record_max <= 0 || !(m.rut_segment_meters > 0.0f) || !(m.footprint_stride_meters > 0.0f)) {
-        missing.push_back("marks.place_max, record_max, rut_segment_meters and footprint_stride_meters (above 0)");
+    if (m.place_max <= 0 || m.record_max <= 0 || !(m.rut_segment_meters > 0.0f) || !(m.rut_turn_degrees > 0.0f) ||
+        !(m.footprint_stride_meters > 0.0f)) {
+        missing.push_back("marks.place_max, record_max, rut_segment_meters, rut_turn_degrees and footprint_stride_meters (above 0)");
     }
 
     if (!missing.empty()) {

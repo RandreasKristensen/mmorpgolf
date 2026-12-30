@@ -80,11 +80,16 @@ release ships the built server (`server/hosting.md`), never its source.
   of sale together.
 
 ### Privacy and GDPR (EU developer)
-- [ ] Complete [basic privacy arrangements](5_basic_privacy.md) before public
-  online access from the website alpha.
-- [ ] Write a privacy policy (what we store, where, how long), on our site and in Steamworks.
-- [ ] Let players delete their account and data. Lapsed accounts are kept, frozen;
-  only the player deletes them.
+The notice, the request procedure and its tools are built: [privacy](../privacy.md).
+- [ ] Before public online access: send Clockwork Labs the question in
+  [privacy](../privacy.md) and settle the processing agreement and transfer safeguard.
+- [ ] Set up support@mmorpgolf.com, test it from another mailbox, and name how mail is
+  handled in the notice if it is more than an ordinary provider.
+- [ ] Confirm the Maincloud plan (its backups) and the sign-in methods SpacetimeAuth has on;
+  correct the notice if they differ.
+- [ ] After [the deploy](next_deploy.md): open PRIVACY from the released game, and run one real
+  request through the live address: support code, export, deletion.
+- [ ] Put the notice's address in Steamworks, and cover what Steam adds.
 
 ### Course branding and layout rights
 - [ ] Apply the neutral-name and free-public-source policy in

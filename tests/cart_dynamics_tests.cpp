@@ -522,6 +522,9 @@ TEST_CASE("driving every shipped course's cart roads at full throttle never tips
                     at += glm::vec3(motion.velocity.x, 0.0f, motion.velocity.y) * cart_step_seconds;
                     driver.follow(at);
                 }
+                if (!driver.at_end() && !cart_tipped(motion.condition)) {
+                    std::cerr << "stuck on a cart road: " << course.id << " at " << at.x << ", " << at.z << "\n";
+                }
                 CHECK((driver.at_end() || cart_tipped(motion.condition)));
             }
         }

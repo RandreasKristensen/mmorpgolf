@@ -347,7 +347,7 @@ struct cart_tuning {
     // the full skills plan, docs/todo/skills.md section 13). It turns back
     // upright over right_turn_seconds, shown only.
     int lone_right_strength_level = 0;
-    // Pushing a cart stuck in sand (game/cart_push.h), by the same holders as
+    // Pushing a cart, mostly out of sand (game/cart_push.h), by the same holders as
     // standing one up (owner): the force they push with along its heading,
     // up to push_speed_mps. A named departure: two real golfers push less
     // than a cart up a bunker's side takes; the requirement, not the force, is the rule.
@@ -628,6 +628,11 @@ struct server_tuning {
     float link_code_minutes = 0.0f;  // how long a link code works
     int link_codes_per_hour = 0;     // per account
     int link_failures_per_hour = 0;  // wrong codes per login
+    float support_code_hours = 0.0f;  // how long a support code works
+    // How long records nobody plays by are kept (docs/privacy.md): the counts
+    // behind the link limits (at least their hour), and when rounds started.
+    float link_record_keep_hours = 0.0f;
+    float tee_start_keep_days = 0.0f;
     // Movement is stepped from the client's inputs, at most
     // max_motion_gap_seconds of steps saved up (movement_rules.h). Shown
     // speeds are clamped to the mode's speed (walking or the fastest cart)
@@ -1036,14 +1041,19 @@ struct marks_tuning {
     float footprint_depth_meters = 0.0f;
     float footprint_wet_depth_meters = 0.0f;
     float footprint_stride_meters = 0.0f;
-    // A cart's tyres: ruts on greens and in sand, merged up to rut_segment_meters;
-    // tracks elsewhere only from tracks_min_wetness, drawn only.
+    // A cart's rear tyres: ruts on greens and in sand, merged up to
+    // rut_segment_meters, or less where the cart turns more than
+    // rut_turn_degrees, so a rut follows a curve; tracks elsewhere only from
+    // tracks_min_wetness, drawn only. A tyre sliding sideways faster than
+    // rut_tear_slide_mps tears the turf rather than pressing it.
     float tyre_width_meters = 0.0f;
     float green_rut_depth_meters = 0.0f;
     float green_rut_wet_depth_meters = 0.0f;
     float sand_rut_depth_meters = 0.0f;
     float rut_slide_depth_scale = 0.0f;  // deeper by this per m/s of sideways slide
     float rut_segment_meters = 0.0f;
+    float rut_turn_degrees = 0.0f;
+    float rut_tear_slide_mps = 0.0f;
     float tracks_min_wetness = 0.0f;
 
     // What a mark does to a ball: a divot hole's club speed lost to the

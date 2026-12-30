@@ -50,6 +50,7 @@ pub enum Row {
     GreenFlag(GreenFlagRow),
     MyAccount(PlayerRow),
     MyLinkCode(LinkCodeView),
+    MySupportCode(LinkCodeView),
     MyLinkStatus(LinkStatus),
     ServerProtocol(ServerProtocolInfo),
     ServerContentHash(ServerContentInfo),
@@ -640,6 +641,10 @@ fn row_to_c(arena: &mut Arena, row: &Row) -> (StdbTable, StdbRow) {
         ),
         Row::MyLinkCode(r) => (
             StdbTable::MyLinkCode,
+            StdbRow { link_code: StdbLinkCode { code: arena.text(&r.code), expires_at_micros: r.expires_at.to_micros_since_unix_epoch() } },
+        ),
+        Row::MySupportCode(r) => (
+            StdbTable::MySupportCode,
             StdbRow { link_code: StdbLinkCode { code: arena.text(&r.code), expires_at_micros: r.expires_at.to_micros_since_unix_epoch() } },
         ),
         Row::MyLinkStatus(r) => (

@@ -3,14 +3,16 @@
 // The marks moving leaves: a footprint each stride in sand, deeper in dry
 // sand than in wet; a cart's tyres rutting greens and sand, and on wet turf
 // leaving tracks that are only drawn. A rut is laid as segments up to
-// rut_segment_meters, so one pass is a few marks, and deepens with wetness
-// and with how fast the cart slides sideways. Pure, shared with the server,
+// rut_segment_meters, shorter through a turn, each starting where the last
+// ended, so one pass is a few marks; it deepens with wetness and with how
+// fast the cart slides sideways, and a slide tears turf. Pure, shared with the server,
 // which lays them from the steps it accepts.
 
 #include "game/game_tuning.h"
 #include "game/ground_marks.h"
 #include "game/play_area.h"
 #include "game/weather.h"
+#include "physics/cart_dynamics.h"
 
 #include <array>
 #include <cstdint>
@@ -21,13 +23,15 @@
 #include <glm/vec3.hpp>
 
 // What one walker or cart has under way: the last footprint, and each rear
-// wheel's rut since its start (left, right).
+// wheel's rut since its start (left, right) and the cart's heading there.
 struct mark_trail {
     std::optional<glm::vec3> last_print;
     bool right_foot = false;
     std::array<std::optional<glm::vec3>, 2> rut_start{};
     std::array<terrain_material, 2> rut_ground{};
     std::array<float, 2> rut_depth{};
+    std::array<float, 2> rut_yaw{};
+    std::array<bool, 2> rut_torn{};
 };
 
 struct trail_step {
@@ -39,7 +43,7 @@ struct trail_step {
 trail_step footprints_step(const mark_trail& trail, const play_area& area, const glm::vec3& feet, float yaw, std::int64_t now_ms,
                            const weather_state& weather, const game_tuning& tuning);
 
-// A cart standing at `position` (the ground under its seat) facing `yaw`,
-// moving at `velocity` (m/s, world XZ), its wheels `track_m` apart.
+// A cart of `spec` standing at `position` (its pose) facing `yaw`, moving at
+// `velocity` (m/s, world XZ); its rear wheels make the ruts.
 trail_step tyres_step(const mark_trail& trail, const play_area& area, const glm::vec3& position, float yaw, const glm::vec2& velocity,
-                      float track_m, std::int64_t now_ms, const weather_state& weather, const game_tuning& tuning);
+                      const cart_spec& spec, std::int64_t now_ms, const weather_state& weather, const game_tuning& tuning);

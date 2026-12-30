@@ -19,6 +19,7 @@
 #include "game/remote_players.h"
 #include "game/text_ids.h"
 #include "physics/vector_math.h"
+#include "renderer/figure_shape.h"
 #include "renderer/remote_avatar_batch.h"
 
 #include <algorithm>
@@ -141,7 +142,8 @@ void add_online_render_data(render_data& data, const game_state& game, const tex
         }
         data.remote_avatars.push_back(shown_avatar(game, account, avatar, player->second, props));
         if (const std::optional<glm::vec3> pushed = righting_point(game, account, avatar.position)) {
-            pose_for_push(data.remote_avatars.back(), *pushed, holder_lift(game, account), held_cart(game, account).value_or(0));
+            pose_for_push(data.remote_avatars.back(), *pushed, holder_lift(game, account), held_cart(game, account).value_or(0), true,
+                          figure_push_settle_seconds);
         }
         if (avatar.handling && !data.remote_avatars.back().seated && !active_dap(game, account)) {
             add_handling(data, data.remote_avatars.back(), game, *avatar.handling, account, bag_model_of(game, account), props, fits);

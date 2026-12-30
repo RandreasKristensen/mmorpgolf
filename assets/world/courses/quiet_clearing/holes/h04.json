@@ -1,0 +1,1646 @@
+{
+  "id": "quiet_clearing_h04",
+  "name": "Hole 4",
+  "par": 3,
+  "tee": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "pin": [
+    0.67,
+    0.0,
+    -82.81
+  ],
+  "spline": {
+    "control_points": [
+      [
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        4.08,
+        0.0,
+        -41.82
+      ],
+      [
+        1.97,
+        0.0,
+        -56.19
+      ],
+      [
+        -0.98,
+        0.0,
+        -70.56
+      ],
+      [
+        0.67,
+        0.0,
+        -82.81
+      ]
+    ],
+    "width": 14.4,
+    "rough_width": 22.3
+  },
+  "material_zones": [
+    {
+      "type": "green",
+      "outline": [
+        [
+          -6.66,
+          -82.96
+        ],
+        [
+          -4.23,
+          -78.85
+        ],
+        [
+          0.68,
+          -78.05
+        ],
+        [
+          4.31,
+          -80.25
+        ],
+        [
+          5.38,
+          -85.86
+        ],
+        [
+          3.01,
+          -89.33
+        ],
+        [
+          -2.03,
+          -89.89
+        ],
+        [
+          -5.97,
+          -86.9
+        ]
+      ]
+    },
+    {
+      "type": "bunker",
+      "outline": [
+        [
+          10.5,
+          -82.05
+        ],
+        [
+          10.26,
+          -75.83
+        ],
+        [
+          10.94,
+          -75.13
+        ],
+        [
+          13.28,
+          -75.15
+        ],
+        [
+          15.61,
+          -77.3
+        ],
+        [
+          16.43,
+          -80.79
+        ],
+        [
+          13.46,
+          -86.38
+        ],
+        [
+          13.33,
+          -88.01
+        ],
+        [
+          17.0,
+          -95.85
+        ],
+        [
+          16.43,
+          -97.95
+        ],
+        [
+          13.59,
+          -99.18
+        ],
+        [
+          10.5,
+          -97.63
+        ],
+        [
+          9.42,
+          -94.31
+        ],
+        [
+          9.4,
+          -91.97
+        ],
+        [
+          10.66,
+          -89.53
+        ],
+        [
+          11.18,
+          -85.93
+        ]
+      ]
+    },
+    {
+      "type": "fairway",
+      "outline": [
+        [
+          -3.59,
+          -31.79
+        ],
+        [
+          -4.34,
+          -25.99
+        ],
+        [
+          -1.36,
+          -21.25
+        ],
+        [
+          4.28,
+          -20.29
+        ],
+        [
+          8.33,
+          -21.46
+        ],
+        [
+          11.25,
+          -25.3
+        ],
+        [
+          12.32,
+          -30.62
+        ],
+        [
+          11.62,
+          -35.67
+        ],
+        [
+          6.89,
+          -53.97
+        ],
+        [
+          6.36,
+          -59.51
+        ],
+        [
+          5.97,
+          -78.91
+        ],
+        [
+          6.6,
+          -87.79
+        ],
+        [
+          4.03,
+          -90.55
+        ],
+        [
+          0.66,
+          -92.08
+        ],
+        [
+          -2.14,
+          -91.77
+        ],
+        [
+          -5.3,
+          -90.26
+        ],
+        [
+          -7.43,
+          -87.6
+        ],
+        [
+          -8.44,
+          -84.31
+        ],
+        [
+          -6.26,
+          -76.86
+        ],
+        [
+          -2.75,
+          -48.87
+        ],
+        [
+          -2.48,
+          -39.56
+        ]
+      ]
+    }
+  ],
+  "trees": [
+    {
+      "position": [
+        -8.45,
+        0.0,
+        -56.48
+      ],
+      "trunk_radius": 0.48,
+      "trunk_height": 5.61,
+      "leaf_radius": 3.43,
+      "leaf_height": 6.86,
+      "species": "oak"
+    },
+    {
+      "position": [
+        -9.45,
+        0.0,
+        -62.48
+      ],
+      "trunk_radius": 0.51,
+      "trunk_height": 5.94,
+      "leaf_radius": 3.63,
+      "leaf_height": 7.26,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -5.45,
+        0.0,
+        -97.48
+      ],
+      "trunk_radius": 0.41,
+      "trunk_height": 4.74,
+      "leaf_radius": 2.9,
+      "leaf_height": 5.79,
+      "species": "beech"
+    },
+    {
+      "position": [
+        0.55,
+        0.0,
+        -99.48
+      ],
+      "trunk_radius": 0.4,
+      "trunk_height": 4.73,
+      "leaf_radius": 2.89,
+      "leaf_height": 5.79,
+      "species": "birch"
+    },
+    {
+      "position": [
+        10.55,
+        0.0,
+        28.52
+      ],
+      "trunk_radius": 1.14,
+      "trunk_height": 13.29,
+      "leaf_radius": 8.12,
+      "leaf_height": 16.24,
+      "species": "beech"
+    },
+    {
+      "position": [
+        30.55,
+        0.0,
+        -27.48
+      ],
+      "trunk_radius": 0.83,
+      "trunk_height": 9.74,
+      "leaf_radius": 5.95,
+      "leaf_height": 11.91,
+      "species": "oak"
+    },
+    {
+      "position": [
+        22.55,
+        0.0,
+        20.52
+      ],
+      "trunk_radius": 0.62,
+      "trunk_height": 7.29,
+      "leaf_radius": 4.45,
+      "leaf_height": 8.91,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -11.45,
+        0.0,
+        33.52
+      ],
+      "trunk_radius": 1.05,
+      "trunk_height": 12.23,
+      "leaf_radius": 7.47,
+      "leaf_height": 14.95,
+      "species": "oak"
+    },
+    {
+      "position": [
+        35.55,
+        0.0,
+        -8.48
+      ],
+      "trunk_radius": 1.09,
+      "trunk_height": 12.73,
+      "leaf_radius": 7.78,
+      "leaf_height": 15.56,
+      "species": "beech"
+    },
+    {
+      "position": [
+        39.55,
+        0.0,
+        -9.48
+      ],
+      "trunk_radius": 1.1,
+      "trunk_height": 12.81,
+      "leaf_radius": 7.83,
+      "leaf_height": 15.65,
+      "species": "beech"
+    },
+    {
+      "position": [
+        40.55,
+        0.0,
+        -21.48
+      ],
+      "trunk_radius": 1.06,
+      "trunk_height": 12.4,
+      "leaf_radius": 7.58,
+      "leaf_height": 15.16,
+      "species": "oak"
+    },
+    {
+      "position": [
+        40.55,
+        0.0,
+        -18.48
+      ],
+      "trunk_radius": 1.03,
+      "trunk_height": 11.99,
+      "leaf_radius": 7.33,
+      "leaf_height": 14.66,
+      "species": "beech"
+    },
+    {
+      "position": [
+        34.55,
+        0.0,
+        22.52
+      ],
+      "trunk_radius": 1.16,
+      "trunk_height": 13.52,
+      "leaf_radius": 8.26,
+      "leaf_height": 16.53,
+      "species": "oak"
+    },
+    {
+      "position": [
+        41.55,
+        0.0,
+        -42.48
+      ],
+      "trunk_radius": 1.06,
+      "trunk_height": 12.4,
+      "leaf_radius": 7.58,
+      "leaf_height": 15.16,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -12.45,
+        0.0,
+        42.52
+      ],
+      "trunk_radius": 1.09,
+      "trunk_height": 12.73,
+      "leaf_radius": 7.78,
+      "leaf_height": 15.55,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -26.45,
+        0.0,
+        35.52
+      ],
+      "trunk_radius": 1.02,
+      "trunk_height": 11.9,
+      "leaf_radius": 7.27,
+      "leaf_height": 14.54,
+      "species": "beech"
+    },
+    {
+      "position": [
+        40.55,
+        0.0,
+        18.52
+      ],
+      "trunk_radius": 1.19,
+      "trunk_height": 13.97,
+      "leaf_radius": 8.53,
+      "leaf_height": 17.07,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -19.45,
+        0.0,
+        40.52
+      ],
+      "trunk_radius": 1.05,
+      "trunk_height": 12.31,
+      "leaf_radius": 7.52,
+      "leaf_height": 15.05,
+      "species": "oak"
+    },
+    {
+      "position": [
+        39.55,
+        0.0,
+        21.52
+      ],
+      "trunk_radius": 1.16,
+      "trunk_height": 13.6,
+      "leaf_radius": 8.31,
+      "leaf_height": 16.63,
+      "species": "beech"
+    },
+    {
+      "position": [
+        12.55,
+        0.0,
+        43.52
+      ],
+      "trunk_radius": 1.25,
+      "trunk_height": 14.59,
+      "leaf_radius": 8.91,
+      "leaf_height": 17.83,
+      "species": "oak"
+    },
+    {
+      "position": [
+        43.55,
+        0.0,
+        12.52
+      ],
+      "trunk_radius": 1.19,
+      "trunk_height": 13.91,
+      "leaf_radius": 8.5,
+      "leaf_height": 17.01,
+      "species": "oak"
+    },
+    {
+      "position": [
+        -32.45,
+        0.0,
+        32.52
+      ],
+      "trunk_radius": 1.11,
+      "trunk_height": 13.03,
+      "leaf_radius": 7.96,
+      "leaf_height": 15.93,
+      "species": "oak"
+    },
+    {
+      "position": [
+        46.55,
+        0.0,
+        -0.48
+      ],
+      "trunk_radius": 1.14,
+      "trunk_height": 13.38,
+      "leaf_radius": 8.17,
+      "leaf_height": 16.35,
+      "species": "beech"
+    },
+    {
+      "position": [
+        47.55,
+        0.0,
+        -41.48
+      ],
+      "trunk_radius": 1.08,
+      "trunk_height": 12.6,
+      "leaf_radius": 7.7,
+      "leaf_height": 15.4,
+      "species": "oak"
+    },
+    {
+      "position": [
+        31.55,
+        0.0,
+        35.52
+      ],
+      "trunk_radius": 1.27,
+      "trunk_height": 14.84,
+      "leaf_radius": 9.07,
+      "leaf_height": 18.14,
+      "species": "oak"
+    },
+    {
+      "position": [
+        3.55,
+        0.0,
+        47.52
+      ],
+      "trunk_radius": 1.14,
+      "trunk_height": 13.29,
+      "leaf_radius": 8.12,
+      "leaf_height": 16.25,
+      "species": "beech"
+    },
+    {
+      "position": [
+        37.55,
+        0.0,
+        29.52
+      ],
+      "trunk_radius": 1.27,
+      "trunk_height": 14.87,
+      "leaf_radius": 9.09,
+      "leaf_height": 18.17,
+      "species": "beech"
+    },
+    {
+      "position": [
+        48.55,
+        0.0,
+        -24.48
+      ],
+      "trunk_radius": 1.11,
+      "trunk_height": 12.96,
+      "leaf_radius": 7.92,
+      "leaf_height": 15.84,
+      "species": "beech"
+    },
+    {
+      "position": [
+        30.55,
+        0.0,
+        38.52
+      ],
+      "trunk_radius": 1.31,
+      "trunk_height": 15.3,
+      "leaf_radius": 9.35,
+      "leaf_height": 18.7,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -43.45,
+        0.0,
+        29.52
+      ],
+      "trunk_radius": 1.0,
+      "trunk_height": 11.64,
+      "leaf_radius": 7.11,
+      "leaf_height": 14.22,
+      "species": "beech"
+    },
+    {
+      "position": [
+        27.55,
+        0.0,
+        45.52
+      ],
+      "trunk_radius": 1.24,
+      "trunk_height": 14.45,
+      "leaf_radius": 8.83,
+      "leaf_height": 17.66,
+      "species": "beech"
+    },
+    {
+      "position": [
+        17.55,
+        0.0,
+        50.52
+      ],
+      "trunk_radius": 1.28,
+      "trunk_height": 14.98,
+      "leaf_radius": 9.15,
+      "leaf_height": 18.31,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -14.45,
+        0.0,
+        53.52
+      ],
+      "trunk_radius": 1.24,
+      "trunk_height": 14.51,
+      "leaf_radius": 8.87,
+      "leaf_height": 17.74,
+      "species": "beech"
+    },
+    {
+      "position": [
+        55.55,
+        0.0,
+        -11.48
+      ],
+      "trunk_radius": 1.25,
+      "trunk_height": 14.58,
+      "leaf_radius": 8.91,
+      "leaf_height": 17.82,
+      "species": "oak"
+    },
+    {
+      "position": [
+        40.55,
+        0.0,
+        38.52
+      ],
+      "trunk_radius": 1.31,
+      "trunk_height": 15.34,
+      "leaf_radius": 9.38,
+      "leaf_height": 18.75,
+      "species": "beech"
+    },
+    {
+      "position": [
+        56.55,
+        0.0,
+        -30.48
+      ],
+      "trunk_radius": 1.25,
+      "trunk_height": 14.59,
+      "leaf_radius": 8.91,
+      "leaf_height": 17.83,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -45.45,
+        0.0,
+        33.52
+      ],
+      "trunk_radius": 1.03,
+      "trunk_height": 12.03,
+      "leaf_radius": 7.35,
+      "leaf_height": 14.71,
+      "species": "beech"
+    },
+    {
+      "position": [
+        54.55,
+        0.0,
+        17.52
+      ],
+      "trunk_radius": 1.25,
+      "trunk_height": 14.63,
+      "leaf_radius": 8.94,
+      "leaf_height": 17.88,
+      "species": "oak"
+    },
+    {
+      "position": [
+        57.55,
+        0.0,
+        -37.48
+      ],
+      "trunk_radius": 1.25,
+      "trunk_height": 14.64,
+      "leaf_radius": 8.95,
+      "leaf_height": 17.89,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -38.45,
+        0.0,
+        43.52
+      ],
+      "trunk_radius": 0.94,
+      "trunk_height": 10.99,
+      "leaf_radius": 6.71,
+      "leaf_height": 13.43,
+      "species": "oak"
+    },
+    {
+      "position": [
+        48.55,
+        0.0,
+        32.52
+      ],
+      "trunk_radius": 1.28,
+      "trunk_height": 15.01,
+      "leaf_radius": 9.17,
+      "leaf_height": 18.34,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -1.45,
+        0.0,
+        59.52
+      ],
+      "trunk_radius": 1.2,
+      "trunk_height": 14.08,
+      "leaf_radius": 8.61,
+      "leaf_height": 17.21,
+      "species": "beech"
+    },
+    {
+      "position": [
+        59.55,
+        0.0,
+        -4.48
+      ],
+      "trunk_radius": 1.28,
+      "trunk_height": 14.95,
+      "leaf_radius": 9.14,
+      "leaf_height": 18.27,
+      "species": "beech"
+    },
+    {
+      "position": [
+        60.55,
+        0.0,
+        -18.48
+      ],
+      "trunk_radius": 1.26,
+      "trunk_height": 14.67,
+      "leaf_radius": 8.96,
+      "leaf_height": 17.93,
+      "species": "beech"
+    },
+    {
+      "position": [
+        26.55,
+        0.0,
+        54.52
+      ],
+      "trunk_radius": 1.32,
+      "trunk_height": 15.4,
+      "leaf_radius": 9.41,
+      "leaf_height": 18.82,
+      "species": "beech"
+    },
+    {
+      "position": [
+        15.55,
+        0.0,
+        59.52
+      ],
+      "trunk_radius": 1.28,
+      "trunk_height": 15.02,
+      "leaf_radius": 9.18,
+      "leaf_height": 18.35,
+      "species": "beech"
+    },
+    {
+      "position": [
+        62.55,
+        0.0,
+        -30.48
+      ],
+      "trunk_radius": 1.28,
+      "trunk_height": 15.01,
+      "leaf_radius": 9.17,
+      "leaf_height": 18.35,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -46.45,
+        0.0,
+        42.52
+      ],
+      "trunk_radius": 0.97,
+      "trunk_height": 11.38,
+      "leaf_radius": 6.95,
+      "leaf_height": 13.91,
+      "species": "beech"
+    },
+    {
+      "position": [
+        47.55,
+        0.0,
+        41.52
+      ],
+      "trunk_radius": 1.37,
+      "trunk_height": 15.99,
+      "leaf_radius": 9.77,
+      "leaf_height": 19.54,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -58.45,
+        0.0,
+        26.52
+      ],
+      "trunk_radius": 0.92,
+      "trunk_height": 10.72,
+      "leaf_radius": 6.55,
+      "leaf_height": 13.1,
+      "species": "beech"
+    },
+    {
+      "position": [
+        37.55,
+        0.0,
+        52.52
+      ],
+      "trunk_radius": 1.31,
+      "trunk_height": 15.33,
+      "leaf_radius": 9.37,
+      "leaf_height": 18.74,
+      "species": "beech"
+    },
+    {
+      "position": [
+        64.55,
+        0.0,
+        -14.48
+      ],
+      "trunk_radius": 1.23,
+      "trunk_height": 14.35,
+      "leaf_radius": 8.77,
+      "leaf_height": 17.53,
+      "species": "beech"
+    },
+    {
+      "position": [
+        6.55,
+        0.0,
+        64.52
+      ],
+      "trunk_radius": 1.25,
+      "trunk_height": 14.61,
+      "leaf_radius": 8.93,
+      "leaf_height": 17.85,
+      "species": "beech"
+    },
+    {
+      "position": [
+        61.55,
+        0.0,
+        22.52
+      ],
+      "trunk_radius": 1.23,
+      "trunk_height": 14.42,
+      "leaf_radius": 8.81,
+      "leaf_height": 17.63,
+      "species": "oak"
+    },
+    {
+      "position": [
+        -38.45,
+        0.0,
+        53.52
+      ],
+      "trunk_radius": 1.0,
+      "trunk_height": 11.73,
+      "leaf_radius": 7.17,
+      "leaf_height": 14.34,
+      "species": "oak"
+    },
+    {
+      "position": [
+        -52.45,
+        0.0,
+        40.52
+      ],
+      "trunk_radius": 0.93,
+      "trunk_height": 10.82,
+      "leaf_radius": 6.61,
+      "leaf_height": 13.23,
+      "species": "oak"
+    },
+    {
+      "position": [
+        59.55,
+        0.0,
+        31.52
+      ],
+      "trunk_radius": 1.31,
+      "trunk_height": 15.34,
+      "leaf_radius": 9.37,
+      "leaf_height": 18.74,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -3.45,
+        0.0,
+        67.52
+      ],
+      "trunk_radius": 1.31,
+      "trunk_height": 15.29,
+      "leaf_radius": 9.34,
+      "leaf_height": 18.68,
+      "species": "beech"
+    },
+    {
+      "position": [
+        66.55,
+        0.0,
+        12.52
+      ],
+      "trunk_radius": 0.95,
+      "trunk_height": 11.05,
+      "leaf_radius": 6.75,
+      "leaf_height": 13.51,
+      "species": "oak"
+    },
+    {
+      "position": [
+        -56.45,
+        0.0,
+        37.52
+      ],
+      "trunk_radius": 0.9,
+      "trunk_height": 10.57,
+      "leaf_radius": 6.46,
+      "leaf_height": 12.92,
+      "species": "beech"
+    },
+    {
+      "position": [
+        47.55,
+        0.0,
+        48.52
+      ],
+      "trunk_radius": 1.37,
+      "trunk_height": 16.02,
+      "leaf_radius": 9.79,
+      "leaf_height": 19.58,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -21.45,
+        0.0,
+        64.52
+      ],
+      "trunk_radius": 1.29,
+      "trunk_height": 15.07,
+      "leaf_radius": 9.21,
+      "leaf_height": 18.41,
+      "species": "beech"
+    },
+    {
+      "position": [
+        54.55,
+        0.0,
+        40.52
+      ],
+      "trunk_radius": 1.28,
+      "trunk_height": 15.01,
+      "leaf_radius": 9.17,
+      "leaf_height": 18.35,
+      "species": "beech"
+    },
+    {
+      "position": [
+        69.55,
+        0.0,
+        -25.48
+      ],
+      "trunk_radius": 1.26,
+      "trunk_height": 14.78,
+      "leaf_radius": 9.03,
+      "leaf_height": 18.07,
+      "species": "beech"
+    },
+    {
+      "position": [
+        18.55,
+        0.0,
+        67.52
+      ],
+      "trunk_radius": 1.31,
+      "trunk_height": 15.35,
+      "leaf_radius": 9.38,
+      "leaf_height": 18.76,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -62.45,
+        0.0,
+        34.52
+      ],
+      "trunk_radius": 0.97,
+      "trunk_height": 11.37,
+      "leaf_radius": 6.95,
+      "leaf_height": 13.89,
+      "species": "oak"
+    },
+    {
+      "position": [
+        62.55,
+        0.0,
+        35.52
+      ],
+      "trunk_radius": 1.31,
+      "trunk_height": 15.37,
+      "leaf_radius": 9.39,
+      "leaf_height": 18.78,
+      "species": "beech"
+    },
+    {
+      "position": [
+        30.55,
+        0.0,
+        65.52
+      ],
+      "trunk_radius": 1.25,
+      "trunk_height": 14.57,
+      "leaf_radius": 8.9,
+      "leaf_height": 17.81,
+      "species": "oak"
+    },
+    {
+      "position": [
+        66.55,
+        0.0,
+        28.52
+      ],
+      "trunk_radius": 1.24,
+      "trunk_height": 14.49,
+      "leaf_radius": 8.85,
+      "leaf_height": 17.71,
+      "species": "oak"
+    },
+    {
+      "position": [
+        -2.45,
+        0.0,
+        72.52
+      ],
+      "trunk_radius": 1.31,
+      "trunk_height": 15.31,
+      "leaf_radius": 9.35,
+      "leaf_height": 18.71,
+      "species": "oak"
+    },
+    {
+      "position": [
+        -35.45,
+        0.0,
+        63.52
+      ],
+      "trunk_radius": 1.09,
+      "trunk_height": 12.78,
+      "leaf_radius": 7.81,
+      "leaf_height": 15.62,
+      "species": "oak"
+    },
+    {
+      "position": [
+        44.55,
+        0.0,
+        58.52
+      ],
+      "trunk_radius": 1.38,
+      "trunk_height": 16.09,
+      "leaf_radius": 9.83,
+      "leaf_height": 19.66,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -50.45,
+        0.0,
+        53.52
+      ],
+      "trunk_radius": 1.01,
+      "trunk_height": 11.82,
+      "leaf_radius": 7.22,
+      "leaf_height": 14.45,
+      "species": "beech"
+    },
+    {
+      "position": [
+        73.55,
+        0.0,
+        -10.48
+      ],
+      "trunk_radius": 1.12,
+      "trunk_height": 13.08,
+      "leaf_radius": 8.0,
+      "leaf_height": 15.99,
+      "species": "oak"
+    },
+    {
+      "position": [
+        35.55,
+        0.0,
+        64.52
+      ],
+      "trunk_radius": 1.31,
+      "trunk_height": 15.28,
+      "leaf_radius": 9.33,
+      "leaf_height": 18.67,
+      "species": "beech"
+    },
+    {
+      "position": [
+        55.55,
+        0.0,
+        49.52
+      ],
+      "trunk_radius": 1.3,
+      "trunk_height": 15.21,
+      "leaf_radius": 9.3,
+      "leaf_height": 18.59,
+      "species": "beech"
+    },
+    {
+      "position": [
+        76.55,
+        0.0,
+        3.52
+      ],
+      "trunk_radius": 1.11,
+      "trunk_height": 12.94,
+      "leaf_radius": 7.91,
+      "leaf_height": 15.82,
+      "species": "beech"
+    },
+    {
+      "position": [
+        41.55,
+        0.0,
+        66.52
+      ],
+      "trunk_radius": 1.37,
+      "trunk_height": 16.03,
+      "leaf_radius": 9.8,
+      "leaf_height": 19.6,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -69.45,
+        0.0,
+        37.52
+      ],
+      "trunk_radius": 0.95,
+      "trunk_height": 11.13,
+      "leaf_radius": 6.8,
+      "leaf_height": 13.6,
+      "species": "oak"
+    },
+    {
+      "position": [
+        77.55,
+        0.0,
+        15.52
+      ],
+      "trunk_radius": 0.92,
+      "trunk_height": 10.78,
+      "leaf_radius": 6.59,
+      "leaf_height": 13.17,
+      "species": "oak"
+    },
+    {
+      "position": [
+        30.55,
+        0.0,
+        73.52
+      ],
+      "trunk_radius": 1.31,
+      "trunk_height": 15.31,
+      "leaf_radius": 9.36,
+      "leaf_height": 18.72,
+      "species": "oak"
+    },
+    {
+      "position": [
+        -64.45,
+        0.0,
+        47.52
+      ],
+      "trunk_radius": 0.94,
+      "trunk_height": 10.97,
+      "leaf_radius": 6.71,
+      "leaf_height": 13.41,
+      "species": "beech"
+    },
+    {
+      "position": [
+        10.55,
+        0.0,
+        79.52
+      ],
+      "trunk_radius": 1.33,
+      "trunk_height": 15.54,
+      "leaf_radius": 9.5,
+      "leaf_height": 18.99,
+      "species": "oak"
+    },
+    {
+      "position": [
+        -11.45,
+        0.0,
+        79.52
+      ],
+      "trunk_radius": 1.21,
+      "trunk_height": 14.15,
+      "leaf_radius": 8.65,
+      "leaf_height": 17.3,
+      "species": "beech"
+    },
+    {
+      "position": [
+        75.55,
+        0.0,
+        29.52
+      ],
+      "trunk_radius": 1.29,
+      "trunk_height": 15.1,
+      "leaf_radius": 9.23,
+      "leaf_height": 18.46,
+      "species": "beech"
+    },
+    {
+      "position": [
+        73.55,
+        0.0,
+        34.52
+      ],
+      "trunk_radius": 1.23,
+      "trunk_height": 14.37,
+      "leaf_radius": 8.78,
+      "leaf_height": 17.57,
+      "species": "beech"
+    },
+    {
+      "position": [
+        55.55,
+        0.0,
+        60.52
+      ],
+      "trunk_radius": 1.34,
+      "trunk_height": 15.67,
+      "leaf_radius": 9.57,
+      "leaf_height": 19.15,
+      "species": "oak"
+    },
+    {
+      "position": [
+        -52.45,
+        0.0,
+        63.52
+      ],
+      "trunk_radius": 1.03,
+      "trunk_height": 12.06,
+      "leaf_radius": 7.37,
+      "leaf_height": 14.74,
+      "species": "beech"
+    },
+    {
+      "position": [
+        82.55,
+        0.0,
+        -28.48
+      ],
+      "trunk_radius": 1.23,
+      "trunk_height": 14.35,
+      "leaf_radius": 8.77,
+      "leaf_height": 17.53,
+      "species": "oak"
+    },
+    {
+      "position": [
+        51.55,
+        0.0,
+        64.52
+      ],
+      "trunk_radius": 1.34,
+      "trunk_height": 15.61,
+      "leaf_radius": 9.54,
+      "leaf_height": 19.08,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -62.45,
+        0.0,
+        54.52
+      ],
+      "trunk_radius": 1.01,
+      "trunk_height": 11.82,
+      "leaf_radius": 7.22,
+      "leaf_height": 14.45,
+      "species": "beech"
+    },
+    {
+      "position": [
+        83.55,
+        0.0,
+        -7.48
+      ],
+      "trunk_radius": 1.22,
+      "trunk_height": 14.21,
+      "leaf_radius": 8.68,
+      "leaf_height": 17.36,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -6.45,
+        0.0,
+        83.52
+      ],
+      "trunk_radius": 1.2,
+      "trunk_height": 14.05,
+      "leaf_radius": 8.59,
+      "leaf_height": 17.17,
+      "species": "beech"
+    },
+    {
+      "position": [
+        20.55,
+        0.0,
+        81.52
+      ],
+      "trunk_radius": 1.25,
+      "trunk_height": 14.66,
+      "leaf_radius": 8.96,
+      "leaf_height": 17.92,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -69.45,
+        0.0,
+        48.52
+      ],
+      "trunk_radius": 0.96,
+      "trunk_height": 11.26,
+      "leaf_radius": 6.88,
+      "leaf_height": 13.76,
+      "species": "beech"
+    },
+    {
+      "position": [
+        30.55,
+        0.0,
+        79.52
+      ],
+      "trunk_radius": 1.29,
+      "trunk_height": 15.09,
+      "leaf_radius": 9.22,
+      "leaf_height": 18.44,
+      "species": "beech"
+    },
+    {
+      "position": [
+        85.55,
+        0.0,
+        -18.48
+      ],
+      "trunk_radius": 1.26,
+      "trunk_height": 14.73,
+      "leaf_radius": 9.0,
+      "leaf_height": 18.0,
+      "species": "beech"
+    },
+    {
+      "position": [
+        68.55,
+        0.0,
+        52.52
+      ],
+      "trunk_radius": 1.38,
+      "trunk_height": 16.14,
+      "leaf_radius": 9.86,
+      "leaf_height": 19.72,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -53.45,
+        0.0,
+        68.52
+      ],
+      "trunk_radius": 1.04,
+      "trunk_height": 12.19,
+      "leaf_radius": 7.45,
+      "leaf_height": 14.9,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -27.45,
+        0.0,
+        82.52
+      ],
+      "trunk_radius": 0.95,
+      "trunk_height": 11.14,
+      "leaf_radius": 6.8,
+      "leaf_height": 13.61,
+      "species": "beech"
+    },
+    {
+      "position": [
+        74.55,
+        0.0,
+        45.52
+      ],
+      "trunk_radius": 1.38,
+      "trunk_height": 16.18,
+      "leaf_radius": 9.89,
+      "leaf_height": 19.78,
+      "species": "oak"
+    },
+    {
+      "position": [
+        40.55,
+        0.0,
+        77.52
+      ],
+      "trunk_radius": 1.27,
+      "trunk_height": 14.79,
+      "leaf_radius": 9.04,
+      "leaf_height": 18.08,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -64.45,
+        0.0,
+        61.52
+      ],
+      "trunk_radius": 1.02,
+      "trunk_height": 11.96,
+      "leaf_radius": 7.31,
+      "leaf_height": 14.62,
+      "species": "oak"
+    },
+    {
+      "position": [
+        -40.45,
+        0.0,
+        79.52
+      ],
+      "trunk_radius": 1.24,
+      "trunk_height": 14.5,
+      "leaf_radius": 8.86,
+      "leaf_height": 17.72,
+      "species": "beech"
+    },
+    {
+      "position": [
+        10.55,
+        0.0,
+        91.52
+      ],
+      "trunk_radius": 1.15,
+      "trunk_height": 13.47,
+      "leaf_radius": 8.23,
+      "leaf_height": 16.46,
+      "species": "oak"
+    },
+    {
+      "position": [
+        74.55,
+        0.0,
+        54.52
+      ],
+      "trunk_radius": 1.37,
+      "trunk_height": 16.0,
+      "leaf_radius": 9.78,
+      "leaf_height": 19.56,
+      "species": "beech"
+    },
+    {
+      "position": [
+        84.55,
+        0.0,
+        37.52
+      ],
+      "trunk_radius": 1.29,
+      "trunk_height": 15.13,
+      "leaf_radius": 9.25,
+      "leaf_height": 18.49,
+      "species": "beech"
+    },
+    {
+      "position": [
+        80.55,
+        0.0,
+        45.52
+      ],
+      "trunk_radius": 1.3,
+      "trunk_height": 15.23,
+      "leaf_radius": 9.31,
+      "leaf_height": 18.62,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -62.45,
+        0.0,
+        68.52
+      ],
+      "trunk_radius": 1.13,
+      "trunk_height": 13.16,
+      "leaf_radius": 8.04,
+      "leaf_height": 16.08,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -25.45,
+        0.0,
+        89.52
+      ],
+      "trunk_radius": 0.99,
+      "trunk_height": 11.6,
+      "leaf_radius": 7.09,
+      "leaf_height": 14.17,
+      "species": "oak"
+    },
+    {
+      "position": [
+        -53.45,
+        0.0,
+        76.52
+      ],
+      "trunk_radius": 1.11,
+      "trunk_height": 12.99,
+      "leaf_radius": 7.94,
+      "leaf_height": 15.88,
+      "species": "beech"
+    },
+    {
+      "position": [
+        93.55,
+        0.0,
+        -8.48
+      ],
+      "trunk_radius": 1.2,
+      "trunk_height": 14.05,
+      "leaf_radius": 8.58,
+      "leaf_height": 17.17,
+      "species": "oak"
+    },
+    {
+      "position": [
+        -22.45,
+        0.0,
+        91.52
+      ],
+      "trunk_radius": 0.99,
+      "trunk_height": 11.6,
+      "leaf_radius": 7.09,
+      "leaf_height": 14.18,
+      "species": "oak"
+    },
+    {
+      "position": [
+        69.55,
+        0.0,
+        64.52
+      ],
+      "trunk_radius": 1.28,
+      "trunk_height": 14.92,
+      "leaf_radius": 9.12,
+      "leaf_height": 18.24,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -70.45,
+        0.0,
+        63.52
+      ],
+      "trunk_radius": 1.09,
+      "trunk_height": 12.8,
+      "leaf_radius": 7.82,
+      "leaf_height": 15.64,
+      "species": "beech"
+    }
+  ],
+  "bushes": [],
+  "source": {
+    "type": "osm",
+    "tee_latlon": [
+      55.9378036,
+      10.108688
+    ],
+    "pin_latlon": [
+      55.9385475,
+      10.1086988
+    ],
+    "centerline": "fairway_shape",
+    "elevation": "dhm",
+    "tee_elevation": 51.74,
+    "hole_way": "way/1418068288",
+    "fairway": "osm",
+    "aerial": "dk",
+    "aerial_bunkers": 0,
+    "aerial_waters": 0,
+    "made_green": false
+  }
+}

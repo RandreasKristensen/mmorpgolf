@@ -444,8 +444,8 @@ struct game_state {
     // Offline: the footprints my feet and the ruts my cart's tyres are laying (game/movement_marks.h).
     mark_trail foot_trail;
     mark_trail cart_trail;
-    // Holding F to push my cart out of sand (game/cart_push.h).
-    bool pushing_cart = false;
+    // Holding F braced against my cart's end to push it (game/cart_push.h).
+    std::optional<cart_brace> pushing_cart;
 
     // Offline or online, fixed from the menu until the player returns to it.
     // Progress changes only go through game/mode_dispatch.h, which keeps the

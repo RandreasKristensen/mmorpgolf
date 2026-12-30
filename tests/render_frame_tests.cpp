@@ -10,6 +10,7 @@
 #include "game/golf_bag.h"
 #include "game/hub_flow.h"
 #include "game/golf_cart.h"
+#include "game/green_read.h"
 #include "game/mode_dispatch.h"
 #include "game/shot_simulation.h"
 #include "game/swing.h"
@@ -26,6 +27,7 @@
 #include "renderer/prop_batch.h"
 #include "renderer/prop_frame.h"
 #include "renderer/primitive_mesh.h"
+#include "renderer/figure_shape.h"
 #include "renderer/remote_avatar_batch.h"
 #include "renderer/fence_batch.h"
 #include "renderer/hole_sign_batch.h"
@@ -169,7 +171,7 @@ TEST_CASE("the prompt shows beside the ball on foot, not away from it, over it o
     CHECK(make_render_data(state, text, shipped_content().skills, render_meshes{}, test_props(), test_fov_degrees, false)
               .prompts.empty());
 
-    // With the button prompts setting on a controller, the same line names its button.
+    // Played on a controller, the same line names its button.
     text_assets pad = text;
     pad.strings = with_pad_prompts(text.strings);
     CHECK(make_render_data(state, pad, shipped_content().skills, render_meshes{}, test_props(), test_fov_degrees, true)
@@ -909,9 +911,10 @@ TEST_CASE("what I hold follows the camera: the same on screen wherever I look, t
 
     const seen level = props_seen();
     REQUIRE(!level.batch.opaque_vertices().empty());
-    // Five puffs of smoke, then the beer's drops.
+    // The smoke's wisps (held_props.cpp), then the beer's drops.
+    constexpr std::size_t wisps = 28;
     const std::vector<glm::vec3> level_blobs = sphere_centres(level.batch.blended_vertices());
-    REQUIRE(level_blobs.size() > 5U);
+    REQUIRE(level_blobs.size() > wisps);
     float lowest_held = 1e9f;
     for (const prop_vertex& vertex : level.batch.opaque_vertices()) {
         lowest_held = std::min(lowest_held, vertex.position.y);
@@ -931,13 +934,13 @@ TEST_CASE("what I hold follows the camera: the same on screen wherever I look, t
         const std::vector<glm::vec3> blobs = sphere_centres(now.batch.blended_vertices());
         REQUIRE(blobs.size() == level_blobs.size());
         for (std::size_t i = 0; i < blobs.size(); ++i) {
-            if (i < 5) {
-                // A puff of smoke: over the tip in the world, as high as when looking level.
+            if (i < wisps) {
+                // A wisp of smoke: over the tip in the world, as high as when looking level.
                 CHECK(near(blobs[i].y - now.tip.y, level_blobs[i].y - level.tip.y, 0.0001f));
                 CHECK(blobs[i].y > now.tip.y);
             } else {
                 // A drop of beer: as far down the stream in the world as when looking level.
-                CHECK(near(blobs[i].y - blobs[5].y, level_blobs[i].y - level_blobs[5].y, 0.0001f));
+                CHECK(near(blobs[i].y - blobs[wisps].y, level_blobs[i].y - level_blobs[wisps].y, 0.0001f));
             }
         }
     };
@@ -1205,7 +1208,7 @@ TEST_CASE("a tipped cart is seen lying on the side it rolled onto, a sunk one re
     CHECK(highest > surface);
 }
 
-TEST_CASE("a golfer lifting a tipped cart holds its roof's edge as it rises, in my eyes and another's") {
+TEST_CASE("a golfer lifting a tipped cart holds its lowest roof edge as it rises, in my eyes and another's") {
     game_state state = started_game(fixture_hub_course());
     tip_my_cart(state, my_tip_roll_rate(state));
     const prop_model& model = test_props().at("golf_cart");
@@ -1217,11 +1220,15 @@ TEST_CASE("a golfer lifting a tipped cart holds its roof's edge as it rises, in 
     const glm::mat4 lying_frame = cart_frame(lying.carts[0]);
     const glm::vec3 roof_middle(lying_frame * glm::vec4(0.5f * (a + b), 1.0f));
     const glm::vec3 out = safe_normalize(horizontal(glm::vec3(lying_frame[1])), glm::vec3(1.0f, 0.0f, 0.0f));
+    REQUIRE(at_roof_side(state.cart.pose, roof_middle + out * 0.5f, state.tuning.cart));
     state.player.position = anchor_on_terrain(state.area, roof_middle + out * 0.5f);
     state.player.yaw = det_atan2(-out.x, -out.z);
     state.look.pitch = 0.0f;
     state.righting = cart_righting{0, 0.0f};
 
+    std::vector<float> hand_heights;
+    std::vector<float> eye_heights;
+    state.righting->elapsed = figure_push_settle_seconds;
     for (const float risen : {0.0f, 0.5f, 1.0f}) {
         cart_fall_shown& shown = state.cart_falls[0];
         shown.seen = cart_condition::tipped;
@@ -1235,7 +1242,7 @@ TEST_CASE("a golfer lifting a tipped cart holds its roof's edge as it rises, in 
         render_remote_avatar other;
         other.player_id = 7;
         other.position = state.player.position + glm::vec3(lying_frame[2]) * 0.6f;
-        pose_for_push(other, roof_middle, risen, 0);
+        pose_for_push(other, roof_middle, risen, 0, true, figure_push_settle_seconds);
         data.remote_avatars.push_back(other);
         grip_cart_roofs(data, test_props());
         REQUIRE(data.remote_avatars.back().push_hands);
@@ -1264,7 +1271,53 @@ TEST_CASE("a golfer lifting a tipped cart holds its roof's edge as it rises, in 
         for (const glm::vec3& hand : *data.my_figure->push_hands) {
             CHECK(glm::dot(hand - data.camera_position, glm::normalize(data.camera_target - data.camera_position)) > 0.1f);
         }
+        // Under the edge lying on the ground, never the one pointing up.
+        const glm::vec3 hand = (*data.my_figure->push_hands)[0];
+        hand_heights.push_back(hand.y - terrain_height(state.area, hand));
+        eye_heights.push_back(data.camera_position.y - state.player.position.y);
     }
+    // My eyes squat with me under it and come up as it rises.
+    const float standing_eye = my_eye_height(state);
+    CHECK(eye_heights[0] < standing_eye - 0.3f);
+    CHECK(eye_heights[0] < eye_heights[2]);
+    CHECK(eye_heights[2] > standing_eye - 0.15f);
+    CHECK(hand_heights[0] < 0.3f);
+    CHECK(hand_heights[0] < hand_heights[1]);
+    CHECK(hand_heights[1] < hand_heights[2]);
+}
+
+TEST_CASE("pushing my cart along, my hands are out on its roof's end before me, both in view") {
+    game_state state = started_game(fixture_hub_course());
+    REQUIRE(own_cart(state));
+    const prop_model& model = test_props().at("golf_cart");
+    const glm::vec3 forward = yaw_direction(state.cart.pose.yaw);
+    state.player.position = anchor_on_terrain(state.area, state.cart.pose.position - forward * (state.tuning.cart.body_back + 0.3f));
+    state.player.yaw = state.cart.pose.yaw;
+    state.look.pitch = 0.0f;
+    state.pushing_cart = cart_brace{};
+
+    const render_data data = frame_for(state);
+    REQUIRE(data.my_figure);
+    REQUIRE(data.my_figure->push);
+    REQUIRE(data.my_figure->push_hands);
+    REQUIRE(data.carts.size() == 1U);
+    const glm::mat4 to_cart = glm::inverse(cart_frame(data.carts[0]));
+    const glm::mat4 view_proj = glm::perspective(glm::radians(test_fov_degrees), 4.0f / 3.0f, 0.05f, 500.0f) *
+        glm::lookAt(data.camera_position, data.camera_target, world_up);
+    const std::array<glm::vec3, 2> hands = *data.my_figure->push_hands;
+    for (const glm::vec3& hand : hands) {
+        // On the roof's rear edge.
+        const glm::vec3 local(to_cart * glm::vec4(hand, 1.0f));
+        CHECK(near(local.y, model.point("roof_left_front").y, 0.01f));
+        CHECK(near(local.z, model.point("roof_right_rear").z, 0.01f));
+        const auto seen = project_to_screen(view_proj, hand);
+        REQUIRE(seen);
+        CHECK(std::abs(seen->x) < 1.0f);
+        CHECK(std::abs(seen->y) < 1.0f);
+    }
+    const auto left = project_to_screen(view_proj, hands[0]);
+    const auto right = project_to_screen(view_proj, hands[1]);
+    CHECK(left->x < right->x);
 }
 
 namespace {

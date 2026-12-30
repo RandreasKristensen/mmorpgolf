@@ -38,7 +38,9 @@ FIELD_PrimaryKeyAutoInc(tee_reservation, reservation_id)
 FIELD_Unique(tee_reservation, account_id)
 FIELD_Index(tee_reservation, slot_id)
 
-// Durable audit, never deleted on booking changes, completion or disconnect.
+// When a round really started, for judging how tee times run: kept through
+// booking changes and disconnects for server.tee_start_keep_days, or until its
+// account is deleted.
 struct tee_start_row {
     std::uint64_t reservation_id;
     std::uint64_t account_id;

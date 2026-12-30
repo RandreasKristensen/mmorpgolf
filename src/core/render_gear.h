@@ -50,7 +50,7 @@ void hold_wheels(render_data& data, const prop_catalog& props, const dap_hand_si
 // Every seated figure's wrists resting on its seat back's top, should it look
 // back (render_remote_avatar::seat_back_wrists), on its cart as drawn.
 void reach_seat_backs(render_data& data, const prop_catalog& props);
-// Every figure pushing at a tipped cart holding its roof's edge as drawn in
+// Every figure lifting a tipped cart or pushing one holding its roof's edge as drawn in
 // `data.carts` (render_remote_avatar::push_hands), turned to its hands.
 void grip_cart_roofs(render_data& data, const prop_catalog& props);
 

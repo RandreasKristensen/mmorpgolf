@@ -598,7 +598,7 @@ menu is open, including pause and settings. No course geometry or held props
 show behind a menu. `renderer/menu_backdrop.h` frames the view without changing
 the gameplay camera.
 The visual tour starts only from `MMORPGOLF_TOUR`. Esc while walking opens
-RESUME (selected), HOME, QUIT, BALL RELIEF and the settings icon, with no title or
+RESUME (selected), HOME, QUIT, BALL RELIEF and the settings and controls icons, with no title or
 confirmation. Esc resumes. HOME returns to the hub online or practice ground
 offline; QUIT exits the game.
 
@@ -607,7 +607,11 @@ changed by Q/E or a click. Typing searches all settings across tabs, while
 keeping the current tab selected; clearing the search restores that tab's
 list. Account holds linking and signing out. Each screen has one frame;
 titles name places, never questions. No menu has a key-hint footer. The
-controls screen owns those instructions. Licences are pages from
+controls screen owns those instructions: a tab each for the mouse, a laptop's
+touchpad and the controller, opened on the way last played (`core/controls_screen.h`)
+and changed by Q/E or a click, each split into on foot, in a cart, over the
+ball (looking down, looking up) and the bag, menus and map. The main menu,
+settings and the pause menu all open it. Licences are pages from
 `interface/licences.json`; full distribution notices remain in `THIRD_PARTY.txt`.
 
 **What is on screen.** One place decides every HUD element from the game state

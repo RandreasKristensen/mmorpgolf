@@ -206,12 +206,26 @@ struct render_collectible {
 };
 
 // What play left on the ground (game/ground_marks.h), draped on it by core
-// (core/render_marks.h): triangles by their paint, counter-clockwise seen
-// from above, drawn a layer above the ground they lie on.
-enum class ground_paint : std::uint8_t { soil, sand_fill, green_dent, turf_track, sand_shadow };
-inline constexpr std::size_t ground_paint_count = 5;
+// (core/render_marks.h): triangles by how far a track has faded and by their
+// paint, counter-clockwise seen from above, drawn a layer above the ground
+// they lie on. A track on a green is pressed grass (darker where it knocked
+// the dew or rain off), its shoulders softer, or torn turf where it slid; it
+// fades towards its shoulders' paint over its life.
+enum class ground_paint : std::uint8_t {
+    soil,
+    sand_fill,
+    green_dent,
+    turf_track,
+    sand_shadow,
+    green_track,
+    green_track_wet,
+    green_track_edge,
+    torn_turf
+};
+inline constexpr std::size_t ground_paint_count = 9;
+inline constexpr std::size_t ground_fade_steps = 4;
 struct render_ground_marks {
-    std::array<std::vector<glm::vec3>, ground_paint_count> triangles;
+    std::array<std::array<std::vector<glm::vec3>, ground_paint_count>, ground_fade_steps> triangles;
 };
 
 // What a box on the ground or in hand is painted: turf (grass up, soil

@@ -11,7 +11,5 @@
   "pull_counts_per_second": 120.0,
   "flick_swipes": 1.2,
   "cursor_heights_per_second": 0.9,
-  "touchpad_units_across": 8.0,
-  "touchpad_height_share": 0.45,
   "touchpad_split": 0.5
 }

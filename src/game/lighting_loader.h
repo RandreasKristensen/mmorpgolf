@@ -298,12 +298,17 @@ struct marker_colors {
     glm::vec3 flag{0.0f};
     // What play leaves on the ground (game/ground_marks.h): a divot hole's
     // soil, sand filling one, a dent in a green, tyre tracks on turf, the
-    // shade of a mark in sand, and a divot's turf on top.
+    // shade of a mark in sand, and a divot's turf on top. A tyre track on a
+    // green: its pressed middle dry and wet, its shoulders, and turf it tore.
     glm::vec3 divot_soil{0.0f};
     glm::vec3 divot_sand{0.0f};
     glm::vec3 green_dent{0.0f};
     glm::vec3 turf_track{0.0f};
     glm::vec3 sand_shadow{0.0f};
+    glm::vec3 green_track{0.0f};
+    glm::vec3 green_track_wet{0.0f};
+    glm::vec3 green_track_edge{0.0f};
+    glm::vec3 torn_turf{0.0f};
     glm::vec3 turf_grass{0.0f};
     glm::vec3 rake{0.0f};  // a bunker's rake, handle and head
     glm::vec3 sand_bottle{0.0f};

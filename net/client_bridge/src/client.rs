@@ -280,6 +280,7 @@ impl StdbClient {
         watch!(my_round_history, MyRoundHistory);
         watch!(my_history_page, MyHistoryPage);
         watch!(my_link_code, MyLinkCode);
+    watch!(my_support_code, MySupportCode);
         watch!(my_link_status, MyLinkStatus);
         watch!(my_knockout_notice, MyKnockoutNotice);
         watch!(server_protocol, ServerProtocol);

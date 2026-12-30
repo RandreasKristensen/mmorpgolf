@@ -1,5 +1,6 @@
 #include "doctest.h"
 
+#include "core/controls_screen.h"
 #include "core/startup_flow.h"
 #include "game/content_files.h"
 #include "game/text_ids.h"
@@ -66,27 +67,88 @@ TEST_CASE("Escape leaves submenus one step and never asks a question at main") {
     CHECK(state.flow == startup_flow::main); CHECK(result.action == startup_action::none);
 }
 
-TEST_CASE("pause opens on RESUME and HOME and QUIT act without confirmation") {
+TEST_CASE("pause opens on RESUME and HOME, MAIN MENU and QUIT act without confirmation") {
     input_state enter, escape;
     enter.enter.pressed = true; escape.escape.pressed = true;
-    for (int choice = 0; choice < 4; ++choice) {
+    for (int choice = 0; choice < 5; ++choice) {
         startup_flow_state state; enter_playing(state); open_pause_menu(state);
         CHECK(state.pause_selection == 0);
         const auto menu = make_pause_menu_render_data(state, shipped_text_assets(), {});
-        CHECK(menu.title.empty()); REQUIRE(menu.tiles.size() == 5U); CHECK(menu.tiles[0].selected);
-        CHECK(menu.tiles[3].title == "BALL RELIEF");
-        for (int tile = 0; tile < 5; ++tile) {
-            CHECK(startup_tile_at(menu.screen, 5, startup_tile_center(menu.screen, tile, 5)) == tile);
+        CHECK(menu.title.empty()); REQUIRE(menu.tiles.size() == 7U); CHECK(menu.tiles[0].selected);
+        CHECK(menu.tiles[2].title == "MAIN MENU"); CHECK(menu.tiles[4].title == "BALL RELIEF");
+        CHECK(menu.tiles[6].title == "CONTROLS");
+        for (int tile = 0; tile < 7; ++tile) {
+            CHECK(startup_tile_at(menu.screen, 7, startup_tile_center(menu.screen, tile, 7)) == tile);
         }
         state.pause_selection = choice;
         const auto result = update_pause_menu(state, enter, {}, {});
-        CHECK(!state.pause_active); CHECK(result.home == (choice == 1)); CHECK(result.quit == (choice == 2));
-        CHECK(result.relief == (choice == 3));
+        CHECK(!state.pause_active); CHECK(result.home == (choice == 1)); CHECK(result.main_menu == (choice == 2));
+        CHECK(result.quit == (choice == 3)); CHECK(result.relief == (choice == 4));
     }
     startup_flow_state state; open_pause_menu(state);
     const auto result = update_pause_menu(state, escape, {}, {});
-    CHECK(!state.pause_active); CHECK(!result.home); CHECK(!result.quit);
+    CHECK(!state.pause_active); CHECK(!result.home); CHECK(!result.quit); CHECK(!result.main_menu);
     CHECK(has_sound(result.sounds, ui_sound::back));
+}
+
+TEST_CASE("the controls screen opens on the way last played, Q/E and a click change its tab, from every menu") {
+    controls_played played;
+    input_state keys;
+    note_controls_played(played, input_device::keyboard, keys);
+    CHECK(played.last == controls_scheme::mouse);
+    keys.touchpad_travel = glm::vec2(0.0f, 0.4f);
+    note_controls_played(played, input_device::keyboard, keys);
+    CHECK(played.last == controls_scheme::touchpad);
+    note_controls_played(played, input_device::pad, {});
+    CHECK(played.last == controls_scheme::controller);
+    // Back on the keyboard, the pointer last told until the mouse's own wheel turns.
+    note_controls_played(played, input_device::keyboard, {});
+    CHECK(played.last == controls_scheme::touchpad);
+    input_state wheel;
+    wheel.wheel_steps = 1;
+    note_controls_played(played, input_device::keyboard, wheel);
+    CHECK(played.last == controls_scheme::mouse);
+
+    input_state enter, escape, next, back;
+    enter.enter.pressed = true; escape.escape.pressed = true; next.key_e.pressed = true; back.key_q.pressed = true;
+    startup_flow_state state;
+    state.played.last = controls_scheme::controller;
+    state.selection = static_cast<int>(main_menu_item::help);
+    update_startup_menu(state, enter, {}, two_courses());
+    REQUIRE(state.flow == startup_flow::help);
+    CHECK(state.controls_tab == controls_scheme::controller);
+    const auto menu = make_startup_menu_render_data(state, two_courses(), shipped_text_assets());
+    CHECK(menu.screen == startup_menu_screen::help);
+    REQUIRE(menu.tabs.size() == 3U);
+    CHECK(menu.selected_tab == 2);
+    const auto result = update_startup_menu(state, next, {}, two_courses());
+    CHECK(state.controls_tab == controls_scheme::mouse);
+    CHECK(has_sound(result.sounds, ui_sound::move));
+    update_startup_menu(state, back, {}, two_courses());
+    CHECK(state.controls_tab == controls_scheme::controller);
+    update_startup_menu(state, {}, menu_pointer{std::nullopt, startup_tab_box(1, 3).center}, two_courses());
+    CHECK(state.controls_tab == controls_scheme::touchpad);
+    // Back to the main menu, the way last played is kept.
+    update_startup_menu(state, escape, {}, two_courses());
+    CHECK(state.flow == startup_flow::main);
+    CHECK(state.played.last == controls_scheme::controller);
+
+    // In a round: the pause menu's CONTROLS, and Escape back to the pause menu.
+    startup_flow_state paused;
+    enter_playing(paused); open_pause_menu(paused);
+    paused.played.last = controls_scheme::touchpad;
+    paused.pause_selection = 6;
+    update_pause_menu(paused, enter, {}, {});
+    CHECK(paused.pause_active);
+    CHECK(paused.pause_controls);
+    CHECK(paused.controls_tab == controls_scheme::touchpad);
+    CHECK(make_pause_menu_render_data(paused, shipped_text_assets(), {}).screen == startup_menu_screen::help);
+    update_pause_menu(paused, next, {}, {});
+    CHECK(paused.controls_tab == controls_scheme::controller);
+    update_pause_menu(paused, escape, {}, {});
+    CHECK(paused.pause_active);
+    CHECK(!paused.pause_controls);
+    CHECK(make_pause_menu_render_data(paused, shipped_text_assets(), {}).screen == startup_menu_screen::pause);
 }
 
 TEST_CASE("word and icon hit boxes select the visible menu item") {

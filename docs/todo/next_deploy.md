@@ -12,3 +12,8 @@ A database has one name, so the switch happens with the deploy itself:
    (the identity from `spacetime list --server maincloud`); its data and
    accounts stay.
 4. Release the build. Older builds can no longer reach the server.
+
+The game's PRIVACY opens https://mmorpgolf.com/privacy/, so deploy the website
+first (`mmorpgolf-website/docs/operations.md`), once support@mmorpgolf.com receives
+mail. Repeating deletions made before the rename takes `--deleted-on golfpp`
+([privacy](../privacy.md)).

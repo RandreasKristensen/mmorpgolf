@@ -23,7 +23,7 @@ cart_decision take_wheel_rule(const room_cart& cart, std::uint64_t account, cons
 cart_decision leave_wheel_rule(const room_cart& cart, std::uint64_t account);
 // Why `player` cannot hold F at `cart` to stand it up (a server error), or
 // empty: it must lie tipped, within reach of its footprint (cart.board_reach
-// and the server's slack).
+// and the server's slack), on its roof's side (cart_seats.h at_roof_side).
 std::string hold_cart_error(const room_cart& cart, const glm::vec3& player, const game_tuning& tuning);
 // Stands a tipped cart on its wheels where it lies, clear of the area's
 // solids and `others` (cart_obstacles_of the other carts, people and bodies).

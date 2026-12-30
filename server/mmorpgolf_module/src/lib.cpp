@@ -95,6 +95,8 @@ FIELD_PrimaryKey(server_config, id)
 // their hand (handedness), natural shape (game/golfer.h natural_shape,
 // natural_shape_unset until picked), favourite colour (game/gear_paint.h,
 // 0 for none) and height (cm, game/body_shape.h; 0 the standard golfer).
+// Everyone may read this table, so created_at and last_login stay zero: no
+// player needs to know when another plays (docs/privacy.md).
 struct player_row {
     std::uint64_t account_id;
     std::string display_name;
@@ -405,6 +407,7 @@ FIELD_Default(avatar_motion, compass_from, 0.0f)
 #include "flight_schema.h"
 #include "lightning_schema.h"
 #include "statistics_schema.h"
+#include "privacy_schema.h"
 
 // A player's ball, as game_state::ball offline: in play on its hole, or
 // in_cup (the cup's centre on the ground, with the strokes it was holed in)
@@ -847,7 +850,7 @@ struct link_status {
 };
 SPACETIMEDB_STRUCT(link_status, result, at)
 
-// What my_link_code shows the caller.
+// What my_link_code and my_support_code show the caller.
 struct link_code_view {
     std::string code;
     Timestamp expires_at;
@@ -1579,7 +1582,6 @@ void start_session(ReducerContext& ctx, const std::uint64_t account_id) {
     }
     if (std::optional<player_row> player = ctx.db[player_account_id].find(account_id)) {
         player->online = true;
-        player->last_login = ctx.timestamp;
         ctx.db[player_account_id].update(*player);
         earn_stage_achievement(ctx, *player);
     }
@@ -1599,6 +1601,22 @@ void delete_link_code(ReducerContext& ctx, const std::uint64_t account_id) {
         ctx.db[link_code_expiry_scheduled_id].delete_by_key(id);
     }
     ctx.db[link_code_code].delete_by_key(code->code);
+}
+
+// Deletes the account's support code, if any, with its expiry.
+void delete_support_code(ReducerContext& ctx, const std::uint64_t account_id) {
+    const std::optional<support_code_row> code = ctx.db[support_code_account_id].find(account_id);
+    if (!code) {
+        return;
+    }
+    std::vector<std::uint64_t> expiries;
+    for (const support_code_expiry_row& expiry : ctx.db[support_code_expiry_code].filter(code->code)) {
+        expiries.push_back(expiry.scheduled_id);
+    }
+    for (const std::uint64_t id : expiries) {
+        ctx.db[support_code_expiry_scheduled_id].delete_by_key(id);
+    }
+    ctx.db[support_code_code].delete_by_key(code->code);
 }
 
 // --- Items: what an account has equipped, and the effects on it now.
@@ -1744,7 +1762,8 @@ cart_pose free_parking(ReducerContext& ctx, const std::uint64_t room_id, const s
 }
 
 // Deletes the account and everything keyed by it: its room state, session,
-// logins, link rows and every golfer's progress.
+// logins, codes, tee starts and every golfer's progress. A body it left lies
+// until it expires, and a knockout's notice until its connection has read it.
 void delete_account(ReducerContext& ctx, const std::uint64_t account_id) {
     if (auto booking = ctx.db[tee_reservation_account_id].find(account_id)) {
         erase_reservation(ctx, *booking);
@@ -1753,7 +1772,16 @@ void delete_account(ReducerContext& ctx, const std::uint64_t account_id) {
     ctx.db[session_account_id].delete_by_key(account_id);
     ctx.db[tee_book_status_account_id].delete_by_key(account_id);
     delete_link_code(ctx, account_id);
+    delete_support_code(ctx, account_id);
     ctx.db[link_budget_account_id].delete_by_key(account_id);
+    ctx.db[ball_tally_account_id].delete_by_key(account_id);
+    std::vector<std::uint64_t> starts;
+    for (const tee_start_row& start : ctx.db[tee_start_account_id].filter(account_id)) {
+        starts.push_back(start.reservation_id);
+    }
+    for (const std::uint64_t id : starts) {
+        ctx.db[tee_start_reservation_id].delete_by_key(id);
+    }
     std::vector<Identity> logins;
     for (const account_login_row& login : ctx.db[account_login_account_id].filter(account_id)) {
         logins.push_back(login.identity);
@@ -2130,10 +2158,59 @@ SPACETIMEDB_INIT(init, ReducerContext ctx) {
     return Ok();
 }
 
+// Deletes the records kept only for a while (docs/privacy.md): tee starts past
+// server.tee_start_keep_days, the counts and outcomes of linking logins past
+// server.link_record_keep_hours, and any sign-in time in the public player table.
+void delete_old_records(ReducerContext& ctx) {
+    const server_tuning& server = cached_content()->tuning.server;
+    const std::int64_t now = ctx.timestamp.micros_since_epoch();
+    const std::int64_t starts_from = now - hours_to_micros(server.tee_start_keep_days * 24.0f);
+    const std::int64_t links_from = now - hours_to_micros(server.link_record_keep_hours);
+    std::vector<std::uint64_t> starts;
+    for (const tee_start_row& start : ctx.db[tee_start]) {
+        if (start.started_at < starts_from) {
+            starts.push_back(start.reservation_id);
+        }
+    }
+    for (const std::uint64_t id : starts) {
+        ctx.db[tee_start_reservation_id].delete_by_key(id);
+    }
+    std::vector<std::uint64_t> budgets;
+    for (const link_budget_row& budget : ctx.db[link_budget]) {
+        if (budget.window_start < links_from) {
+            budgets.push_back(budget.account_id);
+        }
+    }
+    for (const std::uint64_t account : budgets) {
+        ctx.db[link_budget_account_id].delete_by_key(account);
+    }
+    std::vector<Identity> attempts;
+    for (const link_attempt_row& attempt : ctx.db[link_attempt]) {
+        if (attempt.last_at.micros_since_epoch() < links_from) {
+            attempts.push_back(attempt.identity);
+        }
+    }
+    for (const Identity& identity : attempts) {
+        ctx.db[link_attempt_identity].delete_by_key(identity);
+    }
+    const Timestamp never = Timestamp::from_micros_since_epoch(0);
+    std::vector<player_row> timed;
+    for (const player_row& account : ctx.db[player]) {
+        if (account.created_at > never || account.last_login > never) {
+            timed.push_back(account);
+        }
+    }
+    for (player_row& account : timed) {
+        account.created_at = never;
+        account.last_login = never;
+        ctx.db[player_account_id].update(account);
+    }
+}
+
 // Sums the oldest awards past their source's server.xp_award_keep_hours, at
 // most server.xp_rollup_batch_awards, into their golfer's rollup for that skill
 // and month, and deletes them; the rest wait for the next run. Skill totals
-// don't change.
+// don't change. Then deletes the records whose time is up.
 SPACETIMEDB_REDUCER(roll_up_xp, ReducerContext ctx, xp_rollup_run_row run) {
     static_cast<void>(run);
     if (ctx.sender() != ctx.database_identity()) {
@@ -2162,6 +2239,7 @@ SPACETIMEDB_REDUCER(roll_up_xp, ReducerContext ctx, xp_rollup_run_row run) {
             ctx.db[xp_rollup].insert(xp_rollup_row{0, key, sum.golfer_id, sum.skill_id, sum.month, sum.amount});
         }
     }
+    delete_old_records(ctx);
     return Ok();
 }
 
@@ -2221,7 +2299,7 @@ SPACETIMEDB_CLIENT_CONNECTED(client_connected, ReducerContext ctx) {
     std::optional<account_login_row> login = ctx.db[account_login_identity].find(ctx.sender());
     if (!login) {
         const player_row created =
-            ctx.db[player].insert(player_row{0, "", "", false, ctx.timestamp, ctx.timestamp,
+            ctx.db[player].insert(player_row{0, "", "", false, Timestamp::from_micros_since_epoch(0), Timestamp::from_micros_since_epoch(0),
                                              static_cast<std::uint8_t>(handedness::right), natural_shape_unset, 0, "", 0});
         login = account_login_row{ctx.sender(), created.account_id, login_method_name(*method), ctx.timestamp};
         ctx.db[account_login].insert(*login);
@@ -2436,6 +2514,8 @@ SPACETIMEDB_REDUCER(redeem_link_code, ReducerContext ctx, std::string typed_code
     record_link_attempt(ctx, attempt, link_result_linked);
     return Ok();
 }
+
+#include "privacy_reducers.h"
 
 // =============================================================================
 // Rooms and groups
@@ -3842,6 +3922,15 @@ SPACETIMEDB_VIEW(std::optional<link_code_view>, my_link_code, Public, ViewContex
         return std::nullopt;
     }
     const std::optional<link_code_row> code = ctx.db[link_code_account_id].find(login->account_id);
+    return code ? std::optional<link_code_view>(link_code_view{code->code, code->expires_at}) : std::nullopt;
+}
+
+SPACETIMEDB_VIEW(std::optional<link_code_view>, my_support_code, Public, ViewContext ctx) {
+    const std::optional<account_login_row> login = ctx.db[account_login_identity].find(ctx.sender());
+    if (!login) {
+        return std::nullopt;
+    }
+    const std::optional<support_code_row> code = ctx.db[support_code_account_id].find(login->account_id);
     return code ? std::optional<link_code_view>(link_code_view{code->code, code->expires_at}) : std::nullopt;
 }
 

@@ -1,6 +1,7 @@
 #include "core/online_menus.h"
 
 #include "core/menu_controls.h"
+#include "game/settings.h"
 #include "game/text_ids.h"
 
 #include <cmath>
@@ -13,7 +14,14 @@ enum class login_tile {
     sign_in,
     retry,
     cancel,
+    privacy,
     back
+};
+
+enum class name_tile {
+    ok,
+    have_account,
+    privacy
 };
 
 bool connected(const online_menu_status& online) {
@@ -34,9 +42,26 @@ std::vector<login_tile> login_tiles(const online_menu_status& online) {
         return {login_tile::back};
     }
     if (idle(online)) {
-        return {needs_sign_in(online) ? login_tile::sign_in : login_tile::retry, login_tile::back};
+        std::vector<login_tile> tiles{needs_sign_in(online) ? login_tile::sign_in : login_tile::retry};
+        if (!online.privacy_url.empty()) {
+            tiles.push_back(login_tile::privacy);
+        }
+        tiles.push_back(login_tile::back);
+        return tiles;
     }
     return {login_tile::cancel};
+}
+
+// A guest has no account to link this login to.
+std::vector<name_tile> name_tiles(const online_menu_status& online) {
+    std::vector<name_tile> tiles{name_tile::ok};
+    if (!online.guest) {
+        tiles.push_back(name_tile::have_account);
+    }
+    if (!online.privacy_url.empty()) {
+        tiles.push_back(name_tile::privacy);
+    }
+    return tiles;
 }
 
 void request(startup_menu_result& result, const online_request_type type, std::string text = {}) {
@@ -169,16 +194,14 @@ void update_login(startup_flow_state& state,
     case login_tile::retry:
         request(result, online_request_type::begin_login);
         break;
+    case login_tile::privacy:
+        result.settings_action = setting_action_open_privacy;
+        break;
     case login_tile::cancel:
     case login_tile::back:
         leave_to_main(state, online, result);
         break;
     }
-}
-
-// OK, and I ALREADY HAVE AN ACCOUNT unless a guest, who cannot link.
-int name_entry_tiles(const online_menu_status& online) {
-    return online.guest ? 1 : 2;
 }
 
 void update_name_entry(startup_flow_state& state,
@@ -187,8 +210,9 @@ void update_name_entry(startup_flow_state& state,
                        const online_menu_status& online,
                        startup_menu_result& result) {
     state.field = apply_text_input(state.field, input.text_typed, input.backspace.pressed);
-    const int hit =
-        select_with_input(startup_menu_screen::form, 1, state.selection, name_entry_tiles(online), input, pointer, result.sounds);
+    const std::vector<name_tile> tiles = name_tiles(online);
+    const int hit = select_with_input(startup_menu_screen::form, 1, state.selection, static_cast<int>(tiles.size()), input,
+                                      pointer, result.sounds);
     if (input.escape.pressed) {
         result.sounds.push_back(ui_sound::back);
         return_to_main_menu(state);
@@ -197,9 +221,15 @@ void update_name_entry(startup_flow_state& state,
     if (!accepted(input, hit)) {
         return;
     }
-    if (state.selection == 1) {
+    const name_tile tile = tiles[static_cast<std::size_t>(state.selection)];
+    if (tile == name_tile::have_account) {
         result.sounds.push_back(ui_sound::select);
         open_link_code_entry(state);
+        return;
+    }
+    if (tile == name_tile::privacy) {
+        result.sounds.push_back(ui_sound::select);
+        result.settings_action = setting_action_open_privacy;
         return;
     }
     if (state.waiting || state.field.value.empty()) {
@@ -279,24 +309,28 @@ const char* login_tile_key(const login_tile tile) {
         return text_menu_login_retry;
     case login_tile::cancel:
         return text_menu_login_cancel;
+    case login_tile::privacy:
+        return text_menu_privacy;
     case login_tile::back:
         return text_menu_login_back;
     }
     return text_menu_login_back;
 }
 
-const char* login_tile_hint_key(const login_tile tile) {
+std::string login_tile_hint(const login_tile tile, const text_assets& text, const online_menu_status& online) {
     switch (tile) {
     case login_tile::sign_in:
-        return text_menu_login_sign_in_hint;
+        return lookup_text(text, text_menu_login_sign_in_hint);
     case login_tile::retry:
-        return text_menu_login_retry_hint;
+        return lookup_text(text, text_menu_login_retry_hint);
     case login_tile::cancel:
-        return text_menu_login_cancel_hint;
+        return lookup_text(text, text_menu_login_cancel_hint);
+    case login_tile::privacy:
+        return privacy_hint(text, online);
     case login_tile::back:
-        return text_menu_login_back_hint;
+        break;
     }
-    return text_menu_login_back_hint;
+    return lookup_text(text, text_menu_login_back_hint);
 }
 }
 
@@ -380,23 +414,34 @@ void make_online_menu_render_data(const startup_flow_state& state,
         login_render_data(text, online, menu);
         const std::vector<login_tile> tiles = login_tiles(online);
         for (std::size_t i = 0; i < tiles.size(); ++i) {
-            add_tile(menu, lookup_text(text, login_tile_key(tiles[i])), lookup_text(text, login_tile_hint_key(tiles[i])), selected(i));
+            add_tile(menu, lookup_text(text, login_tile_key(tiles[i])), login_tile_hint(tiles[i], text, online), selected(i));
         }
         break;
     }
-    case startup_flow::name_entry:
+    case startup_flow::name_entry: {
         menu.title = lookup_text(text, text_menu_name_title);
         menu.subtitle = lookup_text(text, text_menu_name_subtitle);
         menu.field = state.field;
         if (state.waiting) {
             set_message(menu, lookup_text(text, text_menu_name_waiting), message_severity::status);
         }
-        add_tile(menu, lookup_text(text, text_menu_name_ok), lookup_text(text, text_menu_name_ok_hint), selected(0));
-        if (name_entry_tiles(online) > 1) {
-            add_tile(menu, lookup_text(text, text_menu_name_have_account), lookup_text(text, text_menu_name_have_account_hint),
-                     selected(1));
+        const std::vector<name_tile> tiles = name_tiles(online);
+        for (std::size_t i = 0; i < tiles.size(); ++i) {
+            switch (tiles[i]) {
+            case name_tile::ok:
+                add_tile(menu, lookup_text(text, text_menu_name_ok), lookup_text(text, text_menu_name_ok_hint), selected(i));
+                break;
+            case name_tile::have_account:
+                add_tile(menu, lookup_text(text, text_menu_name_have_account),
+                         lookup_text(text, text_menu_name_have_account_hint), selected(i));
+                break;
+            case name_tile::privacy:
+                add_tile(menu, lookup_text(text, text_menu_privacy), privacy_hint(text, online), selected(i));
+                break;
+            }
         }
         break;
+    }
     case startup_flow::link_code_entry:
         menu.title = lookup_text(text, text_menu_link_entry_title);
         menu.subtitle = lookup_text(text, text_menu_link_entry_subtitle);

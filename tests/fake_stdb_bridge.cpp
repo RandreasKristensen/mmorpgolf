@@ -321,6 +321,10 @@ void stdb_create_link_code(stdb_client*) {
     record("stdb_create_link_code");
 }
 
+void stdb_create_support_code(stdb_client*) {
+    record("stdb_create_support_code");
+}
+
 void stdb_redeem_link_code(stdb_client*, const char* code, const size_t len) {
     record("stdb_redeem_link_code", text_of(code, len));
 }

@@ -11,7 +11,7 @@ tooling\osm_import\.osm_cache (downloaded elevation, aerial photos and OSM
 responses; downloading again is slow) is only reported, and removed with
 -ImportCache. -DryRun lists everything and deletes nothing.
 
-Never touches sources, assets\, docs\, .git, the Dataforsyningen token,
+Never touches sources, assets\, docs\, .git, the Datafordeleren API key,
 tooling\osm_import\.local or any database.
 #>
 [CmdletBinding()]

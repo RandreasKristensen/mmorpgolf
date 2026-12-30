@@ -36,7 +36,11 @@ between them. Progress is keyed by an account, which can have several logins;
 an anonymous login is a guest (`is_guest_login`): deleted on disconnect, and
 it cannot link logins. A signed-in account that never claimed a name is deleted
 the same way when its session ends (`account_ends_with_session`), so an identity
-that never finished registering starts fresh; a named account is never deleted.
+that never finished registering starts fresh; a named account is deleted only when
+its player asks (`admin_delete_account`; the procedure, and what each table keeps
+and for how long, is in [privacy](privacy.md)). A new table goes in
+`tooling/privacy/tables.json` and, if it has an account's rows, in `delete_account`.
+Nothing private goes in a Public table: any client can read all of it.
 A server from `--server` or `MMORPGOLF_SERVER` (`with_overrides`, `src/net/online_config.h`) never
 receives a sign-in: it is always anonymous, `https://`/`wss://` only (plain
 `http://`/`ws://` for loopback), no userinfo; a refused one logs and leaves
@@ -132,7 +136,7 @@ owner is in the room: leaving deletes the row.
 server.** `hold_cart(expected_room, owner)` and `release_cart(expected_room)`
 set and clear the golfer's avatar row `righting_owner` (also in `net_motion`;
 clients never send it, `update_motion` keeps it only while they stay on foot
-within reach of that cart and clears it otherwise). Everyone reads the strain
+within reach of that cart, on its roof's side (`hold_cart_error`), and clears it otherwise). Everyone reads the strain
 pose from those rows. Whenever the holders change, `refresh_righting` asks
 `righting_holds` (`src/game/cart_righting.h`) of the holders' Strength levels,
 read from their own progress rows, never a client's claim: the first time it
@@ -305,7 +309,7 @@ bus and return bus go through mode_dispatch in both modes.
   starter's early call; lateness is then negative). Group members prepare in stable lanes
   (`server.group_tee_spacing_meters`); other groups' unstruck balls block entry.
 - Only the first accepted strike starts a round: it writes `started_at` and the
-  Private `tee_start` audit. Unstarted reservations that boarded expire at scheduled +
+  Private `tee_start` audit, kept for `server.tee_start_keep_days`. Unstarted reservations that boarded expire at scheduled +
   `server.tee_expiry_minutes`; every start and travel rechecks these boundaries.
 - Disconnect abandons the hole in play but keeps completed scores and the
   booking. Completion releases the seat once and keeps the card until
@@ -467,7 +471,7 @@ offline; completed scores and the booking stay) and writes a Private
 `knockout_notice` row, keyed by the session's identity, which the `my_knockout_notice`
 view shows only to that connection. A body belongs to the world, not the golfer:
 leaving, reconnecting, a deleted guest account or a republish never remove it,
-only its expiry. Clients read their room's bodies through the room subscription
+only its expiry or its player having their account deleted. Clients read their room's bodies through the room subscription
 (`SELECT * FROM body WHERE room_id = …`, `online_view::bodies`) and shots and
 movement collide with them as with any dynamic solid (`room_snapshot`,
 `room_move_world`). A notice arriving ends the client's session

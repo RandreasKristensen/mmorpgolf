@@ -28,13 +28,20 @@ constexpr float column_half_height = 0.095f;
 // The least space between two tiles when they close up.
 constexpr float column_min_gap = 0.02f;
 
+// The account tab's lone tile is a code screen's DONE, under the code.
+float column_top_for(const startup_menu_screen screen, const int count) {
+    const bool under_code = screen == startup_menu_screen::account && count == 1;
+    return screen == startup_menu_screen::form || under_code ? form_column_top
+        : screen == startup_menu_screen::settings || screen == startup_menu_screen::account ? 0.23f : column_top;
+}
+
 // Tile spacing: the usual pitch, or less when that many tiles would run
 // past the bottom. Tiles shrink with it, giving up their gap first.
 float column_pitch_for(const startup_menu_screen screen, const int count) {
     if (screen == startup_menu_screen::form || count <= 1) {
         return column_pitch;
     }
-    const float top = screen == startup_menu_screen::settings ? 0.23f : column_top;
+    const float top = column_top_for(screen, count);
     return std::min(column_pitch, (top - column_bottom + column_min_gap) / static_cast<float>(count));
 }
 
@@ -49,6 +56,10 @@ int startup_picker_columns(const startup_menu_screen screen) {
     return screen == startup_menu_screen::course_book ? 1 : 3;
 }
 
+int startup_menu_words(const startup_menu_screen screen) {
+    return screen == startup_menu_screen::main ? 3 : screen == startup_menu_screen::pause ? 5 : 0;
+}
+
 int startup_picker_rows(const startup_menu_screen screen) {
     return screen == startup_menu_screen::course_book ? card_rows : 3;
 }
@@ -58,8 +69,8 @@ glm::vec2 startup_tile_center(const startup_menu_screen screen, const int index,
         // The main menu's words sit centred to the eye (a little above the
         // middle) between the logo and its icons.
         const bool main = screen == startup_menu_screen::main;
-        const int words = main ? 3 : 4;
-        if (index < words) { return glm::vec2(0.0f, (main ? -0.10f : 0.27f) - static_cast<float>(index) * (main ? 0.18f : 0.20f)); }
+        const int words = startup_menu_words(screen);
+        if (index < words) { return glm::vec2(0.0f, (main ? -0.10f : 0.31f) - static_cast<float>(index) * (main ? 0.18f : 0.17f)); }
         const float icons = static_cast<float>(std::max(1, count - words));
         return glm::vec2((static_cast<float>(index - words) - (icons - 1.0f) * 0.5f) * (main ? 0.20f : 0.24f), main ? -0.80f : -0.62f);
     }
@@ -70,8 +81,7 @@ glm::vec2 startup_tile_center(const startup_menu_screen screen, const int index,
         return glm::vec2(0.0f, card_top - static_cast<float>(index) * card_pitch);
     }
     if (single_column(screen)) {
-        const float top = screen == startup_menu_screen::form || screen == startup_menu_screen::account ? form_column_top
-            : screen == startup_menu_screen::settings ? 0.23f : column_top;
+        const float top = column_top_for(screen, count);
         const float pitch = column_pitch_for(screen, count);
         return glm::vec2(0.0f, top - startup_tile_half_size(screen, count).y - static_cast<float>(index) * pitch);
     }
@@ -86,7 +96,7 @@ glm::vec2 startup_tile_center(const startup_menu_screen screen, const int index,
 glm::vec2 startup_tile_half_size(const startup_menu_screen screen, const int count, const int index) {
     if (screen == startup_menu_screen::main || screen == startup_menu_screen::pause) {
         const float icon_half = screen == startup_menu_screen::main ? 0.06f : 0.075f;
-        return index < (screen == startup_menu_screen::main ? 3 : 4) ? glm::vec2(0.35f, 0.07f) : glm::vec2(icon_half);
+        return index < startup_menu_words(screen) ? glm::vec2(0.35f, 0.07f) : glm::vec2(icon_half);
     }
     if (screen == startup_menu_screen::licences) { return glm::vec2(0.20f, 0.06f); }
     if (screen == startup_menu_screen::course_book) {

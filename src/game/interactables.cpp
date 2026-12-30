@@ -124,8 +124,9 @@ std::vector<interactable> interactables_in_reach(const game_state& state) {
     if (tipped) {
         found.push_back(interactable{interactable_kind::tipped_cart, 0, tipped->distance, *tipped});
     }
-    if (const std::optional<cart_push_end> end = cart_push_end_here(state)) {
-        found.push_back(interactable{interactable_kind::stuck_cart, 0, end->distance, {}});
+    // With my bag in reach F at it does both: a tap opens it, a hold pushes (game/cart_push.h).
+    if (const std::optional<cart_push_end> end = cart_push_end_here(state); end && can_push_cart(state) && !bag_in_reach(state)) {
+        found.push_back(interactable{interactable_kind::cart_end, 0, end->distance, {}});
     }
     if (const std::optional<care_action> care = my_care_action(state)) {
         found.push_back(interactable{interactable_kind::care, 0, care->distance, {}});

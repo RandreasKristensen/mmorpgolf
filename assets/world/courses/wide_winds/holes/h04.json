@@ -1,0 +1,794 @@
+{
+  "id": "wide_winds_h04",
+  "name": "Hole 4",
+  "par": 3,
+  "tee": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "pin": [
+    -227.6,
+    0.0,
+    13.02
+  ],
+  "spline": {
+    "control_points": [
+      [
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        -32.5,
+        0.0,
+        3.0
+      ],
+      [
+        -64.99,
+        0.0,
+        6.01
+      ],
+      [
+        -97.49,
+        0.0,
+        9.01
+      ],
+      [
+        -129.98,
+        0.0,
+        12.01
+      ],
+      [
+        -162.48,
+        0.0,
+        15.02
+      ],
+      [
+        -195.03,
+        0.0,
+        14.91
+      ],
+      [
+        -227.6,
+        0.0,
+        13.02
+      ]
+    ],
+    "width": 20.7,
+    "rough_width": 32.1
+  },
+  "material_zones": [
+    {
+      "type": "green",
+      "outline": [
+        [
+          -235.36,
+          6.52
+        ],
+        [
+          -232.48,
+          5.23
+        ],
+        [
+          -226.08,
+          5.58
+        ],
+        [
+          -218.18,
+          9.61
+        ],
+        [
+          -207.54,
+          12.55
+        ],
+        [
+          -205.45,
+          13.63
+        ],
+        [
+          -204.16,
+          15.57
+        ],
+        [
+          -204.16,
+          20.18
+        ],
+        [
+          -208.4,
+          22.97
+        ],
+        [
+          -212.79,
+          23.34
+        ],
+        [
+          -225.08,
+          23.34
+        ],
+        [
+          -230.9,
+          22.26
+        ],
+        [
+          -234.85,
+          19.6
+        ],
+        [
+          -237.23,
+          16.22
+        ],
+        [
+          -238.23,
+          12.48
+        ],
+        [
+          -237.44,
+          9.03
+        ]
+      ]
+    },
+    {
+      "type": "bunker",
+      "outline": [
+        [
+          -216.37,
+          -6.02
+        ],
+        [
+          -217.71,
+          -1.58
+        ],
+        [
+          -220.68,
+          0.31
+        ],
+        [
+          -224.38,
+          1.24
+        ],
+        [
+          -227.38,
+          -0.13
+        ],
+        [
+          -233.76,
+          0.49
+        ],
+        [
+          -241.36,
+          4.4
+        ],
+        [
+          -243.09,
+          3.87
+        ],
+        [
+          -243.21,
+          1.31
+        ],
+        [
+          -244.37,
+          -0.94
+        ],
+        [
+          -242.55,
+          -4.64
+        ],
+        [
+          -240.71,
+          -5.14
+        ],
+        [
+          -238.58,
+          -2.51
+        ],
+        [
+          -236.99,
+          -2.48
+        ],
+        [
+          -235.48,
+          -4.29
+        ],
+        [
+          -238.02,
+          -7.8
+        ],
+        [
+          -237.74,
+          -9.65
+        ],
+        [
+          -236.86,
+          -10.27
+        ],
+        [
+          -234.36,
+          -10.86
+        ],
+        [
+          -230.13,
+          -9.58
+        ],
+        [
+          -229.45,
+          -5.83
+        ],
+        [
+          -227.1,
+          -4.33
+        ],
+        [
+          -224.41,
+          -4.98
+        ],
+        [
+          -224.22,
+          -9.96
+        ],
+        [
+          -220.19,
+          -11.12
+        ],
+        [
+          -218.31,
+          -9.01
+        ],
+        [
+          -216.65,
+          -8.39
+        ]
+      ]
+    },
+    {
+      "type": "water",
+      "outline": [
+        [
+          -118.8,
+          -38.16
+        ],
+        [
+          -133.22,
+          -25.96
+        ],
+        [
+          -139.7,
+          0.46
+        ],
+        [
+          -135.28,
+          9.66
+        ],
+        [
+          -127.74,
+          12.77
+        ],
+        [
+          -112.36,
+          12.28
+        ],
+        [
+          -100.72,
+          9.32
+        ],
+        [
+          -89.65,
+          4.64
+        ],
+        [
+          -73.5,
+          -4.53
+        ],
+        [
+          -72.57,
+          -7.3
+        ],
+        [
+          -72.65,
+          -10.36
+        ],
+        [
+          -75.45,
+          -21.78
+        ],
+        [
+          -85.69,
+          -34.99
+        ],
+        [
+          -86.68,
+          -39.61
+        ],
+        [
+          -90.79,
+          -42.83
+        ],
+        [
+          -96.87,
+          -44.01
+        ],
+        [
+          -101.38,
+          -43.18
+        ],
+        [
+          -103.58,
+          -41.64
+        ],
+        [
+          -105.34,
+          -37.81
+        ],
+        [
+          -108.05,
+          -37.27
+        ],
+        [
+          -114.0,
+          -38.86
+        ]
+      ]
+    },
+    {
+      "type": "fairway",
+      "outline": [
+        [
+          -238.4,
+          6.68
+        ],
+        [
+          -239.82,
+          10.48
+        ],
+        [
+          -239.73,
+          15.6
+        ],
+        [
+          -237.92,
+          20.15
+        ],
+        [
+          -234.7,
+          23.09
+        ],
+        [
+          -231.1,
+          24.32
+        ],
+        [
+          -225.22,
+          25.27
+        ],
+        [
+          -205.77,
+          24.61
+        ],
+        [
+          -197.14,
+          22.51
+        ],
+        [
+          -189.46,
+          24.8
+        ],
+        [
+          -184.62,
+          25.36
+        ],
+        [
+          -167.83,
+          24.98
+        ],
+        [
+          -163.19,
+          23.66
+        ],
+        [
+          -161.57,
+          21.1
+        ],
+        [
+          -162.9,
+          16.26
+        ],
+        [
+          -166.51,
+          12.94
+        ],
+        [
+          -171.15,
+          11.05
+        ],
+        [
+          -176.94,
+          10.57
+        ],
+        [
+          -191.35,
+          12.37
+        ],
+        [
+          -196.72,
+          11.98
+        ],
+        [
+          -199.65,
+          10.06
+        ],
+        [
+          -210.24,
+          -0.8
+        ],
+        [
+          -211.78,
+          -0.99
+        ],
+        [
+          -219.93,
+          3.49
+        ],
+        [
+          -223.23,
+          4.5
+        ],
+        [
+          -231.19,
+          3.18
+        ],
+        [
+          -235.27,
+          3.93
+        ]
+      ]
+    }
+  ],
+  "trees": [
+    {
+      "position": [
+        -5.44,
+        0.0,
+        -12.82
+      ],
+      "trunk_radius": 0.52,
+      "trunk_height": 6.11,
+      "leaf_radius": 3.73,
+      "leaf_height": 7.47,
+      "species": "oak"
+    },
+    {
+      "position": [
+        -0.44,
+        0.0,
+        -15.82
+      ],
+      "trunk_radius": 0.53,
+      "trunk_height": 6.14,
+      "leaf_radius": 3.75,
+      "leaf_height": 7.5,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -19.44,
+        0.0,
+        -14.82
+      ],
+      "trunk_radius": 0.52,
+      "trunk_height": 6.05,
+      "leaf_radius": 3.7,
+      "leaf_height": 7.4,
+      "species": "oak"
+    },
+    {
+      "position": [
+        -11.44,
+        0.0,
+        -15.82
+      ],
+      "trunk_radius": 0.5,
+      "trunk_height": 5.87,
+      "leaf_radius": 3.59,
+      "leaf_height": 7.17,
+      "species": "oak"
+    },
+    {
+      "position": [
+        -34.44,
+        0.0,
+        -14.82
+      ],
+      "trunk_radius": 0.53,
+      "trunk_height": 6.21,
+      "leaf_radius": 3.8,
+      "leaf_height": 7.59,
+      "species": "oak"
+    },
+    {
+      "position": [
+        7.56,
+        0.0,
+        -18.82
+      ],
+      "trunk_radius": 0.51,
+      "trunk_height": 5.98,
+      "leaf_radius": 3.66,
+      "leaf_height": 7.31,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -195.44,
+        0.0,
+        34.18
+      ],
+      "trunk_radius": 0.61,
+      "trunk_height": 7.18,
+      "leaf_radius": 4.39,
+      "leaf_height": 8.77,
+      "species": "oak"
+    },
+    {
+      "position": [
+        -210.44,
+        0.0,
+        34.18
+      ],
+      "trunk_radius": 0.67,
+      "trunk_height": 7.8,
+      "leaf_radius": 4.77,
+      "leaf_height": 9.53,
+      "species": "spruce"
+    },
+    {
+      "position": [
+        23.56,
+        0.0,
+        -12.82
+      ],
+      "trunk_radius": 0.51,
+      "trunk_height": 5.97,
+      "leaf_radius": 3.65,
+      "leaf_height": 7.3,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -237.44,
+        0.0,
+        35.18
+      ],
+      "trunk_radius": 0.59,
+      "trunk_height": 6.84,
+      "leaf_radius": 4.18,
+      "leaf_height": 8.37,
+      "species": "spruce"
+    },
+    {
+      "position": [
+        23.56,
+        0.0,
+        -16.82
+      ],
+      "trunk_radius": 0.47,
+      "trunk_height": 5.52,
+      "leaf_radius": 3.37,
+      "leaf_height": 6.75,
+      "species": "oak"
+    },
+    {
+      "position": [
+        -172.44,
+        0.0,
+        42.18
+      ],
+      "trunk_radius": 0.36,
+      "trunk_height": 4.23,
+      "leaf_radius": 2.58,
+      "leaf_height": 5.17,
+      "species": "oak"
+    },
+    {
+      "position": [
+        -219.44,
+        0.0,
+        40.18
+      ],
+      "trunk_radius": 0.75,
+      "trunk_height": 8.75,
+      "leaf_radius": 5.35,
+      "leaf_height": 10.69,
+      "species": "spruce"
+    },
+    {
+      "position": [
+        -230.44,
+        0.0,
+        40.18
+      ],
+      "trunk_radius": 0.56,
+      "trunk_height": 6.51,
+      "leaf_radius": 3.98,
+      "leaf_height": 7.96,
+      "species": "pine"
+    },
+    {
+      "position": [
+        -166.44,
+        0.0,
+        44.18
+      ],
+      "trunk_radius": 0.35,
+      "trunk_height": 4.06,
+      "leaf_radius": 2.48,
+      "leaf_height": 4.96,
+      "species": "pine"
+    },
+    {
+      "position": [
+        -23.44,
+        0.0,
+        -26.82
+      ],
+      "trunk_radius": 0.32,
+      "trunk_height": 3.79,
+      "leaf_radius": 2.31,
+      "leaf_height": 4.63,
+      "species": "birch"
+    },
+    {
+      "position": [
+        -225.44,
+        0.0,
+        43.18
+      ],
+      "trunk_radius": 0.64,
+      "trunk_height": 7.45,
+      "leaf_radius": 4.55,
+      "leaf_height": 9.1,
+      "species": "spruce"
+    },
+    {
+      "position": [
+        23.56,
+        0.0,
+        -22.82
+      ],
+      "trunk_radius": 0.52,
+      "trunk_height": 6.03,
+      "leaf_radius": 3.69,
+      "leaf_height": 7.37,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -210.44,
+        0.0,
+        45.18
+      ],
+      "trunk_radius": 0.77,
+      "trunk_height": 9.0,
+      "leaf_radius": 5.5,
+      "leaf_height": 11.0,
+      "species": "pine"
+    },
+    {
+      "position": [
+        33.56,
+        0.0,
+        -8.82
+      ],
+      "trunk_radius": 0.49,
+      "trunk_height": 5.7,
+      "leaf_radius": 3.48,
+      "leaf_height": 6.97,
+      "species": "oak"
+    },
+    {
+      "position": [
+        -156.44,
+        0.0,
+        50.18
+      ],
+      "trunk_radius": 0.36,
+      "trunk_height": 4.19,
+      "leaf_radius": 2.56,
+      "leaf_height": 5.12,
+      "species": "pine"
+    },
+    {
+      "position": [
+        36.56,
+        0.0,
+        -13.82
+      ],
+      "trunk_radius": 0.54,
+      "trunk_height": 6.26,
+      "leaf_radius": 3.83,
+      "leaf_height": 7.66,
+      "species": "oak"
+    },
+    {
+      "position": [
+        40.56,
+        0.0,
+        -8.82
+      ],
+      "trunk_radius": 0.53,
+      "trunk_height": 6.14,
+      "leaf_radius": 3.75,
+      "leaf_height": 7.51,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -176.44,
+        0.0,
+        55.18
+      ],
+      "trunk_radius": 0.58,
+      "trunk_height": 6.72,
+      "leaf_radius": 4.11,
+      "leaf_height": 8.22,
+      "species": "beech"
+    },
+    {
+      "position": [
+        -212.44,
+        0.0,
+        53.18
+      ],
+      "trunk_radius": 0.7,
+      "trunk_height": 8.23,
+      "leaf_radius": 5.03,
+      "leaf_height": 10.06,
+      "species": "pine"
+    },
+    {
+      "position": [
+        -196.44,
+        0.0,
+        54.18
+      ],
+      "trunk_radius": 0.79,
+      "trunk_height": 9.2,
+      "leaf_radius": 5.62,
+      "leaf_height": 11.25,
+      "species": "spruce"
+    },
+    {
+      "position": [
+        -181.44,
+        0.0,
+        57.18
+      ],
+      "trunk_radius": 0.57,
+      "trunk_height": 6.62,
+      "leaf_radius": 4.05,
+      "leaf_height": 8.09,
+      "species": "beech"
+    }
+  ],
+  "bushes": [],
+  "source": {
+    "type": "osm",
+    "tee_latlon": [
+      56.4299674,
+      10.5885483
+    ],
+    "pin_latlon": [
+      56.4298505,
+      10.5848514
+    ],
+    "centerline": "hole_way",
+    "elevation": "dhm",
+    "tee_elevation": 29.43,
+    "hole_way": "way/1493373550",
+    "fairway": "osm",
+    "aerial": "dk",
+    "aerial_bunkers": 0,
+    "aerial_waters": 0,
+    "made_green": false
+  }
+}

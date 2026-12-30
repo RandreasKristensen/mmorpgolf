@@ -1,7 +1,8 @@
 #pragma once
 
-// The one place keys and the mouse are bound to game actions. The help
-// screen text in assets/interface/text/en.json ("help.*") describes these bindings.
+// The one place keys and the mouse are bound to game actions. The controls
+// screen's text in assets/interface/text/en.json ("controls.*") describes these
+// bindings, and the controller's (core/gamepad.h): change them together.
 
 #include "core/input.h"
 #include "game/game_input.h"

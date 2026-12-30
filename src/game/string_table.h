@@ -28,6 +28,6 @@ std::string lookup_text(const string_table& table, const char* key);
 std::string format_text(const string_table& table, const char* key, std::initializer_list<text_arg> args);
 std::string fill_placeholders(const std::string& pattern, std::initializer_list<text_arg> args);
 
-// The strings a controller's prompts read (the button prompts setting): every
+// The strings a controller's prompts read, played last (core/gamepad.h): every
 // "pad.<key>" entry in place of <key>'s, its keyboard keys named as buttons.
 string_table with_pad_prompts(const string_table& table);

@@ -35,8 +35,11 @@ constexpr float look_back_reaching = 0.35f;
 // finding how far back along the rim a hand turned out of reach slides.
 constexpr int wheel_fist_passes = 4;
 constexpr int wheel_slide_passes = 10;
-// How closed a hand is round a tipped cart's roof edge as it lifts it.
-constexpr float push_grip = 0.8f;
+// How closed a hand is round a cart's roof edge: hooked under it lifting,
+// let go turning over through the clean, and pressing.
+constexpr float push_under_grip = 0.8f;
+constexpr float push_let_go_grip = 0.1f;
+constexpr float push_press_grip = 0.4f;
 
 glm::vec3 mirrored(const glm::vec3& left) {
     return glm::vec3(-left.x, left.y, left.z);
@@ -310,16 +313,26 @@ std::array<figure_arm, 2> figure_arms(const render_remote_avatar& figure, const 
         figure_arm& reaching = arms[figure.left_handed ? 0U : 1U];
         reaching = straight_arm(reaching.shoulder, *figure.reach, reaching.palm, 1.0f);
     } else if (figure.push) {
-        // Both hands from the leaning shoulders, holding the roof's edge
-        // where the cart is drawn, the elbows out and down; else open on it.
+        // Both hands from the bent shoulders, holding the roof's edge where
+        // the cart is drawn, the elbows out and down; else open on it. Under
+        // the edge the fingers go in under it, the palms up; through the
+        // clean they let go and turn over to push up under it, the fingers
+        // back and the palms to it (figure_shape.h figure_push_bend).
+        const hand_frame under{safe_normalize(forward - 0.3f * world_up, forward), safe_normalize(world_up + 0.3f * forward, world_up)};
+        const hand_frame pressing{safe_normalize(world_up - 0.4f * forward, world_up), safe_normalize(forward + 0.4f * world_up, forward)};
+        const float clean = share(figure_righting_clean, figure_righting_press, figure.push_lift);
+        const hand_frame held = hand_turned(under, pressing, clean);
+        const float grip = clean < 0.5f ? glm::mix(push_under_grip, push_let_go_grip, 2.0f * clean)
+                                        : glm::mix(push_let_go_grip, push_press_grip, 2.0f * clean - 1.0f);
         for (const std::size_t i : {std::size_t{0}, std::size_t{1}}) {
-            const glm::vec3 shoulder = body.world(bent_at_hips(side(i == 1U, figure_shoulder), figure_push_bend(figure.push_lift)));
+            const glm::vec3 shoulder = body.world(bent_at_hips(side(i == 1U, figure_shoulder), figure.push_bend));
             if (figure.push_hands) {
                 const glm::vec3 hand = (*figure.push_hands)[i];
                 const glm::vec3 out = body.direction(side(i == 1U, glm::vec3(1.0f, -1.0f, 0.0f)));
-                arms[i] = bent_arm(shoulder, figure_elbow(shoulder, hand, out, h), hand, forward, push_grip);
+                arms[i] = bent_arm(shoulder, figure_elbow(shoulder, hand, out, h), hand, held.facing, grip);
+                arms[i].hand = held;
             } else {
-                const glm::vec3 local = bent_at_hips(side(i == 1U, figure_shoulder), figure_push_bend(figure.push_lift));
+                const glm::vec3 local = bent_at_hips(side(i == 1U, figure_shoulder), figure.push_bend);
                 arms[i] = straight_arm(shoulder, body.world(local + figure_push_hand(figure.push_lift)), forward, 0.0f);
             }
         }

@@ -148,13 +148,12 @@ void read_gamepad(gamepad_state& pad, const SDL_Event& event) {
     case SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN:
     case SDL_EVENT_GAMEPAD_TOUCHPAD_MOTION:
     case SDL_EVENT_GAMEPAD_TOUCHPAD_UP: {
-        // The first finger on the first pad is the gesture.
+        // The first finger on the first pad: where a click lands.
         if (event.gtouchpad.touchpad != 0 || event.gtouchpad.finger != 0) { break; }
         const glm::vec2 at(event.gtouchpad.x, event.gtouchpad.y);
         if (event.type == SDL_EVENT_GAMEPAD_TOUCHPAD_UP) {
             pad.finger.reset();
         } else {
-            if (pad.finger && event.type == SDL_EVENT_GAMEPAD_TOUCHPAD_MOTION) { pad.finger_travel += at - *pad.finger; }
             pad.finger = at;
         }
         break;
@@ -182,7 +181,6 @@ void set_button(button_state& button, const bool down) {
 
 input_state poll_events(const input_state& previous, gamepad_state& pad) {
     input_state input = next_frame_input(previous);
-    pad.finger_travel = glm::vec2(0.0f);
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
         read_gamepad(pad, event);
@@ -203,6 +201,7 @@ input_state poll_events(const input_state& previous, gamepad_state& pad) {
             }
             break;
         case SDL_EVENT_MOUSE_WHEEL:
+            input.played = true;
             input.wheel_steps += wheel_steps_away(event.wheel.integer_y, event.wheel.x, event.wheel.y,
                                                   event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED);
             if (touchpad_scroll(event.wheel.x, event.wheel.y)) {
@@ -213,6 +212,7 @@ input_state poll_events(const input_state& previous, gamepad_state& pad) {
             break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         case SDL_EVENT_MOUSE_BUTTON_UP:
+            input.played = input.played || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
             if (event.button.button == SDL_BUTTON_LEFT) {
                 input.mouse_x = whole(event.button.x);
                 input.mouse_y = whole(event.button.y);
@@ -229,6 +229,7 @@ input_state poll_events(const input_state& previous, gamepad_state& pad) {
         case SDL_EVENT_KEY_DOWN:
         case SDL_EVENT_KEY_UP:
             if (!event.key.repeat) {
+                input.played = input.played || event.type == SDL_EVENT_KEY_DOWN;
                 if (button_state* button = button_for_scancode(input, event.key.scancode)) {
                     set_button(*button, event.type == SDL_EVENT_KEY_DOWN);
                 }

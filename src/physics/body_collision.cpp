@@ -219,9 +219,8 @@ body_move move_body(const body_obstacles& obstacles, const ground_body& body, co
     const float step_length = std::clamp(0.5f * body_narrowest(body), 0.01f, max_step_length);
     const int steps = std::clamp(static_cast<int>(std::ceil(glm::length(travel) / step_length)), 1, max_steps);
     // Everything the body could reach on the way, pushes included.
-    const float reach = body_reach(body);
-    const float margin = reach + static_cast<float>(2 * clear_passes) * (obstacles.grid.reach + reach);
-    const std::vector<std::uint32_t> near = solids_near(obstacles.grid, glm::min(from, to), glm::max(from, to), margin);
+    const std::vector<std::uint32_t> near = solids_reachable(obstacles.solids, obstacles.grid, glm::min(from, to),
+                                                             glm::max(from, to), body_reach(body), 2 * clear_passes);
 
     // Where the steps alone take it, plus what pushes and friction add.
     glm::vec2 held(0.0f);

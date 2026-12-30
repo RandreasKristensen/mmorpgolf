@@ -7,6 +7,7 @@
 #include "renderer/primitive_mesh.h"
 #include "renderer/swing_club.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include <glm/common.hpp>
@@ -14,6 +15,7 @@
 
 #include <glm/gtc/constants.hpp>
 #include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/quaternion.hpp>
 #include <glm/trigonometric.hpp>
 
 namespace {
@@ -159,7 +161,7 @@ void append_remote_avatar(world_marker_batch& batch, const render_remote_avatar&
     const glm::vec3 shirt = remote_tint(clothes, avatar.player_id);
     const glm::vec3 cap = avatar.group_id != 0 ? group_highlight(clothes, avatar.group_id) : clothes.cap;
     // Over the ball (addressing or swinging) the golfer is bent at the hips.
-    const float bend = avatar.seated ? 0.0f : avatar.swing ? avatar.swing->bend_radians : avatar.push ? figure_push_bend(avatar.push_lift) : 0.0f;
+    const float bend = avatar.seated ? 0.0f : avatar.swing ? avatar.swing->bend_radians : avatar.push ? avatar.push_bend : 0.0f;
     // Seated, the head follows the view, at most a quarter turn past the shoulders.
     const float twist = avatar.seated ? avatar.look_back.twist : 0.0f;
     const float head = avatar.seated ? glm::clamp(avatar.head_yaw, twist - glm::half_pi<float>(), twist + glm::half_pi<float>()) : 0.0f;
@@ -227,7 +229,10 @@ void pose_for_dap(render_remote_avatar& figure, const dap_hand_pose& pose, const
     figure.carried_spares.clear();
 }
 
-void pose_for_push(render_remote_avatar& figure, const glm::vec3& point, const float lift, const std::uint64_t cart) {
+void pose_for_push(render_remote_avatar& figure, const glm::vec3& point, const float lift, const std::uint64_t cart,
+                   const bool tipped, const float held_seconds) {
+    const float settled = glm::clamp(held_seconds / figure_push_settle_seconds, 0.0f, 1.0f);
+    const float eased = settled * settled * (3.0f - 2.0f * settled);
     const glm::vec3 to = point - figure.position;
     if (to.x * to.x + to.z * to.z > 0.0f) {
         figure.yaw = det_atan2(to.x, to.z);
@@ -235,13 +240,30 @@ void pose_for_push(render_remote_avatar& figure, const glm::vec3& point, const f
     figure.push = point;
     figure.push_lift = lift;
     figure.push_cart = cart;
+    figure.push_tipped = tipped;
+    figure.push_bend = figure_push_bend(lift) * eased;
     figure.push_hands.reset();
     figure.reach.reset();
     figure.dap.reset();
     figure.swing.reset();
-    figure.crouch = 0.0f;
+    figure.crouch = figure_push_crouch(lift) * eased;
     figure.seated = false;
     figure.at_wheel = false;
+}
+
+eye_pose push_eyes(const render_remote_avatar& figure, const float eye_height, const glm::vec3& eye, const glm::vec3& target) {
+    if (!figure.push) {
+        return {eye, target};
+    }
+    const float h = eye_height * figure_height_scale;
+    const glm::vec3 local = bent_at_hips(figure_eye, figure.push_bend) - figure_eye -
+        glm::vec3(0.0f, figure_crouch_drop * glm::clamp(figure.crouch, 0.0f, 1.0f), 0.0f);
+    const glm::vec3 forward = yaw_direction(figure.yaw);
+    const glm::vec3 moved = eye + (world_up * local.y + forward * (local.z * figure_push_eye_ahead_share)) * h;
+    const glm::vec3 look = target - eye;
+    const glm::vec3 across = safe_normalize(glm::cross(world_up, look), yaw_left(forward));
+    const float down = std::max(0.0f, figure.push_bend - figure_push_pressed_bend_radians);
+    return {moved, moved + glm::angleAxis(down, across) * look};
 }
 
 std::optional<prop_holder> remote_prop_holder(const render_remote_avatar& avatar, const float eye_height,

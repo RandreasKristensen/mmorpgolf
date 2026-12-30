@@ -111,6 +111,9 @@ inline void set_message(render_startup_menu& menu, std::string text, const messa
 // the course book.
 int startup_picker_columns(startup_menu_screen screen);
 int startup_picker_rows(startup_menu_screen screen);
+// How many of the main or pause menu's tiles are words (the rest are its
+// icon row); none on other screens.
+int startup_menu_words(startup_menu_screen screen);
 bool startup_is_picker(startup_menu_screen screen);
 glm::vec2 startup_tile_center(startup_menu_screen screen, int index, int count);
 glm::vec2 startup_tile_half_size(startup_menu_screen screen, int count, int index = 0);

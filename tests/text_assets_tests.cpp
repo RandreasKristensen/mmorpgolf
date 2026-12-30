@@ -163,7 +163,8 @@ TEST_CASE("every character in every string has a glyph in the font") {
     }
     for (const auto& entry : text->strings.entries) {
         for (const char32_t c : decode_utf8(without_placeholders(entry.second))) {
-            if (c == U'\n') {
+            // Line breaks, and the tab between a controls line's keys and action.
+            if (c == U'\n' || c == U'\t') {
                 continue;
             }
             CHECK(font_has_glyph(text->font, c));

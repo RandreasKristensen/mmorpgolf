@@ -1,6 +1,7 @@
 #include "doctest.h"
 
 #include "game/cart_push.h"
+#include "game/golf_bag.h"
 #include "game/care_rules.h"
 #include "game/golf_cart.h"
 #include "game/shot_marks.h"
@@ -84,17 +85,62 @@ TEST_CASE("braced with F a cart moves only while W pushes, away from the end I p
     REQUIRE(state.pushing_cart);
 
     for (int i = 0; i < 30; ++i) {
-        update_cart_push(state, true, false, 1.0f / 60.0f);
+        update_cart_push(state, true, false, false, 1.0f / 60.0f);
     }
     CHECK(horizontal_distance(state.cart.pose.position, start) < 0.001f);
 
     for (int i = 0; i < 30; ++i) {
-        update_cart_push(state, true, true, 1.0f / 60.0f);
+        update_cart_push(state, true, false, true, 1.0f / 60.0f);
     }
     CHECK(glm::dot(state.cart.pose.position - start, forward) > 0.02f);
 
-    update_cart_push(state, false, true, 1.0f / 60.0f);
+    update_cart_push(state, false, true, true, 1.0f / 60.0f);
     CHECK(!state.pushing_cart);
+}
+
+TEST_CASE("a cart out of sand is pushed too, so one half out of a bunker can be pushed the rest of the way") {
+    game_state state = started_hole();
+    REQUIRE(own_cart(state));
+    const std::optional<glm::vec3> fairway = first_on_hole(state, terrain_material::fairway);
+    REQUIRE(fairway);
+    state.cart.pose = cart_pose{*fairway, 0.0f};
+    state.cart.motion = cart_motion{};
+    set_skill_level(state, "strength", state.tuning.cart.lone_right_strength_level);
+    const glm::vec3 forward = yaw_direction(state.cart.pose.yaw);
+    const glm::vec3 start = state.cart.pose.position;
+    stand(state, start - forward * (state.tuning.cart.body_back + 0.3f), state.cart.pose.yaw);
+    REQUIRE(cart_push_end_here(state));
+    start_cart_push(state);
+    REQUIRE(state.pushing_cart);
+    for (int i = 0; i < 30; ++i) {
+        update_cart_push(state, true, false, true, 1.0f / 60.0f);
+    }
+    CHECK(glm::dot(state.cart.pose.position - start, forward) > 0.02f);
+}
+
+TEST_CASE("at my cart's back with my bag on it, a tap of F opens the bag and a push does not") {
+    std::optional<game_state> pushed = cart_in_sand();
+    REQUIRE(pushed);
+    game_state& state = *pushed;
+    strap_bag_on_cart(state);
+    const glm::vec3 forward = yaw_direction(state.cart.pose.yaw);
+    stand(state, state.cart.pose.position - forward * (state.tuning.cart.body_back + 0.3f), state.cart.pose.yaw);
+    REQUIRE(bag_in_reach(state));
+
+    start_cart_push(state);
+    REQUIRE(state.pushing_cart);
+    update_cart_push(state, false, true, false, 1.0f / 60.0f);
+    CHECK(!state.pushing_cart);
+    CHECK(state.bag_view.has_value());
+
+    state.bag_view.reset();
+    start_cart_push(state);
+    for (int i = 0; i < 10; ++i) {
+        update_cart_push(state, true, false, true, 1.0f / 60.0f);
+    }
+    update_cart_push(state, false, true, false, 1.0f / 60.0f);
+    CHECK(!state.pushing_cart);
+    CHECK(!state.bag_view.has_value());
 }
 
 TEST_CASE("the sand bottle stands in the cart model's holder, against the nose of its body, away from the bags") {

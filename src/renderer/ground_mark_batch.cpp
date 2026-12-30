@@ -3,6 +3,8 @@
 #include "physics/vector_math.h"
 #include "renderer/depth_layers.h"
 
+#include <glm/common.hpp>
+
 namespace {
 glm::vec3 paint_color(const ground_paint paint, const marker_colors& colors) {
     switch (paint) {
@@ -11,8 +13,23 @@ glm::vec3 paint_color(const ground_paint paint, const marker_colors& colors) {
     case ground_paint::green_dent: return colors.green_dent;
     case ground_paint::turf_track: return colors.turf_track;
     case ground_paint::sand_shadow: return colors.sand_shadow;
+    case ground_paint::green_track: return colors.green_track;
+    case ground_paint::green_track_wet: return colors.green_track_wet;
+    case ground_paint::green_track_edge: return colors.green_track_edge;
+    case ground_paint::torn_turf: return colors.torn_turf;
     }
     return colors.divot_soil;
+}
+
+// What a paint fades towards: a track on a green towards its pressed
+// shoulders, which are near the green's own colour; the rest keep theirs.
+glm::vec3 faded_color(const ground_paint paint, const marker_colors& colors) {
+    switch (paint) {
+    case ground_paint::green_track:
+    case ground_paint::green_track_wet:
+    case ground_paint::torn_turf: return colors.green_track_edge;
+    default: return paint_color(paint, colors);
+    }
 }
 
 void append_turf(world_marker_batch& batch, const render_turf_piece& piece, const marker_colors& colors) {
@@ -40,9 +57,13 @@ void append_turf(world_marker_batch& batch, const render_turf_piece& piece, cons
 void append_ground_marks(world_marker_batch& batch, const world_marker_scene& scene, const marker_colors& colors) {
     if (scene.ground_marks != nullptr) {
         batch.set_layer(ground_marks_layer);
-        for (std::size_t i = 0; i < ground_paint_count; ++i) {
-            batch.append_world_triangles(scene.ground_marks->triangles[i], paint_color(static_cast<ground_paint>(i), colors), 0.0f,
-                                         marker_stencil::none);
+        for (std::size_t fade = 0; fade < ground_fade_steps; ++fade) {
+            const float share = static_cast<float>(fade) / static_cast<float>(ground_fade_steps);
+            for (std::size_t i = 0; i < ground_paint_count; ++i) {
+                const ground_paint paint = static_cast<ground_paint>(i);
+                const glm::vec3 color = glm::mix(paint_color(paint, colors), faded_color(paint, colors), share);
+                batch.append_world_triangles(scene.ground_marks->triangles[fade][i], color, 0.0f, marker_stencil::none);
+            }
         }
         batch.set_layer(0);
     }

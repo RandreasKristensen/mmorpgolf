@@ -200,6 +200,7 @@ DEFAULT_CONFIG = {
             "near_fairway": 4.0,
             "outside_band": 0.5,
             "water": 40.0,
+            "steep": 40.0,
             # Off the mapped paths, where a course keeps only those.
             "gap": 20.0,
         },
@@ -207,6 +208,10 @@ DEFAULT_CONFIG = {
         # this share of its greens to the next tee: coming within
         # mapped_end_reach_meters of each pin and tee, gaps in them no longer
         # than most_gap_meters.
+        # Made paths keep off ground steeper than this (rise over run, either
+        # way across a cell): golf cart paths are built to about 15-20% at most,
+        # well short of the ~45% the shipped cart climbs at full drive.
+        "steepest_grade": 0.2,
         "own_network_share": 0.75,
         "mapped_end_reach_meters": 45.0,
         "most_gap_meters": 10.0,
@@ -2088,6 +2093,15 @@ def _parse_osm_ref(text: str) -> tuple[str, int]:
     return kinds[text[0].upper()], int(text[1:])
 
 
+def select_course(elements: list, prefix: str, holes: list, origin_lat: float, origin_lon: float) -> list:
+    """The boundary's elements for one course: its ref prefix's (select_course_by_ref_prefix),
+    or all of them when a `holes` list names the course's lines and no prefix is set,
+    since such a list may join loops numbered apart ("A1"-"A9" with "B1"-"B9")."""
+    if holes and not prefix:
+        return elements
+    return select_course_by_ref_prefix(elements, prefix, origin_lat, origin_lon)
+
+
 def apply_hole_list(elements: list, specs: list) -> list:
     """
     Number a course's holes from the course's `holes` config, in play order.
@@ -3113,14 +3127,17 @@ def course_world_to_json(course_id: str,
                          aerial_paths: list | None = None,
                          clubhouse: tuple[float, float] | None = None,
                          stop_places: list | None = None,
-                         land_trees: list | None = None) -> dict:
+                         land_trees: list | None = None,
+                         elevation=None) -> dict:
     """
     `hole_jsons` maps hole number to its generated hole JSON; `fences` are
     the course world's fences (fences_to_json); `aerial_paths` the cells the
     aerial photos read as path (osm_aerial.paths), None without them;
     `clubhouse` where its path starts, None where OSM maps none; `stop_places`
     the car parks and roads the bus stop may be on (_fetch_stop_places);
-    `land_trees` the course world's trees, round the holes. Each hole
+    `land_trees` the course world's trees, round the holes; `elevation` the
+    course's DEM sampler (_make_elevation_sampler), which made cart paths keep
+    off steep ground by, or None for flat ground. Each hole
     start is that hole's tee, at its height (source.tee_elevation) relative
     to the first hole's tee, which sits at y = 0; holes without a height stay
     at 0.
@@ -3156,8 +3173,12 @@ def course_world_to_json(course_id: str,
                      origin_lat, origin_lon, config) if cart_holes else None
     if cart_holes and stop is None:
         print("  [error] no clear bus stop on a car park or service road near the first tee", file=sys.stderr)
+    height_at = None
+    if elevation is not None:
+        def height_at(x, z):
+            return elevation.elevation(*_xz_to_latlon(x, z, origin_lat, origin_lon))
     cart_roads = osm_cart_paths.build_network(cart_holes, _osm_cart_path_lines(path_elements, origin_lat, origin_lon),
-                                              aerial_paths, clubhouse, config["cart_paths"], stop)
+                                              aerial_paths, clubhouse, config["cart_paths"], stop, height_at)
 
     tee_elevations = {num: h_json["source"].get("tee_elevation") for num, h_json in hole_jsons.items()}
     tee_elevations = {num: height for num, height in tee_elevations.items() if height is not None}
@@ -3234,14 +3255,14 @@ def _make_elevation_sampler(args, config: dict, origin_lat: float, origin_lon: f
         return None
 
     if osm_dhm.in_coverage(origin_lat, origin_lon):
-        token = osm_dhm.read_token()
-        if token is None:
+        api_key = osm_dhm.read_api_key()
+        if api_key is None:
             raise SystemExit(f"This course is in Denmark, whose heights come from the Danish Elevation Model. "
-                             f"Put a Dataforsyningen token (free at dataforsyningen.dk) in "
-                             f"{osm_dhm.TOKEN_FILE.name} next to osm_dhm.py or in {osm_dhm.TOKEN_ENV}, "
+                             f"Put a Datafordeleren API key (free under IT-system at portal.datafordeler.dk) in "
+                             f"{osm_dhm.KEY_FILE.name} next to osm_dhm.py or in {osm_dhm.KEY_ENV}, "
                              f"or import with --no-elevation.")
         dhm_config = elevation_config.get("dhm", {})
-        sampler = osm_dhm.DhmSampler(token, cache_dir=_CACHE_DIR,
+        sampler = osm_dhm.DhmSampler(api_key, cache_dir=_CACHE_DIR,
                                      pixel_size=float(dhm_config.get("pixel_size", 1.0)),
                                      refresh=_CACHE_REFRESH)
         sampler.ground_cell_size = float(dhm_config.get("ground_cell_size", 2.0))
@@ -3278,7 +3299,7 @@ def _make_aerial(args, config: dict, holes: dict, origin_lat: float, origin_lon:
         if not source.in_coverage(origin_lat, origin_lon):
             continue
         if not source.available():
-            print(f"  [warn] {source.DESCRIPTION} needs its token; importing without aerial data", file=sys.stderr)
+            print(f"  [warn] {source.DESCRIPTION} needs its API key; importing without aerial data", file=sys.stderr)
             return None
         import osm_aerial
         rules = _deep_merge(_deep_merge({}, aerial_config), aerial_config.get("sources", {}).get(source.NAME, {}))
@@ -3382,6 +3403,19 @@ def public_course_id(source_id: str, real_name: str, display_name: str | None,
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(lookup, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return public_id
+
+
+def course_weather_seed(course_file: Path, course_id: str) -> int:
+    """The course's pinned weather seed: kept from its manifest on a re-import, else
+    the id's FNV-1a hash (as tooling/course_package/compile_snapshots.weather_seed)."""
+    if course_file.exists():
+        seed = json.loads(course_file.read_text(encoding="utf-8")).get("weather_seed")
+        if seed is not None:
+            return seed
+    value = 2166136261
+    for byte in course_id.encode("utf-8"):
+        value = ((value ^ byte) * 16777619) & 0xffffffff
+    return value
 
 
 def _project_root() -> Path:
@@ -3512,8 +3546,8 @@ Examples:
     # ── 4. Group by hole ──────────────────────────────────────────────────────
     print("→ Grouping elements by hole...", file=sys.stderr)
     try:
-        elements = select_course_by_ref_prefix(elements, args.ref_prefix or config.get("ref_prefix", ""),
-                                               origin_lat, origin_lon)
+        elements = select_course(elements, args.ref_prefix or config.get("ref_prefix", ""), config.get("holes"),
+                                 origin_lat, origin_lon)
         audit = osm_audit.audit_elements(elements, course_el, course_id, config,
                                          osm_checks.load_scorecard(course_id), fence_elements, driving_ranges)
         if config.get("holes"):
@@ -3607,7 +3641,8 @@ Examples:
                                       # In course coordinates: placed by no hole.
                                       [_tree_json(pt, 0.0, 0.0, config["tree"],
                                                   aerial.rules["trees"] if aerial is not None else None)
-                                       for pt in sorted(land_trees, key=lambda p: (p[0], p[1]))])
+                                       for pt in sorted(land_trees, key=lambda p: (p[0], p[1]))],
+                                      elevation)
     print(f"→ Cart paths (metres by source): {osm_cart_paths.lengths_by_source(world_json['cart_roads'])}",
           file=sys.stderr)
     if not args.no_world:
@@ -3637,6 +3672,7 @@ Examples:
         }
         if not args.no_world:
             course_json["world"] = world_reference
+        course_json["weather_seed"] = course_weather_seed(course_dir / "course.json", course_id)
         files["course.json"] = json.dumps(course_json, indent=2)
 
     if source_counts:
@@ -3675,6 +3711,9 @@ if __name__ == "__main__":
         main()
     except OverpassUnavailable as e:
         print(f"\n{e}", file=sys.stderr)
+        sys.exit(2)
+    except osm_dhm.SourceUnavailable as e:
+        print(f"\n{e}. Nothing was written.", file=sys.stderr)
         sys.exit(2)
     except KeyboardInterrupt:
         print("\nInterrupted. Whatever downloaded is cached, so a re-run resumes.",

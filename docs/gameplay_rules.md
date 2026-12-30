@@ -130,13 +130,20 @@ from a golfer lifting a 450 kg cart alone (`src/game/cart_righting.h`, one rule
 for the server and offline): **two different golfers** holding F within reach
 together, any two in the room, not only the owner; or **one golfer of
 Strength level `cart.lone_right_strength_level`** (30, data) or more, alone,
-online and offline. Letting go or walking out of reach withdraws the hold and
+online and offline. It is held only from the side its roof faces (owner,
+2026-12-28; `at_roof_side` in `src/game/cart_seats.h`, any side lying on its
+roof): a cart is lifted by its lowest roof edge, never pulled over from its
+underside, and the server refuses a hold from there (`cart_roof_side`).
+Letting go or walking out of reach withdraws the hold and
 the timer restarts only when enough hold again. One golfer below that holds
-and nothing moves: their figure strains against the cart (leaning in, hands
-out to it), seen alike by everyone, with no message. While it is truly being
-lifted the cart rises slowly towards its tipping point over its
-`right_seconds`, the holders' hands rising and bodies straightening with it,
-sinking back faster when let go, and once stood up it turns upright from
+and nothing moves: their figure strains against the cart (squatting under
+its lowest roof edge, hands under it), seen alike by everyone, with no
+message. While it is truly being lifted the cart rises slowly towards its
+tipping point over its `right_seconds`, the holders lifting it as a log is
+cleaned and pressed (owner): up from the squat to the waist, the grip turned
+over there still on that lowest edge, then pressed up and away
+(`renderer/figure_shape.h`). In first person my eyes squat and bend with my
+figure, looking down at my hands under the edge. It sinks back faster when let go, and once stood up it turns upright from
 where it had risen to (`righting_lift`, shown only). Online that is seen when
 two golfers hold it, or I alone with the Strength; a strong golfer lifting
 another's cart alone is seen only once it stands. Offline below that level
@@ -401,6 +408,8 @@ chimes and calls and the bus's doors stand open with its engine idling, and
 not per listener (a starter calls every group): the board's groups and my booking
 (offline the bus is open for as long as I have one). The pause menu on a course
 offers HOME at any time, leaving the round; online the completed holes' scores stay.
+Its MAIN MENU leaves the place for the main menu (owner request 2026-12-23),
+saving progress first; online it leaves the room but stays signed in.
 
 In the hub, G drops a practice ball at the golfer's feet, on whatever surface
 is there, whatever they are doing (owner decision: the hub is for fooling
@@ -529,7 +538,8 @@ read (`src/core/gamepad.h`), so every screen and action takes the controller
 with no work of its own and feels as the keys do: the left stick is WASD (not
 analog walking), the right stick is the mouse (its counts, under the mouse
 sensitivity setting), R2 and L2 are the right and left buttons, and the
-touchpad is a laptop touchpad's two fingers. A button keeps the key it
+touchpad is only clicked: a touch never drags (owner, 2026-12-28; the sticks
+and buttons already do all a drag did). A button keeps the key it
 pressed until let go. Numbers in `assets/interface/gamepad.json`.
 
 | Control | On foot / in a cart | Over the ball | Book, bag open | Menus |
@@ -547,15 +557,20 @@ pressed until let go. Numbers in `assets/interface/gamepad.json`.
 | L3 | C (hold: crouch) | X (reset setup) | C | |
 | R3 | Caps Lock (pace it off) | R (look down / up) | Caps Lock | |
 | Create | M (course map) | M | M | |
-| Touchpad, touched | two fingers (swipe across, backswing up and down, cursor) | as on foot | as on foot | the wheel |
 | Touchpad, clicked | left half Tab (scorecard), right half N (compass); cursor shown: left click | Tab / N | left click | left click |
 
+At a cart's wheel (driving, nothing open) R2 is W (throttle), L2 is S (slowing,
+then reverse) and R1 the right button (the radio), so the left stick only
+steers (A/D, no run). The triggers drive even with the cursor freed for the
+radio (R1 held): cross clicks it. The rangefinder is not at hand at the wheel.
 Choosing relief, the D-pad is the arrows. The flick swing reads only the
 stick going out from rest (`flick_swipes` swipes at full tilt), so its spring
-back is never a swipe back. Text fields still need the keyboard, and the
-controls screen draws the keyboard only. The button prompts setting (Controls)
-names the controller's buttons in every prompt and hint: each `pad.<id>` in
-`en.json` stands in for `<id>` (`with_pad_prompts`). A key with no button is
+back is never a swipe back. Text fields still need the keyboard. The
+controls screen has a page for the controller beside the mouse's and the
+touchpad's (`controls.*` in `en.json`): a binding changed here changes its
+line there too. Prompts and hints name the keys or
+buttons of whichever was played last (`pad_frame::used`; no setting): with the
+controller each `pad.<id>` in `en.json` stands in for `<id>` (`with_pad_prompts`). A key with no button is
 kept keyboard-only by name, with its reason, in `tests/gamepad_tests.cpp`.
 
 

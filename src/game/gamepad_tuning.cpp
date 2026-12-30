@@ -20,8 +20,6 @@ std::optional<gamepad_tuning> parse_gamepad_tuning_from_text(const std::string& 
         {"pull_counts_per_second", &tuning.pull_counts_per_second},
         {"flick_swipes", &tuning.flick_swipes},
         {"cursor_heights_per_second", &tuning.cursor_heights_per_second},
-        {"touchpad_units_across", &tuning.touchpad_units_across},
-        {"touchpad_height_share", &tuning.touchpad_height_share},
         {"touchpad_split", &tuning.touchpad_split},
     };
     for (const auto& [key, field] : fields) {
@@ -31,6 +29,6 @@ std::optional<gamepad_tuning> parse_gamepad_tuning_from_text(const std::string& 
     }
     const bool ordered = tuning.stick_dead_zone < tuning.stick_release && tuning.stick_release < tuning.stick_press &&
         tuning.stick_press < tuning.run_tilt && tuning.run_tilt <= 1.0f && tuning.trigger_release < tuning.trigger_press;
-    if (!ordered || tuning.touchpad_height_share <= 0.0f || tuning.touchpad_split <= 0.0f || tuning.touchpad_split >= 1.0f) { return std::nullopt; }
+    if (!ordered || tuning.touchpad_split <= 0.0f || tuning.touchpad_split >= 1.0f) { return std::nullopt; }
     return tuning;
 }

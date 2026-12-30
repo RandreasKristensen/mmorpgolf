@@ -185,8 +185,9 @@ function Publish-Module {
         return
     }
     Say ($(if ($exists) { "publishing the changed module" } else { "publishing $database" }))
-    # Migrate, keeping the database's progress; replace it only when asked.
-    $result = Invoke-Spacetime @("publish", $database, "--server", "local", "--bin-path", $wasm_path, "--yes=migrate")
+    # Migrate, keeping the database's progress; replace it only when asked. A
+    # changed view disconnects old clients, as every protocol bump does.
+    $result = Invoke-Spacetime @("publish", $database, "--server", "local", "--bin-path", $wasm_path, "--yes=migrate,break-clients")
     if (-not $result.ok) {
         $result.messages | ForEach-Object { Write-Host $_ }
         if (-not $DeleteData) {

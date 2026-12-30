@@ -36,6 +36,8 @@ struct input_state {
     // UTF-8 text typed this frame (SDL_EVENT_TEXT_INPUT). Only filled while a text
     // field has enabled text input, see set_text_input_enabled.
     std::string text_typed;
+    // A key or mouse button went down or the wheel turned this frame.
+    bool played = false;
     button_state up;
     button_state down;
     button_state left;

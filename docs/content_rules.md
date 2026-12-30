@@ -60,8 +60,8 @@ interaction system. Every place manifest (`course.json`, `hub.json`) carries
 - Never remove or hide attribution: OpenStreetMap (ODbL), the Danish Elevation
   Model (Klimadatastyrelsen, CC BY 4.0) and the AWS Terrain Tiles and their
   sources, in the main menu's credits and `THIRD_PARTY.txt`. The
-  Dataforsyningen token lives only in the gitignored
-  `tooling/osm_import/dataforsyning_token.txt`.
+  Datafordeleren API key lives only in the gitignored
+  `tooling/osm_import/datafordeler_api_key.txt`.
 - All art is drawn by code: no image files from elsewhere, no AI image tools.
   Sounds in `assets/sound/` are placeholders (silent `.wav` from
   `tooling/audio/make_placeholders.py`, described as `Placeholder ...`), except

@@ -473,7 +473,8 @@ TEST_CASE("a cart ruts a green in a few segments that play; on dry fairway it le
         std::vector<ground_mark> made;
         for (int i = 0; i < steps; ++i) {
             const glm::vec3 at = start + ahead * (0.1f * static_cast<float>(i));
-            trail_step step = tyres_step(trail, state.area, at, yaw, glm::vec2(ahead.x, ahead.z) * 3.0f, 1.0f, 0, dry, state.tuning);
+            trail_step step = tyres_step(trail, state.area, at, yaw, glm::vec2(ahead.x, ahead.z) * 3.0f, my_cart_spec(state), 0, dry,
+                                         state.tuning);
             trail = step.trail;
             made.insert(made.end(), step.marks.begin(), step.marks.end());
         }
@@ -624,7 +625,7 @@ TEST_CASE("a divot is drawn as much bigger than real as the drawn club head, sti
     state.player.position = *fairway;
     render_data data;
     add_ground_marks(data, state);
-    const std::vector<glm::vec3>& soil = data.ground_marks.triangles[static_cast<std::size_t>(ground_paint::soil)];
+    const std::vector<glm::vec3>& soil = data.ground_marks.triangles[0][static_cast<std::size_t>(ground_paint::soil)];
     REQUIRE(!soil.empty());
     const glm::vec3 ahead = yaw_direction(divot->yaw);
     float nearest = 1.0e9f;

@@ -43,7 +43,8 @@ std::optional<ground_mark> mark_from_json(const json& entry) {
     if (!id || !known || !material || !centre || !yaw || !length || !width || !depth || !made || !expires) {
         return std::nullopt;
     }
-    return ground_mark{*id, *known, *material, *centre, *yaw, *length, *width, *depth, *made, *expires, 0};
+    return ground_mark{*id, *known, *material, *centre, *yaw, *length, *width, *depth, *made, *expires, 0,
+                       json_bool(entry, "torn").value_or(false)};
 }
 
 std::optional<turf_piece> piece_from_json(const json& entry) {
@@ -112,7 +113,8 @@ json place_marks_to_json(const std::map<std::string, place_marks>& places) {
                                 {"width", mark.width},
                                 {"depth", mark.depth},
                                 {"made_at_ms", mark.made_at_ms},
-                                {"expires_at_ms", mark.expires_at_ms}});
+                                {"expires_at_ms", mark.expires_at_ms},
+                                {"torn", mark.torn}});
         }
         json pieces = json::array();
         for (const turf_piece& piece : marks.pieces) {

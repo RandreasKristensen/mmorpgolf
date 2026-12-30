@@ -81,7 +81,8 @@ and towing are not exercised. Unexpected reducer refusals or prediction breaches
 fail the run.
 
 Each first strike prints its expected start audit row. To confirm the private
-rows, as this disposable database's publisher only (they outlive the guests):
+rows, as this disposable database's publisher only, while the clients are
+connected (they go with the guests):
 
 ```powershell
 spacetime sql $checkName 'SELECT reservation_id, account_id, scheduled_at, started_at, lateness FROM tee_start' --server $checkServer

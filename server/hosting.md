@@ -131,7 +131,8 @@ Any of these:
 - **The game's settings file**: `assets/play/online.json` next to the game
   (on macOS, in `mmorpgolf.app/Contents/Resources`):
   `server_uri`, `database`, and the sign-in provider (step 6). Every launch then
-  uses your server.
+  uses your server. Set `privacy_url` to your own privacy notice, or `""`: the official
+  one does not cover your server.
 
 A server given on the command line or in the environment always connects
 anonymously, so a shortcut or launcher can never send a player's sign-in to a
@@ -161,6 +162,16 @@ spacetime logs mmorpgolf --server local -f
 
 shows what the server reports: refused logins (with the issuer and audience
 that came, to compare with `admin_set_config`'s), errors and panics.
+
+A server that keeps accounts keeps personal data, and you are the one responsible
+for it. A signed-in player proves an account is theirs with a code from SETTINGS,
+ACCOUNT, SUPPORT CODE; you find it, and delete or rename the account, with:
+
+```
+spacetime sql mmorpgolf "SELECT account_id FROM support_code WHERE code = '<code>'" --server local
+spacetime call mmorpgolf admin_delete_account <account id> --server local
+spacetime call mmorpgolf admin_rename_account <account id> '"<name>"' --server local
+```
 
 ## 6. Sign-in with a browser
 

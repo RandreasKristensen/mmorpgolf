@@ -74,7 +74,7 @@ public:
 
     const shader_program& shader() const { return shader_; }
     const tree_impostor_style& style() const { return style_; }
-    int views_per_model() const { return style_.azimuths * static_cast<int>(style_.elevations_degrees.size()); }
+    int elevations() const { return static_cast<int>(style_.elevations_degrees.size()); }
     std::size_t texture_bytes() const { return texture_bytes_; }
 
     // Draws `runs` of the instance buffer (tree.vert's layout) seen from `eye`.

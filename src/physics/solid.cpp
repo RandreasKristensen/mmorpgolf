@@ -315,7 +315,6 @@ solid_grid build_solid_grid(const std::vector<solid>& solids, const float cell_s
         footprint(solids[i], lows[i], highs[i]);
         low = i == 0 ? lows[i] : glm::min(low, lows[i]);
         high = i == 0 ? highs[i] : glm::max(high, highs[i]);
-        grid.reach = std::max(grid.reach, push_reach(solids[i]));
     }
     grid.cell_size = cell_size;
     grid.origin = low;
@@ -361,6 +360,39 @@ std::vector<std::uint32_t> solids_near(const solid_grid& grid, const glm::vec3& 
     }
     std::sort(near.begin(), near.end());
     near.erase(std::unique(near.begin(), near.end()), near.end());
+    return near;
+}
+
+std::vector<std::uint32_t> solids_reachable(const std::vector<solid>& solids, const solid_grid& grid, const glm::vec3& low,
+                                            const glm::vec3& high, const float size, const int pushes) {
+    // Foliage the ball flies through and slabs underfoot push nothing.
+    const auto pushes_movers = [](const solid& thing) {
+        return push_reach(thing) > 0.0f && (thing.stops_walker || thing.stops_cart || (thing.stops_ball && !thing.porous));
+    };
+    const float carry = size + std::max(high.x - low.x, high.z - low.z);
+    glm::vec2 box_low(low.x, low.z);
+    glm::vec2 box_high(high.x, high.z);
+    std::vector<std::uint32_t> near = solids_near(grid, low, high, size);
+    for (int push = 0; push < pushes; ++push) {
+        glm::vec2 grown_low = box_low;
+        glm::vec2 grown_high = box_high;
+        for (const std::uint32_t index : near) {
+            if (!pushes_movers(solids[index])) {
+                continue;
+            }
+            glm::vec2 foot_low(0.0f);
+            glm::vec2 foot_high(0.0f);
+            footprint(solids[index], foot_low, foot_high);
+            grown_low = glm::min(grown_low, foot_low - glm::vec2(carry));
+            grown_high = glm::max(grown_high, foot_high + glm::vec2(carry));
+        }
+        if (grown_low == box_low && grown_high == box_high) {
+            break;
+        }
+        box_low = grown_low;
+        box_high = grown_high;
+        near = solids_near(grid, glm::vec3(box_low.x, 0.0f, box_low.y), glm::vec3(box_high.x, 0.0f, box_high.y), size);
+    }
     return near;
 }
 
@@ -523,12 +555,10 @@ bool inside(const solid& thing, const glm::vec3& point) {
 ball_contacts resolve_ball_contacts(const glm::vec3& previous_position, const ball_state& in,
                                     const std::vector<solid>& solids, const solid_grid& grid,
                                     const std::vector<solid>& moving, const std::size_t moving_count) {
-    // A solid that pushes the ball moves it at most its own reach, so one
-    // further than twice that could not be touched after a push either.
+    // Met on the way, then pushed out of where it stands.
     const float radius = std::max(0.0f, in.radius);
-    const std::vector<std::uint32_t> near =
-        solids_near(grid, glm::min(previous_position, in.position), glm::max(previous_position, in.position),
-                    2.0f * (grid.reach + radius) + radius);
+    const std::vector<std::uint32_t> near = solids_reachable(
+        solids, grid, glm::min(previous_position, in.position), glm::max(previous_position, in.position), radius, 2);
     const std::size_t moving_met = std::min(moving_count, moving.size());
     ball_contacts out{in, std::nullopt, std::nullopt};
 

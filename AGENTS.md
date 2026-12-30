@@ -62,6 +62,7 @@ Every header's first comment says what it is for; read it before changing it.
 |---|---|
 | Simulation, shots, abilities, items, collision, coordinates, weather or ball lifecycle | [Gameplay rules](docs/gameplay_rules.md) |
 | Server, client bridge, online state, progress, accounts or saves | [Networking rules](docs/networking_rules.md) |
+| What is kept about players, who sees it, or the privacy notice | [Privacy](docs/privacy.md) |
 | Rendering, shaders, models, lighting, camera, UI, text layout or sound | [Rendering rules](docs/rendering_rules.md) |
 | Content, loaders, courses, importer, art, text, sound assets, dependencies or distribution | [Content rules](docs/content_rules.md) |
 | Tests, builds, imports, bindings, determinism, dependencies or releases | [Development procedures](docs/development.md) |

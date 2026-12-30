@@ -23,6 +23,7 @@ local multiplayer server.
 | `shot_lab/` | Hits the bag through the game's simulation and prints carry, apex, landing and curve (its README) |
 | `picture_check/` | Rendered checks through the game's renderer: no rough on bare ground, ponds no brighter than the sky they mirror (its README) |
 | `net/online_check/` | A headless client that checks a running server's answers (its README) |
+| `privacy/` | The owner's answers to players' privacy requests: export, correct, delete (its README) |
 
 ## art/make_icon.py
 
@@ -428,9 +429,9 @@ can touch up. This is the same idea as the LiDAR import in TGC Designer Tools.
 **In Denmark** the DEM is the Danish Elevation Model (Danmarks Højdemodel,
 DHM/Terræn, on [Dataforsyningen](https://dataforsyningen.dk); `osm_dhm.py`):
 national lidar, a 0.4 m bare-earth grid with trees and buildings removed. It
-shows green contours, bunker hollows, mounds and swales. It comes from Dataforsyningen's WCS, which needs a free token: put it
-in `osm_import/dataforsyning_token.txt` (gitignored, never commit it) or the
-`DATAFORSYNINGEN_TOKEN` environment variable. The converter fetches 1 km
+shows green contours, bunker hollows, mounds and swales. It comes from Datafordeleren's WCS, which needs a free API key (portal.datafordeler.dk,
+IT-system, API-Keys; it lasts two years): put it in `osm_import/datafordeler_api_key.txt`
+(gitignored, never commit it) or the `DATAFORDELER_API_KEY` environment variable. The converter fetches 1 km
 squares at `elevation.dhm.pixel_size` metres (1), 4 MB and a few seconds each,
 into `.osm_cache/dhm/`; an 18-hole course is 6-9 squares. The ground grid is
 `elevation.dhm.ground_cell_size` metres (2), about 2 MB of course world.
@@ -727,7 +728,7 @@ the surface above the terrain, with flat roofs left out.
 
 | Area | Source | Data |
 |---|---|---|
-| Denmark | `aerial_dk.py` | GeoDanmark's spring orthophoto, colour and colour infrared (`orto_foraar`, flown before the rough greens up), and the Danish Elevation Model's terrain and surface; the Dataforsyningen token. |
+| Denmark | `aerial_dk.py` | GeoDanmark's spring orthophoto, colour and colour infrared (`orto_foraar`, flown before the rough greens up), and the Danish Elevation Model's terrain and surface; the Datafordeleren API key. |
 
 A new area is a source module with the same interface (`NAME`,
 `DESCRIPTION`, `in_coverage`, `available`, `layers` returning

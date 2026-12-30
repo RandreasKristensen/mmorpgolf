@@ -1033,6 +1033,22 @@ class CartPathTests(unittest.TestCase):
 
         self.assertIn("generated", osm_cart_paths.lengths_by_source(roads))
 
+    def test_a_connector_goes_round_a_mound_too_steep_for_a_cart(self):
+        holes = self.holes()
+        # A cone 8 m high, 25 m round, its sides a 32% grade, between green 1 and tee 2.
+        def height_at(x, z):
+            return max(0.0, 8.0 * (1.0 - math.dist((x, z), (75.0, -315.0)) / 25.0))
+
+        def over_mound(roads):
+            return any(osm_outline.segment_distance((75.0, -315.0), (a[0], a[2]), (b[0], b[2])) < 15.0
+                       for road in roads for a, b in zip(road["polyline"], road["polyline"][1:]))
+
+        self.assertTrue(over_mound(osm_cart_paths.build_network(holes, [], None, None, self.rules())))
+        roads = osm_cart_paths.build_network(holes, [], None, None, self.rules(), height_at=height_at)
+
+        self.assertFalse(over_mound(roads))
+        self.assertTrue(osm_cart_paths.connects(roads, holes[0]["pin"], holes[1]["tee"], self.reach()))
+
     def test_a_connector_crosses_a_fairway_where_it_must(self):
         holes = self.holes()
         # A fairway lies right across the way from green 1 to tee 2, end to end.
@@ -1183,6 +1199,15 @@ class CourseSelectionTests(unittest.TestCase):
         unnumbered = [way(1, {"golf": "hole"}, [(56.0, 10.0), (56.0, 10.004)])]
 
         self.assertEqual(unnumbered, conv.select_course_by_ref_prefix(unnumbered, "", 56.0, 10.002))
+
+    def test_a_hole_list_joins_loops_numbered_apart(self):
+        loops = [way(1, {"golf": "hole", "ref": "A1"}, [(56.0, 10.0), (56.0, 10.004)]),
+                 way(2, {"golf": "hole", "ref": "B1"}, [(56.01, 10.0), (56.01, 10.002)])]
+
+        selected = conv.select_course(loops, "", [{"line": "W1"}, {"line": "W2"}], 56.005, 10.002)
+
+        self.assertEqual(loops, selected)
+        self.assertEqual([2], [el["id"] for el in conv.select_course(loops, "B", [{"line": "W2"}], 56.005, 10.002)])
 
 
 class HoleListTests(unittest.TestCase):
@@ -2211,6 +2236,18 @@ class ImportPublicationTests(unittest.TestCase):
                 "--sheet-out", str(self.sheets), "--quiet"]
         with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()):
             return verify_osm_import.main()
+
+
+class WeatherSeedTests(unittest.TestCase):
+    def test_a_first_import_pins_the_ids_seed_and_a_re_import_keeps_the_pinned_one(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "course_package"))
+        import compile_snapshots
+        with tempfile.TemporaryDirectory() as folder:
+            course_file = Path(folder) / "course.json"
+            self.assertEqual(compile_snapshots.weather_seed("wide_winds"),
+                             conv.course_weather_seed(course_file, "wide_winds"))
+            course_file.write_text(json.dumps({"weather_seed": 7}), encoding="utf-8")
+            self.assertEqual(7, conv.course_weather_seed(course_file, "wide_winds"))
 
 
 if __name__ == "__main__":

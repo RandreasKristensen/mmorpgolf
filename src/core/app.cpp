@@ -252,10 +252,12 @@ bool app::init(const startup_options& options) {
     // Offline always works: without online play's config or a matching
     // bridge the game starts offline only.
     std::optional<net_client> net;
+    std::string privacy_url;
     if (online && options.benchmark_directory.empty()) {
         online_override_result resolved =
             with_overrides(*online, options.online_server, options.online_database, options.online_anonymous);
         if (resolved.config) {
+            privacy_url = resolved.config->privacy_url;
             net = net_client::create(
                 std::move(*resolved.config), lookup_text(text_, text_online_browser_signed_in),
                 lookup_text(text_, text_online_browser_failed), content_.content_hash);
@@ -265,6 +267,7 @@ bool app::init(const startup_options& options) {
     }
     if (net) {
         online_.emplace(std::move(*net));
+        privacy_url_ = privacy_url;
     } else if (!online) {
         SDL_Log("Online play is off: cannot load %s from %s", online_config_path, asset_root.c_str());
     } else if (options.benchmark_directory.empty()) {
@@ -432,8 +435,6 @@ void app::apply_settings(const bool write) {
     window_.set_fullscreen(setting_value(menu_.settings, *find_setting(content_.settings, setting_fullscreen)) != 0);
     renderer_.set_tape_wear(setting_fraction(menu_.settings, *find_setting(content_.settings, setting_tape_wear)));
     renderer_.set_shadow_quality(setting_value(menu_.settings, *find_setting(content_.settings, setting_shadow_quality)));
-    text_.strings = setting_value(menu_.settings, *find_setting(content_.settings, setting_button_prompts)) != 0
-        ? pad_strings_ : keyboard_strings_;
     if (write && !write_settings(settings_path_, menu_.settings, content_.settings)) {
         SDL_Log("Failed to write settings %s", settings_path_.string().c_str());
     }
@@ -449,9 +450,7 @@ void app::update_menu(const float dt, frame_profile* profile) {
     if (result.settings_changed) {
         apply_settings(true);
     }
-    if (result.settings_action == setting_action_open_music_folder) {
-        open_music_folder();
-    }
+    carry_out_settings_action(result.settings_action);
     carry_out(result.requests);
     if (result.action == startup_action::start_course) {
         game_.play = result.play;
@@ -486,8 +485,17 @@ online_menu_status app::online_status() const {
         status = online_->menu_status(game_, std::chrono::system_clock::now());
     }
 #endif
+    status.privacy_url = privacy_url_;
     status.clock_seconds = static_cast<double>(SDL_GetTicks()) / 1000.0;
     return status;
+}
+
+void app::carry_out_settings_action(const std::string& action) const {
+    if (action == setting_action_open_music_folder) {
+        open_music_folder();
+    } else if (action == setting_action_open_privacy && !SDL_OpenURL(privacy_url_.c_str())) {
+        SDL_Log("Cannot open %s: %s", privacy_url_.c_str(), SDL_GetError());
+    }
 }
 
 void app::carry_out(const std::vector<online_request>& requests) {
@@ -513,11 +521,10 @@ void app::update_pause_menu(const float dt, frame_profile* profile) {
         if (result.settings_changed) {
             apply_settings(true);
         }
-        if (result.settings_action == setting_action_open_music_folder) {
-            open_music_folder();
-        }
+        carry_out_settings_action(result.settings_action);
         carry_out(result.requests);
         if (result.quit) { running_ = false; }
+        if (result.main_menu) { return_to_menu(); }
         if (result.home && game_.kind == place_kind::course) { request_bus_travel(game_); }
         if (result.relief) { open_relief(game_); }
     }

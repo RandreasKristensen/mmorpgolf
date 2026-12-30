@@ -254,9 +254,12 @@ do not address a ball.
 Built offline (`game/cart_push.h`, `cart_controls::push_n`). A cart is stuck
 up a bunker's side, where soft sand's rolling resistance and the slope beat
 its motor; on flat sand it still crawls, as `cart_dynamics_tests` requires.
-No breakaway resistance was added.
+No breakaway resistance was added. Pushing works on any ground (owner,
+2026-12-28), so a cart half out of a bunker is pushed the rest of the way;
+at its back a tap of F still opens my bag. My figure pushes with both hands
+on the roof's end edge, seen in first person.
 
-- [x] F held at my cart in sand pushes it along its heading, up to
+- [x] F held at my cart pushes it along its heading, up to
   `cart.push_speed_mps`, with offline the righting requirement (Strength 30).
 - [ ] Pushing leaves ruts and footprints (it does now through the ordinary
   trails; check it in the playtest).
@@ -270,6 +273,12 @@ the model's `sand_bottle_holder` part; the rear put it beside the bags, where
 F would have taken it instead of opening the bag); marks drawn at
 `ground_marks_layer` forward of the material overlay (`renderer/depth_layers.h`)
 and lifted with distance as the overlay is; greens take divots, repaired by hand.
+Tyre tracks (owner, 2026-12-28): ruts come from the rear axle and split where
+the cart turns `marks.rut_turn_degrees`; the drawing joins each wheel's ruts
+into one smooth strip, so turns have no overlap or notch. On a green a
+track is pressed grass with softer shoulders, darker in the wet, and torn turf
+where a tyre slid faster than `marks.rut_tear_slide_mps` (`ground_mark::torn`).
+It fades in `ground_fade_steps` over its life (the colours are in `lighting.json`).
 
 - [ ] Online pushing: two golfers, or one strong; one weak golfer strains, seen
   by everyone (part 7).

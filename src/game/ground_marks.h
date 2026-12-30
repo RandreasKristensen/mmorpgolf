@@ -46,6 +46,7 @@ struct ground_mark {
     std::int64_t made_at_ms = 0;  // shared clock; drawn and met from then
     std::int64_t expires_at_ms = 0;
     std::uint64_t account = 0;  // who made it; 0 offline
+    bool torn = false;          // a tyre rut whose wheel slid, tearing the turf rather than pressing it
 };
 
 // A divot's turf: where it landed, its size, whether it came out in one piece

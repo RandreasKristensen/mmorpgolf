@@ -20,18 +20,21 @@ struct online_config {
     std::string auth_scopes;     // space-separated
     std::string auth_authorization_endpoint;
     std::string auth_token_endpoint;
+    // The privacy notice of whoever runs the server, https://; empty for none.
+    std::string privacy_url;
     // Connect without signing in: only servers with allow_anonymous accept it.
     bool anonymous = false;
 };
 
-// Every field is required (auth_client_id may be empty).
+// Every field is required (auth_client_id and privacy_url may be empty).
 std::optional<online_config> parse_online_config_from_text(const std::string& text);
 
 // Development and self-hosting overrides: a non-empty server or database
 // replaces the file's. A server that differs from the file's is untrusted:
 // it connects anonymously (no sign-in token ever reaches it) and must be
 // https:// or wss://, except on this machine (localhost, 127.0.0.1, [::1]),
-// where http:// and ws:// also work. Anything else, or a URI with userinfo,
+// where http:// and ws:// also work. The file's privacy notice is not that
+// server's, so the override has none. Anything else, or a URI with userinfo,
 // is refused with `error` set.
 struct online_override_result {
     std::optional<online_config> config;

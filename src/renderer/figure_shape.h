@@ -37,16 +37,45 @@ inline glm::vec3 figure_elbow(const glm::vec3& shoulder, const glm::vec3& wrist,
     const float bend = std::sqrt(std::max(0.0f, half_arm * half_arm - 0.25f * span * span));
     return middle + square / square_length * bend;
 }
-// Pushing against a cart: leaning in from the hips, each hand this far out
-// from its shoulder at the cart's low side; as the cart rises (`lift`, 0 to
-// 1, its tipping point) the body straightens and the hands push up with it.
-inline constexpr float figure_push_bend_radians = 0.45f;
-inline constexpr float figure_push_risen_bend_radians = 0.15f;
+// Standing a tipped cart up (owner, 2026-12-28) as a log is cleaned and
+// pressed, as the cart rises (`lift`, 0 to 1, its tipping point): squatting,
+// bent low from the hips, under its lowest roof edge, the legs and back
+// straighten to the clean, where the hands let go and turn over under that
+// edge, still holding it, to press it up and away by figure_righting_press,
+// leaning into it. Pushing an upright cart along is the press's end.
+inline constexpr float figure_righting_clean = 0.45f;
+inline constexpr float figure_righting_press = 0.6f;
+inline constexpr float figure_push_low_bend_radians = 1.1f;
+inline constexpr float figure_push_clean_bend_radians = 0.1f;
+inline constexpr float figure_push_pressed_bend_radians = 0.25f;
+// Taking hold, the figure settles into its pose (and my eyes with it) over this.
+inline constexpr float figure_push_settle_seconds = 0.4f;
+// My eyes go down with my head bent over a cart but only this share of the
+// way forward, and look down as far as it is bent beyond the press's lean, so
+// my hands under its edge stay in view.
+inline constexpr float figure_push_eye_ahead_share = 0.25f;
+// How far the knees dip again (a share of figure_crouch_drop) through the clean.
+inline constexpr float figure_push_clean_dip = 0.3f;
 const glm::vec3 figure_push_reach(0.0f, -0.06f, 0.34f);
 const glm::vec3 figure_push_risen_reach(0.0f, 0.1f, 0.3f);
 inline float figure_push_bend(const float lift) {
     const float share = std::clamp(lift, 0.0f, 1.0f);
-    return figure_push_bend_radians + (figure_push_risen_bend_radians - figure_push_bend_radians) * share;
+    if (share < figure_righting_clean) {
+        const float t = share / figure_righting_clean;
+        const float eased = t * t * (3.0f - 2.0f * t);
+        return figure_push_low_bend_radians + (figure_push_clean_bend_radians - figure_push_low_bend_radians) * eased;
+    }
+    const float pressed = std::clamp((share - figure_righting_press) / (1.0f - figure_righting_press), 0.0f, 1.0f);
+    return figure_push_clean_bend_radians + (figure_push_pressed_bend_radians - figure_push_clean_bend_radians) * pressed;
+}
+inline float figure_push_crouch(const float lift) {
+    const float share = std::clamp(lift, 0.0f, 1.0f);
+    if (share < figure_righting_clean) {
+        const float t = share / figure_righting_clean;
+        return 1.0f - t * t * (3.0f - 2.0f * t);
+    }
+    const float clean = std::clamp((share - figure_righting_clean) / (figure_righting_press - figure_righting_clean), 0.0f, 1.0f);
+    return figure_push_clean_dip * std::sin(3.14159265f * clean);
 }
 inline glm::vec3 figure_push_hand(const float lift) {
     const float share = std::clamp(lift, 0.0f, 1.0f);

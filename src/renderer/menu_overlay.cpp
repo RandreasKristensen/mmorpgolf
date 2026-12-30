@@ -43,7 +43,7 @@ ui_rect main_words_box(const overlay_batch& batch, const text_assets& text, cons
     glm::vec2 low(1.0f);
     glm::vec2 high(-1.0f);
     int cell = 1;
-    for (std::size_t i = 0; i < std::min<std::size_t>(3U, menu.tiles.size()); ++i) {
+    for (std::size_t i = 0; i < std::min<std::size_t>(static_cast<std::size_t>(startup_menu_words(menu.screen)), menu.tiles.size()); ++i) {
         const text_layout words = main_word_layout(batch.grid, text, menu, i);
         low = glm::min(low, words.bounds.center - words.bounds.half_size);
         high = glm::max(high, words.bounds.center + words.bounds.half_size);
@@ -117,7 +117,7 @@ void draw_startup_menu(overlay_batch& batch, const text_assets& text, const rend
     }
 
     if (menu.screen == startup_menu_screen::help) {
-        draw_controls_map(batch, text);
+        draw_controls_map(batch, text, static_cast<controls_scheme>(std::clamp(menu.selected_tab, 0, controls_scheme_count - 1)));
     }
 
     const int tile_count = static_cast<int>(menu.tiles.size());
@@ -127,7 +127,7 @@ void draw_startup_menu(overlay_batch& batch, const text_assets& text, const rend
         const ui_rect tile_box{startup_tile_center(menu.screen, static_cast<int>(i), tile_count),
             startup_tile_half_size(menu.screen, tile_count, static_cast<int>(i))};
         if (word_menu) {
-            if (i < (menu.screen == startup_menu_screen::pause ? 4U : 3U)) {
+            if (i < static_cast<std::size_t>(startup_menu_words(menu.screen))) {
                 const text_style& label = find_text_style(text, style_tile_label);
                 draw_label(batch, text.font, tile.selected ? with_color(label, find_text_style(text, style_title).color) : label,
                     tile.title, tile_box);

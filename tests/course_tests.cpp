@@ -834,7 +834,7 @@ TEST_CASE("the surface and ground indexes answer as a scan of every hole, zone a
 TEST_CASE("runtime course packages validate all retained courses before entry") {
     const auto catalog = load_runtime_courses(asset_root());
     REQUIRE(catalog.value);
-    REQUIRE(catalog.value->size() == 18);
+    REQUIRE(catalog.value->size() == 27);
     for (const auto& course : *catalog.value) {
         const auto loaded = load_course_package(asset_root(), course);
         if (!loaded.value) std::fprintf(stderr, "%s: %s\n", course.id.c_str(), loaded.error.c_str());

@@ -628,7 +628,8 @@ std::optional<reachable_tipped_cart> nearest_tipped_cart(const game_state& state
     std::optional<reachable_tipped_cart> best;
     const auto consider = [&](const std::uint64_t owner, const cart_pose& cart) {
         const float distance = cart_reach_distance(cart, state.player.position, state.tuning.cart);
-        if (distance <= state.tuning.cart.board_reach && (!best || distance < best->distance)) {
+        if (distance <= state.tuning.cart.board_reach && at_roof_side(cart, state.player.position, state.tuning.cart) &&
+            (!best || distance < best->distance)) {
             best = reachable_tipped_cart{owner, distance};
         }
     };
@@ -713,12 +714,13 @@ void update_carts(game_state& state, const float dt) {
         const std::uint64_t owner = state.righting->owner;
         const std::optional<cart_pose> cart = shown_cart(state, owner);
         const bool beside = cart && on_foot(state) && state.mode == game_mode::walking &&
-            cart_reach_distance(*cart, state.player.position, state.tuning.cart) <= state.tuning.cart.board_reach;
+            cart_reach_distance(*cart, state.player.position, state.tuning.cart) <= state.tuning.cart.board_reach &&
+            at_roof_side(*cart, state.player.position, state.tuning.cart);
         if (!cart_tipped(cart_condition_of(state, owner))) {
             state.righting.reset();
         } else if (!beside) {
             release_righting(state);
-        } else if (!is_online(state) && (state.righting->elapsed += dt) >= my_cart_spec(state).right_seconds) {
+        } else if ((state.righting->elapsed += dt) >= my_cart_spec(state).right_seconds && !is_online(state)) {
             state.righting.reset();
             stand_up(state);
         }

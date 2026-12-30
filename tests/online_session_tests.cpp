@@ -106,6 +106,9 @@ TEST_CASE("the session tells the menus who is signed in, their room and how link
     stdb_row row{};
     row.link_code = stdb_link_code{fake_text(code), now_micros + 90 * 1000000LL};
     queue_event(row_event(STDB_TABLE_MY_LINK_CODE, STDB_ROW_INSERT, row));
+    const std::string support = "WXYZ6789";
+    row.link_code = stdb_link_code{fake_text(support), now_micros + 25LL * 3600 * 1000000};
+    queue_event(row_event(STDB_TABLE_MY_SUPPORT_CODE, STDB_ROW_INSERT, row));
     const std::string result = "invalid_code";
     stdb_row link_status{};
     link_status.link_status = stdb_link_status{fake_text(result), 0};
@@ -121,6 +124,8 @@ TEST_CASE("the session tells the menus who is signed in, their room and how link
     status = session.menu_status(state, now);
     CHECK(status.link_code == "ABCD2345");
     CHECK(status.link_code_minutes_left == 2);
+    CHECK(status.support_code == "WXYZ6789");
+    CHECK(status.support_code_hours_left == 25);
     CHECK(status.link_result == "invalid_code");
     REQUIRE(status.reducer_failures.size() == 1U);
     CHECK(status.reducer_failures[0].error == "name_taken");
@@ -129,6 +134,7 @@ TEST_CASE("the session tells the menus who is signed in, their room and how link
     status = session.menu_status(state, now + std::chrono::minutes(2));
     CHECK(status.reducer_failures.empty());
     CHECK(status.link_code.empty());
+    CHECK(status.support_code == "WXYZ6789");
 
     // Leaving the room forgets it.
     queue_event(member_row(3, STDB_ROW_DELETE));
@@ -143,12 +149,14 @@ TEST_CASE("the menus' requests reach the server") {
     session.carry_out({online_request{online_request_type::claim_name, "BOB"},
                        online_request{online_request_type::redeem_link_code, "ABCD2345"},
                        online_request{online_request_type::join_course, "first"},
-                       online_request{online_request_type::create_link_code, {}}},
+                       online_request{online_request_type::create_link_code, {}},
+                       online_request{online_request_type::create_support_code, {}}},
                       state);
     CHECK(called("stdb_claim_name", "BOB"));
     CHECK(called("stdb_redeem_link_code", "ABCD2345"));
     CHECK(called("stdb_join_course", "first"));
     CHECK(called("stdb_create_link_code"));
+    CHECK(called("stdb_create_support_code"));
 
     session.carry_out({online_request{online_request_type::sign_out, {}}}, state);
     CHECK(called("stdb_sign_out"));

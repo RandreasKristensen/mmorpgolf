@@ -54,6 +54,10 @@ glm::vec3 bag_spot(const cart_pose& cart, const cart_seat seat, const cart_tunin
 }
 
 namespace {
+// How far a lying cart's roof must face sideways (the level share of its up)
+// for it to have a roof side; nearer facing up or down it has none.
+constexpr float roof_side_level = 0.5f;
+
 // The footprint of the body box lying as `pose`: its corners along and across
 // its yaw, and its lowest and highest.
 solid lying_solid(const cart_pose& pose, const cart_tuning& tuning, const float height) {
@@ -113,6 +117,17 @@ glm::vec3 nearest_footprint_point(const cart_pose& cart, const glm::vec3& from, 
     const float along = std::clamp(glm::dot(offset, body.along), -body.half_length, body.half_length);
     const float across = std::clamp(glm::dot(offset, left), -body.half_width, body.half_width);
     return glm::vec3(body.base.x, from.y, body.base.z) + body.along * along + left * across;
+}
+
+bool at_roof_side(const cart_pose& cart, const glm::vec3& from, const cart_tuning& tuning) {
+    if (!cart.lying) {
+        return true;
+    }
+    const glm::vec3 roof = horizontal(glm::mat3_cast(*cart.lying) * world_up);
+    if (glm::length(roof) < roof_side_level) {
+        return true;
+    }
+    return glm::dot(horizontal(from - cart_solid(cart, tuning, 0.0f).base), roof) > 0.0f;
 }
 
 float cart_reach_distance(const cart_pose& cart, const glm::vec3& from, const cart_tuning& tuning) {

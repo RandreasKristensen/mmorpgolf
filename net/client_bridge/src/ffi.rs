@@ -118,6 +118,7 @@ pub enum StdbTable {
     MyCourseAdmission = 45,
     CartRadio = 46,
     RadioListener = 47,
+    MySupportCode = 48,
 }
 
 #[repr(C)]

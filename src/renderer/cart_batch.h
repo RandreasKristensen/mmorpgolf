@@ -99,10 +99,12 @@ std::array<cart_wheel_grip, 2> cart_wheel_grips(const render_cart& cart, const p
                                                 const std::array<float, 2>& to_top = {});
 
 // Where a golfer at `chest` takes hold of `cart`'s roof with hands `spacing`
-// apart: the two points of the edge of its roof (its model's roof_left_front
-// and roof_right_rear corners) nearest `chest`, centred on it, left then right
-// as seen from there.
-std::array<glm::vec3, 2> cart_roof_grips(const render_cart& cart, const prop_model& model, const glm::vec3& chest, float spacing);
+// apart: the two points of an edge of its roof (its model's roof_left_front
+// and roof_right_rear corners), centred on its point nearest `chest`, left
+// then right as seen from there. The edge is the one nearest `chest`, or with
+// `lowest` the lowest, which a tipped cart is lifted by.
+std::array<glm::vec3, 2> cart_roof_grips(const render_cart& cart, const prop_model& model, const glm::vec3& chest, float spacing,
+                                         bool lowest);
 
 // How many dot columns `model`'s radio display holds at `rows` dots tall,
 // with a dot's margin all round.

@@ -511,9 +511,9 @@ if (MMORPGOLF_NET)
         set_property(TARGET mmorpgolf-client-bridge PROPERTY INTERFACE_LINK_LIBRARIES
             "-framework CoreFoundation" "-framework Security" iconv)
     else()
-        # TLS (OpenSSL) and the Secret Service (D-Bus).
+        # TLS (OpenSSL).
         find_package(PkgConfig REQUIRED)
-        pkg_check_modules(MMORPGOLF_BRIDGE_SYSTEM REQUIRED IMPORTED_TARGET openssl dbus-1)
+        pkg_check_modules(MMORPGOLF_BRIDGE_SYSTEM REQUIRED IMPORTED_TARGET openssl)
         set_property(TARGET mmorpgolf-client-bridge PROPERTY INTERFACE_LINK_LIBRARIES
             PkgConfig::MMORPGOLF_BRIDGE_SYSTEM pthread dl m)
     endif()

@@ -377,7 +377,7 @@ body {
         <div class="field"><label>road offset</label><input type="number" id="cfg-road-offset" step="1" min="0" oninput="setConfigValue(['world','fallback_road_extra_offset'],+this.value)"></div>
         <div class="field"><label>max paths</label><input type="number" id="cfg-max-shortcut-count" step="1" min="0" oninput="setConfigValue(['world','max_shortcut_count'],+this.value)"></div>
         <button class="mini-btn" style="width:100%;margin-top:6px" onclick="applyConfigTreeDefaults()">use config tree defaults</button>
-        <div id="config-status" class="panel-note warn">Open the project root to edit tooling/osm_golf_config.json.</div>
+        <div id="config-status" class="panel-note warn">Open the project root to edit tooling/osm_import/osm_golf_config.json.</div>
       </div>
 
       <div class="section">
@@ -398,6 +398,8 @@ body {
 
 <script>
 const METERS_PER_WORLD_UNIT = 1.0;
+// The importer's projection (EARTH_METERS_PER_DEGREE_LAT in osm_golf_convert.py).
+const METERS_PER_DEGREE_LAT = 111320;
 
 // ── state ────────────────────────────────────────────────────────────────────
 
@@ -432,7 +434,7 @@ let isDirty = false;
 let projectDirHandle = null;
 let assetsDirHandle = null;
 let coursesDirHandle = null;
-let toolingDirHandle = null;
+let importerDirHandle = null;
 let courseManifests = [];
 let activeCourseIndex = -1;
 let activeHoleIndex = -1;
@@ -443,6 +445,8 @@ let activeWorldHandle = null;
 let courseWorld = null;
 let courseHoleOutlines = [];
 let isWorldDirty = false;
+// How far the unsaved hole's tee moves have taken its world hole start and recorded tee.
+let teeShift = null;
 let generatorConfig = null;
 let activeConfigHandle = null;
 let isConfigDirty = false;
@@ -657,6 +661,63 @@ function setHoleStartPosition(index, x, z) {
   setVec3XZ(start.position, x, z);
 }
 
+function round4(v) { return Math.round(v * 10000) / 10000; }
+
+function activeHoleStart() {
+  return (courseWorld?.hole_starts || []).find(start => start.hole_index === activeHoleIndex) || null;
+}
+
+// The game puts a hole's tee on its world hole start, so the start goes with
+// the tee and the rest of the hole stays where it is on the course.
+function shiftHoleStart([dx, dy, dz]) {
+  const start = activeHoleStart();
+  if (!start) return;
+  [dx, dy, dz].forEach((d, i) => { start.position[i] = round4(start.position[i] + d); });
+  const latlon = hole.source?.tee_latlon;
+  const originLat = courseWorld.projection?.origin_lat;
+  if (Array.isArray(latlon) && Number.isFinite(originLat)) {
+    latlon[0] -= dz / METERS_PER_DEGREE_LAT;
+    latlon[1] += dx / (Math.cos(originLat * Math.PI / 180) * METERS_PER_DEGREE_LAT);
+  }
+  markWorldDirty();
+}
+
+function moveTee(x, y, z) {
+  const to = [r2(x), r2(y), r2(z)];
+  const [dx, dy, dz] = to.map((v, i) => v - hole.tee[i]);
+  hole.tee = to;
+  // The height the importer sampled was the old tee's.
+  if (hole.source && 'tee_elevation' in hole.source) hole.source.tee_elevation = null;
+  const start = activeHoleStart();
+  if (!start) return;
+  const rad = holeStartRotation(start) * Math.PI / 180;
+  const cos = Math.cos(rad), sin = Math.sin(rad);
+  const shift = [dx * cos - dz * sin, dy, dx * sin + dz * cos];
+  teeShift = (teeShift || [0, 0, 0]).map((v, i) => v + shift[i]);
+  shiftHoleStart(shift);
+}
+
+// Throwing the hole's unsaved edits away puts its start back.
+function discardTeeMove() {
+  if (teeShift) shiftHoleStart(teeShift.map(v => -v));
+  teeShift = null;
+}
+
+// The importer's checks and the game's tools want the tee at the hole's own origin.
+function moveOriginToTee(h) {
+  const [tx, ty, tz] = h.tee;
+  const moved = p => [r2(p[0] - tx), r2(p[1] - ty), r2(p[2] - tz)];
+  const movedRing = ring => ring.map(q => [r2(q[0] - tx), r2(q[1] - tz)]);
+  h.tee = [0, 0, 0];
+  h.pin = moved(h.pin);
+  h.spline.control_points = h.spline.control_points.map(moved);
+  for (const z of h.material_zones) {
+    z.outline = movedRing(z.outline);
+    if (z.islands) z.islands = z.islands.map(movedRing);
+  }
+  for (const plant of [...h.trees, ...(h.bushes || [])]) plant.position = moved(plant.position);
+}
+
 function splinePtsForControlPoints(controlPoints, n = 100) {
   if (!Array.isArray(controlPoints) || controlPoints.length < 2) return [];
   const out = [];
@@ -839,7 +900,7 @@ function defaultGeneratorConfig() {
       fallback_road_extra_offset: 8.0,
       max_shortcut_count: 12
     },
-    cart_paths: { width_meters: 2.5 },
+    cart_paths: { width_meters: 3.0 },
     courses: {}
   };
 }
@@ -970,7 +1031,8 @@ async function openProjectFolder() {
 
   const worldDirHandle = await getOptionalDirectory(assetsDirHandle, 'world');
   coursesDirHandle = worldDirHandle ? await getOptionalDirectory(worldDirHandle, 'courses') : null;
-  toolingDirHandle = await getOptionalDirectory(dir, 'tooling');
+  const tooling = await getOptionalDirectory(dir, 'tooling');
+  importerDirHandle = tooling && await getOptionalDirectory(tooling, 'osm_import');
   if (!coursesDirHandle) {
     setProjectStatus('Expected assets/world/courses.', true);
     return;
@@ -987,13 +1049,13 @@ async function loadGeneratorConfig() {
   activeConfigHandle = null;
   generatorConfig = defaultGeneratorConfig();
   const status = document.getElementById('config-status');
-  if (!toolingDirHandle) {
-    if (status) status.textContent = 'Select the project root, not assets/, to edit tooling/osm_golf_config.json.';
+  if (!importerDirHandle) {
+    if (status) status.textContent = 'Select the project root, not assets/, to edit tooling/osm_import/osm_golf_config.json.';
     updatePanel();
     return;
   }
   try {
-    activeConfigHandle = await toolingDirHandle.getFileHandle('osm_golf_config.json', { create: true });
+    activeConfigHandle = await importerDirHandle.getFileHandle('osm_golf_config.json');
     const file = await activeConfigHandle.getFile();
     const text = await file.text();
     generatorConfig = text.trim() ? JSON.parse(text) : defaultGeneratorConfig();
@@ -1001,7 +1063,7 @@ async function loadGeneratorConfig() {
     applyConfigTreeDefaults(false);
     markConfigDirty(false);
     if (status) {
-      status.textContent = 'Loaded tooling/osm_golf_config.json.';
+      status.textContent = 'Loaded tooling/osm_import/osm_golf_config.json.';
       status.classList.remove('warn');
     }
   } catch (e) {
@@ -1066,6 +1128,7 @@ async function selectCourse(index) {
   }
   activeCourseIndex = index;
   activeHoleIndex = -1;
+  teeShift = null;
   applyConfigTreeDefaults(false);
   await loadActiveCourseWorld();
   updateProjectPanel();
@@ -1124,6 +1187,7 @@ async function selectCourseHole(index) {
     return;
   }
 
+  discardTeeMove();
   activeHoleIndex = index;
   activeHoleRef = active.data.holes[index];
   const assetPath = holeReferenceToCoursePath(activeHoleRef);
@@ -1174,9 +1238,28 @@ async function saveCurrentHole() {
     setProjectStatus('Write permission was not granted.', true);
     return;
   }
+  // A moved tee is two files: the hole about its new tee, and its start in the world.
+  const saveStart = teeShift !== null;
+  if (saveStart && !(await ensureWritable(activeWorldHandle))) {
+    setProjectStatus('The tee was moved: saving it needs write permission for the course world too.', true);
+    return;
+  }
+  const saved = buildJSON();
   const writable = await activeHoleHandle.createWritable();
-  await writable.write(buildJSON());
+  await writable.write(saved);
   await writable.close();
+  teeShift = null;
+  if (saveStart) {
+    if (viewScope === 'hole') {
+      view.ox -= hole.tee[0];
+      view.oz -= hole.tee[2];
+    }
+    hole = JSON.parse(saved);
+    normalizeHole();
+    await saveCurrentWorld();
+    updatePanel(); render();
+  }
+  courseHoleOutlines[activeHoleIndex] = normalizeHoleOutline(hole);
   markDirty(false);
   setProjectStatus(`Saved ${holeReferenceToCoursePath(activeHoleRef)}`);
 }
@@ -1186,6 +1269,8 @@ async function saveCurrentWorld() {
     alert('Open a project course world before saving in place.');
     return;
   }
+  // The world must not say where a tee is that its hole file does not have yet.
+  if (teeShift) return saveCurrentHole();
   if (!(await ensureWritable(activeWorldHandle))) {
     setWorldStatus('Write permission was not granted.', true);
     return;
@@ -1214,7 +1299,7 @@ async function saveGeneratorConfig() {
   markConfigDirty(false);
   const status = document.getElementById('config-status');
   if (status) {
-    status.textContent = 'Saved tooling/osm_golf_config.json.';
+    status.textContent = 'Saved tooling/osm_import/osm_golf_config.json.';
     status.classList.remove('warn');
   }
 }
@@ -1998,7 +2083,7 @@ canvas.addEventListener('mousemove', e => {
   }
 
   if (drag.type==='cp') { hole.spline.control_points[drag.index][0]=nx; hole.spline.control_points[drag.index][2]=nz; }
-  else if (drag.type==='tee') { hole.tee[0]=nx; hole.tee[2]=nz; }
+  else if (drag.type==='tee') moveTee(nx, hole.tee[1], nz);
   else if (drag.type==='pin') { hole.pin[0]=nx; hole.pin[2]=nz; }
   else if (drag.type==='tree') { hole.trees[drag.index].position[0]=nx; hole.trees[drag.index].position[2]=nz; }
   else if (drag.type==='zone') {
@@ -2377,9 +2462,9 @@ function updatePanel() {
   } else if (sel?.type==='tee') {
     cpEdit.innerHTML =
       `<div class="field-row three">` +
-      `<div class="field compact"><label>x</label><input type="number" step="0.1" value="${hole.tee[0]}" oninput="setVec3Value(hole.tee,0,+this.value)"></div>` +
-      `<div class="field compact"><label>y</label><input type="number" step="0.1" value="${hole.tee[1]}" oninput="setVec3Value(hole.tee,1,+this.value)"></div>` +
-      `<div class="field compact"><label>z</label><input type="number" step="0.1" value="${hole.tee[2]}" oninput="setVec3Value(hole.tee,2,+this.value)"></div>` +
+      `<div class="field compact"><label>x</label><input type="number" step="0.1" value="${hole.tee[0]}" oninput="moveTee(+this.value, hole.tee[1], hole.tee[2]); markDirty(); render()"></div>` +
+      `<div class="field compact"><label>y</label><input type="number" step="0.1" value="${hole.tee[1]}" oninput="moveTee(hole.tee[0], +this.value, hole.tee[2]); markDirty(); render()"></div>` +
+      `<div class="field compact"><label>z</label><input type="number" step="0.1" value="${hole.tee[2]}" oninput="moveTee(hole.tee[0], hole.tee[1], +this.value); markDirty(); render()"></div>` +
       `</div>`;
   } else if (sel?.type==='pin') {
     cpEdit.innerHTML =
@@ -2869,6 +2954,8 @@ function buildJSON() {
     t.leaf_height = r2(t.leaf_height);
     return t;
   });
+  moveOriginToTee(h);
+  if (h.source?.tee_latlon) h.source.tee_latlon = h.source.tee_latlon.map(v => Math.round(v * 1e7) / 1e7);
   return JSON.stringify(h, null, 2);
 }
 
@@ -2944,6 +3031,7 @@ function doImport() {
       return;
     }
     if (!parsed?.spline?.control_points) throw new Error('missing spline.control_points');
+    discardTeeMove();
     hole = parsed;
     if (!hole.tee) hole.tee=[0,0,0];
     if (!hole.pin) hole.pin=[0,0,80];
@@ -2991,6 +3079,8 @@ function fitView() {
 
 function newHole() {
   if (!confirm('New hole? Unsaved work will be lost.')) return;
+  discardTeeMove();
+  activeHoleIndex = -1;
   activeHoleHandle = null;
   activeHoleRef = "";
   hole = {

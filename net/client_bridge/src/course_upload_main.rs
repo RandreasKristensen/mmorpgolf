@@ -73,7 +73,7 @@ fn main() -> Result<()> {
     let conn = DbConnection::builder().with_uri(&args[0]).with_database_name(&args[1])
         .with_token(token)
         .on_connect(move |_, _, _| signal(&send, Ok(())))
-        .on_connect_error(move |_, error| signal(&errors, Err(error.to_string())))
+        .on_connect_error(move |_, error, _| signal(&errors, Err(error.to_string())))
         .build()?;
     let runner = conn.run_threaded();
     receive.recv_timeout(Duration::from_secs(60))??;

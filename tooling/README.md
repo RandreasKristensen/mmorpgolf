@@ -274,7 +274,7 @@ paste import/export workflow.
 
 Run `node tooling/hole_editor/test_serialization.cjs` from the repo root to
 check that an unrelated touch-up preserves material-zone gameplay and source
-metadata. It uses the Node runtime also used by the determinism runner.
+metadata, and that a moved tee keeps the rest of the hole where it is. It uses the Node runtime also used by the determinism runner.
 
 ### Canvas controls
 
@@ -573,7 +573,9 @@ points; the editor highlights everything inside the box and can bulk-delete
 selected trees, zones and control points.
 
 Save hole, save world, and save config are separate on purpose. Hole JSON uses
-per-hole local coordinates, while world JSON uses shared course coordinates.
+per-hole local coordinates with the tee at the origin, while world JSON uses
+shared course coordinates. Moving a tee changes both, so saving either then
+saves both: the hole about its new tee, and its hole start in the world.
 
 ### Fences
 
@@ -810,8 +812,8 @@ the tee set named in `tees`), optionally its direction (`bearing_deg`, or
 `faces`: `N`, `NE`, … `NNW`), the `sources` and a `confidence` note saying how
 the numbers were taken. Every course in `assets/world/courses` has one.
 
-Current results (`--all`): no errors. Warnings: Marienlyst's 1st and 5th are
-16-19% short of the club's rounded lengths; Mollerup's 4th is 19% short of the
+Current results (`--all`): no errors. Warnings: Crappy Greens' 5th is
+16% short of the club's rounded length; Mollerup's 4th is 19% short of the
 back tee (OSM's tee is the 53 tee's) and its 13th 20% long (OSM's hole way
 starts behind the back tee), and a snaking bunker on its 4th fits its
 ellipses at 62%; Kalø's 11th has no green in OSM; the Old Course's 2nd is

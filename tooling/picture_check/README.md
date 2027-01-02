@@ -190,6 +190,6 @@ Close competing GPU apps and avoid simultaneous builds for timing. Record
 actual GL renderer, power and thermals; a driver preference is not proof of
 which GPU was used. `all passed` means execution succeeded, not that a
 performance budget was met. The full-app runner evaluates the gaming-reference gates in
-[the rendering performance plan](../../docs/todo/rendering_performance.md).
+`benchmark_report.py`.
 
 `--pixel-ball` runs isolated GPU checks of distant ball coverage across subpixel phases and tape twitter on one-line detail, two-line bars, steps and flat fields.

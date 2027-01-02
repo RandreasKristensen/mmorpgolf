@@ -195,8 +195,9 @@ drawn by AI-written code needs no AI disclosure on Steam.
   Chat, if added later, needs the same.
 
 ### Cheating
-- [ ] Close the claimed-movement authority gaps in
-  [review task A1](codebase_review.md#a1), then revalidate server-owned shots,
+- [ ] Close the claimed-movement authority gaps: driving,
+  seat changes, dismounts, jumps, walkable solid tops and a start claim through
+  a wall have native tests only (`online_check` drives no cart). Then revalidate server-owned shots,
   scores, movement and XP. Strike timing stays the client's measurement,
   range-checked only, with no flagging (owner decision).
 

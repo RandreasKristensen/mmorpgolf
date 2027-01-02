@@ -454,7 +454,7 @@ that can eliminate further country-specific acquisition code.
   decision 2026-11-30): tees are impassable to routing, not just costly, and
   a path runs round them. A mapped OSM path that crosses a tee is a finding to
   map, not something to build. The game no longer moves a tee's hole sign off
-  a path (`docs/todo/tee_sign_paths.md`), so a path through a tee would run
+  a path, so a path through a tee would run
   through its sign.
 - [ ] Ship a mapped path only where this layout uses it (section 1). The cart
   network already keeps only the cells its routes lay (osm_cart_paths.py

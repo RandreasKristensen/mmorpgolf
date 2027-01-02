@@ -37,7 +37,7 @@ def main():
         with Image.open(folder / "logo_white.bmp") as source:
             white = source.convert("RGB")
         alpha = ImageChops.invert(ImageChops.difference(white, black).getchannel("R"))
-        if set(alpha.getdata()) != {0, 255}:
+        if {value for _, value in alpha.getcolors()} != {0, 255}:
             raise SystemExit("Logo contains partial opacity; export needs straight-alpha recovery")
         logo = black.convert("RGBA")
         logo.putalpha(alpha)

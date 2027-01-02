@@ -183,6 +183,8 @@ impl StdbClient {
         let (uri, database, queue) = (self.server_uri.clone(), self.database.clone(), self.queue.clone());
         thread::spawn(move || {
             let (connect_state, error_state, lost_state) = (state.clone(), state.clone(), state);
+            // The SDK's automatic reconnect stays off: handle_lost_connection alone
+            // reconnects, so every session starts from complete subscriptions.
             let built = DbConnection::builder()
                 .with_uri(uri)
                 .with_database_name(database)
@@ -191,8 +193,8 @@ impl StdbClient {
                     connect_state.connected.store(true, Ordering::SeqCst);
                     push(&queue, Event::Connected(identity.to_hex().to_string()));
                 })
-                .on_connect_error(move |_, error| error_state.lose(error.to_string()))
-                .on_disconnect(move |_, error| lost_state.lose(error.map(|e| e.to_string()).unwrap_or_default()))
+                .on_connect_error(move |_, error, _| error_state.lose(error.to_string()))
+                .on_disconnect(move |_, error, _| lost_state.lose(error.map(|e| e.to_string()).unwrap_or_default()))
                 .build()
                 .map_err(|e| e.to_string());
             match built {

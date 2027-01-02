@@ -526,7 +526,6 @@ Answered in the conversation, then folded into the sections above.
   (tee, fairway, rough, sand, recovery, green).
 - **Slope** for the course multiplier comes from the handicap work, which
   needs green speed and rough length per course (not yet data).
-- **Swing length bands** read the backswing, which `docs/todo/power_bar.md`
-  may redesign.
+- **Swing length bands** read the backswing.
 - **Award rows**: about eight `xp_award` rows a shot online
   (rolled up within the hour, networking rules "Progress lasts").

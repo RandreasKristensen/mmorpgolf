@@ -207,8 +207,7 @@ anonymous lifecycle checks cannot prove named persistence.
 `tooling/net/dev.ps1` republishes `mmorpgolf` whenever the built module changes,
 migrating it. When SpacetimeDB cannot migrate the change it stops, leaving the
 database as it was: make the change migratable (networking rules), or run
-`tooling
-et\dev.ps1 -DeleteData` to replace it on purpose, which also
+`tooling\net\dev.ps1 -DeleteData` to replace it on purpose, which also
 restores anonymous login support and regenerates bindings.
 
 **Cross-platform release checks.** `.github/workflows/release.yml` builds and tests

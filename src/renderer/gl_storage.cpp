@@ -11,6 +11,7 @@ unsigned texel_bytes(const unsigned format) {
     case GL_DEPTH_COMPONENT24: return 3;
     case GL_R8:
     case GL_R8_SNORM: return 1;
+    case GL_RG8:
     case GL_R16:
     case GL_R16UI: return 2;
     case GL_R32F: return 4;

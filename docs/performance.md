@@ -1357,8 +1357,6 @@ cmake --build build/release --target mmorpgolf-picture-check --parallel 4
 `--isolate` removes water, trees or grass only in diagnostic render data;
 no production setting changes. Do not add those deltas: removed trees affect
 both main and reflected views, and driver/clock effects are not additive.
-The scene and memory changes proposed next are tracked in
-`docs/todo/rendering_performance.md`.
 
 ## Earlier GPU stage measurements
 

@@ -9,9 +9,8 @@ strokes, completions and progress with the game's own code (`simulate_shot`,
 server checks (names, logins, speed, reach, shot validity) lives in the
 `*_rules` files next to `lib.cpp`, limited by the tuning's `server` section.
 Reducers fail with ids from `src/game/server_errors.h`, shown from the string
-table. Read the caller's token with `connection_jwt_payload`, never
-`AuthCtx::get_jwt`. A mid-hole disconnect abandons the hole: scores exist
-only for completed holes.
+table. A mid-hole disconnect abandons the hole: scores exist only for
+completed holes.
 
 **Game and server stay in step.** A game plays online only on a server with
 its own `protocol_version` (`src/game/net_types.h`), reported in the one-row

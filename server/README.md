@@ -14,16 +14,18 @@ account's online progress. Online and offline progress never mix.
 
 ## What you need
 
-- **The SpacetimeDB CLI, version 2.10.2**, the version of the module's bindings
+- **The SpacetimeDB CLI, version 2.19.0**, the version of the module's bindings
   (`SPACETIMEDB_CPP_VERSION` in `mmorpgolf_module/CMakeLists.txt`); `hosting.md`
   names it too. Install and pick it as `hosting.md` says.
-- **The Emscripten SDK, 4.0.21 or newer**, which builds the module to WebAssembly:
+- **The Emscripten SDK, 5.0.7**, which builds the module to WebAssembly. Newer
+  ones cannot build it on Windows: SpacetimeDB 2.19's CLI looks for `emcc.bat`,
+  which Emscripten 6 no longer ships.
 
   ```
   git clone https://github.com/emscripten-core/emsdk
   cd emsdk
-  emsdk install latest
-  emsdk activate latest
+  emsdk install 5.0.7
+  emsdk activate 5.0.7
   ```
 
 Commands below run from the repository root. Where they differ, PowerShell is

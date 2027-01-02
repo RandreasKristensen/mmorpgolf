@@ -55,7 +55,6 @@
 #include "game/course_loader.h"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstdint>
 #include <iterator>
@@ -2243,45 +2242,13 @@ SPACETIMEDB_REDUCER(roll_up_xp, ReducerContext ctx, xp_rollup_run_row run) {
     return Ok();
 }
 
-// The JWT payload the host verified for the caller's connection, if any.
-// Read here rather than through AuthCtx::get_jwt: the C++ bindings (2.10.2)
-// take the host's "source exhausted" (-1), which ends every complete read,
-// for an error, so get_jwt never returns a token.
-std::optional<std::string> connection_jwt_payload(const ReducerContext& ctx) {
-    if (!ctx.connection_id) {
-        return std::nullopt;
-    }
-    std::array<std::uint8_t, 16> id{};  // little-endian, low half first
-    for (int i = 0; i < 8; ++i) {
-        id[i] = static_cast<std::uint8_t>(ctx.connection_id->id.low >> (i * 8));
-        id[8 + i] = static_cast<std::uint8_t>(ctx.connection_id->id.high >> (i * 8));
-    }
-    SpacetimeDB::BytesSource source{};
-    if (::get_jwt(id.data(), &source) != SpacetimeDB::Status(0) || source == SpacetimeDB::BytesSource{0}) {
-        return std::nullopt;
-    }
-    std::string payload;
-    std::array<std::uint8_t, 1024> chunk{};
-    while (true) {
-        std::size_t read = chunk.size();
-        const std::int16_t result = ::bytes_source_read(source, chunk.data(), &read);
-        payload.append(reinterpret_cast<const char*>(chunk.data()), read);
-        if (result == -1) {
-            return payload;  // exhausted: all of it read
-        }
-        if (result != 0) {
-            return std::nullopt;
-        }
-    }
-}
-
 SPACETIMEDB_CLIENT_CONNECTED(client_connected, ReducerContext ctx) {
     const std::optional<server_config_row> config = ctx.db[server_config_id].find(config_id);
     if (!config) {
         return Err(error_login_rejected);
     }
-    const std::optional<std::string> payload = connection_jwt_payload(ctx);
-    const login_claims claims = payload ? parse_login_claims(*payload) : login_claims{};
+    const std::optional<SpacetimeDB::JwtClaims>& jwt = ctx.sender_auth().get_jwt();
+    const login_claims claims = jwt ? parse_login_claims(jwt->raw_payload()) : login_claims{};
     const std::optional<login_method> method = check_login(claims, config_rules(*config), ctx.sender() == config->owner);
     if (!method) {
         // For whoever sets the server up: which issuer and audience came,

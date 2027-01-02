@@ -16,7 +16,7 @@ copy of the game (`LICENSE.txt`).
 
 ## What you need
 
-**The SpacetimeDB CLI, version 2.10.2.** Install it from
+**The SpacetimeDB CLI, version 2.19.0.** Install it from
 [spacetimedb.com/install](https://spacetimedb.com/install):
 
 ```powershell
@@ -29,8 +29,8 @@ curl -sSf https://install.spacetimedb.com | sh            # macOS, Linux
 then pick the version:
 
 ```
-spacetime version install 2.10.2
-spacetime version use 2.10.2
+spacetime version install 2.19.0
+spacetime version use 2.19.0
 ```
 
 Commands below run from this folder. Where they differ, PowerShell is shown

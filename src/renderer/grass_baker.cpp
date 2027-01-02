@@ -160,10 +160,10 @@ grass_baker::grass_baker(const render_static_mesh& ground, const render_static_m
 std::size_t grass_baker::index_bytes() const {
     const std::size_t lists = (ground_lists_.first.capacity() + ground_lists_.items.capacity() + overlay_lists_.first.capacity() +
                                overlay_lists_.items.capacity()) * sizeof(std::uint32_t);
-    return std::max(distance_.peak_bytes(), distance_.bytes() + lists) + grid_.capacity() * sizeof(glm::vec3);
+    return std::max(distance_.peak_bytes(), distance_.bytes() + lists);
 }
 
-bool grass_baker::bake(const glm::ivec2& tile, grass_exact_tile& out) {
+bool grass_baker::bake(const glm::ivec2& tile, std::vector<glm::vec3>& grid, grass_exact_tile& out) const {
     const glm::ivec2 at = tile - first_tile_;
     if (columns_ < 2 || at.x < 0 || at.y < 0 || at.x >= tile_counts_.x || at.y >= tile_counts_.y) { return false; }
     const std::size_t slot = static_cast<std::size_t>(at.y) * tile_counts_.x + at.x;
@@ -171,18 +171,18 @@ bool grass_baker::bake(const glm::ivec2& tile, grass_exact_tile& out) {
 
     // Node (0, 0) of the grid is the lattice node a ring's width before the tile's own.
     const glm::ivec2 base = tile * grass_tile_cells - first_cell_ - 1;
-    grid_.assign(static_cast<std::size_t>(side) * side, empty_node);
+    grid.assign(static_cast<std::size_t>(side) * side, empty_node);
     for (std::uint32_t i = ground_lists_.first[slot]; i < ground_lists_.first[slot + 1]; ++i) {
         const triangle_corners t = triangle_of(ground_, ground_lists_.items[i]);
-        stamp(grid_, base, origin_, nodes_under(t, origin_, columns_, rows_), t, stamp_height | stamp_kind | (bare(t) ? stamp_bare : 0u));
+        stamp(grid, base, origin_, nodes_under(t, origin_, columns_, rows_), t, stamp_height | stamp_kind | (bare(t) ? stamp_bare : 0u));
     }
     for (std::uint32_t i = overlay_lists_.first[slot]; i < overlay_lists_.first[slot + 1]; ++i) {
         const triangle_corners t = triangle_of(overlay_, overlay_lists_.items[i]);
-        stamp(grid_, base, origin_, nodes_under(t, origin_, columns_, rows_), t, rough(t) ? stamp_kind : stamp_bare);
+        stamp(grid, base, origin_, nodes_under(t, origin_, columns_, rows_), t, rough(t) ? stamp_kind : stamp_bare);
     }
     for (const auto& tee : tees_) {
         const triangle_corners t{corner{tee[0], 0.0f, 0.0f}, corner{tee[1], 0.0f, 0.0f}, corner{tee[2], 0.0f, 0.0f}};
-        stamp(grid_, base, origin_, nodes_under(t, origin_, columns_, rows_), t, stamp_bare);
+        stamp(grid, base, origin_, nodes_under(t, origin_, columns_, rows_), t, stamp_bare);
     }
 
     const auto in_field = [&](const int x, const int z) {
@@ -192,7 +192,7 @@ bool grass_baker::bake(const glm::ivec2& tile, grass_exact_tile& out) {
     for (int z = 0; z < side; ++z) {
         for (int x = 0; x < side; ++x) {
             if (!in_field(x, z)) { continue; }
-            glm::vec3& node = grid_[static_cast<std::size_t>(z) * side + x];
+            glm::vec3& node = grid[static_cast<std::size_t>(z) * side + x];
             const glm::ivec2 lattice = base + glm::ivec2(x, z);
             const float border = grass_field_spacing * static_cast<float>(std::min({lattice.x, lattice.y, columns_ - 1 - lattice.x, rows_ - 1 - lattice.y}));
             if (node.z == 0.0f) { node.y = 0.0f; }
@@ -206,8 +206,8 @@ bool grass_baker::bake(const glm::ivec2& tile, grass_exact_tile& out) {
             if (!in_field(x, z) || !in_field(x + 1, z + 1)) { continue; }
             const std::size_t i = static_cast<std::size_t>(z) * side + x;
             const std::size_t cell[4] = {i, i + 1, i + side, i + side + 1};
-            if (grid_[cell[0]].z == 0.0f || grid_[cell[1]].z == 0.0f || grid_[cell[2]].z == 0.0f || grid_[cell[3]].z == 0.0f) {
-                for (const std::size_t node : cell) { grid_[node].y = 0.0f; }
+            if (grid[cell[0]].z == 0.0f || grid[cell[1]].z == 0.0f || grid[cell[2]].z == 0.0f || grid[cell[3]].z == 0.0f) {
+                for (const std::size_t node : cell) { grid[node].y = 0.0f; }
             }
         }
     }
@@ -222,7 +222,7 @@ bool grass_baker::bake(const glm::ivec2& tile, grass_exact_tile& out) {
             const glm::ivec2 lattice = base + glm::ivec2(x + 1, z + 1);
             const glm::ivec2 nearest = glm::clamp(lattice, glm::ivec2(0), glm::ivec2(columns_ - 1, rows_ - 1));
             const glm::ivec2 local = nearest - base;
-            const glm::vec3& node = grid_[static_cast<std::size_t>(local.y) * side + local.x];
+            const glm::vec3& node = grid[static_cast<std::size_t>(local.y) * side + local.x];
             const std::size_t i = static_cast<std::size_t>(z) * grass_tile_nodes + x;
             out.height[i] = node.x;
             out.clearance[i] = nearest == lattice ? node.y : 0.0f;

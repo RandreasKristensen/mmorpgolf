@@ -2579,14 +2579,33 @@ def _element_shapes_xz(el: dict, origin_lat: float, origin_lon: float) -> list[t
     """
     (points in local metres, closed) for each shape of an area element: the
     way itself, or a multipolygon relation's outer members joined into rings
-    (its inner rings are islands, which a zone cannot have). A water way that
-    does not close is a stream drawn as a line.
+    (its inner rings: _element_islands_xz). A water way that does not close is
+    a stream drawn as a line.
     """
     if el["type"] == "relation":
-        parts = [[(pt["lat"], pt["lon"]) for pt in member.get("geometry", [])]
-                 for member in el.get("members", []) if member.get("role", "outer") in ("", "outer")]
+        parts = _member_lines(el, ("", "outer"))
     else:
         parts = [_element_geom(el)]
+    return _joined_shapes_xz(parts, origin_lat, origin_lon)
+
+
+def _element_islands_xz(el: dict, origin_lat: float, origin_lon: float) -> list[list]:
+    """The islands in an area element (a multipolygon relation's inner members
+    joined into rings), in local metres."""
+    if el["type"] != "relation":
+        return []
+    return [pts for pts, closed in _joined_shapes_xz(_member_lines(el, ("inner",)), origin_lat, origin_lon)
+            if closed and len(pts) >= 3]
+
+
+def _member_lines(el: dict, roles: tuple) -> list[list]:
+    """The (lat, lon) points of each of a relation's members in `roles`."""
+    return [[(pt["lat"], pt["lon"]) for pt in member.get("geometry", [])]
+            for member in el.get("members", []) if member.get("role", "outer") in roles]
+
+
+def _joined_shapes_xz(parts: list[list], origin_lat: float, origin_lon: float) -> list[tuple[list, bool]]:
+    """`parts` ((lat, lon) lines) joined where they meet: (points in local metres, closed) for each."""
     shapes = []
     for chain in _join_ways(parts):
         closed = len(chain) >= 4 and chain[0] == chain[-1]
@@ -2599,13 +2618,18 @@ def _material_zones(h: dict, origin_lat: float, origin_lon: float, tee_xz: tuple
                     zone_config: dict) -> list[dict]:
     """The hole's green, bunker, water and fairway outlines as zones relative
     to the tee: simplified, grown to their least area, streams as strips and
-    close bunkers joined (osm_outline.py)."""
+    close bunkers joined (osm_outline.py). Water keeps the islands mapped in
+    it: the ground there is not carved away, and may hold a green."""
     tolerance = float(zone_config["simplify_meters"])
     rings = {"green": [], "bunker": [], "water": [], "fairway": []}
+    islands = []
     for zone_type, elements in (("green", h["greens"]), ("bunker", h["bunkers"]), ("water", h["waters"]),
                                 ("fairway", h["fairways"])):
         min_area = float(zone_config["min_area"].get(zone_type, 0.0))
         for el in elements:
+            if zone_type == "water":
+                islands += [osm_outline.simplify(ring, tolerance)
+                            for ring in _element_islands_xz(el, origin_lat, origin_lon)]
             for pts, closed in _element_shapes_xz(el, origin_lat, origin_lon):
                 if closed and len(pts) >= 3:
                     rings[zone_type].append(osm_outline.with_min_area(osm_outline.simplify(pts, tolerance), min_area))
@@ -2617,7 +2641,10 @@ def _material_zones(h: dict, origin_lat: float, origin_lon: float, tee_xz: tuple
                           file=sys.stderr)
     rings["bunker"] = osm_outline.join_close(rings["bunker"], float(zone_config["bunker_join_gap"]),
                                              float(zone_config["bunker_join_cell"]), tolerance)
-    return [osm_outline.zone_json(zone_type, ring, tee_xz) for zone_type, found in rings.items() for ring in found]
+    return [osm_outline.zone_json(zone_type, ring, tee_xz, islands=[
+                island for island in islands
+                if zone_type == "water" and osm_outline.point_in_polygon(osm_outline.centroid(island), ring)])
+            for zone_type, found in rings.items() for ring in found]
 
 
 def _rings_overlap(a, b) -> bool:
@@ -3038,11 +3065,12 @@ def _cart_path_holes(holes: dict, hole_jsons: dict, origin_lat: float, origin_lo
     for num in sorted(holes):
         h_json = hole_jsons[num]
         tee, pin = _hole_world_anchors(h_json, origin_lat, origin_lon)
-        rings = {"greens": [], "bunkers": [], "waters": [], "fairways": []}
+        rings = {"greens": [], "bunkers": [], "waters": [], "fairways": [], "islands": []}
         # Heavy rough is grass a cart crosses like the rough.
         for zone in h_json["material_zones"]:
             if zone["type"] + "s" in rings:
                 rings[zone["type"] + "s"].append([(x + tee[0], z + tee[1]) for x, z in zone["outline"]])
+            rings["islands"] += [[(x + tee[0], z + tee[1]) for x, z in island] for island in zone.get("islands", [])]
         tees = [pts for el in holes[num]["tees"] for pts, closed in _element_shapes_xz(el, origin_lat, origin_lon)
                 if closed and len(pts) >= 3]
         line = [(p[0] + tee[0], p[2] + tee[1]) for p in h_json["spline"]["control_points"]]

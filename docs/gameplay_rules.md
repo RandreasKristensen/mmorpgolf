@@ -63,6 +63,11 @@ stability factor (`surfaces.cart.path.grip`, against asphalt's 0.8), so a hard
 turn on a flat path slides wide rather than tipping the cart; further departures
 require an explicit owner design decision, documentation where they live, and tests.
 
+**Paths cross water on bridges (`src/game/cart_bridge.h`).** Over a pond, or
+along a bank cut away under it, a cart path is a deck, not the ground: level
+across, no steeper than `cart_path.bridge_grade`, starting at the uncut bank.
+A kerb stops carts and balls wherever its edge is a drop; people step over it.
+
 **Carts slide before they tip (`cart_dynamics`).** The side force the ground gives
 (a turn's pull and the side slope's) is capped by the tyres' grip, and only that
 force can lift the uphill wheels against the static stability factor (SSF =
@@ -281,13 +286,22 @@ under the feet over that standard golfer's distance.
 The height setting scales the whole body (`game/body_shape.h`); online the
 player row carries it (`set_golfer`, 0 for the standard golfer) and the server
 stands each golfer to their own height. The clubs fit the standard golfer, so
-at address a golfer stands as their height makes them
-(`game/address_view.h` `address_posture`, `player.address_posture`): a tall
-one's hands meet the club higher, the shaft more upright and toe down, nearer
-the ball and bent over more; a short one's lower, flatter and toe up, farther
-away and more upright. Height is drawn and stood to only: it never changes a
+at address a golfer stands as their height makes them, and looks as silly as
+clubs that do not fit make them (`game/address_view.h` `address_posture`,
+`player.address_posture`): a tall one hunched over close to the ball, the shaft
+upright and toe down; a short one standing straight, far from the ball, the
+long club held out flat and toe up. A club head never goes through the ground:
+at address it lies on the slope under it, swung it clears it
+(`core/render_club.cpp`), and carried every head hangs the same height over the
+ground whatever the golfer's height, rising along a bank ahead
+(`core/render_held.h`). Height is drawn and stood to only: it never changes a
 shot, its slope or its numbers. Fitted clubs that would are planned
 (`docs/todo/skills.md`).
+Sat in a cart, everyone's thighs are on its cushion and their feet on its
+floor, short legs hanging; a golfer too tall for the roof (from about 1.81 m)
+hunches forward under it, eyes and all, and is never shrunk (owner,
+2026-12-31, `game/seated_body.h`; the cart's own heights are `cart.seat_height_meters`,
+`floor_height_meters`, `roof_underside_meters` and `footwell_meters`).
 Each foot's height is the mean of the ground under four corners of its
 footprint (`lies.foot_*`); in sand the feet dig in 3 cm (about an inch, the
 usual instruction, `lies.bunker_feet_dig_meters`). The club takes
@@ -443,7 +457,27 @@ hands (owner, 2026-12-09, `game/green_flags.h`): I carry it anywhere, in a cart
 too; F held lays it at my feet, or at its own cup on its green puts it back.
 Anyone picks up a lying flag; one flag in hand at a time. Holding one I do not
 address or play a spare; lying, only the ball meets it (it travels in the shot
-snapshot); leaving the room puts a carried flag back in its cup. F held
+snapshot); leaving the room puts a carried flag back in its cup.
+
+**Clubs are carried in one hand, everything else in the other (owner).** A
+flag, a divot's turf, a sand bottle or a rake is held in the hand the golfer's
+clubs are not in: a right-hander's left. On foot a rake and a flag are carried
+level across that hand, never along the arm; turf lies on the open palm. A carried club hangs at one fixed
+angle for its golfer's height, whatever the ground or a hop does.
+
+**Course care is easy and shown (owner, `game/care_rules.h`,
+`game/course_care.h`).** F held puts a divot's turf back, fills a hole with
+sand, repairs a mark or rakes: once begun it finishes by itself in its own time
+(`marks.fill_seconds`, `repair_seconds`, `rake_seconds`; `rake_take_seconds` to pick a rake up), the golfer down at the
+hole or drawing the rake to and fro, unless they walk off. A pass of the rake
+smooths every sand mark within `marks.rake_radius_meters` of where they look;
+holding on rakes again, F with nothing left to rake lays it down, and it is
+taken from `marks.rake_take_reach_meters` off. Walking with a rake leaves no
+footprints. Each divot hole put right and each pass of the rake pays course care
+XP (Fitness), one's own fresh marks too; a pitch mark does not when made since
+one's last stroke.
+
+F held
 (`player.ball_pickup_hold_seconds`) lifts the nearest practice ball or spare
 in reach and, held on, the next one after another hold time, so a cluster
 clears one by one. Space swings at address and jumps
@@ -528,6 +562,9 @@ gone furthest along after `setup.touchpad_axis_lock_amount`:
   left button then keeps it free `setup.touchpad_cursor_grace_seconds`, so a
   one-finger tap clicks the radio or the effect shelf.
 
+- Over the open course map they zoom it; zoomed in they drag it, and with Ctrl
+  zoom. A gesture does to its end what it began as.
+
 The gesture consumes its scroll deltas: it never also turns the
 club-selection wheel.
 
@@ -545,7 +582,7 @@ pressed until let go. Numbers in `assets/interface/gamepad.json`.
 | Control | On foot / in a cart | Over the ball | Book, bag open | Menus |
 |---|---|---|---|---|
 | Left stick | WASD; all the way: Shift (run) | W/S backswing, A/D aim | W/S steps the bag | arrows |
-| Right stick | look | look | moves the cursor | moves the cursor |
+| Right stick | look; map zoomed in: moves the map (L2 or cross held: drags it) | look | moves the cursor | moves the cursor |
 | R2 | right button: held frees the cursor (shelf, radio) | tap: aim at the view (T); held, flick right: swing back, flick left: swing down | right click | right click |
 | L2 | Ctrl (rangefinder) | left button: held, the right stick pulls face and ball | left click | left click |
 | Cross | Space (jump, address); cursor shown: left click | Space (swing back, swing down) | left click | Enter |
@@ -579,7 +616,8 @@ starts a short approach using ordinary collision-aware walking steps, then
 settles into address. At impact the eyes remain at the address eye and turn
 smoothly towards the ball. Body position and facing remain the stance's.
 At rest control returns without moving or recentering the view. Deliberate
-movement releases the held finish and eases back upright. Both hands use
+movement releases the held finish and eases back upright, the body and the
+eyes in it as one (`body_after_shot`). Both hands use
 `address_facing_yaw`; walking heading and head direction are separate.
 
 **Relief is a choice, not an automatic water return.** `game/relief.h` is

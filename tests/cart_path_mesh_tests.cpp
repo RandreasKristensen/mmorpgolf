@@ -35,7 +35,7 @@ play_area path_area(const std::vector<course_world_cart_road>& roads) {
     area.ground.indices = grid_triangle_indices(size, size, 0U);
     area.ground = build_terrain_mesh_index(std::move(area.ground));
     const game_tuning& tuning = shipped_content().tuning;
-    area.cart_paths = lay_cart_paths(area, roads, tuning.cart_path);
+    area.cart_paths = lay_cart_paths(area, roads, tuning);
     area.solids = standing_solids(area, tuning);
     area.solids_grid = build_solid_grid(area.solids, 8.0f);
     return area;

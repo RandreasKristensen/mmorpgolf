@@ -346,6 +346,7 @@ inline constexpr color_field<ground_colors> ground_fields[] = {
     {"backdrop", &ground_colors::backdrop},
     {"pond_bed", &ground_colors::pond_bed},
     {"cart_path", &ground_colors::cart_path},
+    {"bridge_timber", &ground_colors::bridge_timber},
 };
 
 inline constexpr color_field<map_inks> map_ink_fields[] = {
@@ -395,7 +396,6 @@ inline constexpr color_field<marker_colors> marker_fields[] = {
     {"green_track_wet", &marker_colors::green_track_wet},
     {"green_track_edge", &marker_colors::green_track_edge},
     {"torn_turf", &marker_colors::torn_turf},
-    {"turf_grass", &marker_colors::turf_grass},
     {"rake", &marker_colors::rake},
     {"sand_bottle", &marker_colors::sand_bottle},
 };

@@ -1,5 +1,7 @@
 #include "game/course_package.h"
 
+#include "physics/parallel.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -150,10 +152,19 @@ parsed<block> decode_block(const directory_entry& entry, const bytes& payload) {
 parsed<package> decode(const bytes& encoded) {
     const auto directory = inspect_directory(encoded, encoded.size());
     if (!directory.value) return {std::nullopt, directory.error};
-    package result{sha256(encoded), {}};
-    for (const auto& entry : *directory.value) {
-        auto value = decode_block(entry, bytes(encoded.begin() + entry.offset,
+    // The whole file's digest is the longest piece of work, so it goes first.
+    package result;
+    std::vector<parsed<block>> blocks(directory.value->size());
+    parallel_for(blocks.size() + 1, 1, [&](const std::size_t i) {
+        if (i == 0) {
+            result.revision = sha256(encoded);
+            return;
+        }
+        const auto& entry = (*directory.value)[i - 1];
+        blocks[i - 1] = decode_block(entry, bytes(encoded.begin() + entry.offset,
             encoded.begin() + entry.offset + entry.compressed_size));
+    });
+    for (auto& value : blocks) {
         if (!value.value) return {std::nullopt, value.error};
         result.blocks.push_back(std::move(*value.value));
     }

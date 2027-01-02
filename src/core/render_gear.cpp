@@ -1,8 +1,12 @@
 #include "core/render_gear.h"
 
+#include "core/render_held.h"
 #include "core/render_online.h"
+#include "core/render_turf.h"
 #include "game/bag_handling.h"
 #include "game/body_shape.h"
+#include "game/cart_bridge.h"
+#include "game/course_care.h"
 #include "game/gear_paint.h"
 #include "game/golf_bag.h"
 #include "game/golf_cart.h"
@@ -65,6 +69,10 @@ render_cart drawn_cart(const game_state& game, const cart_in_world& cart, const 
     if (found == fits.entries.end() || held.position != shown.position || held.yaw != shown.yaw ||
         held.condition != cart.condition || held.lying != shown.lying || held.model != model_name) {
         const auto ground = [&game](const glm::vec3& point) { return terrain_height(game.area, point); };
+        const cart_footing footing = cart_footing_at(game.area, shown.position, shown.yaw, game.tuning.cart);
+        const auto held_up = [&game, &footing](const glm::vec3& point) {
+            return footing_height(game.area, footing, point, game.tuning.cart);
+        };
         held.owner = cart.owner;
         held.position = shown.position;
         held.yaw = shown.yaw;
@@ -72,7 +80,7 @@ render_cart drawn_cart(const game_state& game, const cart_in_world& cart, const 
         held.lying = shown.lying;
         held.model = model_name;
         held.fit = shown.lying ? cart_rolled(shown.position, *shown.lying, model, ground)
-                               : cart_on_ground(shown.position, shown.yaw, model, ground);
+                               : cart_on_ground(shown.position, shown.yaw, model, held_up);
     }
     render_cart drawn = held.fit;
     drawn.driven = cart.driven;
@@ -238,6 +246,12 @@ void add_handling(render_data& data, render_remote_avatar& figure, const game_st
         return;
     }
     const float part = !both ? t : putting_back ? t * 2.0f : (t - 0.5f) * 2.0f;
+    render_remote_avatar carrying = figure;
+    carrying.carried_club_model = club->model;
+    carrying.carried_club_loft_degrees = club->spec.static_loft_degrees;
+    lean_carried_clubs(carrying, game, props, fits);
+    figure.carried_club_lean = carrying.carried_club_lean;
+    figure.carried_club_hold = carrying.carried_club_hold;
     const handled_club_pose pose = handling_club_pose(figure, eye_height, *at, model, club_prop->second, part, !putting_back);
     // Its head grows to its drawn size out of the bag and back as it goes in.
     const float out_of_bag = putting_back ? 1.0f - part : part;
@@ -280,6 +294,20 @@ void add_carts_and_bags(render_data& data, const game_state& game, const prop_ca
             }
         }
         data.carts.push_back(drawn);
+        // Its sand bottle in its holder (cart.sand_bottle_at), going with it over
+        // the ground, but for one in my hands: its supply, never used up.
+        if (cart.condition == cart_condition::upright && !cart.falling && !bottle_taken_from(game, cart.owner)) {
+            const glm::mat4 frame = cart_frame(drawn);
+            const glm::vec3 up = glm::normalize(glm::vec3(frame[1]));
+            render_turf_piece bottle;
+            bottle.position = glm::vec3(frame * glm::vec4(game.tuning.cart.sand_bottle_at, 1.0f));
+            bottle.tilt = tilt_from_up(up);
+            bottle.yaw = cart.pose.yaw;
+            bottle.length = bottle.width = 0.09f / game.tuning.scale.meters_per_world_unit;
+            bottle.thickness = 0.28f / game.tuning.scale.meters_per_world_unit;
+            bottle.paint = ground_box_paint::sand_bottle;
+            data.turf_pieces.push_back(bottle);
+        }
     }
     if (game.bag.where == bag_where::on_ground && !bag_moving(game, 0)) {
         data.ground_bags.push_back(

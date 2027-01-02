@@ -2,11 +2,15 @@
 
 #include <algorithm>
 
+glm::vec2 map_drag_pixels(const input_state& keys) {
+    return keys.map_drag + (keys.mouse_left.is_down ? glm::vec2(keys.mouse_dx, keys.mouse_dy) : glm::vec2(0.0f));
+}
+
 game_input game_input_from_keys(const input_state& given, const float mouse_look_radians, const setup_tuning& setup,
                                 const bool bag_open, const bool map_open) {
     game_input input;
-    // The open map takes the wheel and a touchpad's two fingers to zoom: they
-    // change no club, setup or bag.
+    // The open map takes the wheel and a touchpad's two fingers to zoom, and
+    // the arrows and the left button to move: they change no club, setup, look or bag.
     input_state keys = given;
     if (map_open) {
         const bool touchpad = given.touchpad_travel != glm::vec2(0.0f);
@@ -15,6 +19,9 @@ game_input game_input_from_keys(const input_state& given, const float mouse_look
         keys.wheel_steps = 0;
         keys.touchpad_travel = glm::vec2(0.0f);
         keys.touchpad_steps = glm::ivec2(0);
+        input.map_slide = glm::ivec2(static_cast<int>(given.right.is_down) - static_cast<int>(given.left.is_down),
+                                     static_cast<int>(given.up.is_down) - static_cast<int>(given.down.is_down));
+        keys.left = keys.right = keys.up = keys.down = keys.mouse_left = button_state{};
     }
     input.forward_held = keys.key_w.is_down;
     input.run_held = keys.left_shift.is_down || keys.right_shift.is_down;

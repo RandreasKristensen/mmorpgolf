@@ -1509,6 +1509,26 @@ class WaterShapeTests(unittest.TestCase):
         self.assertTrue(shapes[0][1])
         self.assertAlmostEqual(800.0, abs(osm_outline.polygon_area(shapes[0][0])), delta=2.0)
 
+    def test_an_island_in_a_lake_is_kept_out_of_its_water(self):
+        def member(role, points):
+            return {"role": role, "geometry": [{"lat": a, "lon": b} for a, b in (latlon_at(*p) for p in points)]}
+        lake = {"type": "relation", "id": 7, "tags": {"golf": "water_hazard"}, "members": [
+            member("outer", [(-50, -50), (50, -50), (50, 50), (-50, 50), (-50, -50)]),
+            member("outer", [(100, 0), (140, 0), (140, 40), (100, 0)]),
+            # One island, split into two ways.
+            member("inner", [(-10, -10), (10, -10), (10, 10)]),
+            member("inner", [(10, 10), (-10, 10), (-10, -10)]),
+        ]}
+        h = conv._empty_hole()
+        h["waters"].append(lake)
+
+        zones = conv._material_zones(h, 56.0, 10.0, (5.0, 0.0), conv.DEFAULT_CONFIG["zones"])
+
+        self.assertEqual([1, 0], [len(zone.get("islands", [])) for zone in zones])
+        self.assertAlmostEqual(400.0, abs(osm_outline.polygon_area(zones[0]["islands"][0])), delta=2.0)
+        self.assertFalse(osm_outline.in_zone((-5.0, 0.0), zones[0]))
+        self.assertTrue(osm_outline.in_zone((25.0, 0.0), zones[0]))
+
 
 def synthetic_course(holes):
     """

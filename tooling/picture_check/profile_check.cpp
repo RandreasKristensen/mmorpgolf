@@ -49,7 +49,7 @@ bool profile_picture(const check_course& course,const game_content& content,cons
     if(!draw.init(window,root,*picture,palette,*props.props)) {draw.shutdown();return false;}
     const auto& game=course.game;
     const auto water=build_render_water(game.area,game.terrain_render_revision);
-    const auto fences=build_render_fences(game.area,game.terrain_render_revision,props.props->at(fence_model).color("post"),game.tuning.fence.pole_radius);
+    const auto fences=build_render_fences(game.area,game.terrain_render_revision,props.props->at(fence_model).color("post"),game.tuning.fence.pole_radius,palette.colors.ground.bridge_timber);
     const auto lamps=build_render_floodlights(game.area,game.terrain_render_revision,props.props->at(floodlight_model));
     const auto signs=build_render_hole_signs(game.area,hole_sign_texts(game),{},*text,palette.colors,
                                              props.props->at(hole_sign_model),game.terrain_render_revision);

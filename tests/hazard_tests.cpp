@@ -77,6 +77,35 @@ TEST_CASE("a pond is shallow at its edge and deepest past its bank") {
                0.5f * (tuning.water_min_depth + tuning.water_max_depth), 0.15f));
 }
 
+TEST_CASE("an island green stands dry in its lake, the ground there as it was, with a bank all round") {
+    const glm::vec3 centre(0.0f, 0.0f, 100.0f);
+    const material_zone green = circle_zone(material_zone_type::green, centre, 8.0f);
+    const float land = terrain_height(flat_area({green}), centre);
+    const play_area area = flat_area({green, make_material_zone(material_zone_type::water,
+                                                                circle_zone(material_zone_type::water, centre, 40.0f).outline,
+                                                                {circle_zone(material_zone_type::water, centre, 14.0f).outline})});
+    for (const glm::vec3& way : {glm::vec3(1.0f, 0.0f, 0.0f), glm::vec3(-1.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f), glm::vec3(0.0f, 0.0f, -1.0f)}) {
+        const terrain_sample on_green = sample_area(area, centre + way * 6.0f);
+        CHECK(on_green.material == terrain_material::green);
+        CHECK(near(on_green.point.y, land, 0.01f));
+        CHECK(!water_level_at(area, centre + way * 13.0f));
+        CHECK(near(terrain_height(area, centre + way * 14.0f), area.water_levels[1], 0.1f));
+        const terrain_sample lake = sample_area(area, centre + way * 27.0f);
+        CHECK(lake.material == terrain_material::water);
+        CHECK(near(lake.water_level - lake.point.y, zone_tuning().water_max_depth, 0.05f));
+    }
+    // No water is drawn over the island.
+    for (std::size_t i = 0; i + 2 < area.material_overlay.indices.size(); i += 3) {
+        glm::vec3 middle(0.0f);
+        for (std::size_t k = 0; k < 3; ++k) {
+            middle += area.material_overlay.vertices[area.material_overlay.indices[i + k]].position / 3.0f;
+        }
+        if (area.material_overlay.vertices[area.material_overlay.indices[i]].material == terrain_material::water) {
+            CHECK(horizontal_distance(middle, centre) > 13.9f);
+        }
+    }
+}
+
 TEST_CASE("a lake is split finer only along its banks, its flat middle carved to full depth") {
     const terrain_zone_tuning& tuning = zone_tuning();
     const glm::vec3 centre(0.0f, 0.0f, 150.0f);

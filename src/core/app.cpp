@@ -671,6 +671,7 @@ void app::present_frame(render_data& data, frame_profile* profile) {
     if (data.startup_menu.screen != startup_menu_screen::none) {
         frame_menu_backdrop(data);
         data.weather = make_frame_weather(weather_shown_, game_, lighting_, data);
+        data.weather.rain = menu_rain(data.weather.rain);
     }
     {
         const profile_scope timer(profile, profile_stage::make_render_data);

@@ -554,6 +554,14 @@ function roundedOutline(z) {
 function setZoneOutline(z, pts) {
   z.outline = pts.map(q => [r2(q.x), r2(q.z)]);
 }
+// The ground inside a zone that is not its own (an island green in a lake),
+// each an outline of its own. They move with the zone.
+function zoneIslands(z) {
+  return (Array.isArray(z.islands) ? z.islands : []).map(outline => ({ outline }));
+}
+function movedIslands(islands, dx, dz) {
+  return islands.map(ring => ring.map(q => [r2(q[0] + dx), r2(q[1] + dz)]));
+}
 function zoneArea(s) {
   let twice = 0;
   s.pts.forEach((a, k) => { const b = s.pts[(k + 1) % s.pts.length]; twice += a.x * b.z - b.x * a.z; });
@@ -699,6 +707,7 @@ function setZoneValue(i, key, v) {
   const s = zoneShape(z);
   const d = v - s[key];
   setZoneOutline(z, s.pts.map(q => ({ ...q, [key]: q[key] + d })));
+  if (z.islands) z.islands = movedIslands(z.islands, key === 'x' ? d : 0, key === 'z' ? d : 0);
   markDirty(); render();
 }
 
@@ -1314,9 +1323,11 @@ function render() {
     const s = zoneShape(z);
     const c = w2c(s.x, s.z);
     ctx.beginPath();
-    roundedOutline(z).forEach((q, k) => { const p = w2c(q.x, q.z); k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); });
-    ctx.closePath();
-    ctx.fillStyle = col.fill; ctx.fill();
+    for (const ring of [z, ...zoneIslands(z)]) {
+      roundedOutline(ring).forEach((q, k) => { const p = w2c(q.x, q.z); k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); });
+      ctx.closePath();
+    }
+    ctx.fillStyle = col.fill; ctx.fill('evenodd');
     ctx.strokeStyle = isSel ? '#f0c060' : col.stroke; ctx.stroke();
     if (sel && sel.type === 'zone' && sel.index === i) {
       zoneHandles(s).forEach(h => {
@@ -1568,7 +1579,7 @@ function hit(cx, cy) {
   for (let i=hole.material_zones.length-1; i>=0; i--) {
     const z = hole.material_zones[i];
     const w = c2w(cx, cy);
-    if (zoneContains(zoneShape(z), w.x, w.z)) return { type:'zone', index:i };
+    if (zoneContains(zoneShape(z), w.x, w.z) && !zoneIslands(z).some(i => zoneContains(zoneShape(i), w.x, w.z))) return { type:'zone', index:i };
   }
   return null;
 }
@@ -1723,7 +1734,8 @@ canvas.addEventListener('mousedown', e => {
     }
     const op = origPos(h2);
     drag = { ...h2, cx0:cx, cy0:cy, ox:op.x, oz:op.z,
-             outline: h2.type==='zone' ? zoneShape(hole.material_zones[h2.index]).pts : null };
+             outline: h2.type==='zone' ? zoneShape(hole.material_zones[h2.index]).pts : null,
+             islands: h2.type==='zone' ? hole.material_zones[h2.index].islands : null };
   } else {
     sel = null;
     pan  = { cx0:cx, cy0:cy, vox:view.ox, voz:view.oz };
@@ -1992,6 +2004,7 @@ canvas.addEventListener('mousemove', e => {
   else if (drag.type==='zone') {
     const dx = nx - drag.ox, dz = nz - drag.oz;
     setZoneOutline(hole.material_zones[drag.index], drag.outline.map(q => ({ x:q.x + dx, z:q.z + dz })));
+    if (drag.islands) hole.material_zones[drag.index].islands = movedIslands(drag.islands, dx, dz);
   } else if (drag.type==='zone_handle') {
     const z = hole.material_zones[drag.index];
     const s = zoneShape(z);

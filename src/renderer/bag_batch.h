@@ -22,8 +22,12 @@ glm::mat4 ground_bag_frame(const render_ground_bag& bag, const prop_model& model
 // A fallen golfer's bag lying on the ground beside the body, its mouth towards the head, its pocket up.
 glm::mat4 lying_bag_frame(const render_lying_body& body, const prop_model& model);
 glm::mat4 back_bag_frame(const render_remote_avatar& figure, float eye_height, const prop_model& model);
-// The club `figure` carries: its grip in the hand on the golfer's side, its head ahead, just off the ground.
-glm::mat4 carried_club_frame(const render_remote_avatar& figure, float eye_height, const prop_model& model);
+// A club `figure` carries: its grip in the hand on the golfer's side, its head
+// ahead, leant `lean` from upright and turned `fan` about the grip (radians).
+glm::mat4 carried_club_frame(const render_remote_avatar& figure, float eye_height, const prop_model& model,
+                             float lean = carried_club_level_lean, float fan = 0.0f);
+// How far the `spare`th spare is turned from the club in hand.
+float carried_spare_fan(std::size_t spare);
 
 // A club lying on the ground: its head at `club.position`, face up, its
 // shaft along the ground the way `club.yaw` points.

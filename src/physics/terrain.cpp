@@ -1,6 +1,7 @@
 #include "physics/terrain.h"
 
 #include "physics/det_math.h"
+#include "physics/parallel.h"
 #include "physics/vector_math.h"
 
 #include <algorithm>
@@ -1138,6 +1139,88 @@ std::vector<int> ground_triangles_near(const terrain_mesh& ground, const glm::ve
     return triangles;
 }
 
+// What cuts the ground to one zone's shape: its outline's triangles and edges,
+// and the triangles of the zones that beat it.
+struct zone_cutter {
+    terrain_material material;
+    glm::vec2 low;
+    glm::vec2 high;
+    const std::vector<std::array<glm::vec2, 3>>& pieces;
+    box_grid piece_grid;
+    box_grid edge_grid;
+    std::vector<std::array<glm::vec2, 3>> beaten_by;
+    box_grid beaten_grid;
+    std::vector<int> triangles;
+};
+
+// Adds to `mesh` the part of a ground triangle that is the zone's: cut to its
+// outline's triangles and out of the zones that beat it, each piece wholly this
+// zone's. The pieces lie in the ground's own triangles, so the shape is exactly
+// on the drawn ground (and on what physics samples) with nothing lifted.
+void cut_ground_triangle(const terrain_mesh& ground, const zone_cutter& cutter, const int triangle, terrain_mesh& mesh) {
+    const auto add_polygon = [&](const std::vector<overlay_point>& cut) {
+        if (cut.size() < 3U) {
+            return;
+        }
+        glm::vec2 cut_low(std::numeric_limits<float>::max());
+        glm::vec2 cut_high(std::numeric_limits<float>::lowest());
+        for (const overlay_point& point : cut) {
+            cut_low = glm::min(cut_low, glm::vec2(point.position.x, point.position.z));
+            cut_high = glm::max(cut_high, glm::vec2(point.position.x, point.position.z));
+        }
+        std::vector<std::array<glm::vec2, 3>> near_cuts;
+        for (const std::size_t i : cutter.beaten_grid.meeting(cut_low, cut_high)) {
+            near_cuts.push_back(cutter.beaten_by[i]);
+        }
+        for (const std::vector<overlay_point>& polygon : outside_triangles(cut, near_cuts)) {
+            const std::uint32_t first = static_cast<std::uint32_t>(mesh.vertices.size());
+            for (const overlay_point& point : polygon) {
+                terrain_vertex vertex;
+                vertex.position = point.position;
+                vertex.normal = safe_normalize(glm::vec3(point.normal), world_up);
+                vertex.material = cutter.material;
+                mesh.vertices.push_back(vertex);
+            }
+            for (std::uint32_t i = 1U; i + 1U < static_cast<std::uint32_t>(polygon.size()); ++i) {
+                mesh.indices.insert(mesh.indices.end(), {first, first + i, first + i + 1U});
+            }
+        }
+    };
+    std::vector<overlay_point> polygon;
+    glm::vec2 triangle_low(std::numeric_limits<float>::max());
+    glm::vec2 triangle_high(std::numeric_limits<float>::lowest());
+    glm::vec2 middle(0.0f);
+    for (std::size_t corner = 0; corner < 3U; ++corner) {
+        const terrain_vertex& vertex = triangle_vertex(ground, triangle, corner);
+        polygon.push_back(overlay_point{vertex.position, vertex.normal});
+        const glm::vec2 flat(vertex.position.x, vertex.position.z);
+        triangle_low = glm::min(triangle_low, flat);
+        triangle_high = glm::max(triangle_high, flat);
+        middle += flat / 3.0f;
+    }
+    if (triangle_high.x < cutter.low.x || triangle_low.x > cutter.high.x || triangle_high.y < cutter.low.y || triangle_low.y > cutter.high.y) {
+        return;
+    }
+    // No edge near: wholly inside or wholly outside, as its middle is.
+    if (cutter.edge_grid.meeting(triangle_low, triangle_high).empty()) {
+        const std::vector<std::size_t> under = cutter.piece_grid.meeting(middle, middle);
+        if (std::any_of(under.begin(), under.end(), [&](const std::size_t i) {
+                const std::array<glm::vec2, 3>& piece = cutter.pieces[i];
+                const double ab = side_of_line(piece[0], piece[1], middle);
+                const double bc = side_of_line(piece[1], piece[2], middle);
+                const double ca = side_of_line(piece[2], piece[0], middle);
+                return (ab >= 0.0f && bc >= 0.0f && ca >= 0.0f) || (ab <= 0.0f && bc <= 0.0f && ca <= 0.0f);
+            })) {
+            add_polygon(polygon);
+        }
+        return;
+    }
+    for (const std::size_t i : cutter.piece_grid.meeting(triangle_low, triangle_high)) {
+        const std::array<glm::vec2, 3>& piece = cutter.pieces[i];
+        add_polygon(clip_to_triangle(polygon, piece));
+    }
+}
+
 }
 
 terrain_mesh build_material_overlay_mesh(const terrain_mesh& ground, const std::vector<material_zone>& zones) {
@@ -1147,10 +1230,12 @@ terrain_mesh build_material_overlay_mesh(const terrain_mesh& ground, const std::
     }
     mesh.width = ground.width;
 
-    std::vector<std::vector<std::array<glm::vec2, 3>>> zone_pieces;
-    for (const material_zone& zone : zones) {
-        zone_pieces.push_back(material_from_zone(zone.type) ? zone_triangles(zone) : std::vector<std::array<glm::vec2, 3>>{});
-    }
+    std::vector<std::vector<std::array<glm::vec2, 3>>> zone_pieces(zones.size());
+    parallel_for(zones.size(), 1, [&](const std::size_t i) {
+        if (material_from_zone(zones[i].type)) {
+            zone_pieces[i] = zone_triangles(zones[i]);
+        }
+    });
     const auto boxes_of = [](const std::vector<std::array<glm::vec2, 3>>& triangles) {
         std::vector<flat_box> boxes;
         for (const std::array<glm::vec2, 3>& triangle : triangles) {
@@ -1159,24 +1244,22 @@ terrain_mesh build_material_overlay_mesh(const terrain_mesh& ground, const std::
         return boxes;
     };
 
-    for (std::size_t zone_index = 0; zone_index < zones.size(); ++zone_index) {
+    // Each drawn zone's cutting tools and the ground triangles under it.
+    std::vector<std::optional<zone_cutter>> cutters(zones.size());
+    parallel_for(zones.size(), 1, [&](const std::size_t zone_index) {
         const material_zone& zone = zones[zone_index];
         const std::optional<terrain_material> material = material_from_zone(zone.type);
         if (!material || zone.outline.size() < 3U) {
-            continue;
+            return;
         }
         const glm::vec2 centre(zone.center.x, zone.center.z);
         const glm::vec2 low = centre - zone.half_size;
         const glm::vec2 high = centre + zone.half_size;
         const std::vector<std::array<glm::vec2, 3>>& pieces = zone_pieces[zone_index];
-        const box_grid piece_grid(boxes_of(pieces));
         std::vector<flat_box> edge_boxes;
-        for (std::size_t i = 0; i < zone.outline.size(); ++i) {
-            const glm::vec2& a = zone.outline[i];
-            const glm::vec2& b = zone.outline[(i + 1U) % zone.outline.size()];
+        each_zone_edge(zone, [&](const glm::vec2& a, const glm::vec2& b) {
             edge_boxes.push_back({glm::min(a, b), glm::max(a, b)});
-        }
-        const box_grid edge_grid(std::move(edge_boxes));
+        });
         // The triangles of the zones that beat this one (zone_material_at)
         // where their boxes meet its box: its pieces are cut out of them, so
         // no two zones' pieces lie on the same ground, where they would fight
@@ -1192,75 +1275,37 @@ terrain_mesh build_material_overlay_mesh(const terrain_mesh& ground, const std::
                 beaten_by.insert(beaten_by.end(), zone_pieces[other_index].begin(), zone_pieces[other_index].end());
             }
         }
-        const box_grid beaten_grid(boxes_of(beaten_by));
+        box_grid beaten_grid(boxes_of(beaten_by));
+        cutters[zone_index].emplace(zone_cutter{*material, low, high, pieces, box_grid(boxes_of(pieces)), box_grid(std::move(edge_boxes)),
+                                                std::move(beaten_by), std::move(beaten_grid), ground_triangles_near(ground, low, high)});
+    });
 
-        // Each ground triangle under the zone, cut to its outline's
-        // triangles and out of the zones that beat it, each piece wholly
-        // this zone's. The pieces lie in the ground's own triangles, so the
-        // shape is exactly on the drawn ground (and on what physics samples)
-        // with nothing lifted.
-        const auto add_polygon = [&](const std::vector<overlay_point>& cut) {
-            if (cut.size() < 3U) {
-                return;
-            }
-            glm::vec2 cut_low(std::numeric_limits<float>::max());
-            glm::vec2 cut_high(std::numeric_limits<float>::lowest());
-            for (const overlay_point& point : cut) {
-                cut_low = glm::min(cut_low, glm::vec2(point.position.x, point.position.z));
-                cut_high = glm::max(cut_high, glm::vec2(point.position.x, point.position.z));
-            }
-            std::vector<std::array<glm::vec2, 3>> near_cuts;
-            for (const std::size_t i : beaten_grid.meeting(cut_low, cut_high)) {
-                near_cuts.push_back(beaten_by[i]);
-            }
-            for (const std::vector<overlay_point>& polygon : outside_triangles(cut, near_cuts)) {
-                const std::uint32_t first = static_cast<std::uint32_t>(mesh.vertices.size());
-                for (const overlay_point& point : polygon) {
-                    terrain_vertex vertex;
-                    vertex.position = point.position;
-                    vertex.normal = safe_normalize(glm::vec3(point.normal), world_up);
-                    vertex.material = *material;
-                    mesh.vertices.push_back(vertex);
-                }
-                for (std::uint32_t i = 1U; i + 1U < static_cast<std::uint32_t>(polygon.size()); ++i) {
-                    mesh.indices.insert(mesh.indices.end(), {first, first + i, first + i + 1U});
-                }
-            }
-        };
-        for (const int triangle : ground_triangles_near(ground, low, high)) {
-            std::vector<overlay_point> polygon;
-            glm::vec2 triangle_low(std::numeric_limits<float>::max());
-            glm::vec2 triangle_high(std::numeric_limits<float>::lowest());
-            glm::vec2 middle(0.0f);
-            for (std::size_t corner = 0; corner < 3U; ++corner) {
-                const terrain_vertex& vertex = triangle_vertex(ground, triangle, corner);
-                polygon.push_back(overlay_point{vertex.position, vertex.normal});
-                const glm::vec2 flat(vertex.position.x, vertex.position.z);
-                triangle_low = glm::min(triangle_low, flat);
-                triangle_high = glm::max(triangle_high, flat);
-                middle += flat / 3.0f;
-            }
-            if (triangle_high.x < low.x || triangle_low.x > high.x || triangle_high.y < low.y || triangle_low.y > high.y) {
-                continue;
-            }
-            // No edge near: wholly inside or wholly outside, as its middle is.
-            if (edge_grid.meeting(triangle_low, triangle_high).empty()) {
-                const std::vector<std::size_t> under = piece_grid.meeting(middle, middle);
-                if (std::any_of(under.begin(), under.end(), [&](const std::size_t i) {
-                        const std::array<glm::vec2, 3>& piece = pieces[i];
-                        const double ab = side_of_line(piece[0], piece[1], middle);
-                        const double bc = side_of_line(piece[1], piece[2], middle);
-                        const double ca = side_of_line(piece[2], piece[0], middle);
-                        return (ab >= 0.0f && bc >= 0.0f && ca >= 0.0f) || (ab <= 0.0f && bc <= 0.0f && ca <= 0.0f);
-                    })) {
-                    add_polygon(polygon);
-                }
-                continue;
-            }
-            for (const std::size_t i : piece_grid.meeting(triangle_low, triangle_high)) {
-                const std::array<glm::vec2, 3>& piece = pieces[i];
-                add_polygon(clip_to_triangle(polygon, piece));
-            }
+    // The cutting, a run of ground triangles at a time, each into its own
+    // mesh; joined in order, so the overlay is the same on any thread count.
+    constexpr std::size_t run_triangles = 256;
+    struct cutting_run {
+        const zone_cutter* cutter;
+        std::size_t first;
+        terrain_mesh cut;
+    };
+    std::vector<cutting_run> runs;
+    for (const std::optional<zone_cutter>& cutter : cutters) {
+        for (std::size_t first = 0; cutter && first < cutter->triangles.size(); first += run_triangles) {
+            runs.push_back(cutting_run{&*cutter, first, {}});
+        }
+    }
+    parallel_for(runs.size(), 1, [&](const std::size_t i) {
+        cutting_run& run = runs[i];
+        const std::size_t last = std::min(run.first + run_triangles, run.cutter->triangles.size());
+        for (std::size_t at = run.first; at < last; ++at) {
+            cut_ground_triangle(ground, *run.cutter, run.cutter->triangles[at], run.cut);
+        }
+    });
+    for (const cutting_run& run : runs) {
+        const std::uint32_t offset = static_cast<std::uint32_t>(mesh.vertices.size());
+        mesh.vertices.insert(mesh.vertices.end(), run.cut.vertices.begin(), run.cut.vertices.end());
+        for (const std::uint32_t index : run.cut.indices) {
+            mesh.indices.push_back(offset + index);
         }
     }
 

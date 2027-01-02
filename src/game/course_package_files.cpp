@@ -26,11 +26,13 @@ std::optional<std::string> load_simulation_dependency(const std::string& asset_r
     return simulation_dependency_hash(views);
 }
 
-parsed<loaded_course_package> load_course_package(const std::string& asset_root, const course_definition& course) {
+namespace {
+// The bytes of `course`'s package file, when it is made for this simulation.
+parsed<course_package::bytes> read_course_package(const std::string& asset_root, const course_definition& course,
+                                                  const std::optional<std::string>& dependency) {
     if (course.package_revision.size() != 64 ||
         course.package_revision.find_first_not_of("0123456789abcdef") != std::string::npos)
         return {std::nullopt, "course package: missing revision"};
-    const auto dependency = load_simulation_dependency(asset_root);
     if (!dependency || *dependency != course.simulation_dependency)
         return {std::nullopt, "course package: incompatible core"};
     const auto path = course.package_file.empty()
@@ -42,6 +44,20 @@ parsed<loaded_course_package> load_course_package(const std::string& asset_root,
         return {std::nullopt, "course package: missing or oversized file"};
     const auto text = read_text_file(path);
     if (!text) return {std::nullopt, "course package: cannot read"};
-    return parse_course_package(course_package::bytes(text->begin(), text->end()),
-        course.package_revision, *dependency, &course);
+    return {course_package::bytes(text->begin(), text->end()), {}};
+}
+}
+
+parsed<loaded_course_package> load_course_package(const std::string& asset_root, const course_definition& course) {
+    const auto dependency = load_simulation_dependency(asset_root);
+    const auto encoded = read_course_package(asset_root, course, dependency);
+    if (!encoded.value) return {std::nullopt, encoded.error};
+    return parse_course_package(*encoded.value, course.package_revision, *dependency, &course);
+}
+
+parsed<course_outline_package> load_course_outline(const std::string& asset_root, const course_definition& course,
+                                                   const std::optional<std::string>& dependency) {
+    const auto encoded = read_course_package(asset_root, course, dependency);
+    if (!encoded.value) return {std::nullopt, encoded.error};
+    return parse_course_outline(*encoded.value, course);
 }

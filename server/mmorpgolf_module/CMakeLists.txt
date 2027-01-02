@@ -132,6 +132,7 @@ set(MMORPGOLF_SHARED_SOURCES
   src/game/fallen_body.cpp
   src/game/sent_setup.cpp
   src/game/floodlights.cpp
+  src/game/cart_bridge.cpp
   src/game/cart_path.cpp
   src/game/hole_sign.cpp
   src/game/way_sign.cpp

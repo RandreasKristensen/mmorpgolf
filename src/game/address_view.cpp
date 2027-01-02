@@ -78,14 +78,16 @@ address_posture posture_at_address(const club_spec& club, const float scale, con
     const float taller = (scale - 1.0f) * standard_height_meters(tuning);
     const float reach = club.length_meters - tuning.lies.hands_below_butt_meters;
     const float lie = glm::radians(club.lie_degrees);
-    // The hands meet the club part way between where it wants them and
-    // where this body puts them, the shaft never flat or upright.
-    const float wanted = reach * det_sin(lie) + shape.hands_meet_share * shape.hand_height_share * taller;
-    const float hands = std::clamp(wanted, reach * det_sin(glm::radians(20.0f)), reach * det_sin(glm::radians(85.0f)));
+    // The hands are where this body puts them, whatever the club wants, the
+    // shaft never flat or upright.
+    const float wanted = reach * det_sin(lie) + shape.hand_height_share * taller;
+    const float hands = std::clamp(wanted, reach * det_sin(glm::radians(20.0f)), reach * det_sin(glm::radians(82.0f)));
     const float along = std::sqrt(reach * reach - hands * hands);
     address_posture posture;
     posture.scale = scale;
-    posture.stance_meters = 0.5f * tuning.lies.foot_length_meters * scale + along;
+    // A short golfer holds the long club out away from them too.
+    posture.stance_meters =
+        0.5f * tuning.lies.foot_length_meters * scale + along + shape.short_reach_share * std::max(0.0f, -taller);
     posture.shaft_degrees = glm::degrees(det_atan2(hands, along));
     posture.bend_radians = glm::radians(std::clamp(glm::degrees(figure_address_bend_radians) + shape.bend_per_meter_degrees * taller,
                                                    shape.min_bend_degrees, shape.max_bend_degrees));

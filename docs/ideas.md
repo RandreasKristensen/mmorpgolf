@@ -5,10 +5,6 @@
 
 ## **feedback**
 
-n�r man har skudt bev�ger man sig lidt random rundt mens man kigger p� bolden og n�r man er f�rdig.
-bolden er sv�r at se, burde have noget "den skal v�re i renderen" agtige regler ligesom flaget har.
-texturen til rough er lidt fucked nu ift. det til fairway og green, kan den f� ligesom dem?
-afstand p� F Clubs B bag st�rre
 
 
 ## **Wishlist before Alpha 0.4: Pro Edition (første public release)**
@@ -20,7 +16,7 @@ Much better UI in the book.
 - better login expereince? Can you do it on your own page, but through the spacetimedb? so the email and pages are prettier, but the underlying logic is the same?
 - new release strategy: page hosted on vercel, private repo. Small video for the page, downloads page. Specific email database? Do we get those for like release emails and stuff later, or do we need a signup form? 
 - new importer more courses, better tees
-- Scrambles, best ball, closest to the pin, mulligans, pick up and drop ball rules, new names
+- Scrambles, best ball, closest to the pin, mulligans, pick up and drop ball rules
 - background from sorrounding area on the map? would be so cool
 - some sound for missing stuff like crashes, and maybe some volume mixing, like playing the different sounds at different volumes by default. maybe a mixer.json or something.
 - clean the build folder
@@ -28,6 +24,7 @@ Much better UI in the book.
 - name reset så kristian ikke hedder rand lmao
 - fjern releases indtil nu, kun gem dem lokalt så du har dem (og de er I hisotrikken af git, skal det måske fjernes?) sådan man fra nu af ikke kan se rigtige baners navne.
 - the R look up should be a little different especially for putting. It should be like facing the ball and looking over your shoulder or at the hole so youre still looking down a bit. for putting the "look up" should basically just target the hole.
+better hole maps again
 
 
 

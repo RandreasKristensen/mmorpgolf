@@ -152,6 +152,7 @@ mmorpgolf_library(mmorpgolf-physics
     src/physics/solid.cpp
     src/physics/wind.cpp
 )
+target_link_libraries(mmorpgolf-physics PUBLIC Threads::Threads)
 
 mmorpgolf_library(mmorpgolf-profiling
     src/profiling/process_memory.cpp
@@ -170,6 +171,7 @@ mmorpgolf_library(mmorpgolf-game
     src/game/asset_resolver.cpp
     src/game/bag_place.cpp
     src/game/cart_seats.cpp
+    src/game/seated_body.cpp
     src/game/cart_toppling.cpp
     src/game/content_files.cpp
     src/game/course_package_files.cpp
@@ -225,6 +227,7 @@ mmorpgolf_library(mmorpgolf-game
     src/game/loadout.cpp
     src/game/model_kinds.cpp
     src/game/floodlights.cpp
+    src/game/cart_bridge.cpp
     src/game/cart_path.cpp
     src/game/hole_sign.cpp
     src/game/way_sign.cpp
@@ -546,6 +549,8 @@ mmorpgolf_library(mmorpgolf-app-logic
     src/core/render_club.cpp
     src/core/render_frame.cpp
     src/core/render_marks.cpp
+    src/core/render_turf.cpp
+    src/core/render_held.cpp
     src/core/render_bodies.cpp
     src/core/watch_frame.cpp
     src/core/render_gear.cpp
@@ -847,7 +852,9 @@ if (MMORPGOLF_BUILD_TESTS)
         tests/osd_tests.cpp
         tests/swing_pose_tests.cpp
         tests/body_shape_tests.cpp
+        tests/seated_body_tests.cpp
         tests/menu_backdrop_tests.cpp
+        tests/course_care_tests.cpp
         tests/hud_snapshots_tests.cpp
     tests/watch_tests.cpp
     tests/compass_tests.cpp

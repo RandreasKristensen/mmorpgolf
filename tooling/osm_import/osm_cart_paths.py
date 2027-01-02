@@ -357,7 +357,8 @@ def build_network(holes, osm_paths, aerial_points, start, rules: dict, bus_stop=
     under the parked bus.
 
     `holes`, in play order: {"tee": (x, z), "pin": (x, z), "par", "line": tee
-    to pin, "greens", "bunkers", "waters", "fairways", "tees": rings}. `osm_paths`: {"line", "ref", "surface", "cartpath"} for each path
+    to pin, "greens", "bunkers", "waters", "fairways", "tees": rings, and "islands": those in
+    its water}. `osm_paths`: {"line", "ref", "surface", "cartpath"} for each path
     OSM maps; `aerial_points`: the (x, z) of every cell the aerial photos read
     as path (osm_aerial.paths), or None. `height_at(x, z)`: the ground's height
     in metres (None where unknown), or None for flat ground."""
@@ -373,7 +374,7 @@ def build_network(holes, osm_paths, aerial_points, start, rules: dict, bus_stop=
     def filled(key):
         out = set()
         for h in holes:
-            for ring in h[key]:
+            for ring in h.get(key, []):
                 if len(ring) >= 3:
                     grid.fill_ring(ring, out)
         return out
@@ -392,7 +393,7 @@ def build_network(holes, osm_paths, aerial_points, start, rules: dict, bus_stop=
     near_green = grid.grown(greens, half + float(away["green"][1]))
     # What a smoothed curve must still keep off: the greens and bunkers themselves.
     on_hazard = grid.grown(greens | filled("bunkers"), half) | grid.grown(parked, half + 2.0 * cell)
-    water = grid.grown(filled("waters"), half + float(away["hazard"]))
+    water = grid.grown(filled("waters") - filled("islands"), half + float(away["hazard"]))
     # OSM's paths cross the fairways' edges but never run down them; every
     # tee, OSM's and the tee box the game lays at each hole's, is kept clear
     # of like a fairway.

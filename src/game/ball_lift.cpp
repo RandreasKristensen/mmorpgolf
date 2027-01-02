@@ -63,13 +63,12 @@ void update_ball_hold(game_state& state, const game_input& input, const float dt
     if (lift_my_ball(state)) {
         hold.lifted = true;
         hold.seconds = 0.0f;
-    } else if (const std::optional<care_action> care = my_care_action(state); !hold.lifted && care) {
-        // Putting the ground right comes before the flag (owner); repairing a
-        // pitch mark or divot hole takes its own time on the knees.
-        if (care->kind != care_action_kind::repair_mark || hold.seconds >= state.tuning.marks.repair_seconds) {
-            handle_care_here(state);
-            hold.lifted = true;
-        }
+    } else if (const std::optional<care_action> care = my_care_action(state);
+               care && (!hold.lifted || care->kind == care_action_kind::rake_sand)) {
+        // Putting the ground right comes before the flag (owner). Holding on
+        // takes the rake and rakes, pass after pass.
+        begin_care_here(state);
+        hold.lifted = true;
     } else if (!hold.lifted && my_flag_action(state)) {
         handle_flag_here(state);
         hold.lifted = true;

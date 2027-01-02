@@ -23,7 +23,25 @@ glm::vec2 touchpad_counts(const glm::vec2 travel, const setup_tuning& setup) {
 input_state with_touchpad_drag(const input_state& keys, touchpad_drag& drag, const setup_tuning& setup,
                                const touchpad_use use, const float dt) {
     input_state out = keys;
-    if (use == touchpad_use::map || keys.mouse_right.is_down || keys.mouse_right.released) {
+    if (use == touchpad_use::map || use == touchpad_use::map_zoomed) {
+        touchpad_drag gesture;
+        if (keys.touchpad_travel != glm::vec2(0.0f)) {
+            const bool begins = drag.map_grace_left <= 0.0f;
+            gesture.drags_map = begins ? use == touchpad_use::map_zoomed && !keys.ctrl.is_down : drag.drags_map;
+            gesture.map_grace_left = setup.touchpad_grace_seconds;
+            if (gesture.drags_map) {
+                out.map_drag += touchpad_counts(keys.touchpad_travel, setup);
+                out.touchpad_travel = glm::vec2(0.0f);
+                out.wheel_steps = 0;
+            }
+        } else {
+            gesture.drags_map = drag.drags_map;
+            gesture.map_grace_left = std::max(0.0f, drag.map_grace_left - dt);
+        }
+        drag = gesture;
+        return out;
+    }
+    if (keys.mouse_right.is_down || keys.mouse_right.released) {
         drag = {};
         return out;
     }

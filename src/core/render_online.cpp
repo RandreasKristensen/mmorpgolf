@@ -17,6 +17,7 @@
 #include "renderer/dap_pose.h"
 #include "game/mode_dispatch.h"
 #include "game/remote_players.h"
+#include "game/seated_body.h"
 #include "game/text_ids.h"
 #include "physics/vector_math.h"
 #include "renderer/figure_shape.h"
@@ -65,6 +66,7 @@ render_remote_avatar shown_avatar(const game_state& game, const std::uint64_t ac
     }
     shown.player_id = account;
     shown.scale = golfer_scale_of(game, account);
+    if (shown.seated) { shown.sitting = posture_seated(shown.scale, game.tuning); }
     shown.group_id = player.group_id;
     shown.smoking = shown_use(game, avatar.smoking);
     shown.drinking = shown_use(game, avatar.drinking);
@@ -152,8 +154,8 @@ void add_online_render_data(render_data& data, const game_state& game, const tex
             pose_for_dap(data.remote_avatars.back(), paired_dap_pose(*pair, account, game.online.server_now, game.tuning, golfer_scale_of(game, account)),
                          account == pair->first ? pair->first_position : pair->second_position);
         }
-        const float tag_height = (data.remote_avatars.back().seated ? tag_height_seated : tag_height_on_foot) * eye_height *
-            data.remote_avatars.back().scale;
+        const float tag_height = eye_height *
+            (data.remote_avatars.back().seated ? tag_height_seated : tag_height_on_foot * data.remote_avatars.back().scale);
         const bool offered = dap_offer_to_me(game, account) && dap_available(game, account);
         data.name_tags.push_back(render_name_tag{data.remote_avatars.back().position + world_up * tag_height,
             titled_name(text, game.achievements, game.course_names, player->second.name, player->second.title),

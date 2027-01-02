@@ -1,5 +1,6 @@
 #include "renderer/figure_arms.h"
 
+#include "game/seated_body.h"
 #include "physics/vector_math.h"
 #include "renderer/figure_shape.h"
 #include "renderer/remote_avatar_batch.h"
@@ -194,8 +195,8 @@ std::array<figure_arm, 2> seated_arms(const render_remote_avatar& figure, const 
         const glm::vec3 out = body.direction(own(glm::vec3(1.0f, 0.0f, 0.0f)));
         const glm::vec3 turned_out = torso(glm::vec3(1.0f, 0.0f, 0.0f));
         const glm::vec3 driving_out = 0.5f * turned_out - world_up;
-        const glm::vec3 shoulder = body.world(twisted(own(figure_shoulder), look.twist));
-        const glm::vec3 lap = body.world(own(figure_lap_hand));
+        const glm::vec3 shoulder = body.world(seated_point(own(figure_shoulder), figure.sitting, look.twist));
+        const glm::vec3 lap = body.world(own(seated_lap_point(figure_lap_hand, figure.sitting)));
         figure_arm rest;
         if (figure.wheel_hands) {
             const render_wheel_hand& hold = (*figure.wheel_hands)[i];
@@ -281,6 +282,17 @@ hand_frame resting_hand(const figure_arm& arm) {
     return squared({along, arm.palm}, safe_normalize(glm::cross(along, world_up), glm::vec3(1.0f, 0.0f, 0.0f)));
 }
 
+hand_frame hand_round(const held_bar& bar, const glm::vec3& palm, const bool right) {
+    const glm::vec3 facing = safe_normalize(palm - bar.along * glm::dot(palm, bar.along), palm);
+    return {glm::cross(facing, bar.along) * (right ? 1.0f : -1.0f), facing};
+}
+
+glm::vec3 held_bar_offset(const held_bar& bar, const glm::vec3& palm, const bool right, const dap_hand_size& size) {
+    const hand_frame hand = hand_round(bar, palm, right);
+    const fist_round fist = fist_round_bar(bar.radius, size);
+    return hand.facing * fist.out + hand.fingers * fist.back;
+}
+
 bool compass_held_up(const render_remote_avatar& figure) {
     if (!figure.compass || figure.compass->raised <= 0.0f || figure.push || figure.swing || figure.reach) {
         return false;
@@ -297,7 +309,8 @@ std::array<figure_arm, 2> figure_arms(const render_remote_avatar& figure, const 
     const body_frame body{figure.position - world_up * (drop * h), forward, yaw_left(forward), h};
     const auto side = [](const bool right, const glm::vec3& left) { return right ? mirrored(left) : left; };
     const auto hanging = [&](const bool right) {
-        return straight_arm(body.world(side(right, figure_shoulder)), body.world(side(right, figure_hanging_hand)),
+        return straight_arm(body.world(side(right, bent_at_hips(figure_shoulder, figure.stoop))),
+            body.world(side(right, figure_hanging_hand_at(figure.stoop))),
             body.direction(glm::vec3(right ? 1.0f : -1.0f, 0.0f, 0.0f)), 1.0f);
     };
     std::array<figure_arm, 2> arms{hanging(false), hanging(true)};
@@ -312,6 +325,11 @@ std::array<figure_arm, 2> figure_arms(const render_remote_avatar& figure, const 
         // The golfer's hand out to it, the other hanging.
         figure_arm& reaching = arms[figure.left_handed ? 0U : 1U];
         reaching = straight_arm(reaching.shoulder, *figure.reach, reaching.palm, 1.0f);
+    } else if (figure.off_hand) {
+        figure_arm& working = arms[figure.left_handed ? 1U : 0U];
+        const glm::vec3 out = body.direction(side(figure.left_handed, glm::vec3(1.0f, 0.0f, -0.5f)));
+        working = bent_arm(working.shoulder, figure_elbow(working.shoulder, *figure.off_hand, out, h), *figure.off_hand,
+            working.palm, 1.0f);
     } else if (figure.push) {
         // Both hands from the bent shoulders, holding the roof's edge where
         // the cart is drawn, the elbows out and down; else open on it. Under
@@ -363,8 +381,17 @@ std::array<std::optional<dap_hand_pose>, 2> figure_hands(const render_remote_ava
     for (std::size_t i = 0; i < arms.size(); ++i) {
         const figure_arm& arm = arms[i];
         if (arm.hand_elsewhere) { continue; }
-        const hand_frame hand = resting_hand(arm);
-        const float grip = arm.round_bar > 0.0f && size.curl_radians > 0.0f
+        const bool right = i == 1U;
+        const bool reaching = figure.reach && right != figure.left_handed;
+        const bool holding = figure.held_bars[i] && !figure.seated && !figure.push && !reaching;
+        const open_palm* carrying = figure.off_palm && !holding && !figure.seated && !figure.push && right == figure.left_handed
+            ? &*figure.off_palm : nullptr;
+        const hand_frame hand = holding ? hand_round(*figure.held_bars[i], arm.palm, right)
+            : carrying != nullptr ? hand_turned(resting_hand(arm), {carrying->fingers, carrying->facing}, carrying->share)
+                                  : resting_hand(arm);
+        const float grip = carrying != nullptr ? glm::mix(arm.grip, carrying->grip, carrying->share) : holding && size.curl_radians > 0.0f
+            ? fist_round_bar(figure.held_bars[i]->radius, size).bend / size.curl_radians
+            : arm.round_bar > 0.0f && size.curl_radians > 0.0f
             ? glm::mix(arm.grip, arm.bend / size.curl_radians, arm.round_bar) : arm.grip;
         // The blocks are a right hand's (dap_pose.h): a left hand's thumb is on the other side.
         const glm::vec3 thumb = glm::cross(hand.fingers, hand.facing) * (i == 1U ? 1.0f : -1.0f);

@@ -42,5 +42,37 @@ class WaterShoreTests(unittest.TestCase):
         self.assertEqual(item["code"], "WATER_SHORE_COVERAGE")
 
 
+class UnderWaterTests(unittest.TestCase):
+    LAKE = [[-50, -50], [50, -50], [50, 50], [-50, 50]]
+    ISLAND = [[-15, -15], [15, -15], [15, 15], [-15, 15]]
+    GREEN = [[-8, -8], [8, -8], [8, 8], [-8, 8]]
+
+    def codes(self, islands, tee=(0.0, 100.0)):
+        # The lake is another hole's than the green's.
+        placed = [{"number": 1, "tee": (200, 0), "pin": (200, 200),
+                   "zones": [{"type": "water", "outline": self.LAKE, "islands": islands, "center": (0, 0)}]},
+                  {"number": 2, "tee": tee, "pin": (0, 0),
+                   "zones": [{"type": "green", "outline": self.GREEN, "islands": [], "center": (0, 0)}]}]
+        findings = osm_checks.Findings()
+        osm_checks._check_dry(findings, placed)
+        return [(item["level"], item["code"], item["hole"]) for item in findings.items]
+
+    def test_a_green_and_pin_in_a_lake_without_its_island_are_errors(self):
+        self.assertEqual(self.codes([]), [("error", "UNDER_WATER", 2)] * 2)
+
+    def test_an_island_green_is_dry(self):
+        self.assertEqual(self.codes([self.ISLAND]), [])
+
+    def test_a_tee_in_water_is_an_error(self):
+        self.assertEqual(self.codes([self.ISLAND], tee=(30.0, 0.0)), [("error", "UNDER_WATER", 2)])
+
+    def test_an_island_must_be_clear_inside_its_water(self):
+        for island, code in ((self.ISLAND, None), ([[40, 0], [60, 0], [60, 10]], "ZONE_ISLAND"),
+                             ([[80, 0], [90, 0], [90, 10]], "ZONE_ISLAND"), ([[0, 0]], "ZONE_FORMAT")):
+            findings = osm_checks.Findings()
+            osm_checks._check_islands(findings, {"type": "water", "outline": self.LAKE, "islands": [island]}, 1)
+            self.assertEqual([item["code"] for item in findings.items], [code] if code else [])
+
+
 if __name__ == "__main__":
     unittest.main()

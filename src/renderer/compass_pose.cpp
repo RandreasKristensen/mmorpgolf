@@ -75,8 +75,10 @@ compass_pose compass_pose_for(const render_remote_avatar& figure, const eye_view
     }
     const float height = tuning.camera.walking_eye_height * figure.scale;
     const float h = height * figure_height_scale;
-    // In the hand without the watch, rising from the arm and hand as drawn.
-    const bool right = !figure.left_handed;
+    // In the hand without the clubs, rising from the arm and hand as drawn; in
+    // the other while that one holds something.
+    const bool free_right = figure.left_handed;
+    const bool right = figure.held_bars[free_right ? 1U : 0U] || figure.off_palm ? !free_right : free_right;
     const std::size_t index = right ? 1U : 0U;
     const figure_arm arm = figure_arms(figure, height, tuning.scale.ball_visual_radius_meters, false)[index];
     const dap_hand_size hand_size = golfer_hand_size(tuning);

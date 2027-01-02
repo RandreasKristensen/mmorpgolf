@@ -92,6 +92,10 @@ struct game_input {
     int map_zoom_notches = 0;
     float map_zoom_travel = 0.0f;
     std::optional<glm::vec2> map_pointer;
+    // The open map dragged this far (its paper's units as seen, right and
+    // up), and the arrows held to slide the view over it (right and up).
+    glm::vec2 map_pan{0.0f};
+    glm::ivec2 map_slide{0};
     bool scorecard_held = false;
     bool watch_held = false;
     bool compass_held = false;

@@ -11,6 +11,7 @@
 #include "game/cart_seats.h"
 #include "game/gear_paint.h"
 #include "game/seat_look.h"
+#include "game/seated_body.h"
 #include "renderer/bag_club.h"
 #include "renderer/dap_pose.h"
 #include "renderer/held_props.h"
@@ -42,6 +43,22 @@ struct render_wheel_hand {
     fist_round fist;
 };
 
+// What a hand is closed round: a handle running `along` (unit, the way the
+// thumb lies) and so thick.
+struct held_bar {
+    glm::vec3 along{0.0f};
+    float radius = 0.0f;
+};
+
+// An open hand carrying something on its palm: which way its fingers point
+// and its palm faces, how closed it is, and how far it is so from hanging.
+struct open_palm {
+    glm::vec3 fingers{0.0f};
+    glm::vec3 facing{0.0f};
+    float grip = 0.0f;
+    float share = 1.0f;
+};
+
 struct render_remote_avatar {
     glm::vec3 position{0.0f};  // feet, on the ground
     float yaw = 0.0f;          // see yaw_direction in physics/vector_math.h
@@ -57,6 +74,7 @@ struct render_remote_avatar {
     // the seat back's top (left, right; reach_seat_backs in core/render_gear.h).
     std::uint64_t seat_cart = 0;
     cart_seat seat = cart_seat::driver;
+    seated_posture sitting;
     seat_look_pose look_back{};
     float head_yaw = 0.0f;
     std::optional<std::array<glm::vec3, 2>> seat_back_wrists;
@@ -77,6 +95,11 @@ struct render_remote_avatar {
     std::vector<render_bag_club> bag_clubs;  // the clubs standing in it
     std::string carried_club_model;
     float carried_club_loft_degrees = 0.0f;
+    float carried_club_lean = carried_club_level_lean;  // its shaft's from upright (radians), head forward
+    glm::vec3 carried_club_hold{0.0f};  // from the end of the arm to its grip, inside the closed fingers
+    // What the left and right hands are closed round on foot (core/render_held.h).
+    std::array<std::optional<held_bar>, 2> held_bars;
+    std::optional<open_palm> off_palm;  // the hand their clubs are not in, on foot
     // The other clubs carried, bundled in the same hand behind it, heads
     // fanned out (renderer/bag_batch.h carried_club_frame).
     std::vector<render_bag_club> carried_spares;
@@ -89,6 +112,10 @@ struct render_remote_avatar {
     // How far they bend their knees (0 to 1): handling a bag or a club, or
     // crouched reading the green.
     float crouch = 0.0f;
+    // Putting the ground right (core/render_held.h): bent this far from the
+    // hips (radians), the hand their clubs are not in at this point.
+    float stoop = 0.0f;
+    std::optional<glm::vec3> off_hand;
     // Lifting a tipped cart or pushing one along: hands out to it, at this
     // world point of it (pose_for_push turns the figure to it), posed as far
     // as a tipped one has risen (game/golf_cart.h righting_lift,
@@ -139,6 +166,8 @@ void pose_for_push(render_remote_avatar& figure, const glm::vec3& point, float l
                    float held_seconds);
 // My eyes from `eye` looking at `target`, moved as my figure squats and bends
 // over a cart (`eye_height` its walking eye height as drawn); as they were otherwise.
+// Together with whatever else tips the view, no further than steepest_view_radians.
+inline constexpr float steepest_view_radians = 1.5f;  // just short of straight down, past which the view turns over
 struct eye_pose {
     glm::vec3 position{0.0f};
     glm::vec3 target{0.0f};

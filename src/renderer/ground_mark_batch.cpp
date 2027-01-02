@@ -2,8 +2,14 @@
 
 #include "physics/vector_math.h"
 #include "renderer/depth_layers.h"
+#include "renderer/terrain_palette.h"
+
+#include <array>
+#include <cmath>
+#include <cstddef>
 
 #include <glm/common.hpp>
+#include <glm/gtc/constants.hpp>
 
 namespace {
 glm::vec3 paint_color(const ground_paint paint, const marker_colors& colors) {
@@ -32,11 +38,36 @@ glm::vec3 faded_color(const ground_paint paint, const marker_colors& colors) {
     }
 }
 
-void append_turf(world_marker_batch& batch, const render_turf_piece& piece, const marker_colors& colors) {
-    const glm::vec3 forward = yaw_direction(piece.yaw) * (0.5f * piece.length);
-    const glm::vec3 left = yaw_left(yaw_direction(piece.yaw)) * (0.5f * piece.width);
-    const glm::vec3 up(0.0f, piece.thickness, 0.0f);
+// Turf cut out in its hole's shape, round `base`, the middle of its underside:
+// grass on top, soil round its edge and under it.
+void append_turf_oval(world_marker_batch& batch, const glm::vec3& base, const glm::vec3& half_length, const glm::vec3& half_width,
+                      const glm::vec3& up, const glm::vec3& grass, const glm::vec3& soil) {
+    std::array<glm::vec3, divot_outline_points> rim;
+    for (int i = 0; i < divot_outline_points; ++i) {
+        const float angle = glm::two_pi<float>() * static_cast<float>(i) / static_cast<float>(divot_outline_points);
+        rim[static_cast<std::size_t>(i)] = base + half_length * std::cos(angle) + half_width * std::sin(angle);
+    }
+    const auto at = [&rim](const int i) { return rim[static_cast<std::size_t>((i + divot_outline_points) % divot_outline_points)]; };
+    // Across it in strips between the points either side.
+    for (int i = 1; 2 * i <= divot_outline_points; ++i) {
+        batch.append_world_quad(at(1 - i) + up, at(i - 1) + up, at(i) + up, at(-i) + up, grass, 0.0f, true);
+        batch.append_world_quad(at(-i), at(i), at(i - 1), at(1 - i), soil, 0.0f, true);
+    }
+    for (int i = 0; i < divot_outline_points; ++i) {
+        batch.append_world_quad(at(i), at(i + 1), at(i + 1) + up, at(i) + up, soil, 0.0f, true);
+    }
+}
+
+void append_turf(world_marker_batch& batch, const render_turf_piece& piece, const scene_colors& scene) {
+    const marker_colors& colors = scene.markers;
+    const glm::vec3 forward = piece.tilt * yaw_direction(piece.yaw) * (0.5f * piece.length);
+    const glm::vec3 left = piece.tilt * yaw_left(yaw_direction(piece.yaw)) * (0.5f * piece.width);
+    const glm::vec3 up = piece.tilt * glm::vec3(0.0f, piece.thickness, 0.0f);
     const glm::vec3 base = piece.position;
+    if (piece.paint == ground_box_paint::turf) {
+        append_turf_oval(batch, base, forward, left, up, terrain_material_color(scene.ground, piece.grass), colors.divot_soil);
+        return;
+    }
     // Underside corners round it, counter-clockwise seen from above.
     const glm::vec3 a = base - forward - left;
     const glm::vec3 b = base + forward - left;
@@ -44,9 +75,12 @@ void append_turf(world_marker_batch& batch, const render_turf_piece& piece, cons
     const glm::vec3 d = base - forward + left;
     const glm::vec3 top = piece.paint == ground_box_paint::rake        ? colors.rake
                         : piece.paint == ground_box_paint::sand_bottle ? colors.sand_bottle
-                                                                       : colors.turf_grass;
-    const glm::vec3 sides = piece.paint == ground_box_paint::turf ? colors.divot_soil : top;
+                        : piece.paint == ground_box_paint::sand        ? colors.divot_sand
+                        : piece.paint == ground_box_paint::soil        ? colors.divot_soil
+                                                                       : terrain_material_color(scene.ground, piece.grass);
+    const glm::vec3 sides = top;
     batch.append_world_quad(a + up, b + up, c + up, d + up, top, 0.0f, true);
+    batch.append_world_quad(d, c, b, a, sides, 0.0f, true);
     batch.append_world_quad(a, b, b + up, a + up, sides, 0.0f, true);
     batch.append_world_quad(b, c, c + up, b + up, sides, 0.0f, true);
     batch.append_world_quad(c, d, d + up, c + up, sides, 0.0f, true);
@@ -54,7 +88,8 @@ void append_turf(world_marker_batch& batch, const render_turf_piece& piece, cons
 }
 }
 
-void append_ground_marks(world_marker_batch& batch, const world_marker_scene& scene, const marker_colors& colors) {
+void append_ground_marks(world_marker_batch& batch, const world_marker_scene& scene, const scene_colors& all) {
+    const marker_colors& colors = all.markers;
     if (scene.ground_marks != nullptr) {
         batch.set_layer(ground_marks_layer);
         for (std::size_t fade = 0; fade < ground_fade_steps; ++fade) {
@@ -69,7 +104,7 @@ void append_ground_marks(world_marker_batch& batch, const world_marker_scene& sc
     }
     if (scene.turf_pieces != nullptr) {
         for (const render_turf_piece& piece : *scene.turf_pieces) {
-            append_turf(batch, piece, colors);
+            append_turf(batch, piece, all);
         }
     }
 }

@@ -35,7 +35,7 @@ bool picture_rig::init(SDL_Window* window, const check_course& course, const gam
     const game_state& game = course.game;
     water_ = build_render_water(game.area, game.terrain_render_revision);
     fences_ = build_render_fences(game.area, game.terrain_render_revision, props_.props->at(fence_model).color("post"),
-                                  game.tuning.fence.pole_radius);
+                                  game.tuning.fence.pole_radius, palette_.colors.ground.bridge_timber);
     lamps_ = build_render_floodlights(game.area, game.terrain_render_revision, props_.props->at(floodlight_model));
     signs_ = build_render_hole_signs(game.area, hole_sign_texts(game), {}, *text_, palette_.colors,
                                      props_.props->at(hole_sign_model), game.terrain_render_revision);

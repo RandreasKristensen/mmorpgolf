@@ -248,6 +248,7 @@ struct ground_colors {
     glm::vec3 backdrop{0.0f};    // the plain under and around the course
     glm::vec3 pond_bed{0.0f};    // the mud a pond's floor turns to away from its banks
     glm::vec3 cart_path{0.0f};   // a cart path's top (renderer/cart_path_mesh.h)
+    glm::vec3 bridge_timber{0.0f};  // its bridges' kerbs and sides
 };
 
 // How the printed maps of a course look (the course map and the hole signs'
@@ -309,7 +310,6 @@ struct marker_colors {
     glm::vec3 green_track_wet{0.0f};
     glm::vec3 green_track_edge{0.0f};
     glm::vec3 torn_turf{0.0f};
-    glm::vec3 turf_grass{0.0f};
     glm::vec3 rake{0.0f};  // a bunker's rake, handle and head
     glm::vec3 sand_bottle{0.0f};
 };

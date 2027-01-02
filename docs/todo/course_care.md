@@ -150,9 +150,9 @@ first. Online follows in part 7, built on the same pure rules.
 - **Course care pays Fitness XP.** Replacing a divot, filling a hole, repairing a
   pitch mark and raking a mark each pay data XP (`course_care` in `rewards.json`,
   skill `fitness`), through the same award path as walking. Online each award is
-  keyed by the mark and the action, so a replay pays nothing. Only marks made by
-  someone else, or by me before the current stroke, pay, so nobody farms XP by
-  making and fixing their own marks. The amounts are set by the owner.
+  keyed by the mark and the action, so a replay pays nothing. A divot hole and
+  raked sand always pay (owner); other marks only when made by someone else, or by me before the
+  current stroke. A pass of the rake pays once. The amounts are set by the owner.
 - **Improving my own lie costs the real penalty (Rule 8.1a, two strokes).**
   Nothing is refused. Replacing, filling or raking within the area of my stance,
   my swing or my line of play from my ball in play adds two strokes to my scored
@@ -218,11 +218,10 @@ do not address a ball.
   pocket, for `marks.repair_seconds`, plays a handling and deletes the mark. Tyre
   marks are not offered (departure 5).
 - [ ] Fitness XP for each care action (`course_care` in `rewards.json`), paid
-  through `mode_dispatch` offline and by the reducer online. My own marks made
-  since my last stroke pay nothing.
-- [ ] The rake: F takes it from beside its bunker. While I hold it, walking in
-  the bunker with F held smooths every sand mark within `marks.rake_radius`. F
-  held outside the bunker lays it down.
+  through `mode_dispatch` offline and by the reducer online (`care_pays`).
+- [ ] The rake: F takes it from beside its bunker. F held
+  smooths every sand mark within `marks.rake_radius_meters` of where I look; with
+  none left it lays the rake down.
 - [ ] The Rule 8.1a check (`ground_marks.h`, shared): replacing, filling or
   raking in the area of my stance, swing or line of play from my scored ball in
   play adds two strokes, and nothing is refused. Online the reducer adds them to

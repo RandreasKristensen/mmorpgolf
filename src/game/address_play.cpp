@@ -197,8 +197,6 @@ void launch_shot(game_state& state) {
     if (number) {
         state.shot_number = shot_number_popup{*number, 0.0f};
     }
-    const eye_view eye = my_address_eye(state);
-    state.address.eye_offset = eye.position - state.player.position;
     state.address.posture = 1.0f;
     state.look.head_yaw = wrap_angle(address_view_yaw(setup, state.address.look) - state.player.yaw);
     state.look.pitch = state.address.look.pitch;
@@ -440,6 +438,14 @@ float golfer_scale_of(const game_state& state, const std::uint64_t account) {
 eye_view my_address_eye(const game_state& state) {
     return address_eye(state.area, state.address.setup, my_address_club(state), my_golfer_scale(state), state.address.look,
                        state.tuning);
+}
+
+shot_body body_after_shot(const game_state& state) {
+    const float t = state.address.posture;
+    const float share = t * t * (3.0f - 2.0f * t);
+    const float yaw = state.player.yaw;
+    return shot_body{wrap_angle(yaw + wrap_angle(address_facing_yaw(state.address.setup) - yaw) * share),
+                     share * posture_at_address(my_address_club(state), my_golfer_scale(state), state.tuning).bend_radians, share};
 }
 
 address_feet my_address_feet(const game_state& state) {

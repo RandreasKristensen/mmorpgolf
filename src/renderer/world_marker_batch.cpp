@@ -361,13 +361,39 @@ std::vector<shadow_flagstick> standing_flagsticks(const world_marker_scene& scen
     return standing;
 }
 
-float flagstick_draw_radius(const world_marker_scene& scene, const glm::vec3& position, const float height_meters,
-                            const float pixel_per_meter) {
+namespace {
+float pole_draw_radius(const world_marker_scene& scene, const glm::vec3& foot, const glm::vec3& tip, const float pixel_per_meter) {
     // The farther end of the pole is the narrowest on screen.
-    const float distance = std::max(glm::length(position - scene.camera_position),
-                                    glm::length(position + world_up * height_meters - scene.camera_position));
+    const float distance = std::max(glm::length(foot - scene.camera_position), glm::length(tip - scene.camera_position));
     const float across_flats = std::cos(glm::pi<float>() / static_cast<float>(primitive_cylinder_segments));
     return primitive_draw_radius(scene.flagstick_radius_meters, distance, pixel_per_meter, across_flats);
+}
+
+// The poles carried level, as thick as the standing ones.
+void append_level_poles(world_marker_batch& batch, const world_marker_scene& scene, const marker_colors& colors,
+                        const glow_floors& glow, const float pixel_per_meter) {
+    if (scene.level_flags == nullptr) {
+        return;
+    }
+    for (const auto& [foot, tip] : *scene.level_flags) {
+        const float radius = pole_draw_radius(scene, foot, tip, pixel_per_meter);
+        batch.append_cylinder(posed_model(foot, tip - foot, world_up, glm::vec3(radius, glm::length(tip - foot), radius)),
+                              colors.pin_pole, glow.pin_pole, true);
+    }
+}
+
+// Its cloth hangs straight down from the pole's tip.
+void append_level_flag(world_marker_batch& batch, const glm::vec3& foot, const glm::vec3& tip, const marker_colors& colors,
+                       const glow_floors& glow) {
+    const glm::vec3 hoist = tip - safe_normalize(tip - foot, world_up) * (2.0f * flag_half_height);
+    const glm::vec3 fall = -world_up * flag_length;
+    batch.append_world_quad(hoist, tip, tip + fall, hoist + fall, colors.flag, glow.flag, true);
+}
+}
+
+float flagstick_draw_radius(const world_marker_scene& scene, const glm::vec3& position, const float height_meters,
+                            const float pixel_per_meter) {
+    return pole_draw_radius(scene, position, position + world_up * height_meters, pixel_per_meter);
 }
 
 void append_pin_pole(world_marker_batch& batch, const glm::vec3& position, const float pin_visual_height_meters,
@@ -458,12 +484,14 @@ void build_world_marker_batch(world_marker_batch& batch, const world_marker_scen
         append_pin_pole(batch, position, height, marks, colors.glow,
                         flagstick_draw_radius(scene, position, height, scene.pixel_per_meter));
     }
+    append_level_poles(batch, scene, marks, colors.glow, scene.pixel_per_meter);
     batch.end_part(marker_part::poles);
     if (scene.zoom_pixel_per_meter > 0.0f) {
         for (const auto& [position, height] : standing) {
             append_pin_pole(batch, position, height, marks, colors.glow,
                             flagstick_draw_radius(scene, position, height, scene.zoom_pixel_per_meter));
         }
+        append_level_poles(batch, scene, marks, colors.glow, scene.zoom_pixel_per_meter);
     }
     batch.end_part(marker_part::zoom_poles);
 
@@ -475,8 +503,13 @@ void build_world_marker_batch(world_marker_batch& batch, const world_marker_scen
             append_lying_flagstick(batch, foot, tip, marks, colors.glow);
         }
     }
+    if (scene.level_flags != nullptr) {
+        for (const auto& [foot, tip] : *scene.level_flags) {
+            append_level_flag(batch, foot, tip, marks, colors.glow);
+        }
+    }
     batch.end_part(marker_part::flagsticks);
-    append_ground_marks(batch, scene, marks);
+    append_ground_marks(batch, scene, colors);
     if (scene.collectibles != nullptr) {
         for (const render_collectible& collectible : *scene.collectibles) {
             append_collectible(batch, collectible, scene.ball_visual_radius_meters, marks, colors.glow.ball);

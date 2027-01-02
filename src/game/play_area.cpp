@@ -63,14 +63,21 @@ terrain_mesh place_mesh(const terrain_mesh& mesh, const hole_data& hole, const c
     return build_terrain_mesh_index(std::move(placed));
 }
 
-// The zone where the placed hole puts it: every point of its outline placed.
+// The zone where the placed hole puts it: every point of its edge placed.
 material_zone place_zone(const material_zone& zone, const hole_data& hole, const course_world_hole_start& start) {
-    std::vector<glm::vec2> outline;
-    for (const glm::vec2& point : zone.outline) {
-        const glm::vec3 placed = place_hole_point(hole, start, glm::vec3(point.x, 0.0f, point.y));
-        outline.emplace_back(placed.x, placed.z);
+    const auto place_ring = [&](const std::vector<glm::vec2>& ring) {
+        std::vector<glm::vec2> placed_ring;
+        for (const glm::vec2& point : ring) {
+            const glm::vec3 at = place_hole_point(hole, start, glm::vec3(point.x, 0.0f, point.y));
+            placed_ring.emplace_back(at.x, at.z);
+        }
+        return placed_ring;
+    };
+    std::vector<std::vector<glm::vec2>> islands;
+    for (const std::vector<glm::vec2>& island : zone.islands) {
+        islands.push_back(place_ring(island));
     }
-    auto placed = make_material_zone(zone.type, std::move(outline));
+    auto placed = make_material_zone(zone.type, place_ring(zone.outline), std::move(islands));
     placed.green_stimp_feet = zone.green_stimp_feet;
     placed.yellow_penalty_area = zone.yellow_penalty_area;
     return placed;
@@ -151,7 +158,7 @@ play_area with_ground(play_area area, const std::vector<hole_data>& holes, const
 // The area with `roads` laid on its finished ground, and no tree trunk
 // within the paths' clearance.
 play_area with_cart_paths(play_area area, const std::vector<course_world_cart_road>& roads, const game_tuning& tuning) {
-    area.cart_paths = lay_cart_paths(area, roads, tuning.cart_path);
+    area.cart_paths = lay_cart_paths(area, roads, tuning);
     const auto in_lane = [&](const tree_instance& tree) {
         return distance_past_cart_paths(area.cart_paths, tree.position) - tree.shape.trunk_radius < tuning.cart_path.clearance;
     };
@@ -456,12 +463,17 @@ terrain_sample sample_area(const play_area& area, const glm::vec3& position, fra
     sample.distance_from_center = on_hole ? on_hole->distance_from_center : 0.0f;
     if (const std::optional<walkable_top> top = walkable_top_at(area.solids, area.solids_grid, position); top) {
         if (top->over_surface) {
-            // A cart path's top, over the ground or the pond it bridges, following it.
+            // A cart path's top, over the ground or a pond's surface, following
+            // it, or its bridge's deck over that.
             const bool pond = sample.material == terrain_material::water;
             sample.point.y = (pond ? std::max(sample.point.y, sample.water_level) : sample.point.y) + top->height;
             // Level across the path, following the ground along it.
             const glm::vec3 normal = pond ? world_up : sample.normal;
             sample.normal = safe_normalize(normal - top->across * glm::dot(normal, top->across), world_up);
+            if (top->deck && *top->deck >= sample.point.y) {
+                sample.point.y = *top->deck;
+                sample.normal = top->normal;
+            }
             sample.top_solid = static_cast<int>(top->solid);
         } else if (top->height > sample.point.y) {
             sample.point.y = top->height;

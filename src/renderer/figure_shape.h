@@ -14,11 +14,15 @@
 #include <glm/geometric.hpp>
 #include <glm/vec3.hpp>
 
-const glm::vec3 figure_hanging_hand(0.212f, 0.46f, 0.0f);
 // Slim, so arms frame the setup rather than hide it (owner, 2026-12-06).
 inline constexpr float figure_arm_radius = 0.025f;
 inline constexpr float figure_crouch_drop = 0.2f;
 const glm::vec3 figure_lap_hand(0.12f, 0.48f, 0.18f);
+
+// The left hand of a figure bent `bend` radians, hanging from its shoulder.
+inline glm::vec3 figure_hanging_hand_at(const float bend) {
+    return bent_at_hips(figure_shoulder, bend) + (figure_hanging_hand - figure_shoulder);
+}
 
 // Where an arm `height` tall's elbow bends to reach from `shoulder` to
 // `wrist` (world points): its upper arm and forearm each half the hanging

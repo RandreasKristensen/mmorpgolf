@@ -14,6 +14,9 @@
 
 #include <glm/vec3.hpp>
 
+// The kerbs and sides of the paths' bridges (game/cart_bridge.h) are the
+// boxes they are played as, drawn with the fences (renderer/fence_batch.h).
+
 // `mesh` with `area`'s cart paths appended, its bounds and chunks recomputed.
 render_static_mesh with_cart_paths(render_static_mesh mesh, const play_area& area, const glm::vec3& color,
                                    const ground_light_bake& light);

@@ -31,8 +31,10 @@ _PANEL_WIDTH = 520
 
 def _zone_svg(zone, to_px) -> str:
     style = _ZONE_STYLE.get(zone["type"], 'fill="#ccc"')
-    points = " ".join(f"{x:.1f},{y:.1f}" for x, y in (to_px(q) for q in zone["outline"]))
-    return f'<polygon points="{points}" {style}/>'
+    rings = [" ".join(f"{x:.1f},{y:.1f}" for x, y in map(to_px, ring)) for ring in [zone["outline"], *zone["islands"]]]
+    if len(rings) == 1:
+        return f'<polygon points="{rings[0]}" {style}/>'
+    return f'<path d="{" ".join(f"M{ring}Z" for ring in rings)}" fill-rule="evenodd" {style}/>'
 
 
 def render(course_name: str, placed: list[dict], scorecard: dict | None,

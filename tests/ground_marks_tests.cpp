@@ -234,7 +234,7 @@ TEST_CASE("a hard landing on a green leaves a pitch mark, deeper on a soaked one
     shot_result landed;
     landed.trajectory = {*green};
     landed.duration = 1.0f;
-    landed.events.push_back(shot_event{0.0f, shot_event_kind::land, terrain_material::green, 12.0f});
+    landed.events.push_back(shot_event{0.0f, shot_event_kind::land, terrain_material::green, 17.0f});
     const club_definition& putter = club_labelled("P");
     const shot_record record = record_from(state, putter, *green, 1);
     const auto pitch_depth = [&](const shot_result& result, const float wetness) {
@@ -248,8 +248,12 @@ TEST_CASE("a hard landing on a green leaves a pitch mark, deeper on a soaked one
     CHECK(pitch_depth(landed, 0.0f) > 0.0f);
     CHECK(pitch_depth(landed, 1.0f) > pitch_depth(landed, 0.0f));
     shot_result gentle = landed;
-    gentle.events.front().speed_mps = 2.0f;
+    // A chip falling from five metres marks a soaked green, never a dry one.
+    gentle.events.front().speed_mps = 9.5f;
     CHECK(pitch_depth(gentle, 0.0f) == 0.0f);
+    CHECK(pitch_depth(gentle, 1.0f) > 0.0f);
+    gentle.events.front().speed_mps = 5.0f;
+    CHECK(pitch_depth(gentle, 1.0f) == 0.0f);
 }
 
 TEST_CASE("rain wears sand marks away sooner; a record keeps the nearest marks in play there at the shot") {
@@ -361,10 +365,10 @@ TEST_CASE("a whole divot is picked up and put back in a divot hole; a broken one
     marks.pieces.push_back(piece);
     care_context golfer;
     golfer.position = piece.position + glm::vec3(0.0f, 0.0f, 3.0f);
-    CHECK(!care_action_at(marks, state.area, golfer, state.tuning));
+    CHECK(!care_action_at(marks, golfer, state.tuning));
     golfer.position = piece.position;
     marks.pieces.front().whole = true;
-    const std::optional<care_action> pick = care_action_at(marks, state.area, golfer, state.tuning);
+    const std::optional<care_action> pick = care_action_at(marks, golfer, state.tuning);
     REQUIRE(pick);
     CHECK(pick->kind == care_action_kind::pick_up_turf);
     const std::optional<care_result> picked = apply_care_action(marks, state.area, golfer, *pick, 10, 0.0f, state.tuning);
@@ -372,7 +376,7 @@ TEST_CASE("a whole divot is picked up and put back in a divot hole; a broken one
     CHECK(picked->hands.holding == care_hold::turf);
     golfer.hands = picked->hands;
     golfer.position = *fairway;
-    const std::optional<care_action> back = care_action_at(picked->marks, state.area, golfer, state.tuning);
+    const std::optional<care_action> back = care_action_at(picked->marks, golfer, state.tuning);
     REQUIRE(back);
     CHECK(back->kind == care_action_kind::replace_divot);
     const std::optional<care_result> replaced = apply_care_action(picked->marks, state.area, golfer, *back, 20, 0.0f, state.tuning);
@@ -393,9 +397,9 @@ TEST_CASE("the sand bottle comes only from a cart and fills a divot hole; a pitc
     marks.marks.push_back(divot_hole_at(*fairway, 1));
     care_context golfer;
     golfer.position = *fairway + glm::vec3(3.0f, 0.0f, 0.0f);
-    CHECK(!care_action_at(marks, state.area, golfer, state.tuning));
+    CHECK(!care_action_at(marks, golfer, state.tuning));
     golfer.holders = {cart_holder{7, 0.5f, true}};
-    const std::optional<care_action> take = care_action_at(marks, state.area, golfer, state.tuning);
+    const std::optional<care_action> take = care_action_at(marks, golfer, state.tuning);
     REQUIRE(take);
     CHECK(take->kind == care_action_kind::take_bottle);
     CHECK(take->target == 7);
@@ -406,15 +410,15 @@ TEST_CASE("the sand bottle comes only from a cart and fills a divot hole; a pitc
     // It goes back only to the cart it came from, whose holder stands empty.
     golfer.hands = taken->hands;
     golfer.holders = {cart_holder{9, 0.4f, true}, cart_holder{7, 0.6f, false}};
-    const std::optional<care_action> put_back = care_action_at(marks, state.area, golfer, state.tuning);
+    const std::optional<care_action> put_back = care_action_at(marks, golfer, state.tuning);
     REQUIRE(put_back);
     CHECK(put_back->kind == care_action_kind::return_bottle);
     CHECK(put_back->target == 7);
     golfer.holders = {cart_holder{9, 0.4f, true}};
-    CHECK(!care_action_at(marks, state.area, golfer, state.tuning));
+    CHECK(!care_action_at(marks, golfer, state.tuning));
     golfer.holders.clear();
     golfer.position = *fairway;
-    const std::optional<care_action> fill = care_action_at(marks, state.area, golfer, state.tuning);
+    const std::optional<care_action> fill = care_action_at(marks, golfer, state.tuning);
     REQUIRE(fill);
     CHECK(fill->kind == care_action_kind::fill_divot);
     const std::optional<care_result> filled = apply_care_action(marks, state.area, golfer, *fill, 50, 0.0f, state.tuning);
@@ -432,9 +436,9 @@ TEST_CASE("the sand bottle comes only from a cart and fills a divot hole; a pitc
     on_green.marks = {rut};
     care_context kneeling;
     kneeling.position = *green;
-    CHECK(!care_action_at(on_green, state.area, kneeling, state.tuning));
+    CHECK(!care_action_at(on_green, kneeling, state.tuning));
     on_green.marks.push_back(pitch);
-    const std::optional<care_action> repair = care_action_at(on_green, state.area, kneeling, state.tuning);
+    const std::optional<care_action> repair = care_action_at(on_green, kneeling, state.tuning);
     REQUIRE(repair);
     CHECK(repair->kind == care_action_kind::repair_mark);
     CHECK(repair->target == 3);
@@ -455,7 +459,13 @@ TEST_CASE("Rule 8.1a: filling a divot hole by my ball or ahead on my line improv
     CHECK(care_pays(divot_hole_at(ball, 1), 0, 10));
     ground_mark mine = divot_hole_at(ball, 1);
     mine.made_at_ms = 10;
+    CHECK(care_pays(mine, 0, 10));  // a divot hole pays even fresh and mine
+    mine.kind = mark_kind::pitch_mark;
+    mine.ground = terrain_material::green;
     CHECK(!care_pays(mine, 0, 10));
+    mine.kind = mark_kind::footprint;
+    mine.ground = terrain_material::bunker;
+    CHECK(care_pays(mine, 0, 10));  // raked sand pays too
 }
 
 TEST_CASE("a cart ruts a green in a few segments that play; on dry fairway it leaves nothing") {
@@ -485,34 +495,6 @@ TEST_CASE("a cart ruts a green in a few segments that play; on dry fairway it le
     CHECK(ruts.size() <= 12);
     CHECK(std::all_of(ruts.begin(), ruts.end(), [](const ground_mark& m) { return m.kind == mark_kind::tyre_rut && mark_in_play(m); }));
     CHECK(drive_from(*fairway, 40).empty());
-}
-
-TEST_CASE("what I hold hangs at my right side; my cart keeps a sand bottle in its holder") {
-    game_state state = started_hole();
-    state.care = care_hands{care_hold::rake, 1};
-    render_data data;
-    add_ground_marks(data, state);
-    const glm::vec3 right = -yaw_left(yaw_direction(state.player.yaw));
-    const auto rake_at_my_side = std::any_of(data.turf_pieces.begin(), data.turf_pieces.end(), [&](const render_turf_piece& piece) {
-        return piece.paint == ground_box_paint::rake && horizontal_distance(piece.position, state.player.position) < 0.5f &&
-               glm::dot(piece.position - state.player.position, right) > 0.1f;
-    });
-    CHECK(rake_at_my_side);
-    const auto bottle_on_cart = std::any_of(data.turf_pieces.begin(), data.turf_pieces.end(), [&](const render_turf_piece& piece) {
-        return piece.paint == ground_box_paint::sand_bottle &&
-               horizontal_distance(piece.position, sand_bottle_spot(state.cart.pose.position, state.cart.pose.yaw, state.tuning.cart)) < 0.01f;
-    });
-    CHECK(bottle_on_cart == own_cart(state));
-
-    // Taken from my cart, its holder stands empty.
-    state.care = care_hands{care_hold::sand_bottle, 0};
-    render_data taken;
-    add_ground_marks(taken, state);
-    const auto still_on_cart = std::any_of(taken.turf_pieces.begin(), taken.turf_pieces.end(), [&](const render_turf_piece& piece) {
-        return piece.paint == ground_box_paint::sand_bottle &&
-               horizontal_distance(piece.position, sand_bottle_spot(state.cart.pose.position, state.cart.pose.yaw, state.tuning.cart)) < 0.01f;
-    });
-    CHECK(!still_on_cart);
 }
 
 TEST_CASE("an iron takes a divot from rough, heavy rough and a grass tee, but none from a practice mat") {
@@ -564,6 +546,7 @@ TEST_CASE("holding F by the cup repairs a pitch mark before it takes the flag ou
     state.ball_holding = ball_hold{};
     for (int i = 0; i < 240; ++i) {
         update_ball_hold(state, held_f_input(), 1.0f / 60.0f);
+        update_care_work(state, 1.0f / 60.0f);
     }
     CHECK(state.marks.marks.empty());
     CHECK(state.flags_out.empty());
@@ -599,7 +582,7 @@ TEST_CASE("divots and pitch marks are as big as their shots make them") {
         }
         return ground_mark{};
     };
-    const ground_mark soft = pitch_of(8.0f);
+    const ground_mark soft = pitch_of(13.0f);
     const ground_mark hard = pitch_of(18.0f);
     CHECK(soft.width > 0.0f);
     CHECK(hard.width > soft.width);

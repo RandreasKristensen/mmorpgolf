@@ -39,7 +39,8 @@
     "touchpad_axis_lock_amount": 0.3,
     "map_zoom_most": 6.0,
     "map_zoom_per_notch": 1.25,
-    "map_zoom_per_travel": 1.12
+    "map_zoom_per_travel": 1.12,
+    "map_pan_per_second": 1.4
   },
   "shot_preview": {
     "step_seconds": 0.05,

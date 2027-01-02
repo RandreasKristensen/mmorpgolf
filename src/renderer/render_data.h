@@ -492,9 +492,10 @@ struct render_data {
     // from its foot to its tip.
     std::vector<glm::vec3> flags_out;
     std::vector<std::pair<glm::vec3, glm::vec3>> lying_flags;
-    // Each flagstick held upright in someone's hand: its foot and its
-    // height in metres.
+    // Each flagstick held upright by someone in a cart: its foot and its
+    // height in metres; and each carried level on foot, from its foot to its tip.
     std::vector<std::pair<glm::vec3, float>> carried_flags;
+    std::vector<std::pair<glm::vec3, glm::vec3>> level_flags;
     // The collectibles that can be claimed now.
     std::vector<render_collectible> collectibles;
     render_ground_marks ground_marks;  // core/render_marks.h

@@ -15,6 +15,11 @@ course_map_view zoomed_course_map(const course_map_view& view, const float facto
     return course_map_view{zoom, glm::clamp(under - at / zoom, -reach, reach)};
 }
 
+course_map_view panned_course_map(const course_map_view& view, const glm::vec2 by) {
+    const glm::vec2 reach(1.0f - 1.0f / view.zoom);
+    return course_map_view{view.zoom, glm::clamp(view.focus - by / view.zoom, -reach, reach)};
+}
+
 float course_map_zoom_factor(const int notches, const float travel, const setup_tuning& tuning) {
     return std::pow(tuning.map_zoom_per_notch, static_cast<float>(notches)) * std::pow(tuning.map_zoom_per_travel, travel);
 }

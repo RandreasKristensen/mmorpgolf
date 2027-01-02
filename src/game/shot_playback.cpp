@@ -52,7 +52,7 @@ void update_shot_playback(game_state& state, const float dt) {
     extend_flight_line(state.my_flight_line, ball.position, state.tuning.flight_path);
     const bool following = state.mode == game_mode::following_shot;
     if (following) {
-        const glm::vec3 eye = state.player.position + state.address.eye_offset;
+        const glm::vec3 eye = first_person_eye(state);
         const glm::vec3 watched = shot.result.lost && shot.elapsed >= shot.result.duration && !shot.result.trajectory.empty()
             ? shot.result.trajectory.back() : ball.position;
         const glm::vec3 delta = watched - eye;

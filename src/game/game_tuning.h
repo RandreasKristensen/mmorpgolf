@@ -215,10 +215,12 @@ struct setup_tuning {
     float touchpad_cursor_grace_seconds = 0.0f;
     float touchpad_axis_lock_amount = 0.0f;
     // The open course map (game/course_map_view.h): zoomed in at most this
-    // many times, by this factor a wheel notch and a touchpad's scroll unit.
+    // many times, by this factor a wheel notch and a touchpad's scroll unit;
+    // an arrow held slides it so many half papers a second.
     float map_zoom_most = 0.0f;
     float map_zoom_per_notch = 0.0f;
     float map_zoom_per_travel = 0.0f;
+    float map_pan_per_second = 0.0f;
 };
 
 // Looking into my bag (game/bag_view.h): how long the view takes to ease to
@@ -236,15 +238,14 @@ struct bag_view_tuning {
 };
 
 // Standing to the ball at my height (game/address_view.h address_posture):
-// one set of clubs fits the standard golfer, so a taller one's hands meet
-// the club higher (hands_meet_share of the gap between where the club wants
-// them and where their own body puts them, hand_height_share of the height
-// difference), the shaft more upright and the stance closer, and they bend
-// bend_per_meter_degrees more per metre taller, within the bend limits; a
-// shorter one the other way.
+// one set of clubs fits the standard golfer, so a taller one's hands hold
+// the club higher (hand_height_share of the height difference), the shaft
+// more upright and the stance closer, and they bend bend_per_meter_degrees
+// more per metre taller, within the bend limits; a shorter one the other way,
+// and holds it out from them by short_reach_share of the difference.
 struct address_posture_tuning {
-    float hands_meet_share = 0.0f;
     float hand_height_share = 0.0f;
+    float short_reach_share = 0.0f;
     float bend_per_meter_degrees = 0.0f;
     float min_bend_degrees = 0.0f;
     float max_bend_degrees = 0.0f;
@@ -321,6 +322,13 @@ struct cart_tuning {
     // rear_seat_behind further back (game/cart_seats.h).
     float seat_offset = 0.0f;
     float rear_seat_behind = 0.0f;
+    // The cart round whoever sits in it (game/seated_body.h), over the ground
+    // as its model is built: a sat-on cushion's top, the floor and rear
+    // footrest, the roof's underside; and how far ahead of the seat's middle feet go.
+    float seat_height_meters = 0.0f;
+    float floor_height_meters = 0.0f;
+    float roof_underside_meters = 0.0f;
+    float footwell_meters = 0.0f;
     float board_reach = 0.0f;        // to a seat, as far as the server lets one step into it; from its middle, to right it
     // A seat's door: beside the cart's side at the seat, out to door_depth
     // from the side and door_half_length along it either way of the seat.
@@ -356,6 +364,8 @@ struct cart_tuning {
     // Pushing is from its front or back end only: within push_reach of that
     // end's middle (body_front or body_back from its seats, facing it).
     float push_reach = 0.0f;
+    // F held this long braces against it; a shorter press is a tap.
+    float push_hold_seconds = 0.0f;
     // Where its sand bottle stands in its holder on its nose (game/care_rules.h), in its
     // frame (x left, y up, z forward, from the ground under its seat): the
     // foot of the bottle. The model's part tagged sand_bottle_holder is there.
@@ -727,6 +737,13 @@ struct cart_path_tuning {
     float top_lift = 0.0f;
     float ball_stimp_feet = 0.0f;
     float clearance = 0.0f;
+    // Its bridges (game/cart_bridge.h): the steepest they go, how far the ground
+    // may lean across a path by a pond (rise over run) before it is bridged,
+    // and their kerbs, in metres.
+    float bridge_grade = 0.0f;
+    float bridge_lean = 0.0f;
+    float kerb_height = 0.0f;
+    float kerb_width = 0.0f;
 };
 
 // The tee box at every hole's tee (game/tee_box.h), in world units.
@@ -1016,7 +1033,9 @@ struct marks_tuning {
 
     // A pitch mark: a landing on a green faster into it than pitch_speed_mps
     // (times pitch_wet_speed_scale soaked) dents it pitch_depth_per_mps per
-    // m/s above that, at most pitch_max_depth_meters.
+    // m/s above that, at most pitch_max_depth_meters. Estimates: no published
+    // threshold was found. A chip or low pitch (falling from under about 7 m)
+    // leaves a dry green unmarked; a full iron (17 to 20 m/s down) dents it.
     float pitch_speed_mps = 0.0f;
     float pitch_wet_speed_scale = 0.0f;
     float pitch_depth_per_mps = 0.0f;
@@ -1067,13 +1086,21 @@ struct marks_tuning {
     float sand_mark_plug_scale = 0.0f;
     float green_mark_stimp_scale = 0.0f;
 
-    // Caring for it: F held to repair a pitch mark, the rake's reach, and
-    // how near a mark must be to act on it.
+    // Caring for it: how long repairing a mark, putting a divot hole right and
+    // a pass of the rake take, and how near a mark must be to act on it. The
+    // rake smooths this far round where its golfer looks, up to rake_aim_meters
+    // off, and is taken from further away than anything else (owner: raking is easy).
     float repair_seconds = 0.0f;
+    float fill_seconds = 0.0f;
+    float rake_seconds = 0.0f;
+    float rake_take_seconds = 0.0f;  // bending down for a rake and up with it
     float rake_radius_meters = 0.0f;
+    float rake_aim_meters = 0.0f;
+    float rake_take_reach_meters = 0.0f;
     float care_reach_meters = 0.0f;
     // A rake lies this far outside each bunker's edge.
     float rake_off_edge_meters = 0.0f;
+    float rake_spacing_meters = 0.0f;  // no rake starts nearer another
     // Rule 8.1a: putting the ground right improves my own lie within this
     // far of my ball (stance and swing) or along my line to the hole for
     // care_line_meters, care_line_half_width_meters either side.

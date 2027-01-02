@@ -45,6 +45,16 @@ void stand(game_state& state, const glm::vec3& at, const float yaw) {
     state.player.position = glm::vec3(at.x, terrain_height(state.area, at), at.z);
     state.player.yaw = yaw;
 }
+
+// F held, W not, until I am braced.
+void hold_to_brace(game_state& state) {
+    for (float t = 0.0f; t <= state.tuning.cart.push_hold_seconds; t += 1.0f / 60.0f) {
+        CHECK(!braced_seconds(state));
+        update_cart_push(state, true, false, false, 1.0f / 60.0f);
+    }
+    update_cart_push(state, true, false, false, 1.0f / 60.0f);
+    CHECK(braced_seconds(state));
+}
 }
 
 TEST_CASE("a cart in sand is pushed only from its front or back end, facing it, never from a side") {
@@ -112,13 +122,14 @@ TEST_CASE("a cart out of sand is pushed too, so one half out of a bunker can be 
     REQUIRE(cart_push_end_here(state));
     start_cart_push(state);
     REQUIRE(state.pushing_cart);
+    hold_to_brace(state);
     for (int i = 0; i < 30; ++i) {
         update_cart_push(state, true, false, true, 1.0f / 60.0f);
     }
     CHECK(glm::dot(state.cart.pose.position - start, forward) > 0.02f);
 }
 
-TEST_CASE("at my cart's back with my bag on it, a tap of F opens the bag and a push does not") {
+TEST_CASE("at my cart's back with my bag on it, a tap of F opens the bag and a hold does not") {
     std::optional<game_state> pushed = cart_in_sand();
     REQUIRE(pushed);
     game_state& state = *pushed;
@@ -135,9 +146,7 @@ TEST_CASE("at my cart's back with my bag on it, a tap of F opens the bag and a p
 
     state.bag_view.reset();
     start_cart_push(state);
-    for (int i = 0; i < 10; ++i) {
-        update_cart_push(state, true, false, true, 1.0f / 60.0f);
-    }
+    hold_to_brace(state);
     update_cart_push(state, false, true, false, 1.0f / 60.0f);
     CHECK(!state.pushing_cart);
     CHECK(!state.bag_view.has_value());
@@ -182,7 +191,7 @@ TEST_CASE("a full iron from a green takes a divot, repaired by hand with no pena
     marks.marks.push_back(*divot);
     care_context golfer;
     golfer.position = divot->centre;
-    const std::optional<care_action> repair = care_action_at(marks, state.area, golfer, state.tuning);
+    const std::optional<care_action> repair = care_action_at(marks, golfer, state.tuning);
     REQUIRE(repair);
     CHECK(repair->kind == care_action_kind::repair_mark);
     CHECK(!improves_lie({*divot}, divot->centre, state.holes.front().pin_position, state.tuning.marks, 1.0f));

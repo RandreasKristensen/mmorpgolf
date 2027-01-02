@@ -70,6 +70,9 @@ course_map_window zoomed_sheet_window(float zoom, glm::vec2 focus);
 // (-1..1 across and up its middle), or none off it.
 std::optional<glm::vec2> course_map_paper_point(const std::vector<glm::vec3>& outline, glm::vec2 cursor, overlay_grid grid);
 
+// How far on that paper, in the same units, `travel` (clip units) is.
+glm::vec2 course_map_paper_travel(const std::vector<glm::vec3>& outline, glm::vec2 travel, overlay_grid grid);
+
 // World position -> overlay clip space: north (world -Z) up and east (+X)
 // right, as a map is read.
 glm::vec2 map_point(const course_map_layout& layout, const glm::vec3& position);

@@ -379,7 +379,25 @@ def untangle_ring(ring):
     return out
 
 
-def zone_json(zone_type: str, ring, offset=(0.0, 0.0), digits: int = 2) -> dict:
-    """A hole file's zone: its outline relative to `offset` (the tee)."""
-    return {"type": zone_type,
-            "outline": untangle_ring([[round(x - offset[0], digits), round(z - offset[1], digits)] for x, z in ring])}
+def zone_json(zone_type: str, ring, offset=(0.0, 0.0), digits: int = 2, islands=()) -> dict:
+    """A hole file's zone: its outline, and the outlines of any `islands` in it, relative to `offset` (the tee)."""
+    def relative(points):
+        return untangle_ring([[round(x - offset[0], digits), round(z - offset[1], digits)] for x, z in points])
+    zone = {"type": zone_type, "outline": relative(ring)}
+    if islands:
+        zone["islands"] = [relative(island) for island in islands]
+    return zone
+
+
+def in_zone(pt, zone) -> bool:
+    """Whether `pt` is inside the zone's outline and on none of its islands."""
+    return point_in_polygon(pt, zone["outline"]) and not any(point_in_polygon(pt, i) for i in zone.get("islands", ()))
+
+
+def rings_cross(a, b) -> bool:
+    """Whether the edges of two rings meet."""
+    def side(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    edges = list(zip(b, b[1:] + b[:1]))
+    return any(side(p, q, r) * side(p, q, s) <= 0 and side(r, s, p) * side(r, s, q) <= 0
+               for p, q in zip(a, a[1:] + a[:1]) for r, s in edges)

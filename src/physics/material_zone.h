@@ -7,6 +7,7 @@
 // fall off with distance from the edge in metres. Pure.
 
 #include <array>
+#include <cstddef>
 #include <optional>
 #include <vector>
 
@@ -24,18 +25,37 @@ enum class material_zone_type {
 
 // A zone is its outline on the ground: points (x, z) round its edge, either
 // way round, the last joined back to the first, the edge never crossing
-// itself. `center` and `half_size` are its box's (y 0), kept with it.
+// itself. `islands` are the outlines of ground inside it that is not the
+// zone's (an island green in a lake): inside the outline, clear of it and of
+// each other. `center` and `half_size` are its box's (y 0), kept with it.
 struct material_zone {
     material_zone_type type = material_zone_type::unknown;
     std::vector<glm::vec2> outline;
+    std::vector<std::vector<glm::vec2>> islands;
     glm::vec3 center{0.0f};
     glm::vec2 half_size{0.0f};
     bool yellow_penalty_area = false;  // unmarked penalty areas are red (Rule 17.1d)
     float green_stimp_feet = 0.0f;  // zero inherits the place's green speed
 };
 
-// The zone of `type` round `outline`, its box worked out.
-material_zone make_material_zone(material_zone_type type, std::vector<glm::vec2> outline);
+// The zone of `type` round `outline` but for its `islands`, its box worked out.
+material_zone make_material_zone(material_zone_type type, std::vector<glm::vec2> outline,
+                                 std::vector<std::vector<glm::vec2>> islands = {});
+
+// Calls `visit(a, b)` with the ends of every piece of the zone's edge: round
+// its outline, then round each island.
+template <typename visitor>
+void each_zone_edge(const material_zone& zone, const visitor& visit) {
+    const auto round = [&visit](const std::vector<glm::vec2>& ring) {
+        for (std::size_t i = 0; i < ring.size(); ++i) {
+            visit(ring[i], ring[(i + 1U) % ring.size()]);
+        }
+    };
+    round(zone.outline);
+    for (const std::vector<glm::vec2>& island : zone.islands) {
+        round(island);
+    }
+}
 
 // The edge a real course has through mapped `points` (round a zone, either
 // way): a smooth closed curve through every one of them (centripetal
@@ -45,11 +65,11 @@ material_zone make_material_zone(material_zone_type type, std::vector<glm::vec2>
 // straight.
 std::vector<glm::vec2> rounded_outline(const std::vector<glm::vec2>& points, float tolerance);
 
-// Whether `position` (ignoring height) is inside the outline.
+// Whether `position` (ignoring height) is inside the outline and on no island.
 bool zone_contains(const material_zone& zone, const glm::vec3& position);
 
-// How far (metres, ignoring height) `position` is from the outline's edge,
-// inside or out.
+// How far (metres, ignoring height) `position` is from the zone's edge
+// (its outline's or an island's), inside or out.
 float zone_edge_distance(const material_zone& zone, const glm::vec3& position);
 
 // How far inside the zone `position` is: its distance from the edge; nullopt
@@ -74,9 +94,9 @@ std::vector<zone_edge> edge_outside(const material_zone& zone, const std::vector
 // How far (metres, ignoring height) `position` is from the nearest of `edges`.
 float edges_distance(const std::vector<zone_edge>& edges, const glm::vec3& position);
 
-// The outline's area in square metres.
+// The zone's area in square metres, its islands left out.
 float zone_area(const material_zone& zone);
 
-// The outline cut into triangles that cover it exactly (ear clipping), each
-// its three corners.
+// The zone cut into triangles that cover it exactly, its islands left out (ear
+// clipping), each its three corners.
 std::vector<std::array<glm::vec2, 3>> zone_triangles(const material_zone& zone);

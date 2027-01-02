@@ -22,3 +22,6 @@ parsed<std::vector<course_world_hole_start>> parse_hole_starts_from_text(const s
 // Omitted optional arrays and fields are none or their defaults; anything
 // present but malformed refuses the world.
 parsed<course_world_definition> parse_world_from_text(const std::string& text, const course_definition* course = nullptr);
+// The same from a world and hole starts already parsed as JSON.
+parsed<course_world_definition> parse_world(const json& root, const course_definition* course);
+parsed<std::vector<course_world_hole_start>> parse_hole_starts(const json& root, const course_definition& course);

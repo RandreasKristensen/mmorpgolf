@@ -3,6 +3,7 @@
 #include "game/address_play.h"
 #include "game/ball_lift.h"
 #include "game/cart_push.h"
+#include "game/course_care.h"
 #include "game/course_session.h"
 #include "game/flag_play.h"
 #include "game/golf_bag.h"
@@ -71,7 +72,7 @@ void interact(game_state& state) {
         begin_ball_hold(state);
         return;
     case interactable_kind::bag:
-        // At my cart's end a tap still opens it, when the brace lets go unpushed (game/cart_push.h).
+        // At my cart's end a tap still opens it, when F lets go before bracing (game/cart_push.h).
         if (can_push_cart(state) && cart_push_end_here(state)) {
             start_cart_push(state);
         } else {
@@ -198,5 +199,6 @@ void update_walking(game_state& state, const game_input& input, const float dt, 
         }
         update_ball_hold(state, pressed, dt);
     }
+    update_care_work(state, dt);
 }
 

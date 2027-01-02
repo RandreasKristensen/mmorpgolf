@@ -1,5 +1,6 @@
 #include "renderer/fence_batch.h"
 
+#include "game/cart_bridge.h"
 #include "physics/vector_math.h"
 
 #include <algorithm>
@@ -31,6 +32,25 @@ void append_post(std::vector<fence_vertex>& out, const glm::vec3& foot, const fl
     }
 }
 
+// A bridge's kerb: its four sides and its top.
+void append_kerb(std::vector<fence_vertex>& out, const solid& kerb, const glm::vec3& color) {
+    const glm::vec3 along = kerb.along * kerb.half_length;
+    const glm::vec3 across = glm::vec3(kerb.along.z, 0.0f, -kerb.along.x) * kerb.half_width;
+    const glm::vec3 up = world_up * kerb.height;
+    const glm::vec3 corners[4] = {kerb.base - along - across, kerb.base + along - across, kerb.base + along + across,
+                                  kerb.base - along + across};
+    const glm::vec3 normals[4] = {-across, along, across, -along};
+    for (int i = 0; i < 4; ++i) {
+        const glm::vec3 normal = safe_normalize(normals[i], glm::vec3(1.0f, 0.0f, 0.0f));
+        const glm::vec3& a = corners[i];
+        const glm::vec3& b = corners[(i + 1) % 4];
+        const auto vertex = [&](const glm::vec3& p) { return fence_vertex{p, normal, color, glm::vec2(0.0f)}; };
+        append_quad(out, vertex(a), vertex(b), vertex(b + up), vertex(a + up));
+    }
+    const auto top = [&](const glm::vec3& p) { return fence_vertex{p + up, world_up, color, glm::vec2(0.0f)}; };
+    append_quad(out, top(corners[0]), top(corners[1]), top(corners[2]), top(corners[3]));
+}
+
 // The net from pole `a` to pole `b` (their feet), `height` tall. The texture
 // runs on along the fence from `along_start`, so its mesh continues across
 // the poles; it is drawn from the texture, not a colour.
@@ -52,7 +72,7 @@ void append_net(std::vector<fence_vertex>& out, const glm::vec3& a, const glm::v
 }
 
 render_fences build_render_fences(const play_area& area, const std::uint64_t revision, const glm::vec3& post_color,
-                                  const float pole_radius) {
+                                  const float pole_radius, const glm::vec3& kerb_color) {
     render_fences fences;
     fences.revision = revision;
     const float half_width = std::max(min_drawn_post_half_width, pole_radius);
@@ -64,6 +84,11 @@ render_fences build_render_fences(const play_area& area, const std::uint64_t rev
                 append_net(fences.nets, fence.poles[i], fence.poles[i + 1], fence.height, along);
                 along += glm::length(horizontal(fence.poles[i + 1] - fence.poles[i]));
             }
+        }
+    }
+    for (const solid& thing : area.solids) {
+        if (is_bridge_kerb(thing)) {
+            append_kerb(fences.posts, thing, kerb_color);
         }
     }
     return fences;

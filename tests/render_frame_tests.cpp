@@ -160,6 +160,40 @@ TEST_CASE("a short putt stopping does not cut off my finish, and moving away end
     CHECK(!frame_for(state).my_figure->swing);
 }
 
+TEST_CASE("walking off after a shot my eyes stay in my body as it straightens and turns, and never jump") {
+    for (const handedness hand : {handedness::right, handedness::left}) {
+        for (const char* id : {"driver", "putter"}) {
+            game_state state = started_hole();
+            state.hand = hand;
+            apply_carried_clubs(state, club_inventory{{id}, 0});
+            address_looking_down(state);
+            start_swing_on_time(state);
+            const glm::vec3 addressed = frame_for(state).camera_position - state.player.position;
+            swing_through(state);
+            REQUIRE(state.address.posture == 1.0f);
+            glm::vec3 last = frame_for(state).camera_position - state.player.position;
+            CHECK(near(last, addressed, 0.01f));
+            game_input walking;
+            walking.forward_held = true;
+            for (int i = 0; i < 40; ++i) {
+                update_game(state, walking, 1.0f / 60.0f);
+                const render_data data = frame_for(state);
+                REQUIRE(data.my_figure);
+                const render_remote_avatar& me = *data.my_figure;
+                const glm::vec3 off = data.camera_position - state.player.position;
+                // Where the drawn figure's eyes are.
+                const glm::vec3 eye = bent_at_hips(figure_eye, me.stoop) * (data.avatar_eye_height * me.scale * figure_height_scale);
+                const glm::vec3 drawn = yaw_direction(me.yaw) * eye.z + world_up * eye.y;
+                CHECK(glm::length(off - drawn) < 0.1f);
+                CHECK(glm::length(off - last) < 0.12f);
+                last = off;
+            }
+            CHECK(state.address.posture == 0.0f);
+            CHECK(frame_for(state).my_figure->stoop == 0.0f);
+        }
+    }
+}
+
 TEST_CASE("the prompt shows beside the ball on foot, not away from it, over it or with the setting off") {
     const text_assets text = *load_text_assets(asset_root());
     game_state state = started_hole();
@@ -451,7 +485,7 @@ TEST_CASE("the cart I drive is drawn whole where it stands, the camera at my sea
         CHECK(near(data.carts[0].position.y, state.cart.pose.position.y, 0.1f));
         CHECK(near(data.carts[0].yaw, state.cart.pose.yaw, 0.0001f));
         CHECK(data.carts[0].driven);
-        CHECK(near(data.camera_position, state.player.position + world_up * state.tuning.camera.walking_eye_height));
+        CHECK(near(data.camera_position, state.player.position + world_up * state.tuning.camera.walking_eye_height, 0.001f));
         CHECK(near(horizontal(data.camera_position),
                    horizontal(seat_position(cart_pose{data.carts[0].position, data.carts[0].yaw}, cart_seat::driver, tuning)),
                    0.001f));
@@ -1295,6 +1329,9 @@ TEST_CASE("pushing my cart along, my hands are out on its roof's end before me, 
     state.player.yaw = state.cart.pose.yaw;
     state.look.pitch = 0.0f;
     state.pushing_cart = cart_brace{};
+    // F only just pressed: my hands stay off it.
+    CHECK(!frame_for(state).my_figure->push);
+    state.pushing_cart->held = state.tuning.cart.push_hold_seconds;
 
     const render_data data = frame_for(state);
     REQUIRE(data.my_figure);

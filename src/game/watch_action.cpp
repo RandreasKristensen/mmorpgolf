@@ -11,17 +11,18 @@ void update_watch(game_state& state, const game_input& input) {
         (state.address.meter_elapsed || state.address.swing_elapsed);
     const bool wrist_in_dap = state.hand == handedness::left && active_dap(state, state.online.account_id) != nullptr;
     if (swinging || wrist_in_dap) { state.watch = {}; return; }
-    state.watch = watch_changed(state.watch, input.watch_held,
+    // The same wrist's hand holds the compass up: it goes down first.
+    state.watch = watch_changed(state.watch, input.watch_held && my_compass_raise(state) <= 0.0f,
         shared_unix_ms(state, state.local_unix_ms) * 1000, state.tuning.player.watch);
 }
 
 void update_compass(game_state& state, const game_input& input) {
     const bool swinging = state.mode == game_mode::addressing &&
         (state.address.meter_elapsed || state.address.swing_elapsed);
-    // The dap is the right hand's; the compass is in the hand without the watch.
-    const bool hand_in_dap = state.hand == handedness::right && active_dap(state, state.online.account_id) != nullptr;
+    // The dap is the right hand's; the compass is in the hand without the clubs.
+    const bool hand_in_dap = state.hand == handedness::left && active_dap(state, state.online.account_id) != nullptr;
     if (swinging || hand_in_dap || state.righting) { state.compass = {}; return; }
-    state.compass = watch_changed(state.compass, input.compass_held,
+    state.compass = watch_changed(state.compass, input.compass_held && !input.watch_held && !state.watch.held && my_watch_raise(state) <= 0.0f,
         shared_unix_ms(state, state.local_unix_ms) * 1000, state.tuning.player.compass);
 }
 

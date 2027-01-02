@@ -13,8 +13,10 @@
 //   ways, which app moves the cursor by; a one-finger move or a held left
 //   button keeps it free setup.touchpad_cursor_grace_seconds, to click.
 // - bag (looking into my bag): whole steps both ways, one axis a gesture.
-// - map (the course map open): nothing here; key_bindings zooms the map by
-//   their travel, and the cursor stays where it is.
+// - map (the whole course map open): nothing here; key_bindings zooms the map
+//   by their travel, and the cursor stays where it is.
+// - map_zoomed: they drag the map (input_state::map_drag), or with Ctrl zoom
+//   it. A gesture does to its end what it began as.
 // The mouse's own right button wins while it is used. Pure; GL-free.
 
 #include "core/input.h"
@@ -22,7 +24,7 @@
 
 #include <glm/vec2.hpp>
 
-enum class touchpad_use { drag, pointer, bag, map };
+enum class touchpad_use { drag, pointer, bag, map, map_zoomed };
 
 enum class touchpad_axis { undecided, sideways, up_down };
 
@@ -34,6 +36,8 @@ struct touchpad_drag {
     touchpad_axis axis = touchpad_axis::undecided;
     glm::vec2 undecided_travel{0.0f};
     glm::vec2 step_travel{0.0f};
+    bool drags_map = false;      // this gesture on the map drags it, else zooms
+    float map_grace_left = 0.0f;  // until a pause ends that gesture
 };
 
 // The mouse's counts for a touchpad travel.

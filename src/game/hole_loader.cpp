@@ -34,29 +34,58 @@ std::optional<material_zone_type> material_type_from_string(const std::string& v
     return std::nullopt;
 }
 
-// One zone: its `type`, its `outline` ([[x, z], ...] mapped round its edge,
-// its edge the curve through them) and, on a green, its own `green_stimp_feet`.
+// The edge through mapped `points` ([[x, z], ...] round it, the curve through them).
+parsed<std::vector<glm::vec2>> ring_from_json(const json& points, const std::string& name) {
+    if (!points.is_array() || points.size() < 3U) {
+        return {std::nullopt, name + ": fewer than three points"};
+    }
+    std::vector<glm::vec2> ring;
+    for (std::size_t i = 0; i < points.size(); ++i) {
+        const std::optional<glm::vec2> xz = json_vec2(points[i]);
+        if (!xz) {
+            return {std::nullopt, name + "[" + std::to_string(i) + "]: not [x, z]"};
+        }
+        ring.push_back(*xz);
+    }
+    ring = rounded_outline(ring, zone_curve_tolerance);
+    if (!(zone_area(make_material_zone(material_zone_type::unknown, ring)) >= min_zone_area)) {
+        return {std::nullopt, name + ": no area"};
+    }
+    return {std::move(ring), ""};
+}
+
+// One zone: its `type`, its `outline`, the `islands` in it that are not its
+// ground (each an outline) and, on a green, its own `green_stimp_feet`.
 parsed<material_zone> material_zone_from_json(const json& object) {
     const std::optional<material_zone_type> type = material_type_from_string(json_string(object, "type").value_or(""));
     if (!type) {
         return {std::nullopt, "type: not green, bunker, water, fairway or heavy_rough"};
     }
-    const json* points = json_array(object, "outline");
-    if (points == nullptr || points->size() < 3U) {
-        return {std::nullopt, "outline: fewer than three points"};
+    parsed<std::vector<glm::vec2>> outline = ring_from_json(object.value("outline", json()), "outline");
+    if (!outline.value) {
+        return {std::nullopt, outline.error};
     }
-    std::vector<glm::vec2> outline;
-    for (std::size_t i = 0; i < points->size(); ++i) {
-        const std::optional<glm::vec2> xz = json_vec2((*points)[i]);
-        if (!xz) {
-            return {std::nullopt, "outline[" + std::to_string(i) + "]: not [x, z]"};
+    std::vector<std::vector<glm::vec2>> islands;
+    if (object.contains("islands")) {
+        const json* rings = json_array(object, "islands");
+        if (rings == nullptr) {
+            return {std::nullopt, "islands: not a list of outlines"};
         }
-        outline.push_back(*xz);
+        for (std::size_t i = 0; i < rings->size(); ++i) {
+            const std::string name = "islands[" + std::to_string(i) + "]";
+            parsed<std::vector<glm::vec2>> island = ring_from_json((*rings)[i], name);
+            if (!island.value) {
+                return {std::nullopt, island.error};
+            }
+            const material_zone within = make_material_zone(*type, *outline.value);
+            const auto outside = [&](const glm::vec2& point) { return !zone_contains(within, glm::vec3(point.x, 0.0f, point.y)); };
+            if (std::any_of(island.value->begin(), island.value->end(), outside)) {
+                return {std::nullopt, name + ": not inside the outline"};
+            }
+            islands.push_back(std::move(*island.value));
+        }
     }
-    material_zone zone = make_material_zone(*type, rounded_outline(outline, zone_curve_tolerance));
-    if (!(zone_area(zone) >= min_zone_area)) {
-        return {std::nullopt, "outline: no area"};
-    }
+    material_zone zone = make_material_zone(*type, std::move(*outline.value), std::move(islands));
     if (object.contains("green_stimp_feet")) {
         const auto speed = json_float(object, "green_stimp_feet");
         if (!speed || *speed <= 0 || zone.type != material_zone_type::green) {
@@ -141,16 +170,20 @@ parsed<std::vector<tree_instance>> bushes_from_json(const json& root) {
 
 parsed<hole_data> parse_hole_from_text(const std::string& text) {
     const std::optional<json> root = parse_json(text);
-    if (!root || !root->is_object()) {
+    return root ? parse_hole(*root) : parsed<hole_data>{std::nullopt, "not a JSON object"};
+}
+
+parsed<hole_data> parse_hole(const json& root) {
+    if (!root.is_object()) {
         return {std::nullopt, "not a JSON object"};
     }
 
-    const std::optional<glm::vec3> tee = json_vec3(*root, "tee");
-    const std::optional<glm::vec3> pin = json_vec3(*root, "pin");
+    const std::optional<glm::vec3> tee = json_vec3(root, "tee");
+    const std::optional<glm::vec3> pin = json_vec3(root, "pin");
     if (!tee || !pin) {
         return {std::nullopt, !tee ? "tee: not [x, y, z]" : "pin: not [x, y, z]"};
     }
-    const json* spline = json_object(*root, "spline");
+    const json* spline = json_object(root, "spline");
     const std::optional<float> width = spline != nullptr ? json_float(*spline, "width") : std::nullopt;
     if (!width || *width <= 0.0f) {
         return {std::nullopt, "spline.width: not a number above 0"};
@@ -180,32 +213,32 @@ parsed<hole_data> parse_hole_from_text(const std::string& text) {
     if (!rough_width) {
         return {std::nullopt, "spline.rough_width: not a number"};
     }
-    const std::optional<int> par = json_int_or(*root, "par", default_hole_par);
+    const std::optional<int> par = json_int_or(root, "par", default_hole_par);
     if (!par || *par < 1) {
         return {std::nullopt, "par: not a whole number above 0"};
     }
-    const std::optional<bool> tee_box = json_bool_or(*root, "tee_box", true);
-    const std::optional<bool> ribbon_fairway = json_bool_or(*root, "ribbon_fairway", true);
+    const std::optional<bool> tee_box = json_bool_or(root, "tee_box", true);
+    const std::optional<bool> ribbon_fairway = json_bool_or(root, "ribbon_fairway", true);
     if (!tee_box || !ribbon_fairway) {
         return {std::nullopt, !tee_box ? "tee_box: not true or false" : "ribbon_fairway: not true or false"};
     }
-    parsed<std::vector<material_zone>> zones = material_zones_from_json(*root);
+    parsed<std::vector<material_zone>> zones = material_zones_from_json(root);
     if (!zones.value) {
         return {std::nullopt, zones.error};
     }
-    parsed<std::vector<tree_instance>> trees = trees_from_json(*root);
+    parsed<std::vector<tree_instance>> trees = trees_from_json(root);
     if (!trees.value) {
         return {std::nullopt, trees.error};
     }
-    parsed<std::vector<tree_instance>> bushes = bushes_from_json(*root);
+    parsed<std::vector<tree_instance>> bushes = bushes_from_json(root);
     if (!bushes.value) {
         return {std::nullopt, bushes.error};
     }
     trees.value->insert(trees.value->end(), bushes.value->begin(), bushes.value->end());
 
     hole_data hole;
-    hole.id = json_string(*root, "id").value_or("");
-    hole.name = json_string(*root, "name").value_or(hole.id);
+    hole.id = json_string(root, "id").value_or("");
+    hole.name = json_string(root, "name").value_or(hole.id);
     hole.par = *par;
     hole.tee_position = *tee;
     hole.pin_position = *pin;

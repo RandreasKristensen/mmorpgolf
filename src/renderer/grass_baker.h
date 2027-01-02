@@ -13,6 +13,7 @@
 #include <vector>
 
 #include <glm/vec2.hpp>
+#include <glm/vec3.hpp>
 
 #include "game/tee_box.h"
 #include "renderer/grass_distance.h"
@@ -34,7 +35,8 @@ public:
     // Bytes of the indices it holds.
     std::size_t index_bytes() const;
     // False when no ground triangle reaches the tile, so nothing grows in it.
-    bool bake(const glm::ivec2& tile, grass_exact_tile& out);
+    // `grid` is scratch space, one for each thread that bakes.
+    bool bake(const glm::ivec2& tile, std::vector<glm::vec3>& grid, grass_exact_tile& out) const;
 
 private:
     struct triangle_lists {
@@ -53,5 +55,4 @@ private:
     triangle_lists ground_lists_;
     triangle_lists overlay_lists_;
     grass_bare_distance distance_;
-    std::vector<glm::vec3> grid_;
 };

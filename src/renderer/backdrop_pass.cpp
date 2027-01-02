@@ -142,8 +142,7 @@ void backdrop_pass::set_frame_uniforms(const shader_program& shader, const float
     land_.bind(land_unit);
 }
 
-void backdrop_pass::draw(const glm::mat4& view, const glm::mat4& proj, const float seconds, const render_lightning& lightning, const bool reflection,
-                         const int block, const int picture_height) {
+void backdrop_pass::draw(const glm::mat4& view, const glm::mat4& proj, const float seconds, const render_lightning& lightning, const bool reflection) {
     if (!sky_.loaded() || !land_.loaded()) {
         return;
     }
@@ -155,7 +154,6 @@ void backdrop_pass::draw(const glm::mat4& view, const glm::mat4& proj, const flo
     shader.use();
     shader.set_mat4("u_inverse_view_proj", glm::inverse(proj * glm::mat4(glm::mat3(view))));
     set_frame_uniforms(shader, seconds, lightning);
-    shader.set_vec2("u_block", glm::vec2(static_cast<float>(block), static_cast<float>(picture_height)));
     glBindVertexArray(screen_vao_);
     glDrawArrays(GL_TRIANGLES, 0, screen_quad_vertices);
     record_draw_call(shader.profile());

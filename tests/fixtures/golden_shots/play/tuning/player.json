@@ -19,11 +19,11 @@
     "body_radius": 0.3,
     "step_up": 0.3,
     "address_posture": {
-      "hands_meet_share": 0.5,
-      "hand_height_share": 0.4,
-      "bend_per_meter_degrees": 45.0,
-      "min_bend_degrees": 15.0,
-      "max_bend_degrees": 55.0
+      "hand_height_share": 0.55,
+      "short_reach_share": 0.35,
+      "bend_per_meter_degrees": 70.0,
+      "min_bend_degrees": 10.0,
+      "max_bend_degrees": 60.0
     },
     "watch": {
       "raise_seconds": 0.35,

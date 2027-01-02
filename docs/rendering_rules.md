@@ -86,15 +86,17 @@ centre from heel to toe lines up with the ball's centre, its plane touching
 the ball and its sole on the support, for both hands and every height and setup.
 The club fit reads the face panel itself, including its loft.
 The standard golfer soles the club at its lie; other heights use the shared
-posture's shaft angle. Only the
+posture's shaft angle, and on a slope the club tips with the ground. Only the
 watch is enlarged in my view, and only as it comes up. It is worn as a real
 watch: on the back of the wrist, `from_wrist_meters` up the forearm from the hand,
 square to it, its strap drawn round that arm's own thickness (`watch_pose.h`);
 raised, the forearm crosses the line of sight level on screen. Holding N raises
 my compass (`renderer/compass_pose.h`, `player.compass`) in the hand without the
-watch: flat in the open palm in front of the chest, the view tilting down to
+clubs (the watch's, so the two take turns): flat in the open palm in front of the chest, the view tilting down to
 it, its needle turned to true north (world -Z) whichever way it is held;
-everyone sees it raised, on the watch's shared timeline. At a cart's wheel the
+everyone sees it raised, on the watch's shared timeline. A carried club, rake, flag or sand bottle
+lies against the palm inside the curled fingers (`held_bar`, `hand_round`),
+never through the hand. At a cart's wheel the
 driver's hands hold the rim at ten and two and turn with it (`cart_wheel_grips`):
 each fist closes round the rim, the palm against it and the fingers curled
 back round it as far as its thickness lets them, the thumb along it towards
@@ -128,7 +130,8 @@ the body turns, arcing over the seat back clear of it and down onto the top
 in one movement before the fingers settle over it: the
 elbow below the hand and in front of the chest, never behind the back or in
 the seat back, and the fingers over the top. The driver's other hand slides to the wheel's top and holds it there; the
-head follows the view; the pelvis stays seated.
+head follows the view; the pelvis stays seated, and a tall golfer hunched
+under the roof (`game/seated_body.h`) turns about the leaning spine, never back through the seat.
 Changing shoulders lifts the planted hand, unwinds, then reaches with the other
 arm, and near directly behind the shoulder looked over holds until the view is
 `look_cross_degrees` past it. Others see it from the gaze in my motion, sent
@@ -298,7 +301,8 @@ shaped to the course: as much wider than tall as the course, from square to
 `course_map_most_aspect`, so it is as large as fits; the importer's
 `world_box` shapes the land the same way. Open, the wheel or a touchpad's two
 fingers up and down zoom it about the point under the cursor, out to the whole
-course and in to `setup.map_zoom_most` (`game/course_map_view.h`); the sheet is
+course and in to `setup.map_zoom_most` (`game/course_map_view.h`). Zoomed in, a
+left-drag, two fingers, the arrows or the right stick move it; the sheet is
 magnified, not repainted, and what lies off the paper is not drawn. The course map's
 sheet (`src/renderer/course_map_sheet.h`) is built from the `play_area` alone once per
 course load and painted with `overlay_raster.h`; it is static, never picking out
@@ -591,8 +595,10 @@ it, each O a golf ball; under the words a divot (`renderer/menu_panel.h`), a
 ball on a tee by the selected one. All of it is lit from the upper left and
 shaded in blocks of the menu text's font pixel (`renderer/overlay_shading.h`),
 and all its grass is one blade texture. The logo appears only with the live menu background. Startup and loading use a plain loading notice over black until that background is ready.
-Menu backgrounds use a fixed camera aimed straight up in the current place,
-with that place's normal in-game clock and weather. Draw only the existing sky
+Menu backgrounds use a fixed camera in the current place looking level north,
+its lens shifted up past the horizon, so rain falls straight down the picture
+(fewer, paler drops, `menu_rain`), with that place's normal in-game clock and weather. They are drawn a pixel to each of the menu's own
+(`renderer::render_menu_sky`), so sky, rain and title share one pixel size. Draw only the existing sky
 and weather through the camcorder, tape and TV passes; keep them live while a
 menu is open, including pause and settings. No course geometry or held props
 show behind a menu. `renderer/menu_backdrop.h` frames the view without changing

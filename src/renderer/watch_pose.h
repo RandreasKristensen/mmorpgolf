@@ -46,5 +46,6 @@ void append_watch_strap(prop_batch& batch, const prop_model& watch, const glm::m
 std::size_t watch_strap_vertex_count();
 void append_watch_hand(prop_batch& batch, const watch_pose& pose,
     const glm::vec3& skin, const glm::vec3& shirt, bool arm);
+// Worn on the arm as `figure` has it, so its compass is posed first.
 watch_pose watch_pose_for(const render_remote_avatar& figure, const eye_view& eye,
     float raised, const game_tuning& tuning);

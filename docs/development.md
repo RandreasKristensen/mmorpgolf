@@ -85,6 +85,10 @@ source, and copy the capture to `tooling/picture_check/captures/` so
 separately rather than treat it as a fault. Where OSM lacks information, `osm_audit.py` says what
 the owner should map; overrides in `osm_golf_config.json` are a stop-gap.
 
+`UNDER_WATER` is an error: a tee, pin, green, bunker or fairway lies in a water
+zone, which the game carves to a pond's floor. The usual cause is an island the
+water zone lacks (its `islands`).
+
 `WATER_SHORE_RELIEF` warns when a pond's sampled shoreline elevation varies
 by more than `checks.water_shore_relief_warn_m` (default 2 m): lowering land to
 the lowest shore can carve a crater. Review its outline and elevation before

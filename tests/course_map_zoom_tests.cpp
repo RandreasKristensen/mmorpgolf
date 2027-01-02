@@ -98,3 +98,55 @@ TEST_CASE("the cursor is on the map's paper where the paper is drawn, and off it
     CHECK(glm::length(*at - glm::vec2(0.5f, -0.25f)) < 0.0001f);
     CHECK(!course_map_paper_point(outline, layout.center + glm::vec2(1.2f, 0.0f) * layout.half_size, grid));
 }
+
+TEST_CASE("zoomed in, the course follows a drag under the cursor and stops at the paper's edge") {
+    render_data data;
+    data.course_map_outline = box_outline(glm::vec3(0.0f), glm::vec3(900.0f, 0.0f, 500.0f));
+    const overlay_grid grid{640, 360};
+    course_map_view view = zoomed_course_map({}, 3.0f, glm::vec2(0.0f), setup());
+    data.course_map_zoom = view.zoom;
+    data.course_map_focus = view.focus;
+    const course_map_layout before = make_course_map_layout(data, grid);
+    const glm::vec2 cursor = before.center;
+    const glm::vec3 held = map_world_point(before, cursor);
+    const glm::vec2 travel(0.1f, -0.07f);
+    view = panned_course_map(view, course_map_paper_travel(data.course_map_outline, travel, grid));
+    data.course_map_focus = view.focus;
+    CHECK(glm::length(map_point(make_course_map_layout(data, grid), held) - (cursor + travel)) < 0.0001f);
+    view = panned_course_map(view, glm::vec2(100.0f, 100.0f));
+    CHECK(zoomed_sheet_window(view.zoom, view.focus).low == glm::vec2(0.0f));
+    // The whole paper has nowhere to go.
+    CHECK(panned_course_map({}, glm::vec2(0.5f)).focus == glm::vec2(0.0f));
+}
+
+TEST_CASE("over the zoomed map the left button, two fingers and the arrows move it and nothing else") {
+    input_state keys;
+    keys.mouse_left.is_down = keys.mouse_left.pressed = true;
+    keys.mouse_dx = 12.0f;
+    keys.mouse_dy = -5.0f;
+    keys.right.is_down = keys.right.pressed = keys.up.is_down = true;
+    CHECK(map_drag_pixels(keys) == glm::vec2(12.0f, -5.0f));
+    const game_input arrows = game_input_from_keys(keys, 0.0f, setup(), false, true);
+    CHECK(arrows.map_slide == glm::ivec2(1, 1));
+    CHECK(arrows.pull_x == 0.0f);
+    CHECK(!arrows.turn_right_held);
+    CHECK(!arrows.look_up_held);
+    CHECK(!arrows.take_club);
+
+    // Two fingers drag the zoomed map; with Ctrl, or begun on the whole one, they zoom.
+    input_state fingers;
+    fingers.touchpad_travel = glm::vec2(1.0f, 2.0f);
+    touchpad_drag drag;
+    const input_state dragged = with_touchpad_drag(fingers, drag, setup(), touchpad_use::map_zoomed, 0.016f);
+    CHECK(map_drag_pixels(dragged) == touchpad_counts(fingers.touchpad_travel, setup()));
+    CHECK(game_input_from_keys(dragged, 0.0f, setup(), false, true).map_zoom_travel == 0.0f);
+    drag = {};
+    fingers.ctrl.is_down = true;
+    CHECK(with_touchpad_drag(fingers, drag, setup(), touchpad_use::map_zoomed, 0.016f).touchpad_travel == fingers.touchpad_travel);
+    drag = {};
+    fingers.ctrl.is_down = false;
+    with_touchpad_drag(fingers, drag, setup(), touchpad_use::map, 0.016f);
+    const input_state still_zooming = with_touchpad_drag(fingers, drag, setup(), touchpad_use::map_zoomed, 0.016f);
+    CHECK(still_zooming.map_drag == glm::vec2(0.0f));
+    CHECK(still_zooming.touchpad_travel == fingers.touchpad_travel);
+}

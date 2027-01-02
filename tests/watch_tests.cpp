@@ -279,6 +279,36 @@ TEST_CASE("read up close, my watch's strap still looks my arm's thickness, with 
 
 }
 
+TEST_CASE("raising my watch, the forearm rolls thumb over the top, wherever I look, and the watch stays put on it") {
+    for (const handedness hand : {handedness::right, handedness::left}) {
+        for (const float pitch : {0.6f, 0.0f, -0.4f, -0.8f, -1.2f}) {
+            for (const float yaw : {0.0f, 2.4f}) {
+                game_state game = started_hole();
+                game.hand = hand;
+                game.player.yaw = yaw;
+                game.look.pitch = pitch;
+                const auto data = make_render_data(game, shipped_text_assets(), shipped_content().skills, {}, test_props(), 60, true);
+                REQUIRE(data.my_figure);
+                std::optional<watch_pose> before;
+                float highest_thumb = -1.0f;
+                for (int step = 1; step <= 40; ++step) {
+                    const watch_pose pose = watch_pose_for(*data.my_figure, my_watch_eye(game), static_cast<float>(step) / 40.0f, game.tuning);
+                    // The hand blocks' thumb is the pose's own side of the hand.
+                    highest_thumb = std::max(highest_thumb, pose.hand.thumb_side.y);
+                    // Looking level it ends below the watch, but only by way of the top.
+                    CHECK((highest_thumb > 0.5f || pose.hand.thumb_side.y > -0.5f));
+                    if (before) {
+                        CHECK(glm::dot(pose.hand.facing, before->hand.facing) > 0.9f);
+                        CHECK(glm::dot(glm::normalize(glm::vec3(pose.frame[1])), glm::normalize(glm::vec3(before->frame[1]))) > 0.9f);
+                    }
+                    before = pose;
+                }
+                CHECK(highest_thumb > 0.5f);
+            }
+        }
+    }
+}
+
 TEST_CASE("read in first person, my watch's case never goes into my forearm on the way up") {
     const game_state game = started_hole();
     const auto& tuning = game.tuning;

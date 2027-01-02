@@ -4,6 +4,7 @@
 #include "core/hud_frame.h"
 #include "core/render_bodies.h"
 #include "core/render_gear.h"
+#include "core/render_held.h"
 #include "core/render_online.h"
 #include "core/render_putting.h"
 #include "core/watch_frame.h"
@@ -18,6 +19,7 @@
 
 #include "game/golf_bag.h"
 #include "game/carried_clubs.h"
+#include "game/cart_push.h"
 #include "game/interactables.h"
 #include "game/loose_shots.h"
 #include "game/left_club_play.h"
@@ -33,6 +35,7 @@
 #include "game/golf_cart.h"
 #include "game/group_round.h"
 #include "game/scorecard.h"
+#include "game/seated_body.h"
 #include "game/shot_ability.h"
 #include "game/shot_number.h"
 #include "game/shot_setup.h"
@@ -96,6 +99,7 @@ render_remote_avatar my_figure(const game_state& game, const render_data& data, 
     if (me.seated) {
         me.seat_cart = game.ride->owner;
         me.seat = game.ride->seat;
+        me.sitting = posture_seated(me.scale, game.tuning);
         me.look_back = seat_look_pose_at(game.ride->look, game.tuning.cart.look_back);
         me.head_yaw = game.look.head_yaw;
     }
@@ -116,6 +120,11 @@ render_remote_avatar my_figure(const game_state& game, const render_data& data, 
         const address_feet feet = my_address_feet(game);
         me.stance_feet = std::array<glm::vec3, 2>{feet.lead_foot, feet.trail_foot};
     } else if (const club_definition* club = club_in_hand(game)) {
+        if (game.address.posture > 0.0f && !game.ride) {
+            const shot_body body = body_after_shot(game);
+            me.yaw = body.yaw;
+            me.stoop = body.bend_radians;
+        }
         me.carried_club_model = club->model;
         me.carried_club_loft_degrees = club->spec.static_loft_degrees;
         for (const std::string& id : game.carried_clubs) {
@@ -126,14 +135,15 @@ render_remote_avatar my_figure(const game_state& game, const render_data& data, 
     if (const std::optional<glm::vec3> pushed = righting_point(game, 0, game.player.position)) {
         pose_for_push(me, *pushed, holder_lift(game, 0), held_cart(game, 0).value_or(0), true,
                       game.righting ? game.righting->elapsed : figure_push_settle_seconds);
-    } else if (game.pushing_cart) {
-        pose_for_push(me, game.cart.pose.position, 1.0f, 0, false, game.pushing_cart->seconds);
+    } else if (const std::optional<float> braced = braced_seconds(game)) {
+        pose_for_push(me, game.cart.pose.position, 1.0f, 0, false, *braced);
     }
     if (bag_on_back(game)) {
         me.bag_model = bag_model_of(game, 0);
         me.bag_paint = gear_paint_of(game, 0);
         me.bag_clubs = bag_clubs_of(game, 0);
     }
+    pose_care_work(me, game);
     return me;
 }
 
@@ -292,7 +302,7 @@ camera_view live_camera_view(const game_state& game, const float fov_degrees) {
     // Reading the watch or the compass tilts the view down to it.
     const float tilt = std::max(my_watch_raise(game) * game.tuning.player.watch.view_tilt_radians,
                                 my_compass_raise(game) * game.tuning.player.compass.view_tilt_radians);
-    const float pitch = std::asin(std::clamp(direction.y, -1.0f, 1.0f)) - tilt;
+    const float pitch = std::max(std::asin(std::clamp(direction.y, -1.0f, 1.0f)) - tilt, -steepest_view_radians);
     const glm::vec3 level = safe_normalize(horizontal(direction), yaw_direction(view_yaw(game)));
     view.target = view.position + (level * std::cos(pitch) + world_up * std::sin(pitch)) * distance;
     return view;
@@ -427,8 +437,10 @@ render_data make_render_data(const game_state& game,
             glm::vec3 tip = lying_flag_tip(flag, game.area.cups, game.tuning);
             tip.y = terrain_height(game.area, tip);
             data.lying_flags.emplace_back(flag.foot, tip);
-        } else if (const std::optional<glm::vec3> held = carried_flag_foot(game, *flag.carrier)) {
-            data.carried_flags.emplace_back(*held, pin_height_meters(game, flag.hole));
+        } else if (const std::optional<carried_flag> held = carried_flag_at(game, *flag.carrier, pin_height_meters(game, flag.hole))) {
+            if (held->upright) {
+                data.carried_flags.emplace_back(held->foot, pin_height_meters(game, flag.hole));
+            }
         }
     }
     add_collectibles(data, game);
@@ -497,11 +509,18 @@ render_data make_render_data(const game_state& game,
     grip_cart_roofs(data, props);
     // Lifting or pushing a cart my eyes go down and forward with my figure.
     if (data.my_figure) {
-        const eye_pose eyes =
+        const eye_pose pushing =
             push_eyes(*data.my_figure, data.avatar_eye_height * data.my_figure->scale, data.camera_position, data.camera_target);
+        const eye_pose eyes = care_eyes(*data.my_figure, game, pushing.position, pushing.target);
         data.camera_position = eyes.position;
         data.camera_target = eyes.target;
+        lean_carried_clubs(*data.my_figure, game, props, fits);
     }
+    for (render_remote_avatar& figure : data.remote_avatars) {
+        lean_carried_clubs(figure, game, props, fits);
+    }
+    close_hands(data, game);
     add_watches(data, game);
+    add_held(data, game);
     return data;
 }

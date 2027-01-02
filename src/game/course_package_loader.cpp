@@ -32,6 +32,34 @@ parsed<course_package::bytes> render_asset(const json& profile, const char* role
 }
 }
 
+parsed<course_outline_package> parse_course_outline(const course_package::bytes& encoded, const course_definition& course) {
+    const auto directory = course_package::inspect_directory(encoded, encoded.size());
+    if (!directory.value) return {std::nullopt, directory.error};
+    course_package::bytes geometry;
+    for (const auto& entry : *directory.value) {
+        if (entry.kind != course_package::section::geometry) continue;
+        const auto block = course_package::decode_block(entry, course_package::bytes(encoded.begin() + entry.offset,
+            encoded.begin() + entry.offset + entry.compressed_size));
+        if (!block.value) return {std::nullopt, block.error};
+        geometry.insert(geometry.end(), block.value->data.begin(), block.value->data.end());
+    }
+    const auto root = json::parse(geometry.begin(), geometry.end(), nullptr, false);
+    const auto world = root.is_object() ? json_object(root, "world") : nullptr;
+    const auto documents = root.is_object() ? json_array(root, "holes") : nullptr;
+    if (!world || !documents || documents->size() != course.holes.size())
+        return {std::nullopt, "course package: invalid geometry"};
+    auto starts = parse_hole_starts(*world, course);
+    if (!starts.value) return {std::nullopt, starts.error};
+    course_outline_package outline;
+    outline.hole_starts = std::move(*starts.value);
+    for (const auto& document : *documents) {
+        auto hole = parse_hole(document);
+        if (!hole.value) return {std::nullopt, hole.error};
+        outline.holes.push_back(std::move(*hole.value));
+    }
+    return {std::move(outline), {}};
+}
+
 parsed<loaded_course_package> parse_course_package(const course_package::bytes& encoded,
     const std::string& revision, const std::string& dependency, const course_definition* presentation) {
     const auto package = course_package::decode(encoded);
@@ -49,7 +77,7 @@ parsed<loaded_course_package> parse_course_sections(const course_package::packag
     if (!definition.value || definition.value->holes.size() != snapshot.value->holes.size() ||
         (presentation && (definition.value->id != presentation->id || presentation->holes.size() != definition.value->holes.size())))
         return {std::nullopt, "course package: manifest mismatch"};
-    const auto world = parse_course_world_from_text(snapshot.value->world.dump(), presentation ? *presentation : *definition.value);
+    auto world = parse_world(snapshot.value->world, presentation ? presentation : &*definition.value);
     if (!world.value) return {std::nullopt, world.error};
     loaded_course_package result;
     result.manifest = snapshot.value->course.dump();
@@ -69,9 +97,9 @@ parsed<loaded_course_package> parse_course_sections(const course_package::packag
     definition.value->profile_digest = profile_digest;
     definition.value->simulation_dependency = dependency;
     result.course = std::move(*definition.value);
-    result.world = *world.value;
+    result.world = std::move(*world.value);
     for (const auto& document : snapshot.value->holes) {
-        auto hole = parse_hole_from_text(document.dump());
+        auto hole = parse_hole(document);
         if (!hole.value) return {std::nullopt, hole.error};
         result.holes.push_back(std::move(*hole.value));
     }

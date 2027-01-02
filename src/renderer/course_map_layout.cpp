@@ -112,6 +112,10 @@ std::optional<glm::vec2> course_map_paper_point(const std::vector<glm::vec3>& ou
     return on_paper;
 }
 
+glm::vec2 course_map_paper_travel(const std::vector<glm::vec3>& outline, const glm::vec2 travel, const overlay_grid grid) {
+    return travel / paper_half_size(pixels_per_clip(grid), course_map_paper_aspect(outline));
+}
+
 glm::vec2 map_point(const course_map_layout& layout, const glm::vec3& position) {
     return layout.center + (north_up(position) - north_up(layout.world_center)) * layout.scale;
 }

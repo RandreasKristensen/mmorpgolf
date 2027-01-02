@@ -1,7 +1,7 @@
 #include "core/render_marks.h"
 
-#include "game/course_care.h"
-#include "game/golf_cart.h"
+#include "core/render_held.h"
+#include "core/render_turf.h"
 #include "game/mode_dispatch.h"
 #include "physics/vector_math.h"
 #include "renderer/swing_club.h"
@@ -14,30 +14,17 @@
 
 namespace {
 // How far from me marks are drawn, how finely a track follows its curve and
-// the ground, how much of its width each softer shoulder takes, how near one
-// rut's end must be another's start to join it, and a divot's turf in the air.
+// the ground, how much of its width each softer shoulder takes, and how near one
+// rut's end must be another's start to join it.
 constexpr float drawn_within_meters = 160.0f;
 constexpr float rut_step_meters = 0.25f;
 constexpr float track_shoulder_share = 0.3f;
 constexpr float rut_join_share = 0.25f;
-constexpr int bowl_points = 12;
 // Marks lie on the full ground; a far chunk is drawn coarser and may rise over
 // it by its accepted error (renderer/render_mesh_lod.h), so, as the overlay is,
 // they are lifted more the further they are from the eye, from a few millimetres.
 constexpr float mark_lift_meters = 0.003f;
 constexpr float mark_lift_per_meter = 0.0004f;
-constexpr float throw_seconds = 0.5f;
-constexpr float throw_height_meters = 0.8f;
-// What is in hand hangs at my right side, as a carried flag does
-// (flag_play.cpp): a divot and a bottle at the hand, a rake upright, head down.
-constexpr float held_side_meters = 0.3f;
-constexpr float held_hand_meters = 0.75f;
-constexpr float held_rake_foot_meters = 0.05f;
-constexpr float rake_handle_meters = 1.6f;
-constexpr float rake_head_meters = 0.5f;
-// A sand bottle as it stands in a cart's holder.
-constexpr float bottle_meters = 0.28f;
-constexpr float bottle_width_meters = 0.09f;
 
 // What a club or ball cuts is drawn as much bigger than real as the club head
 // and ball are (swing_club.h club_head_scale), so a divot matches the drawn
@@ -101,8 +88,8 @@ void drape(std::vector<glm::vec3>& out, const mark_ground& ground, const ground_
     const float half_width = 0.5f * mark.width;
     const glm::vec3 middle = ground.at(mark.centre);
     glm::vec3 last{0.0f};
-    for (int i = 0; i <= bowl_points; ++i) {
-        const float angle = glm::two_pi<float>() * static_cast<float>(i) / static_cast<float>(bowl_points);
+    for (int i = 0; i <= divot_outline_points; ++i) {
+        const float angle = glm::two_pi<float>() * static_cast<float>(i) / static_cast<float>(divot_outline_points);
         const glm::vec3 edge = ground.at(mark.centre + forward * (half_length * std::cos(angle)) + left * (half_width * std::sin(angle)));
         if (i > 0) {
             add_triangle(out, middle, last, edge);
@@ -267,89 +254,6 @@ void add_tracks(render_ground_marks& out, const mark_ground& ground, const std::
     }
 }
 
-void add_pieces(render_data& data, const game_state& game, const std::int64_t now) {
-    const float unit = game.tuning.scale.meters_per_world_unit;
-    const float scale = club_head_scale(game.tuning.scale);
-    for (const turf_piece& piece : game.marks.pieces) {
-        if (piece.made_at_ms > now || turf_piece_held(game, piece.id)) {
-            continue;
-        }
-        const float flown = static_cast<float>(now - piece.made_at_ms) / 1000.0f;
-        glm::vec3 at = piece.position;
-        float yaw = piece.yaw;
-        if (flown < throw_seconds) {
-            const float t = flown / throw_seconds;
-            at = piece.from + (piece.position - piece.from) * t;
-            at.y += 4.0f * t * (1.0f - t) * throw_height_meters / unit;
-            yaw = piece.yaw * t;
-        }
-        const float length = scale * piece.length;
-        const float width = scale * piece.width;
-        const float thickness = 0.4f * width;
-        if (piece.whole) {
-            data.turf_pieces.push_back(render_turf_piece{at, yaw, length, width, thickness});
-            continue;
-        }
-        // Broken: clods scattered round where it fell, the same each frame.
-        for (int i = 0; i < 4; ++i) {
-            const float angle = yaw + glm::half_pi<float>() * static_cast<float>(i);
-            const glm::vec3 spot = at + yaw_direction(angle) * (0.4f * length);
-            data.turf_pieces.push_back(render_turf_piece{on_ground(game.area, spot), angle, 0.35f * length, 0.5f * width,
-                                                         0.6f * thickness});
-        }
-    }
-}
-
-// What my hands hold, beside me on foot.
-void add_held(render_data& data, const game_state& game) {
-    if (game.care.holding == care_hold::none || !on_foot(game)) {
-        return;
-    }
-    const float unit = game.tuning.scale.meters_per_world_unit;
-    const float yaw = game.player.yaw;
-    const glm::vec3 side = game.player.position - yaw_left(yaw_direction(yaw)) * (held_side_meters / unit);
-    switch (game.care.holding) {
-    case care_hold::turf:
-        for (const turf_piece& piece : game.marks.pieces) {
-            if (piece.id == game.care.item) {
-                const float scale = club_head_scale(game.tuning.scale);
-                data.turf_pieces.push_back(render_turf_piece{side + world_up * (held_hand_meters / unit), yaw, scale * piece.length,
-                                                             scale * piece.width, 0.4f * scale * piece.width});
-            }
-        }
-        break;
-    case care_hold::sand_bottle:
-        data.turf_pieces.push_back(render_turf_piece{side + world_up * ((held_hand_meters - bottle_meters) / unit), yaw,
-                                                     bottle_width_meters / unit, bottle_width_meters / unit, bottle_meters / unit,
-                                                     ground_box_paint::sand_bottle});
-        break;
-    case care_hold::rake: {
-        const glm::vec3 foot = side + world_up * (held_rake_foot_meters / unit);
-        data.turf_pieces.push_back(render_turf_piece{foot, yaw, 0.03f / unit, 0.03f / unit, rake_handle_meters / unit,
-                                                     ground_box_paint::rake});
-        data.turf_pieces.push_back(render_turf_piece{foot, yaw, 0.05f / unit, rake_head_meters / unit, 0.05f / unit,
-                                                     ground_box_paint::rake});
-        break;
-    }
-    case care_hold::none:
-        break;
-    }
-}
-
-// A sand bottle in every upright cart's holder, but one in my hands: the cart's supply, never used up.
-void add_cart_bottles(render_data& data, const game_state& game) {
-    const float unit = game.tuning.scale.meters_per_world_unit;
-    for (const cart_in_world& cart : carts_in_world(game)) {
-        if (cart.condition != cart_condition::upright || cart.falling || bottle_taken_from(game, cart.owner)) {
-            continue;
-        }
-        const glm::vec3 spot = sand_bottle_spot(cart.pose.position, cart.pose.yaw, game.tuning.cart);
-        data.turf_pieces.push_back(render_turf_piece{spot, cart.pose.yaw,
-                                                     bottle_width_meters / unit, bottle_width_meters / unit, bottle_meters / unit,
-                                                     ground_box_paint::sand_bottle});
-    }
-}
-
 // The grass a mark cut (a divot hole) or pressed (a tyre's track) off the
 // fairway, as a stroke along its length: the nearest to the eye first.
 void add_grass_cleared(render_data& data, const game_state& game, const std::int64_t now) {
@@ -401,18 +305,18 @@ void add_ground_marks(render_data& data, const game_state& game) {
               drawn_mark(mark, club_head_scale(game.tuning.scale)));
     }
     add_tracks(data.ground_marks, ground, ruts, now, game.weather.wetness >= game.tuning.marks.tracks_min_wetness);
-    add_pieces(data, game, now);
+    add_turf_pieces(data, game, now, within);
     add_grass_cleared(data, game, now);
-    add_held(data, game);
-    add_cart_bottles(data, game);
     // Each rake lying: its handle, and its head across the far end.
     const float unit = game.tuning.scale.meters_per_world_unit;
     for (const lying_rake& rake : game.marks.rakes) {
-        if (rake.carried) {
+        const bool coming_up = game.care_work && game.care_work->action.kind == care_action_kind::take_rake &&
+            game.care_work->action.target == rake.id;
+        if (rake.carried || coming_up) {
             continue;
         }
-        const glm::vec3 head = rake.position + yaw_direction(rake.yaw) * (0.8f / unit);
-        data.turf_pieces.push_back(render_turf_piece{rake.position, rake.yaw, 1.6f / unit, 0.03f / unit, 0.03f / unit, ground_box_paint::rake});
-        data.turf_pieces.push_back(render_turf_piece{head, rake.yaw, 0.05f / unit, 0.5f / unit, 0.05f / unit, ground_box_paint::rake});
+        const glm::vec3 head = rake.position + yaw_direction(rake.yaw) * (0.5f * rake_handle_meters / unit);
+        data.turf_pieces.push_back(render_turf_piece{rake.position, rake.yaw, rake_handle_meters / unit, 0.03f / unit, 0.03f / unit, ground_box_paint::rake});
+        data.turf_pieces.push_back(render_turf_piece{head, rake.yaw, 0.05f / unit, rake_head_meters / unit, 0.05f / unit, ground_box_paint::rake});
     }
 }

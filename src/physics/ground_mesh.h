@@ -13,7 +13,7 @@
 // there where the ball rolls. Bunkers and ponds are carved into it
 // (carved_height), their cells split finer still so a bowl a few metres
 // across keeps its shape: a pond to under its level, which is the lowest of
-// the uncarved ground round its edge (ponds that overlap are one pond, at
+// the uncarved ground round its edge and its islands' (ponds that overlap are one pond, at
 // the lowest of their levels). Before that, pads (tee boxes) are levelled
 // into it (physics/ground_pad.h), their cells split as finely as a bunker's.
 // A split cell meets coarser neighbours without a crack.

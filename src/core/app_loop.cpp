@@ -58,6 +58,11 @@ input_state app::with_controller(const float dt) {
         int width = 1;
         int height = 1;
         SDL_GetWindowSize(window, &width, &height);
+        // Zoomed into the map the right stick looks over it; a click held drags it by the cursor.
+        if (place.layout == pad_layout::map && game_.course_map_view.zoom > 1.0f && !frame.input.mouse_left.is_down) {
+            frame.input.map_drag = -frame.cursor_travel * static_cast<float>(height);
+            return frame.input;
+        }
         const glm::vec2 from(keyboard_.mouse_x, keyboard_.mouse_y);
         const glm::vec2 to = glm::clamp(from + frame.cursor_travel * static_cast<float>(height), glm::vec2(0.0f),
                                         glm::vec2(width - 1, height - 1));
@@ -89,7 +94,8 @@ void app::update_round(const float dt, frame_profile* profile) {
     // Two fingers on a touchpad are the right button held and dragged: in my bag they step it, and where
     // the right button frees the cursor they move it.
     const touchpad_use touch = game_.bag_view ? touchpad_use::bag
-        : game_.course_map_active && !book_.open ? touchpad_use::map
+        : game_.course_map_active && !book_.open
+        ? (game_.course_map_view.zoom > 1.0f ? touchpad_use::map_zoomed : touchpad_use::map)
         : wants_effect_cursor(game_, true, book_.open) ? touchpad_use::pointer : touchpad_use::drag;
     input_state keys = with_touchpad_drag(input_, touchpad_, game_.tuning.setup, touch, dt);
     // A screen toggled open (the book, my bag) frees the cursor, as right held on foot or in a seat does over the
@@ -136,7 +142,13 @@ void app::update_round(const float dt, frame_profile* profile) {
     input.pointing = effect_cursor_.freed;
     if (game_.course_map_active && cursor) {
         const auto& picture = renderer_.picture();
-        input.map_pointer = course_map_paper_point(game_.area.holes_outline, *cursor, overlay_grid{picture.ui_width, picture.ui_height});
+        const overlay_grid grid{picture.ui_width, picture.ui_height};
+        input.map_pointer = course_map_paper_point(game_.area.holes_outline, *cursor, grid);
+        int width = 1;
+        int height = 1;
+        SDL_GetWindowSize(window_.sdl_window(), &width, &height);
+        const glm::vec2 dragged = map_drag_pixels(played) * glm::vec2(2.0f, -2.0f) / glm::vec2(std::max(1, width), std::max(1, height));
+        input.map_pan = course_map_paper_travel(game_.area.holes_outline, dragged, grid);
     }
     // Looking into my bag, the club under the freed cursor, as last drawn: only
     // as the cursor moves or clicks, so a still one never fights the keys or

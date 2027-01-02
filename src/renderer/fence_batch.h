@@ -2,8 +2,9 @@
 
 // The course's fences as the scene draws them: a square post at every pole
 // and the net between each pair, textured with assets/world/props/fence_net.bmp
-// so it reads as strands up close and a faint veil far off. Built when the
-// play area changes. GL-free; renderer/fence_renderer draws it.
+// so it reads as strands up close and a faint veil far off. With them stand
+// the timber kerbs and sides of the cart paths' bridges (game/cart_bridge.h),
+// each the box it is played as. Built when the play area changes. GL-free; renderer/fence_renderer draws it.
 
 #include "game/play_area.h"
 
@@ -31,7 +32,7 @@ struct render_fences {
     std::uint64_t revision = 0;
 };
 
-// Posts in `post_color`.
+// Posts in `post_color`, bridges' kerbs in `kerb_color`.
 // `pole_radius`: fence.pole_radius; thin poles are drawn a little wider.
 render_fences build_render_fences(const play_area& area, std::uint64_t revision, const glm::vec3& post_color,
-                                  float pole_radius);
+                                  float pole_radius, const glm::vec3& kerb_color);

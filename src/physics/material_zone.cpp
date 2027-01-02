@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <utility>
 
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
@@ -51,6 +52,103 @@ bool segments_cross(const glm::vec2& a, const glm::vec2& b, const glm::vec2& c, 
         return (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
     };
     return side(a, b, c) * side(a, b, d) < 0.0f && side(c, d, a) * side(c, d, b) < 0.0f;
+}
+
+// Above 0 when `c` is left of the line from `a` to `b` (x right, z up).
+float cross(const glm::vec2& a, const glm::vec2& b, const glm::vec2& c) {
+    return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+}
+
+// Twice the ring's area, above 0 when it runs counter-clockwise.
+float twice_signed_area(const std::vector<glm::vec2>& ring) {
+    float twice = 0.0f;
+    for (std::size_t i = 0; i < ring.size(); ++i) {
+        const glm::vec2& a = ring[i];
+        const glm::vec2& b = ring[(i + 1U) % ring.size()];
+        twice += a.x * b.y - b.x * a.y;
+    }
+    return twice;
+}
+
+// Whether a cut from `from` to `to` runs into the segment from `a` to `b`,
+// but for one it ends on a corner of.
+bool cut_blocked(const glm::vec2& from, const glm::vec2& to, const glm::vec2& a, const glm::vec2& b) {
+    if (a == from || a == to || b == from || b == to) {
+        return false;
+    }
+    const float a_side = cross(from, to, a);
+    const float b_side = cross(from, to, b);
+    const float from_side = cross(a, b, from);
+    const float to_side = cross(a, b, to);
+    return ((a_side >= 0.0f && b_side <= 0.0f) || (a_side <= 0.0f && b_side >= 0.0f)) &&
+        ((from_side >= 0.0f && to_side <= 0.0f) || (from_side <= 0.0f && to_side >= 0.0f));
+}
+
+// The zone as one counter-clockwise ring: its outline, cut in to each island,
+// round it and back out along the same cut. From the island reaching furthest
+// along +x first: everything between its tip and the ring is zone, so some
+// corner of the ring is in plain sight of the tip.
+std::vector<glm::vec2> ring_round_islands(const material_zone& zone) {
+    std::vector<glm::vec2> ring = zone.outline;
+    if (twice_signed_area(ring) < 0.0f) {
+        std::reverse(ring.begin(), ring.end());
+    }
+    std::vector<std::vector<glm::vec2>> islands;
+    for (std::vector<glm::vec2> island : zone.islands) {
+        if (island.size() < 3U) {
+            continue;
+        }
+        if (twice_signed_area(island) > 0.0f) {
+            std::reverse(island.begin(), island.end());
+        }
+        // Starting at its tip.
+        std::rotate(island.begin(),
+                    std::max_element(island.begin(), island.end(), [](const glm::vec2& a, const glm::vec2& b) { return a.x < b.x; }),
+                    island.end());
+        islands.push_back(std::move(island));
+    }
+    std::stable_sort(islands.begin(), islands.end(), [](const auto& a, const auto& b) { return a.front().x > b.front().x; });
+    for (std::size_t next = 0; next < islands.size(); ++next) {
+        const std::vector<glm::vec2>& island = islands[next];
+        const glm::vec2 tip = island.front();
+        const std::size_t count = ring.size();
+        // The ring's corners the cut leaves into the zone, nearest first (of
+        // corners passed twice, the pass on the tip's side).
+        std::vector<std::pair<float, std::size_t>> corners;
+        for (std::size_t i = 0; i < count; ++i) {
+            const glm::vec2& before = ring[(i + count - 1U) % count];
+            const glm::vec2& at = ring[i];
+            const glm::vec2& after = ring[(i + 1U) % count];
+            const bool left_of_in = cross(before, at, tip) > 0.0f;
+            const bool left_of_out = cross(at, after, tip) > 0.0f;
+            if (cross(before, at, after) > 0.0f ? left_of_in && left_of_out : left_of_in || left_of_out) {
+                corners.emplace_back(glm::dot(at - tip, at - tip), i);
+            }
+        }
+        std::sort(corners.begin(), corners.end());
+        const auto clear_of = [&](const std::vector<glm::vec2>& edge, const glm::vec2& corner) {
+            for (std::size_t i = 0; i < edge.size(); ++i) {
+                if (cut_blocked(tip, corner, edge[i], edge[(i + 1U) % edge.size()])) {
+                    return false;
+                }
+            }
+            return true;
+        };
+        const auto seen = std::find_if(corners.begin(), corners.end(), [&](const std::pair<float, std::size_t>& corner) {
+            const glm::vec2& at = ring[corner.second];
+            return clear_of(ring, at) &&
+                std::all_of(islands.begin() + static_cast<std::ptrdiff_t>(next), islands.end(),
+                            [&](const std::vector<glm::vec2>& other) { return clear_of(other, at); });
+        });
+        if (seen == corners.end()) {
+            continue;  // not inside the outline
+        }
+        std::vector<glm::vec2> detour = island;
+        detour.push_back(tip);
+        detour.push_back(ring[seen->second]);
+        ring.insert(ring.begin() + static_cast<std::ptrdiff_t>(seen->second) + 1, detour.begin(), detour.end());
+    }
+    return ring;
 }
 
 // The closed ring's segments (segment i from point i to the next) that cross
@@ -140,10 +238,12 @@ std::vector<glm::vec2> rounded_outline(const std::vector<glm::vec2>& points, con
     }
 }
 
-material_zone make_material_zone(const material_zone_type type, std::vector<glm::vec2> outline) {
+material_zone make_material_zone(const material_zone_type type, std::vector<glm::vec2> outline,
+                                 std::vector<std::vector<glm::vec2>> islands) {
     material_zone zone;
     zone.type = type;
     zone.outline = std::move(outline);
+    zone.islands = std::move(islands);
     if (zone.outline.empty()) {
         return zone;
     }
@@ -165,17 +265,14 @@ bool zone_contains(const material_zone& zone, const glm::vec3& position) {
     }
     // Even-odd: a ray along +x crosses the edge an odd number of times.
     bool inside = false;
-    const std::size_t count = zone.outline.size();
-    for (std::size_t i = 0, j = count - 1; i < count; j = i++) {
-        const glm::vec2& a = zone.outline[i];
-        const glm::vec2& b = zone.outline[j];
+    each_zone_edge(zone, [&](const glm::vec2& b, const glm::vec2& a) {
         if ((a.y > point.y) != (b.y > point.y)) {
             const float crossing = a.x + (point.y - a.y) * (b.x - a.x) / (b.y - a.y);
             if (point.x < crossing) {
                 inside = !inside;
             }
         }
-    }
+    });
     return inside;
 }
 
@@ -185,10 +282,9 @@ float zone_edge_distance(const material_zone& zone, const glm::vec3& position) {
     }
     const glm::vec2 point(position.x, position.z);
     float nearest = std::numeric_limits<float>::max();
-    const std::size_t count = zone.outline.size();
-    for (std::size_t i = 0; i < count; ++i) {
-        nearest = std::min(nearest, segment_distance(point, zone.outline[i], zone.outline[(i + 1) % count]));
-    }
+    each_zone_edge(zone, [&](const glm::vec2& a, const glm::vec2& b) {
+        nearest = std::min(nearest, segment_distance(point, a, b));
+    });
     return nearest;
 }
 
@@ -208,23 +304,10 @@ float zone_distance_outside(const material_zone& zone, const glm::vec3& position
 
 std::vector<std::array<glm::vec2, 3>> zone_triangles(const material_zone& zone) {
     std::vector<std::array<glm::vec2, 3>> triangles;
-    std::vector<glm::vec2> points = zone.outline;
-    if (points.size() < 3U) {
+    if (zone.outline.size() < 3U) {
         return triangles;
     }
-    // Counter-clockwise, so an ear turns left.
-    float twice = 0.0f;
-    for (std::size_t i = 0; i < points.size(); ++i) {
-        const glm::vec2& a = points[i];
-        const glm::vec2& b = points[(i + 1) % points.size()];
-        twice += a.x * b.y - b.x * a.y;
-    }
-    if (twice < 0.0f) {
-        std::reverse(points.begin(), points.end());
-    }
-    const auto cross = [](const glm::vec2& a, const glm::vec2& b, const glm::vec2& c) {
-        return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-    };
+    std::vector<glm::vec2> points = ring_round_islands(zone);
     const auto inside = [&](const glm::vec2& p, const glm::vec2& a, const glm::vec2& b, const glm::vec2& c) {
         return cross(a, b, p) >= 0.0f && cross(b, c, p) >= 0.0f && cross(c, a, p) >= 0.0f;
     };
@@ -242,7 +325,8 @@ std::vector<std::array<glm::vec2, 3>> zone_triangles(const material_zone& zone) 
             }
             bool empty = true;
             for (std::size_t j = 0; j < count && empty; ++j) {
-                if (j != i && j != (i + count - 1) % count && j != (i + 1) % count && inside(points[j], a, b, c)) {
+                // A cut to an island passes its ends twice: a corner's twin is no obstacle.
+                if (points[j] != a && points[j] != b && points[j] != c && inside(points[j], a, b, c)) {
                     empty = false;
                 }
             }
@@ -268,18 +352,14 @@ std::vector<zone_edge> edge_outside(const material_zone& zone, const std::vector
         }
     }
     std::vector<zone_edge> pieces;
-    const std::size_t count = zone.outline.size();
-    for (std::size_t i = 0; i < count; ++i) {
-        const glm::vec2& a = zone.outline[i];
-        const glm::vec2& b = zone.outline[(i + 1) % count];
+    each_zone_edge(zone, [&](const glm::vec2& a, const glm::vec2& b) {
         std::vector<float> cuts{0.0f, 1.0f};
         for (const material_zone* other : near) {
-            const std::size_t other_count = other->outline.size();
-            for (std::size_t k = 0; k < other_count; ++k) {
-                if (const auto t = crossing_along(a, b, other->outline[k], other->outline[(k + 1) % other_count])) {
+            each_zone_edge(*other, [&](const glm::vec2& c, const glm::vec2& d) {
+                if (const auto t = crossing_along(a, b, c, d)) {
                     cuts.push_back(*t);
                 }
-            }
+            });
         }
         std::sort(cuts.begin(), cuts.end());
         for (std::size_t k = 0; k + 1 < cuts.size(); ++k) {
@@ -293,7 +373,7 @@ std::vector<zone_edge> edge_outside(const material_zone& zone, const std::vector
                 pieces.push_back({from, to});
             }
         }
-    }
+    });
     return pieces;
 }
 
@@ -307,12 +387,9 @@ float edges_distance(const std::vector<zone_edge>& edges, const glm::vec3& posit
 }
 
 float zone_area(const material_zone& zone) {
-    float twice = 0.0f;
-    const std::size_t count = zone.outline.size();
-    for (std::size_t i = 0; i < count; ++i) {
-        const glm::vec2& a = zone.outline[i];
-        const glm::vec2& b = zone.outline[(i + 1) % count];
-        twice += a.x * b.y - b.x * a.y;
+    float twice = std::abs(twice_signed_area(zone.outline));
+    for (const std::vector<glm::vec2>& island : zone.islands) {
+        twice -= std::abs(twice_signed_area(island));
     }
-    return std::abs(twice) * 0.5f;
+    return twice * 0.5f;
 }

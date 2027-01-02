@@ -1,6 +1,8 @@
 #include "doctest.h"
 
+#include "core/render_frame.h"
 #include "game/area_solids.h"
+#include "game/cart_bridge.h"
 #include "game/cart_path.h"
 #include "game/game_state.h"
 #include "game/hole_sign.h"
@@ -12,7 +14,9 @@
 #include "game/shot_simulation.h"
 #include "physics/solid.h"
 #include "physics/vector_math.h"
+#include "renderer/cart_batch.h"
 #include "renderer/cart_path_mesh.h"
+#include "renderer/fence_batch.h"
 #include "renderer/hole_sign_batch.h"
 #include "renderer/hole_sign_face.h"
 #include "renderer/hud_overlay.h"
@@ -24,6 +28,7 @@
 #include <array>
 #include <cmath>
 #include <iostream>
+#include <iterator>
 #include <limits>
 #include <optional>
 #include <string>
@@ -135,7 +140,7 @@ TEST_CASE("a cart path's hard top lies its lift over the ground everywhere, neve
     const terrain_sample bridge = sample_area(area, glm::vec3(30.0f, 0.0f, 100.0f));
     CHECK(bridge.material == terrain_material::water);
     CHECK(bridge.top_solid >= 0);
-    CHECK(near(bridge.point.y, bridge.water_level + lift, 0.0005f));
+    CHECK(bridge.point.y >= bridge.water_level + lift - 0.0005f);
 }
 
 TEST_CASE("a ball bounces higher off a cart path than off the turf beside it, by the path's restitution") {
@@ -210,37 +215,183 @@ TEST_CASE("a cart in the air over deep water falls on, and sinks only once its w
     CHECK(deepest_upright < spec.wade_depth_m + 0.1f);
 }
 
-TEST_CASE("a cart driven off its bridge's side drops into the pond and sinks there, not at the bridge's height") {
+TEST_CASE("a cart driven at its bridge's side is held by the kerb, upright and dry") {
     const play_area area = area_with_roads({path_hole()}, {across_road});
-    const cart_spec& spec = shipped_cart_spec();
     const std::vector<solid> none;
-    const cart_world world{area, tuning(), spec, 0.0f, 1.0f, none, nullptr};
+    const cart_world world{area, tuning(), shipped_cart_spec(), 0.0f, 1.0f, none, nullptr};
     const terrain_sample bridge = sample_area(area, glm::vec3(30.0f, 0.0f, 100.0f));
     REQUIRE(path_under(area, bridge.point) != nullptr);
-    const terrain_sample pond = sample_area(area, glm::vec3(30.0f, 0.0f, 104.0f));
-
-    // On the bridge, facing across it, then full ahead off its edge.
-    cart_mover cart;
-    cart.pose = cart_pose{bridge.point, yaw_towards(glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, 1.0f))};
-    cart.motion.yaw = cart.pose.yaw;
-    cart.vertical = vertical_body{bridge.point.y, 0.0f, true};
-    bool left_bridge = false;
-    bool upright_off_it = false;
-    for (int step = 0; step < 2000 && cart.motion.condition == cart_condition::upright; ++step) {
-        const bool over_open_water = path_under(area, cart.pose.position) == nullptr &&
-            sample_area(area, cart.pose.position).material == terrain_material::water;
-        cart_mover after = step_cart_mover(cart, cart_controls{1.0f, 0.0f}, world).after;
-        if (over_open_water && !left_bridge) {
-            left_bridge = true;
-            upright_off_it = after.motion.condition == cart_condition::upright;
+    for (const float way : {-1.0f, 1.0f}) {
+        cart_mover cart;
+        cart.pose = cart_pose{bridge.point, yaw_towards(glm::vec3(0.0f), glm::vec3(0.6f, 0.0f, way))};
+        cart.motion.yaw = cart.pose.yaw;
+        cart.vertical = vertical_body{bridge.point.y, 0.0f, true};
+        bool held = false;
+        // Until it has scraped along to the far bank, where the kerb ends.
+        for (int step = 0; step < 240 && cart.pose.position.x < 35.0f; ++step) {
+            cart = step_cart_mover(cart, cart_controls{1.0f, 0.0f}, world).after;
+            held = held || cart.against_obstacle;
+            REQUIRE(cart.motion.condition == cart_condition::upright);
+            REQUIRE(path_under(area, cart.pose.position) != nullptr);
         }
-        cart = after;
+        CHECK(held);
     }
-    CHECK(left_bridge);
-    CHECK(upright_off_it);
-    REQUIRE(cart.motion.condition == cart_condition::sunk);
-    CHECK(immersion_of(cart, pond) > spec.wade_depth_m);
-    CHECK(cart.pose.position.y < bridge.point.y);
+}
+
+namespace {
+// The hole climbing 30 m over its 300, so its pond is cut into the slope: a
+// high bank on its far side.
+hole_data banked_hole() {
+    hole_data hole = path_hole();
+    hole.pin_position.y = 30.0f;
+    hole.spline.control_points = {hole.tee_position, hole.pin_position};
+    return hole;
+}
+
+// Up the slope and over the pond, and along the cut bank on its high side.
+const course_world_cart_road over_pond{3.0f, {glm::vec3(30.0f, 0.0f, 40.0f), glm::vec3(30.0f, 0.0f, 130.0f)}};
+const course_world_cart_road along_bank{3.0f, {glm::vec3(10.0f, 0.0f, 107.0f), glm::vec3(50.0f, 0.0f, 107.0f)}};
+}
+
+TEST_CASE("a path over a pond with a high bank runs on as a bridge: no dive to the water, level across") {
+    for (const course_world_cart_road& road : {over_pond, along_bank}) {
+        const play_area area = area_with_roads({banked_hole()}, {road});
+        const cart_path& path = area.cart_paths.front();
+        CHECK(std::any_of(path.bridged.begin(), path.bridged.end(), [](const bool on) { return on; }));
+        CHECK(!path.bridged.front());
+        CHECK(!path.bridged.back());
+        const glm::vec3 along = glm::normalize(road.polyline.back() - road.polyline.front());
+        const glm::vec3 side(-along.z, 0.0f, along.x);
+        const float length = horizontal_distance(road.polyline.front(), road.polyline.back());
+        float steepest_ground = 0.0f;
+        for (float at = 0.0f; at + 1.0f < length; at += 0.25f) {
+            const glm::vec3 here = road.polyline.front() + along * at;
+            const auto top = [&](const glm::vec3& point) { return terrain_height(area, point); };
+            const auto ground = [&](const glm::vec3& point) { return sample_terrain_mesh(area.ground, point, area.ground_y).point.y; };
+            steepest_ground = std::max(steepest_ground, std::abs(ground(here + along) - ground(here)));
+            CHECK(std::abs(top(here + along) - top(here)) < 0.17f);
+            CHECK(std::abs(top(here + side) - top(here - side)) < 0.25f);
+            CHECK(top(here) >= ground(here) + tuning().cart_path.top_lift - 0.001f);
+            if (const std::optional<float> water = water_level_at(area, here)) {
+                CHECK(top(here) >= *water + tuning().cart_path.top_lift - 0.001f);
+            }
+        }
+        if (&road == &over_pond) { CHECK(steepest_ground > 0.3f); }
+    }
+}
+
+TEST_CASE("a bridge's kerb stands wherever its edge is a drop, never across the path or a joining path's mouth") {
+    const course_world_cart_road joining{3.0f, {glm::vec3(30.0f, 0.0f, 100.0f), glm::vec3(60.0f, 0.0f, 100.0f)}};
+    const play_area area = area_with_roads({banked_hole()}, {over_pond, joining});
+    std::vector<solid> kerbs;
+    std::copy_if(area.solids.begin(), area.solids.end(), std::back_inserter(kerbs), is_bridge_kerb);
+    REQUIRE(!kerbs.empty());
+    for (const solid& kerb : kerbs) {
+        CHECK(distance_past_cart_paths(area.cart_paths, kerb.base) > 0.0f);
+        CHECK(kerb.stops_cart);
+        CHECK(kerb.base.y + kerb.height > terrain_height(area, glm::vec3(30.0f, 0.0f, kerb.base.z)) - 2.0f);
+    }
+    // Beside the pond's middle, on the side no path joins, all along it.
+    const float edge = 30.0f - 1.5f - 0.5f * tuning().cart_path.kerb_width;
+    for (float z = 96.0f; z <= 104.0f; z += 0.1f) {
+        CHECK(std::any_of(kerbs.begin(), kerbs.end(), [&](const solid& kerb) {
+            return std::abs(kerb.base.x - edge) < 0.01f && std::abs(kerb.base.z - z) <= kerb.half_length + 0.001f;
+        }));
+    }
+    // Dry land off the bridge has none.
+    const play_area dry = area_with_roads({banked_hole()}, {course_world_cart_road{3.0f, {glm::vec3(-20.0f, 0.0f, 40.0f), glm::vec3(0.0f, 0.0f, 40.0f)}}});
+    CHECK(std::none_of(dry.solids.begin(), dry.solids.end(), is_bridge_kerb));
+}
+
+TEST_CASE("a bridge's kerbs are drawn as the boxes they are played as") {
+    const play_area area = area_with_roads({banked_hole()}, {over_pond});
+    const glm::vec3 timber(0.3f, 0.2f, 0.1f);
+    const render_fences drawn = build_render_fences(area, 1, glm::vec3(0.5f), tuning().fence.pole_radius, timber);
+    std::size_t at = 0;
+    for (const solid& kerb : area.solids) {
+        if (!is_bridge_kerb(kerb)) {
+            continue;
+        }
+        REQUIRE(at + 30U <= drawn.posts.size());
+        float low = std::numeric_limits<float>::max();
+        float high = std::numeric_limits<float>::lowest();
+        for (std::size_t i = at; i < at + 30U; ++i) {
+            const fence_vertex& vertex = drawn.posts[i];
+            const glm::vec3 from = vertex.position - kerb.base;
+            low = std::min(low, from.y);
+            high = std::max(high, from.y);
+            CHECK(near(std::abs(glm::dot(from, kerb.along)), kerb.half_length, 0.001f));
+            CHECK(near(vertex.color, timber));
+            // Every face looks away from the box's middle.
+            CHECK(glm::dot(from - glm::vec3(0.0f, 0.5f * kerb.height, 0.0f), vertex.normal) > 0.0f);
+        }
+        CHECK(near(low, 0.0f));
+        CHECK(near(high, kerb.height, 0.001f));
+        at += 30U;
+    }
+    CHECK(at > 0U);
+    CHECK(at == drawn.posts.size());
+}
+
+TEST_CASE("a cart on a bridge is drawn as its deck lies, in its middle, held at either kerb and turned along it") {
+    const float held_at = 1.25f - tuning().cart.body_half_width;
+    for (const hole_data& hole : {path_hole(), banked_hole()}) {
+        const play_area area = area_with_roads({hole}, {across_road});
+        const prop_model& model = test_props().at("golf_cart");
+        for (float x = 26.0f; x <= 34.0f; x += 1.0f) {
+            const glm::vec3 middle(x, 0.0f, 100.0f);
+            const terrain_sample deck = sample_area(area, middle);
+            REQUIRE(deck.top_solid >= 0);
+            REQUIRE(area.solids[static_cast<std::size_t>(deck.top_solid)].deck);
+            for (const float side : {-held_at, -0.35f, 0.0f, 0.35f, held_at}) {
+                for (const float way : {-1.0f, 1.0f}) {
+                    const glm::vec3 at = middle + glm::vec3(0.0f, 0.0f, side);
+                    const float yaw = yaw_towards(glm::vec3(0.0f), glm::vec3(way, 0.0f, 0.0f));
+                    const cart_footing footing = cart_footing_at(area, at, yaw, tuning().cart);
+                    const render_cart drawn = cart_on_ground(at, yaw, model, [&](const glm::vec3& point) {
+                        return footing_height(area, footing, point, tuning().cart);
+                    });
+                    // No lean across the deck; along it, as the deck rises from
+                    // the cart's back to its front, and just clear of it there.
+                    CHECK(std::abs(drawn.up.z) < 0.01f);
+                    const float behind = terrain_height(area, middle - glm::vec3(1.0f, 0.0f, 0.0f));
+                    const float ahead = terrain_height(area, middle + glm::vec3(1.0f, 0.0f, 0.0f));
+                    CHECK(std::abs(-drawn.up.x / drawn.up.y - 0.5f * (ahead - behind)) < 0.04f);
+                    CHECK(drawn.position.y > deck.point.y);
+                    CHECK(drawn.position.y < std::max(deck.point.y, 0.5f * (ahead + behind)) + 0.08f);
+                }
+            }
+        }
+        // Away from any bridge its footing is the surface itself.
+        const glm::vec3 off(-10.0f, 0.0f, 90.0f);
+        const cart_footing footing = cart_footing_at(area, off, 0.0f, tuning().cart);
+        CHECK(!footing.on_bridge);
+        for (float z = 80.0f; z <= 102.0f; z += 0.5f) {
+            const glm::vec3 point(-10.0f, 0.0f, z);
+            CHECK(footing_height(area, footing, point, tuning().cart) == terrain_height(area, point));
+        }
+    }
+}
+
+TEST_CASE("in the scene, a cart held at its bridge's kerb stands level") {
+    game_state game;
+    game.tuning = tuning();
+    game.items = shipped_content().items;
+    game.area = area_with_roads({path_hole()}, {across_road});
+    const float held_at = 1.25f - tuning().cart.body_half_width;
+    for (const float side : {-held_at, held_at}) {
+        cart_in_world cart;
+        cart.owner = 7;
+        cart.item = shipped_content().default_loadout.cart;
+        cart.pose = cart_pose{anchor_on_terrain(game.area, glm::vec3(30.0f, 0.0f, 100.0f + side)),
+                              yaw_towards(glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 0.0f))};
+        const render_data data = make_render_data(game, shipped_text_assets(), shipped_content().skills, {}, test_props(), 60.0f,
+                                                  false, nullptr, {cart});
+        const auto drawn = std::find_if(data.carts.begin(), data.carts.end(), [](const render_cart& c) { return c.owner == 7; });
+        REQUIRE(drawn != data.carts.end());
+        CHECK(std::abs(drawn->up.z) < 0.01f);
+        CHECK(drawn->position.y < cart.pose.position.y + 0.08f);
+    }
 }
 
 TEST_CASE("a cart drives along its bridge over the pond and off the far side, upright and dry") {

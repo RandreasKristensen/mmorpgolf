@@ -145,6 +145,9 @@ private:
     void render_scene(const glm::mat4& view, const glm::mat4& proj, const render_data& data, const draw_target& target,
                       frame_profile* profile, scene_kind kind = scene_kind::picture, const mirror_view* mirror = nullptr,
                       const hidden_disc& hidden = hidden_disc{});
+    // The sky and weather behind a menu, drawn small and laid over the scene
+    // target in blocks of `block` of its pixels, counted from its top-left.
+    void render_menu_sky(const glm::mat4& view, const glm::mat4& proj, const render_data& data, int block, frame_profile* profile);
     // The rear-view glass this frame captures (prop_frame::mirror), seen from a
     // picture or zoom view, into cart_mirror_pass_; nothing when it does not show.
     void capture_cart_mirror(const glm::mat4& view, const glm::mat4& proj, const render_data& data, const draw_target& target,
@@ -176,6 +179,7 @@ private:
     texture grass_texture_{storage_};  // on the rough (terrain.frag)
     texture path_texture_{storage_};   // on the cart paths (terrain.frag)
     framebuffer scene_fbo_{storage_};
+    framebuffer menu_sky_fbo_{storage_};  // the sky behind a menu, a pixel to each of the menu's
     camcorder_pass camcorder_pass_{storage_};
     scene_fault_pass scene_faults_{storage_};
     std::optional<std::uint64_t> checked_frame_;
@@ -242,6 +246,5 @@ private:
     terrain_lod_style terrain_lod_style_;
     scene_colors colors_;  // its glow floors this frame's (render_data::glow)
     picture_size picture_;  // the scene target's, for the window's current size
-    int menu_sky_block_ = 1;  // this frame's menu sky block, in scene pixels: the title's shading block
     overlay_grid ui_grid() const { return overlay_grid{picture_.ui_width, picture_.ui_height}; }
 };

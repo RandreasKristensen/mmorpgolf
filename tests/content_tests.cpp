@@ -2109,11 +2109,16 @@ TEST_CASE("every reference fixture names where its numbers come from") {
     CHECK(near(*json_float(clubs->front(), "carry"), 258.0f, 0.001f));
 }
 
-TEST_CASE("every shipped pond's water lies on ground under its level") {
+TEST_CASE("every shipped pond's water lies on ground under its level, and no tee or pin is in it") {
     std::vector<std::string> dry;
     for (const course_definition& course : shipped_content().courses) {
         game_state state = make_game_state(shipped_content(), save_data{});
         REQUIRE(test_start_course(state, course));
+        for (std::size_t i = 0; i < state.course_holes.size(); ++i) {
+            const hole_data hole = place_hole(state.course_holes[i], state.world.hole_starts[i]);
+            CHECK(!water_level_at(state.area, hole.tee_position));
+            CHECK(!water_level_at(state.area, hole.pin_position));
+        }
         int above = 0;
         for (std::size_t i = 0; i < state.area.zones.size(); ++i) {
             const material_zone& zone = state.area.zones[i];

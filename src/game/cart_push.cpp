@@ -41,9 +41,16 @@ bool can_push_cart(const game_state& state) {
 
 void start_cart_push(game_state& state) {
     if (can_push_cart(state) && cart_push_end_here(state)) {
-        state.pushing_cart = cart_brace{false, bag_in_reach(state).has_value()};
+        state.pushing_cart = cart_brace{0.0f, bag_in_reach(state).has_value()};
         state.cart.unstepped_seconds = 0.0f;
     }
+}
+
+std::optional<float> braced_seconds(const game_state& state) {
+    if (!state.pushing_cart || state.pushing_cart->held < state.tuning.cart.push_hold_seconds) {
+        return std::nullopt;
+    }
+    return state.pushing_cart->held - state.tuning.cart.push_hold_seconds;
 }
 
 void update_cart_push(game_state& state, const bool brace_held, const bool released, const bool walking_on,
@@ -52,17 +59,21 @@ void update_cart_push(game_state& state, const bool brace_held, const bool relea
         return;
     }
     if (!brace_held || !on_foot(state) || state.cart.motion.condition != cart_condition::upright) {
-        const cart_brace brace = *state.pushing_cart;
+        const bool tapped = released && !braced_seconds(state) && state.pushing_cart->bag_on_release;
         state.pushing_cart.reset();
-        if (released && !brace.pushed && brace.bag_on_release && bag_in_reach(state)) {
+        if (tapped && bag_in_reach(state)) {
             open_bag_view(state);
         }
         return;
     }
     const std::optional<cart_push_end> end = cart_push_end_here(state);
+    if (end || braced_seconds(state)) {
+        state.pushing_cart->held += dt;
+    }
+    if (!braced_seconds(state)) {
+        return;
+    }
     const bool pushing = end && walking_on;
-    state.pushing_cart->pushed = state.pushing_cart->pushed || pushing;
-    state.pushing_cart->seconds += dt;
     const cart_spec spec = my_cart_spec(state);
     const std::vector<solid> others = cart_obstacles(state);
     const float grip_scale = cart_grip_scale(current_effects(state), shot_unix_ms(state));

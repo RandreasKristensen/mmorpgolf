@@ -8,6 +8,26 @@
 #include <glm/vec2.hpp>
 #include <glm/vec4.hpp>
 
+void renderer::render_menu_sky(const glm::mat4& view, const glm::mat4& proj, const render_data& data, const int block,
+                               frame_profile* profile) {
+    const int width = (picture_.width + block - 1) / block;
+    const int height = (picture_.height + block - 1) / block;
+    const bool sized = (menu_sky_fbo_.width() == width && menu_sky_fbo_.height() == height) ||
+        menu_sky_fbo_.init(width, height, framebuffer_format{framebuffer_color::hdr, framebuffer_depth::drawn, false, false});
+    if (sized) {
+        menu_sky_fbo_.bind();
+        glViewport(0, 0, width, height);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        render_scene(view, proj, data, draw_target{menu_sky_fbo_.id(), width, height, false}, profile);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, menu_sky_fbo_.id());
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, scene_fbo_.id());
+        glBlitFramebuffer(0, 0, width, height, 0, picture_.height - height * block, width * block, picture_.height,
+                          GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    }
+    scene_fbo_.bind();
+    glViewport(0, 0, picture_.width, picture_.height);
+}
+
 void renderer::render_scene(const glm::mat4& view, const glm::mat4& proj, const render_data& data, const draw_target& target,
                             frame_profile* profile, const scene_kind kind, const mirror_view* mirror, const hidden_disc& hidden) {
     const bool reflected = kind == scene_kind::water_mirror || kind == scene_kind::cart_mirror;
@@ -27,7 +47,7 @@ void renderer::render_scene(const glm::mat4& view, const glm::mat4& proj, const 
     if (menu) {
         cull_stats_ = {};
         gpu_timers_.begin(gpu_profile_stage::sky);
-        backdrop_pass_.draw(view, proj, data.clock_seconds, data.weather.lightning, false, menu_sky_block_, target.height);
+        backdrop_pass_.draw(view, proj, data.clock_seconds, data.weather.lightning);
         gpu_timers_.end();
         gpu_timers_.begin(gpu_profile_stage::weather);
         weather_renderer_.draw(data.weather, view_proj, profile);

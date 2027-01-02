@@ -18,6 +18,7 @@
 
 #include <glm/vec3.hpp>
 
+struct held_bar;
 struct render_remote_avatar;
 
 // Which way a hand's open fingers point and its palm faces, square to each other.
@@ -52,6 +53,11 @@ struct figure_arm {
 
 // The way `arm`'s resting hand points and faces.
 hand_frame resting_hand(const figure_arm& arm);
+
+// The hand closed round `bar` with its palm towards `palm`, and from its wrist
+// to the bar's middle: against the palm's front, inside the curled fingers.
+hand_frame hand_round(const held_bar& bar, const glm::vec3& palm, bool right);
+glm::vec3 held_bar_offset(const held_bar& bar, const glm::vec3& palm, bool right, const dap_hand_size& size);
 
 // Left, then right. `eye_height` is the figure's walking eye height as drawn
 // (scaled); `ball_radius` places a swinging club. Without `with_watch`, the

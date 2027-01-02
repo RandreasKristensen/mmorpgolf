@@ -15,6 +15,7 @@ world_marker_scene marker_scene_for(const render_data& data, const int scene_hei
     markers.flags_out = &data.flags_out;
     markers.lying_flags = &data.lying_flags;
     markers.carried_flags = &data.carried_flags;
+    markers.level_flags = &data.level_flags;
     markers.collectibles = &data.collectibles;
     markers.ground_marks = &data.ground_marks;
     markers.turf_pieces = &data.turf_pieces;

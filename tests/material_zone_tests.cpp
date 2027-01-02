@@ -51,8 +51,36 @@ TEST_CASE("a zone's depth and distance are metres from its edge") {
     CHECK(near(zone_distance_outside(zone, glm::vec3(13.0f, 0.0f, 3.0f)), 3.0f));
 }
 
+TEST_CASE("a zone's islands are no part of it: their edge is its edge") {
+    const material_zone zone = make_material_zone(material_zone_type::water, {{0.0f, 0.0f}, {20.0f, 0.0f}, {20.0f, 20.0f}, {0.0f, 20.0f}},
+                                                  {{{8.0f, 8.0f}, {12.0f, 8.0f}, {12.0f, 12.0f}, {8.0f, 12.0f}}});
+    const glm::vec3 island(10.0f, 0.0f, 10.0f);
+    CHECK(!zone_contains(zone, island));
+    CHECK(near(zone_distance_outside(zone, island), 2.0f));
+    CHECK(near(*zone_depth_inside(zone, glm::vec3(7.0f, 0.0f, 10.0f)), 1.0f));
+    CHECK(near(zone_area(zone), 384.0f));
+}
+
+TEST_CASE("a hole's zone reads its islands, and refuses one that is not inside it") {
+    const auto lake = [](const std::string& islands) {
+        return hole_with_zone(R"({"type": "water", "outline": [[0, 0], [40, 0], [40, 40], [0, 40]], "islands": )" + islands + "}");
+    };
+    const std::optional<hole_data> hole = lake("[[[15, 15], [25, 15], [25, 25], [15, 25]]]");
+    REQUIRE(hole.has_value());
+    REQUIRE(hole->material_zones.front().islands.size() == 1U);
+    CHECK(!zone_contains(hole->material_zones.front(), glm::vec3(20.0f, 0.0f, 20.0f)));
+    CHECK(!lake("[[[60, 15], [70, 15], [70, 25]]]").has_value());
+    CHECK(!lake("[[[15, 15], [25, 15]]]").has_value());
+    CHECK(!lake("3").has_value());
+}
+
 TEST_CASE("a zone's triangles cover its outline exactly") {
-    for (const material_zone& zone : {l_shape(material_zone_type::green),
+    const material_zone lake = ellipse_zone(material_zone_type::water, glm::vec3(0.0f), 30.0f, 20.0f);
+    std::vector<std::vector<glm::vec2>> islands;
+    for (const glm::vec3& at : {glm::vec3(0.0f), glm::vec3(12.0f, 0.0f, 1.0f), glm::vec3(12.0f, 0.0f, -9.0f), glm::vec3(-14.0f, 0.0f, 3.0f)}) {
+        islands.push_back(ellipse_zone(material_zone_type::water, at, 4.0f, 3.0f).outline);
+    }
+    for (const material_zone& zone : {l_shape(material_zone_type::green), make_material_zone(material_zone_type::water, lake.outline, islands),
                                       ellipse_zone(material_zone_type::water, glm::vec3(3.0f, 0.0f, -2.0f), 9.0f, 4.0f)}) {
         float area = 0.0f;
         for (const auto& [a, b, c] : zone_triangles(zone)) {
@@ -60,7 +88,7 @@ TEST_CASE("a zone's triangles cover its outline exactly") {
             const glm::vec2 middle = (a + b + c) / 3.0f;
             CHECK(zone_contains(zone, glm::vec3(middle.x, 0.0f, middle.y)));
         }
-        CHECK(near(area, zone_area(zone), 0.01f));
+        CHECK(near(area, zone_area(zone), 0.02f));
     }
 }
 

@@ -1,24 +1,37 @@
 #include "renderer/grass_field.h"
 
+#include <algorithm>
 #include <functional>
 
+#include "physics/parallel.h"
 #include "renderer/grass_baker.h"
 #include "renderer/grass_cache.h"
 #include "renderer/grass_tile_backing.h"
 #include "renderer/grass_tiles.h"
 
 namespace {
-// Bakes every tile in turn and hands each one's packed bytes and bounds to
-// `keep`, which says whether to go on.
-void bake_tiles(grass_baker& baker, const grass_tile_extent& extent, std::vector<grass_tile_info>& tiles,
+// Tiles baked side by side before they are kept, so a course's worth of
+// packed tiles is never held at once.
+constexpr std::size_t batch_tiles = 256;
+
+// Bakes every tile and hands each one's packed bytes and bounds, in slot
+// order, to `keep`, which says whether to go on.
+void bake_tiles(const grass_baker& baker, const grass_tile_extent& extent, std::vector<grass_tile_info>& tiles,
                 const std::function<bool(std::size_t, const std::vector<std::uint8_t>&, const grass_tile_info&)>& keep) {
-    grass_exact_tile exact;
-    for (int tz = 0; tz < extent.counts.y; ++tz) {
-        for (int tx = 0; tx < extent.counts.x; ++tx) {
-            const std::size_t slot = static_cast<std::size_t>(tz) * extent.counts.x + tx;
-            if (!baker.bake(extent.first_tile + glm::ivec2(tx, tz), exact)) { continue; }
-            const std::vector<std::uint8_t> bytes = pack_grass_tile(exact, tiles[slot]);
-            if (!keep(slot, bytes, tiles[slot])) { return; }
+    std::vector<std::vector<std::uint8_t>> packed;
+    for (std::size_t first = 0; first < tiles.size(); first += batch_tiles) {
+        // A tile nothing grows in stays empty.
+        packed.assign(std::min(batch_tiles, tiles.size() - first), {});
+        parallel_with(packed.size(), 4, [&] {
+            return [&, grid = std::vector<glm::vec3>(), exact = grass_exact_tile()](const std::size_t i) mutable {
+                const int slot = static_cast<int>(first + i);
+                if (baker.bake(extent.first_tile + glm::ivec2(slot % extent.counts.x, slot / extent.counts.x), grid, exact)) {
+                    packed[i] = pack_grass_tile(exact, tiles[first + i]);
+                }
+            };
+        });
+        for (std::size_t i = 0; i < packed.size(); ++i) {
+            if (!packed[i].empty() && !keep(first + i, packed[i], tiles[first + i])) { return; }
         }
     }
 }
@@ -49,7 +62,7 @@ grass_field bake_grass_field(const render_static_mesh& ground, const render_stat
         }
     }
 
-    grass_baker baker(ground, overlay, tees);
+    const grass_baker baker(ground, overlay, tees);
     if (!cache_directory.empty()) {
         grass_cache_writer writer(cache_directory, shape);
         if (writer.ok()) {

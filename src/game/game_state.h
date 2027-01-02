@@ -177,9 +177,9 @@ struct shot_preview {
 struct address_state {
     shot_setup setup;
     bool approaching = false;
-    // Eye offset held after impact; only deliberate action releases the posture.
+    // How far I am still bent over the ball after impact (1 at address, 0
+    // upright; address_play.h body_after_shot); only deliberate action releases it.
     float posture = 0.0f;
-    glm::vec3 eye_offset{0.0f};
     std::optional<shot_preview> preview;
     address_look look;
     std::optional<look_snap> snap;
@@ -439,7 +439,9 @@ struct game_state {
     place_marks marks;
     // What I hold to care for the course (game/care_rules.h); emptied on leaving the place.
     care_hands care;
-    // When I last struck a ball (shared clock): my marks made since pay no care XP.
+    // What I am putting right just now, until it is done or I walk off (game/course_care.h).
+    std::optional<care_work> care_work;
+    // When I last struck a ball (shared clock): my marks but divot holes made since pay no care XP.
     std::int64_t last_stroke_ms = 0;
     // Offline: the footprints my feet and the ruts my cart's tyres are laying (game/movement_marks.h).
     mark_trail foot_trail;

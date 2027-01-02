@@ -225,11 +225,12 @@ TEST_CASE("hands: every arm ends in a hand, walking, seated and in a mirror, but
     game_state game = started_hole();
     auto data = make_render_data(game, shipped_text_assets(), shipped_content().skills, {}, test_props(), 60, true);
     REQUIRE(data.my_figure);
-    for (const auto& hand : data.my_figure->hands) {
+    for (std::size_t i = 0; i < 2; ++i) {
+        const auto& hand = data.my_figure->hands[i];
         REQUIRE(hand);
-        // A fist hanging at my side, its palm towards me.
+        // A fist hanging at my side, its palm towards me; my club hand closed round the club.
         CHECK(hand->fingers.y < -0.9f);
-        CHECK(hand->grip == 1.0f);
+        CHECK((data.my_figure->held_bars[i] ? hand->grip > 0.3f : hand->grip == 1.0f));
     }
     // The hanging hands are the arms' ends.
     const std::array<figure_arm, 2> arms = figure_arms(*data.my_figure, data.avatar_eye_height * data.my_figure->scale,

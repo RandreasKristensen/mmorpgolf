@@ -26,6 +26,7 @@ inline constexpr float figure_head_height = 0.90f;
 // are at address, so the camera I aim through is my figure's.
 const glm::vec3 figure_eye(0.0f, 0.905f, 0.04f);
 const glm::vec3 figure_shoulder(0.168f, 0.78f, 0.0f);
+const glm::vec3 figure_hanging_hand(0.212f, 0.46f, 0.0f);
 
 // At address the golfer bends forward from the hips, a real setup's spine
 // angle, the hips pushed back a little: everything above the hips turns about

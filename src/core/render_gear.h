@@ -11,9 +11,11 @@
 #include "game/prop_loader.h"
 #include "renderer/dap_pose.h"
 #include "renderer/render_data.h"
+#include "renderer/swing_club.h"
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <utility>
 #include <string>
@@ -33,6 +35,8 @@ struct cart_fit_memo {
         render_cart fit;
     };
     std::vector<entry> entries;
+    // Each carried club's head as drawn, by its model and loft (core/render_held.h).
+    std::map<std::pair<std::string, float>, club_fit> club_heads;
     std::uint64_t revision = 0;  // game_state::static_anchors' and terrain_render_revision, combined, when built
 };
 

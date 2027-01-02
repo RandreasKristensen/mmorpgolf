@@ -29,11 +29,10 @@ constexpr float back_tilt_degrees = 22.0f;
 // high, this far behind the figure.
 constexpr float back_bottom_height_share = 0.3f;
 constexpr float back_out_share = 0.135f;
-// A carried club: in the hanging hand on the golfer's side, its shaft this
-// far from upright, head forward.
-constexpr float carry_lean_degrees = 46.0f;
-// Spares bundled with it turn this far apart about the grip.
+// Spares bundled with a carried club turn this far apart about the grip.
 constexpr float carried_fan_degrees = 12.0f;
+// A stooping golfer's club hand stays this far off the ground (of their height).
+constexpr float carried_lowest_hand = 0.12f;
 // Leave room under the grip and above the mouth for the club's head.
 constexpr float bag_bottom_clearance = 0.04f;
 constexpr float bag_head_clearance = 0.08f;
@@ -77,16 +76,22 @@ glm::mat4 back_bag_frame(const render_remote_avatar& figure, const float eye_hei
     return posed_model(bottom, up, -forward, glm::vec3(1.0f)) * glm::translate(glm::mat4(1.0f), -model.point("hang"));
 }
 
-glm::mat4 carried_club_frame(const render_remote_avatar& figure, const float eye_height, const prop_model& model) {
-    const glm::vec3 forward = yaw_direction(figure.yaw);
-    const glm::vec3 side = -yaw_left(forward) * (figure.left_handed ? -1.0f : 1.0f);
-    const float lean = glm::radians(carry_lean_degrees);
+float carried_spare_fan(const std::size_t spare) {
+    return (spare % 2 == 0 ? 1.0f : -1.0f) * static_cast<float>(spare / 2 + 1) * glm::radians(carried_fan_degrees);
+}
+
+glm::mat4 carried_club_frame(const render_remote_avatar& figure, const float eye_height, const prop_model& model, const float lean,
+                             const float fan) {
+    const glm::vec3 facing = yaw_direction(figure.yaw);
+    const glm::vec3 side = -yaw_left(facing) * (figure.left_handed ? -1.0f : 1.0f);
+    const glm::vec3 forward = yaw_direction(figure.yaw + fan);
     // The model's y runs up the shaft from the head; its z is where the face looks.
     const glm::vec3 up = world_up * std::cos(lean) - forward * std::sin(lean);
     const float h = eye_height * figure_height_scale;
     const float drop = figure_crouch_drop * glm::clamp(figure.crouch, 0.0f, 1.0f);
-    const glm::vec3 grip =
-        figure.position + world_up * ((figure_hanging_hand.y - drop) * h) + side * (figure_hanging_hand.x * h);
+    const glm::vec3 hand = figure_hanging_hand_at(figure.stoop);
+    const glm::vec3 grip = figure.position + world_up * (std::max(carried_lowest_hand, hand.y - drop) * h) + side * (hand.x * h) +
+        facing * (hand.z * h) + figure.carried_club_hold;
     return posed_model(grip, up, forward, glm::vec3(1.0f)) * glm::translate(glm::mat4(1.0f), -model.point("grip"));
 }
 
@@ -200,7 +205,7 @@ handled_club_pose handling_club_pose(const render_remote_avatar& figure, const f
     // Pull the grip completely clear before the shaft turns over the rim.
     glm::mat4 clear = seated;
     clear[3] += glm::vec4(up * (glm::dot(mouth - glm::vec3(seated * glm::vec4(grip, 1.0f)), up) + bag_head_clearance), 0.0f);
-    const glm::mat4 carried = carried_club_frame(figure, eye_height, club);
+    const glm::mat4 carried = carried_club_frame(figure, eye_height, club, figure.carried_club_lean);
     const float t = glm::clamp(progress, 0.0f, 1.0f);
     const bool turning = drawing ? t >= 0.5f : t < 0.5f;
     const float phase = t < 0.5f ? t * 2.0f : (t - 0.5f) * 2.0f;
@@ -242,19 +247,14 @@ void append_figure_gear(prop_batch& batch, const render_remote_avatar& figure, c
         return;
     }
     if (const prop_model* club = find_model(props, figure.carried_club_model)) {
-        append_club_model(batch, *club, carried_club_frame(figure, eye_height, *club), figure.carried_club_loft_degrees, glow, club_head_scale);
+        append_club_model(batch, *club, carried_club_frame(figure, eye_height, *club, figure.carried_club_lean), figure.carried_club_loft_degrees, glow, club_head_scale);
     }
     // Spares fanned either side of it about the grip, as golfers carry two or three.
     for (std::size_t i = 0; i < figure.carried_spares.size(); ++i) {
         const render_bag_club& spare = figure.carried_spares[i];
         if (const prop_model* club = find_model(props, spare.model)) {
-            const glm::mat4 frame = carried_club_frame(figure, eye_height, *club);
-            const float side = (i % 2 == 0 ? 1.0f : -1.0f) * static_cast<float>(i / 2 + 1);
-            const glm::vec3 grip(frame * glm::vec4(club->point("grip"), 1.0f));
-            const glm::mat4 fanned = glm::translate(glm::mat4(1.0f), grip) *
-                glm::rotate(glm::mat4(1.0f), glm::radians(carried_fan_degrees) * side, world_up) *
-                glm::translate(glm::mat4(1.0f), -grip) * frame;
-            append_club_model(batch, *club, fanned, spare.loft_degrees, glow, club_head_scale);
+            const glm::mat4 frame = carried_club_frame(figure, eye_height, *club, spare.lean, carried_spare_fan(i));
+            append_club_model(batch, *club, frame, spare.loft_degrees, glow, club_head_scale);
         }
     }
 }

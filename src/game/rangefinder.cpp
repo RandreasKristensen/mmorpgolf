@@ -1,11 +1,16 @@
 #include "game/rangefinder.h"
 
+#include "game/address_play.h"
+#include "game/address_view.h"
+#include "game/body_shape.h"
 #include "game/game_state.h"
 #include "game/golf_cart.h"
 #include "game/green_read.h"
 #include "game/mode_dispatch.h"
 #include "game/progress_rules.h"
 #include "game/remote_players.h"
+#include "game/seat_look.h"
+#include "game/seated_body.h"
 #include "physics/vector_math.h"
 
 #include <algorithm>
@@ -40,11 +45,38 @@ glm::vec3 nearest_on_flagstick(const glm::vec3& eye, const glm::vec3& look, cons
     const float along = denom > 0.00001f ? (glm::dot(world_up, from_foot) - b * glm::dot(look, from_foot)) / denom : 0.0f;
     return foot + world_up * std::clamp(along, 0.0f, height);
 }
+
+// How far I am down in a cart's seat: 0 on foot, 1 sat, between stepping in or out.
+float my_seated_share(const game_state& state) {
+    if (!state.ride) { return 0.0f; }
+    if (!state.ride->step) { return 1.0f; }
+    const cart_step& step = *state.ride->step;
+    const float seconds = state.tuning.cart.step_seconds;
+    const float t = seconds > 0.0f ? clamp01(step.elapsed / seconds) : 1.0f;
+    const float eased = t * t * (3.0f - 2.0f * t);
+    return step.getting_in ? eased : 1.0f - eased;
+}
 }
 
 glm::vec3 first_person_eye(const game_state& state) {
-    const glm::vec3 upright = world_up * my_eye_height(state);
-    return state.player.position + glm::mix(upright, state.address.eye_offset, state.address.posture);
+    glm::vec3 upright = world_up * my_eye_height(state);
+    if (const float seated = my_seated_share(state); seated > 0.0f) {
+        const float scale = my_golfer_scale(state);
+        const float height = scale * standard_height_meters(state.tuning) / state.tuning.scale.meters_per_world_unit;
+        upright = glm::mix(upright,
+                           seated_eye_offset(posture_seated(scale, state.tuning),
+                                             seat_look_pose_at(state.ride->look, state.tuning.cart.look_back).twist, state.player.yaw, height),
+                           seated);
+    }
+    if (state.address.posture <= 0.0f) { return state.player.position + upright; }
+    // My bent figure's eyes, easing to where I look from upright.
+    const shot_body body = body_after_shot(state);
+    const float height = my_golfer_scale(state) * standard_height_meters(state.tuning) / state.tuning.scale.meters_per_world_unit;
+    const auto eyes = [height](const float yaw, const float bend) {
+        const glm::vec3 eye = bent_at_hips(figure_eye, bend) * height;
+        return yaw_direction(yaw) * eye.z + world_up * eye.y;
+    };
+    return state.player.position + eyes(body.yaw, body.bend_radians) + (upright - eyes(body.yaw, 0.0f)) * (1.0f - body.share);
 }
 
 glm::vec3 first_person_look(const game_state& state) {

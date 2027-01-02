@@ -14,6 +14,8 @@ inline constexpr tree_shape default_tree_shape{0.35f, 2.4f, 1.6f, 3.2f};
 // points, positive width) is missing or malformed, or when an optional field,
 // tree or material zone is present but malformed.
 parsed<hole_data> parse_hole_from_text(const std::string& text);
+// The same from a hole already parsed as JSON.
+parsed<hole_data> parse_hole(const json& root);
 
 // Shared authored vegetation and surface zones, in hole or world coordinates.
 // An omitted array is none; one malformed entry refuses them all. A zone is

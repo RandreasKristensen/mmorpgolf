@@ -74,6 +74,7 @@ TEST_CASE("a tile baked alone has the nodes one dense raster of the whole lattic
     CHECK(extent.counts.x >= 4);
     CHECK(extent.first_tile.x < 0);
     CHECK(extent.first_tile.y < 0);
+    std::vector<glm::vec3> grid;
     grass_exact_tile exact;
     int baked = 0;
     int heavy = 0;
@@ -81,7 +82,7 @@ TEST_CASE("a tile baked alone has the nodes one dense raster of the whole lattic
     for (int tz = 0; tz < extent.counts.y; ++tz) {
         for (int tx = 0; tx < extent.counts.x; ++tx) {
             const glm::ivec2 tile = extent.first_tile + glm::ivec2(tx, tz);
-            const bool reached = baker.bake(tile, exact);
+            const bool reached = baker.bake(tile, grid, exact);
             baked += reached ? 1 : 0;
             for (int z = 0; z < grass_tile_nodes; ++z) {
                 for (int x = 0; x < grass_tile_nodes; ++x) {

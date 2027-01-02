@@ -1,8 +1,10 @@
 #include "renderer/render_mesh_lod.h"
 
+#include "physics/parallel.h"
 #include "renderer/chunk_thinner.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 #include <glm/common.hpp>
@@ -40,22 +42,37 @@ void build_render_mesh_lod(render_static_mesh& mesh, const terrain_lod_style& st
         }
     }
 
-    std::vector<std::vector<std::uint32_t>> lists(levels);
-    std::vector<std::uint32_t> local_of(mesh.vertices.size(), chunk_thinner::none);
-    chunk_thinner thinner(mesh.vertices, style.attribute_error);
-    for (render_mesh_chunk& chunk : mesh.chunks) {
-        if (!thinner.load(mesh.indices, chunk, shared, local_of)) {
-            continue;
-        }
-        render_mesh_chunk::span previous;
-        for (std::size_t level = 0; level < levels; ++level) {
-            if (thinner.thin_to(mesh.lod_error_meters[level])) {
-                previous.first = static_cast<std::uint32_t>(lists[level].size());
-                thinner.append_alive(lists[level]);
-                previous.count = static_cast<std::uint32_t>(lists[level].size()) - previous.first;
-                previous.list = static_cast<std::uint8_t>(level + 1U);
+    // Each chunk's own lists, thinned side by side and then joined in chunk order.
+    using chunk_lists = std::array<std::vector<std::uint32_t>, max_terrain_lod_levels>;
+    std::vector<chunk_lists> thinned(mesh.chunks.size());
+    parallel_with(mesh.chunks.size(), 1, [&] {
+        return [&, thinner = chunk_thinner(mesh.vertices, style.attribute_error),
+                local_of = std::vector<std::uint32_t>(mesh.vertices.size(), chunk_thinner::none)](const std::size_t c) mutable {
+            render_mesh_chunk& chunk = mesh.chunks[c];
+            if (!thinner.load(mesh.indices, chunk, shared, local_of)) {
+                return;
             }
-            chunk.coarse[level] = previous;
+            render_mesh_chunk::span previous;
+            for (std::size_t level = 0; level < levels; ++level) {
+                if (thinner.thin_to(mesh.lod_error_meters[level])) {
+                    thinner.append_alive(thinned[c][level]);
+                    previous.first = 0;
+                    previous.count = static_cast<std::uint32_t>(thinned[c][level].size());
+                    previous.list = static_cast<std::uint8_t>(level + 1U);
+                }
+                chunk.coarse[level] = previous;
+            }
+        };
+    });
+    std::vector<std::vector<std::uint32_t>> lists(levels);
+    for (std::size_t c = 0; c < mesh.chunks.size(); ++c) {
+        for (render_mesh_chunk::span& span : mesh.chunks[c].coarse) {
+            if (span.count > 0) {
+                span.first = static_cast<std::uint32_t>(lists[span.list - 1U].size());
+            }
+        }
+        for (std::size_t level = 0; level < levels; ++level) {
+            lists[level].insert(lists[level].end(), thinned[c][level].begin(), thinned[c][level].end());
         }
     }
     std::vector<std::uint32_t> offsets(levels, 0);

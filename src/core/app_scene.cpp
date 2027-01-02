@@ -42,7 +42,8 @@ void app::refresh_render_meshes() {
         with_cart_paths(make_terrain_render_mesh({&game_.area.material_overlay}, revision, colors.ground, light, &game_.area),
                         game_.area, colors.ground.cart_path, light);
     grass_field_ = bake_grass_field(terrain_render_mesh_, material_overlay_render_mesh_, game_.area.tee_boxes, grass_cache_dir_);
-    fences_ = build_render_fences(game_.area, revision, props_.at(fence_model).color("post"), game_.tuning.fence.pole_radius);
+    fences_ = build_render_fences(game_.area, revision, props_.at(fence_model).color("post"), game_.tuning.fence.pole_radius,
+                                  colors.ground.bridge_timber);
     water_ = build_render_water(game_.area, revision);
     floodlights_ = build_render_floodlights(game_.area, revision, props_.at(floodlight_model));
     course_map_ = build_course_map_sheet(game_.area, ui_lines_, revision);

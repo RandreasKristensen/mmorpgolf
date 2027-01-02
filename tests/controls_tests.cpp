@@ -999,10 +999,10 @@ TEST_CASE("F held at the pin takes the flag into my hands; I walk off with it, a
     for (int i = 0; i < 60; ++i) { update_game(state, forward, 0.05f); }
     CHECK(horizontal_distance(state.player.position, target.centre) > state.tuning.player.flag_reach);
     CHECK(carrying_flag(state));
-    // Drawn upright at my side, where I walked to.
-    const std::optional<glm::vec3> held = carried_flag_foot(state, my_flag_account(state));
+    // Drawn level at my side, where I walked to.
+    const std::optional<carried_flag> held = carried_flag_at(state, my_flag_account(state), 2.1f);
     REQUIRE(held.has_value());
-    CHECK(horizontal_distance(*held, state.player.position) < 1.0f / state.tuning.scale.meters_per_world_unit);
+    CHECK(horizontal_distance(0.5f * (held->foot + held->tip), state.player.position) < 1.0f / state.tuning.scale.meters_per_world_unit);
 }
 
 TEST_CASE("F held takes the flag out while my ball is still moving") {

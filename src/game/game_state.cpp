@@ -76,6 +76,9 @@ void update_overlays(game_state& state, const game_input& input, const float dt)
     state.course_map_view = !state.course_map_active || input.toggle_course_map ? course_map_view{}
         : zoomed_course_map(state.course_map_view,
               course_map_zoom_factor(input.map_zoom_notches, input.map_zoom_travel, state.tuning.setup), input.map_pointer, state.tuning.setup);
+    // The arrows move my view over the course, so the course goes the other way.
+    state.course_map_view = panned_course_map(
+        state.course_map_view, input.map_pan - glm::vec2(input.map_slide) * (state.tuning.setup.map_pan_per_second * dt));
     state.scorecard_active = walking && input.scorecard_held && state.round.has_value();
     // After the map and the scorecard, which keep it down.
     update_rangefinder(state, input, dt);

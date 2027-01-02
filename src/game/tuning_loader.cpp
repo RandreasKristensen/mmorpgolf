@@ -362,6 +362,7 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     tuning.setup.map_zoom_most = setup.number("map_zoom_most");
     tuning.setup.map_zoom_per_notch = setup.number("map_zoom_per_notch");
     tuning.setup.map_zoom_per_travel = setup.number("map_zoom_per_travel");
+    tuning.setup.map_pan_per_second = setup.number("map_pan_per_second");
     if (tuning.setup.map_zoom_most < 1.0f || tuning.setup.map_zoom_per_notch <= 1.0f || tuning.setup.map_zoom_per_travel <= 1.0f) {
         missing.push_back("setup.map_zoom_*");
     }
@@ -398,8 +399,8 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     }
     const section_reader posture{player.section ? json_object(*player.section, "address_posture") : nullptr,
                                  "player.address_posture", &missing};
-    for (const auto& [key, field] : {std::pair<const char*, float*>{"hands_meet_share", &tuning.player.address_posture.hands_meet_share},
-        {"hand_height_share", &tuning.player.address_posture.hand_height_share},
+    for (const auto& [key, field] : {std::pair<const char*, float*>{"hand_height_share", &tuning.player.address_posture.hand_height_share},
+        {"short_reach_share", &tuning.player.address_posture.short_reach_share},
         {"bend_per_meter_degrees", &tuning.player.address_posture.bend_per_meter_degrees},
         {"min_bend_degrees", &tuning.player.address_posture.min_bend_degrees},
         {"max_bend_degrees", &tuning.player.address_posture.max_bend_degrees}}) {
@@ -451,6 +452,10 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     tuning.cart.time_scale = cart.number("time_scale");
     tuning.cart.seat_offset = cart.number("seat_offset");
     tuning.cart.rear_seat_behind = cart.number("rear_seat_behind");
+    tuning.cart.seat_height_meters = cart.number("seat_height_meters");
+    tuning.cart.floor_height_meters = cart.number("floor_height_meters");
+    tuning.cart.roof_underside_meters = cart.number("roof_underside_meters");
+    tuning.cart.footwell_meters = cart.number("footwell_meters");
     tuning.cart.bag_behind_seat = cart.number("bag_behind_seat");
     tuning.cart.board_reach = cart.number("board_reach");
     tuning.cart.door_depth = cart.number("door_depth");
@@ -474,6 +479,7 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     tuning.cart.push_force_n = cart.number("push_force_n");
     tuning.cart.push_speed_mps = cart.number("push_speed_mps");
     tuning.cart.push_reach = cart.number("push_reach");
+    tuning.cart.push_hold_seconds = cart.number("push_hold_seconds");
     tuning.cart.sand_bottle_at = cart.vec3("sand_bottle_at");
     tuning.cart.right_turn_seconds = cart.number("right_turn_seconds");
     tuning.cart.step_out_distance = cart.number("step_out_distance");
@@ -721,6 +727,10 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     tuning.cart_path.top_lift = cart_path.number("top_lift");
     tuning.cart_path.ball_stimp_feet = cart_path.number("ball_stimp_feet");
     tuning.cart_path.clearance = cart_path.number("clearance");
+    tuning.cart_path.bridge_grade = cart_path.number("bridge_grade");
+    tuning.cart_path.bridge_lean = cart_path.number("bridge_lean");
+    tuning.cart_path.kerb_height = cart_path.number("kerb_height");
+    tuning.cart_path.kerb_width = cart_path.number("kerb_width");
     if (!(tuning.cart_path.piece_length > 0.0f)) {
         missing.push_back("cart_path.piece_length (positive)");
     }
@@ -971,9 +981,15 @@ game_tuning_parse_result parse_game_tuning(const json& root) {
     m.sand_mark_plug_scale = marks.number("sand_mark_plug_scale");
     m.green_mark_stimp_scale = marks.number("green_mark_stimp_scale");
     m.repair_seconds = marks.number("repair_seconds");
+    m.fill_seconds = marks.number("fill_seconds");
+    m.rake_seconds = marks.number("rake_seconds");
+    m.rake_take_seconds = marks.number("rake_take_seconds");
     m.rake_radius_meters = marks.number("rake_radius_meters");
+    m.rake_aim_meters = marks.number("rake_aim_meters");
+    m.rake_take_reach_meters = marks.number("rake_take_reach_meters");
     m.care_reach_meters = marks.number("care_reach_meters");
     m.rake_off_edge_meters = marks.number("rake_off_edge_meters");
+    m.rake_spacing_meters = marks.number("rake_spacing_meters");
     m.care_stance_meters = marks.number("care_stance_meters");
     m.care_line_meters = marks.number("care_line_meters");
     m.care_line_half_width_meters = marks.number("care_line_half_width_meters");

@@ -1,6 +1,6 @@
 #pragma once
 
-// The compass held up in the hand without the watch: out of the pocket and
+// The compass held up in the hand without the clubs, a right-hander's left: out of the pocket and
 // up in front of the chest, flat in the palm so its needle swings free and
 // points north, below the eye where a glance down reads it. One pose for my
 // first-person view, every figure and its reflection. The compass model's

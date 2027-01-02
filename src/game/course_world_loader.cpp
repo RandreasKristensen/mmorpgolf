@@ -259,20 +259,28 @@ std::optional<hub_anchor> anchor_from_json(const json& object, const char* key) 
 
 parsed<course_world_definition> parse_world_from_text(const std::string& text, const course_definition* course) {
     const std::optional<json> root = parse_json(text);
-    if (!root || !root->is_object()) {
+    return root ? parse_world(*root, course) : parsed<course_world_definition>{std::nullopt, "not a JSON object"};
+}
+
+parsed<std::vector<course_world_hole_start>> parse_hole_starts(const json& root, const course_definition& course) {
+    return hole_starts_from_json(root, course);
+}
+
+parsed<course_world_definition> parse_world(const json& root, const course_definition* course) {
+    if (!root.is_object()) {
         return {std::nullopt, "not a JSON object"};
     }
 
     course_world_definition world;
-    if (const json* hub = json_object(*root, "hub")) {
+    if (const json* hub = json_object(root, "hub")) {
         const std::optional<hub_anchor> book = anchor_from_json(*hub, "book");
         if (!book || course) {
             return {std::nullopt, course ? "hub: in a course's world" : "hub.book: not a position and a reach above 0"};
         }
         world.hub = hub_anchors{*book, {}, {}};
     }
-    if (root->contains("bus_stop")) {
-        const auto stop = json_object(*root, "bus_stop");
+    if (root.contains("bus_stop")) {
+        const auto stop = json_object(root, "bus_stop");
         const auto position = stop ? json_vec3(*stop, "position") : std::nullopt;
         const auto heading = stop ? json_float(*stop, "heading") : std::nullopt;
         if (!position || !heading) {
@@ -280,9 +288,9 @@ parsed<course_world_definition> parse_world_from_text(const std::string& text, c
         }
         world.bus_stop = bus_stop{*position, *heading};
     }
-    world.id = json_string(*root, "id").value_or("");
-    world.name = json_string(*root, "name").value_or(world.id);
-    const std::optional<bool> tee_mats = json_bool_or(*root, "tee_mats", false);
+    world.id = json_string(root, "id").value_or("");
+    world.name = json_string(root, "name").value_or(world.id);
+    const std::optional<bool> tee_mats = json_bool_or(root, "tee_mats", false);
     if (!tee_mats) {
         return {std::nullopt, "tee_mats: not true or false"};
     }
@@ -290,30 +298,30 @@ parsed<course_world_definition> parse_world_from_text(const std::string& text, c
 
     if (course) {
         world.day_of_year = day_of_year(course->sky.month, course->sky.day);
-        parsed<std::vector<course_world_hole_start>> starts = hole_starts_from_json(*root, *course);
+        parsed<std::vector<course_world_hole_start>> starts = hole_starts_from_json(root, *course);
         if (!starts.value) {
             return {std::nullopt, starts.error};
         }
         world.hole_starts = std::move(*starts.value);
     }
 
-    parsed<std::vector<material_zone>> zones = material_zones_from_json(*root);
+    parsed<std::vector<material_zone>> zones = material_zones_from_json(root);
     if (!zones.value) {
         return {std::nullopt, zones.error};
     }
     world.zones = std::move(*zones.value);
-    parsed<std::vector<tree_instance>> trees = trees_from_json(*root);
+    parsed<std::vector<tree_instance>> trees = trees_from_json(root);
     if (!trees.value) {
         return {std::nullopt, trees.error};
     }
     world.trees = std::move(*trees.value);
-    parsed<std::vector<tree_instance>> bushes = bushes_from_json(*root);
+    parsed<std::vector<tree_instance>> bushes = bushes_from_json(root);
     if (!bushes.value) {
         return {std::nullopt, bushes.error};
     }
     world.trees.insert(world.trees.end(), bushes.value->begin(), bushes.value->end());
 
-    const json* projection = json_object(*root, "projection");
+    const json* projection = json_object(root, "projection");
     const std::optional<float> latitude = projection != nullptr ? json_float(*projection, "origin_lat") : std::nullopt;
     const std::optional<float> longitude = projection != nullptr ? json_float(*projection, "origin_lon") : std::nullopt;
     if (!latitude || !longitude || std::abs(*latitude) > 90.0f || std::abs(*longitude) > 180.0f) {
@@ -322,23 +330,23 @@ parsed<course_world_definition> parse_world_from_text(const std::string& text, c
     world.latitude_deg = *latitude;
     world.longitude_deg = *longitude;
 
-    parsed<height_grid> ground = ground_from_json(*root);
+    parsed<height_grid> ground = ground_from_json(root);
     if (!ground.value) {
         return {std::nullopt, ground.error};
     }
     world.ground = std::move(*ground.value);
-    parsed<std::vector<course_world_cart_road>> roads = json_elements<course_world_cart_road>(*root, "cart_roads", cart_road_from_json);
+    parsed<std::vector<course_world_cart_road>> roads = json_elements<course_world_cart_road>(root, "cart_roads", cart_road_from_json);
     if (!roads.value) {
         return {std::nullopt, roads.error};
     }
     world.cart_roads = std::move(*roads.value);
-    parsed<std::vector<course_world_fence>> fences = json_elements<course_world_fence>(*root, "fences", fence_from_json);
+    parsed<std::vector<course_world_fence>> fences = json_elements<course_world_fence>(root, "fences", fence_from_json);
     if (!fences.value) {
         return {std::nullopt, fences.error};
     }
     world.fences = std::move(*fences.value);
     parsed<std::vector<course_world_collectible>> collectibles =
-        json_elements<course_world_collectible>(*root, "collectibles", collectible_from_json);
+        json_elements<course_world_collectible>(root, "collectibles", collectible_from_json);
     if (!collectibles.value) {
         return {std::nullopt, collectibles.error};
     }

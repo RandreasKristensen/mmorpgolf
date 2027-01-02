@@ -9,34 +9,54 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/vec4.hpp>
 
-TEST_CASE("menu backdrop projects the zenith at the centre with a fixed upright camera") {
-    render_data data;
-    data.area_center = glm::vec3(73.0f, 4.0f, -21.0f);
-    data.camera_position = glm::vec3(10.0f, 1.6f, 20.0f);
-    data.camera_target = glm::vec3(5.0f, 0.0f, 10.0f);
-    frame_menu_backdrop(data);
-    const glm::vec3 eye = data.camera_position;
-    const glm::mat4 view = menu_backdrop_view(data);
-    for (const float aspect : {4.0f / 3.0f, 16.0f / 9.0f, 21.0f / 9.0f}) {
-        const glm::mat4 projection = glm::perspective(glm::radians(65.0f), aspect, 0.1f, 1000.0f);
-        const glm::vec4 zenith = projection * view * glm::vec4(eye + glm::vec3(0, 100, 0), 1.0f);
-        REQUIRE(zenith.w > 0.0f);
-        CHECK(near(zenith.x / zenith.w, 0.0f, 0.0001f));
-        CHECK(near(zenith.y / zenith.w, 0.0f, 0.0001f));
-        const glm::vec4 below = projection * view * glm::vec4(eye - glm::vec3(0, 100, 0), 1.0f);
-        CHECK(below.w < 0.0f);
-        const glm::vec4 north = projection * view * glm::vec4(eye + glm::vec3(0, 100, -20), 1.0f);
-        CHECK(north.y / north.w > 0.0f);
-        for (int column = 0; column < 4; ++column) {
-            for (int row = 0; row < 4; ++row) { CHECK(std::isfinite(view[column][row])); }
+TEST_CASE("behind a menu only sky shows and rain falls down the picture, never at the eye") {
+    for (const float fov : {50.0f, 65.0f, 90.0f}) {
+        render_data data;
+        data.camera_fov_degrees = fov;
+        data.area_center = glm::vec3(73.0f, 4.0f, -21.0f);
+        data.camera_position = glm::vec3(10.0f, 1.6f, 20.0f);
+        data.camera_target = glm::vec3(5.0f, 0.0f, 10.0f);
+        frame_menu_backdrop(data);
+        const glm::vec3 eye = data.camera_position;
+        const glm::mat4 view = glm::lookAt(eye, data.camera_target, glm::vec3(0.0f, 1.0f, 0.0f));
+        for (const float aspect : {4.0f / 3.0f, 16.0f / 9.0f, 21.0f / 9.0f}) {
+            const glm::mat4 view_proj = menu_backdrop_projection(glm::perspective(glm::radians(fov), aspect, 0.1f, 1000.0f)) * view;
+            const auto on_screen = [&](const glm::vec3& point) {
+                const glm::vec4 clip = view_proj * glm::vec4(point, 1.0f);
+                CHECK(clip.w > 0.0f);
+                return glm::vec2(clip) / clip.w;
+            };
+            // The horizon is under the picture.
+            CHECK(on_screen(eye + glm::vec3(0.0f, 0.0f, -500.0f)).y < -1.0f);
+            // Drops come straight down it, at its edges too.
+            for (const float across : {-4.0f, 0.0f, 4.0f}) {
+                const glm::vec3 drop = eye + (data.camera_target - eye) * 6.0f + glm::vec3(across, 3.0f, 0.0f);
+                const glm::vec2 fall = on_screen(drop - glm::vec3(0.0f, 0.3f, 0.0f)) - on_screen(drop);
+                CHECK(fall.y < -0.01f);
+                CHECK(std::abs(fall.x) < 0.001f);
+            }
         }
+        // Fixed, wherever I was.
+        data.camera_position = glm::vec3(-100, 20, 40);
+        frame_menu_backdrop(data);
+        CHECK(near(data.camera_position, eye, 0.0001f));
     }
-    data.camera_position = glm::vec3(-100, 20, 40);
-    data.camera_target = glm::vec3(20, -10, 70);
-    data.clock_seconds = 42.0f;
-    frame_menu_backdrop(data);
-    CHECK(near(glm::length(data.camera_position - eye), 0.0f, 0.0001f));
-    CHECK(near(glm::length(data.camera_target - eye - glm::vec3(0, 1, 0)), 0.0f, 0.0001f));
+}
+
+TEST_CASE("behind a menu the rain is fewer, paler drops, and dry weather has none") {
+    render_streaks rain;
+    rain.count = 1000;
+    rain.alpha = 0.2f;
+    rain.color = glm::vec3(0.5f);
+    rain.velocity = glm::vec3(2.0f, -8.0f, 3.0f);
+    const render_streaks shown = menu_rain(rain);
+    CHECK(shown.count > 0);
+    CHECK(shown.count < rain.count / 2);
+    CHECK(shown.color.g > rain.color.g);
+    CHECK(shown.alpha > rain.alpha);
+    CHECK(near(shown.velocity, glm::vec3(2.0f, -8.0f, 0.0f), 0.0001f));
+    rain.count = 0;
+    CHECK(menu_rain(rain).count == 0);
 }
 
 TEST_CASE("menu backdrop keeps the place sky and weather while hiding gameplay overlays") {

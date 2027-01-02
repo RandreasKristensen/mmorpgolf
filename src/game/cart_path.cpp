@@ -1,5 +1,6 @@
 #include "game/cart_path.h"
 
+#include "game/cart_bridge.h"
 #include "game/play_area.h"
 #include "physics/vector_math.h"
 
@@ -40,21 +41,21 @@ float surface_at(const play_area& area, const glm::vec3& point) {
 }
 
 std::vector<cart_path> lay_cart_paths(const play_area& area, const std::vector<course_world_cart_road>& roads,
-                                      const cart_path_tuning& tuning) {
+                                      const game_tuning& tuning) {
     std::vector<cart_path> paths;
     for (const course_world_cart_road& road : roads) {
         cart_path path;
         path.half_width = road.width * 0.5f;
-        path.joints = joints_along(road.polyline, tuning.piece_length);
+        path.joints = joints_along(road.polyline, tuning.cart_path.piece_length);
         if (path.joints.size() < 2) {
             continue;
         }
         for (glm::vec3& joint : path.joints) {
-            joint.y = surface_at(area, joint) + tuning.top_lift;
+            joint.y = surface_at(area, joint) + tuning.cart_path.top_lift;
         }
         paths.push_back(std::move(path));
     }
-    return paths;
+    return raise_bridges(area, std::move(paths), tuning);
 }
 
 float distance_past_cart_paths(const std::vector<cart_path>& paths, const glm::vec3& point) {
@@ -85,12 +86,14 @@ path_graph graph_of(const std::vector<cart_path>& paths) {
         return found->second;
     };
     for (const cart_path& path : paths) {
-        for (std::size_t i = 0; i + 1 < path.joints.size(); ++i) {
-            const std::size_t a = node(path.joints[i]);
-            const std::size_t b = node(path.joints[i + 1]);
-            if (a != b) {
-                graph.links[a].insert(b);
-                graph.links[b].insert(a);
+        std::vector<std::size_t>& nodes = graph.joint_nodes.emplace_back();
+        for (const glm::vec3& joint : path.joints) {
+            nodes.push_back(node(joint));
+        }
+        for (std::size_t i = 0; i + 1 < nodes.size(); ++i) {
+            if (nodes[i] != nodes[i + 1]) {
+                graph.links[nodes[i]].insert(nodes[i + 1]);
+                graph.links[nodes[i + 1]].insert(nodes[i]);
             }
         }
     }

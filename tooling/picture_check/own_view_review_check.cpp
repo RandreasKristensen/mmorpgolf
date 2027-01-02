@@ -3,6 +3,7 @@
 #include "game/address_view.h"
 #include "game/carried_clubs.h"
 #include "game/course_session.h"
+#include "game/flag_play.h"
 #include "game/game_input.h"
 #include "game/golf_bag.h"
 #include "game/shot_simulation.h"
@@ -60,6 +61,32 @@ game_state reading_watch(const game_state& teed, const float pitch) {
     return state;
 }
 
+// Walking with `holding` (or a flag) in my other hand, looking down and `turn` radians round to it.
+game_state carrying(const game_state& teed, const care_hold holding, const bool flag, const float pitch, const float turn) {
+    game_state state = teed;
+    state.care = care_hands{holding, 0};
+    if (flag) {
+        flag_out out;
+        out.carrier = my_flag_account(state);
+        state.flags_out = {out};
+    }
+    state.look.pitch = pitch;
+    state.look.head_yaw = turn;
+    return state;
+}
+
+// Walking, my compass held up, looking down at it.
+game_state reading_compass(const game_state& teed) {
+    game_state state = teed;
+    game_input hold;
+    hold.compass_held = true;
+    step(state, hold);
+    state.local_unix_ms += 2000;
+    state.look.pitch = -0.35f;
+    step(state, hold);
+    return state;
+}
+
 // A metre behind my bag on my cart, looking into it, eased all the way down.
 game_state into_bag(const game_state& teed) {
     game_state state = teed;
@@ -87,6 +114,11 @@ bool run_own_view_review(const check_course& course, const game_content& content
     views.emplace_back("watch_ahead", reading_watch(teed, 0.0f));
     views.emplace_back("watch_up", reading_watch(teed, 0.6f));
     views.emplace_back("bag", into_bag(teed));
+    views.emplace_back("compass", reading_compass(teed));
+    views.emplace_back("club", carrying(teed, care_hold::none, false, -1.35f, 0.0f));
+    views.emplace_back("rake", carrying(teed, care_hold::rake, false, -1.35f, 0.0f));
+    views.emplace_back("flag", carrying(teed, care_hold::none, true, -0.95f, 0.0f));
+    views.emplace_back("bottle", carrying(teed, care_hold::sand_bottle, false, -0.95f, 0.0f));
     std::printf("  own view review %s\n", options.label.c_str());
     rig.set_conditions(13.0f, false, shown_target(teed.weather));
     bool ok = true;

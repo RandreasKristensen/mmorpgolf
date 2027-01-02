@@ -7,7 +7,10 @@ template <typename T> std::size_t storage(const std::vector<T>& values) {
 std::size_t storage(const std::string& text) { return text.capacity() + 1; }
 std::size_t zones(const std::vector<material_zone>& values) {
     auto bytes = storage(values);
-    for (const auto& value : values) bytes += storage(value.outline);
+    for (const auto& value : values) {
+        bytes += storage(value.outline) + storage(value.islands);
+        for (const auto& island : value.islands) bytes += storage(island);
+    }
     return bytes;
 }
 std::size_t trees(const std::vector<tree_instance>& values) {

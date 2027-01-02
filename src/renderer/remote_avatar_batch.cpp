@@ -38,11 +38,8 @@ constexpr std::size_t figure_quad_count = 1;      // cap brim
 const glm::vec3 hip(0.07f, 0.46f, 0.0f);
 const glm::vec3 foot(0.07f, 0.0f, 0.0f);
 const glm::vec3 shoe(0.07f, 0.05f, 0.03f);
-// Sat at a cart's wheel (cart_batch.h): on its seat, feet on its floor.
-const glm::vec3 seated_hip(0.07f, 0.45f, 0.0f);
-const glm::vec3 seated_knee(0.07f, 0.45f, 0.24f);
-const glm::vec3 seated_foot(0.07f, 0.30f, 0.27f);
-const glm::vec3 seated_shoe(0.07f, 0.30f, 0.31f);
+// Sat in a cart, the shoe's middle ahead of the foot.
+const glm::vec3 seated_shoe_ahead(0.0f, 0.0f, 0.04f);
 // Crouched (handling a bag, reading the green): this far down at full bend
 // (of the height), the knees out ahead of the feet by this much.
 constexpr float crouch_knee_ahead = 0.16f;
@@ -103,21 +100,31 @@ private:
 };
 
 // Torso, neck, head and cap, bent forward `bend` radians from the hips
-// (figure_shape.h), the torso turned `twist` and the head `head_yaw` on the
-// seat (radians, left positive). Seen from its own eyes none of it is drawn:
+// (figure_shape.h); `sitting`, as that has them, the torso turned `twist` and
+// the head `head_yaw` on the seat (radians, left positive). Seen from its own eyes none of it is drawn:
 // they would stand between the eyes and the ball.
-void append_upper_body(const figure_painter& figure, const float bend, const float twist, const float head_yaw,
+void append_upper_body(const figure_painter& figure, const float bend, const seated_posture* sitting, const float twist, const float head_yaw,
                        const figure_view view, const glm::vec3& shirt, const glm::vec3& cap, const glm::vec3& skin) {
     if (view == figure_view::own_eyes) {
         return;
     }
-    const glm::vec3 tilt(bend, twist, 0.0f);
-    figure.cylinder(bent_at_hips(glm::vec3(0.0f, 0.63f, 0.0f), bend), tilt, glm::vec3(0.15f, 0.36f, 0.11f), shirt);
-    figure.cylinder(bent_at_hips(glm::vec3(0.0f, 0.83f, 0.0f), bend), tilt, glm::vec3(0.04f, 0.06f, 0.04f), skin);
-    figure.sphere(bent_at_hips(glm::vec3(0.0f, figure_head_height, 0.0f), bend), figure_head_radius, skin);
-    figure.cylinder(bent_at_hips(glm::vec3(0.0f, 0.965f, 0.0f), bend), tilt, glm::vec3(0.09f, 0.04f, 0.09f), cap);
+    const auto at = [&](const float height) {
+        const glm::vec3 local(0.0f, height, 0.0f);
+        return sitting != nullptr ? seated_point(local, *sitting, twist) : bent_at_hips(local, bend);
+    };
+    // Sat, turned about its own leaning spine (seated_point), as camera_local_model's yaw, pitch and roll.
+    const float lean = sitting != nullptr ? sitting->lean : 0.0f;
+    const glm::vec3 torso_tilt = sitting == nullptr ? glm::vec3(bend, twist, 0.0f)
+        : glm::vec3(std::asin(std::sin(lean) * std::cos(twist)), std::atan2(std::sin(twist), std::cos(lean) * std::cos(twist)),
+                    std::atan2(std::sin(lean) * std::sin(twist), std::cos(lean)));
+    const glm::vec3 tilt(sitting != nullptr ? 0.0f : bend, twist, 0.0f);
+    figure.cylinder(at(0.63f), torso_tilt, glm::vec3(0.15f, 0.36f, 0.11f), shirt);
+    figure.cylinder(at(0.83f), tilt, glm::vec3(0.04f, 0.06f, 0.04f), skin);
+    figure.sphere(at(figure_head_height), figure_head_radius, skin);
+    figure.cylinder(at(0.965f), tilt, glm::vec3(0.09f, 0.04f, 0.09f), cap);
     const glm::vec3 brim(0.11f * std::sin(head_yaw), 0.95f, 0.11f * std::cos(head_yaw));
-    figure.panel(bent_at_hips(brim, bend), glm::vec3(glm::radians(90.0f) + bend, head_yaw, 0.0f), glm::vec2(0.07f, 0.05f), cap);
+    const glm::vec3 brim_at = sitting != nullptr ? at(brim.y) + glm::vec3(brim.x, 0.0f, brim.z) : bent_at_hips(brim, bend);
+    figure.panel(brim_at, glm::vec3(glm::radians(90.0f) + tilt.x, head_yaw, 0.0f), glm::vec2(0.07f, 0.05f), cap);
 }
 
 // Short sleeves: the upper arm in the shirt, the forearm bare.
@@ -161,11 +168,11 @@ void append_remote_avatar(world_marker_batch& batch, const render_remote_avatar&
     const glm::vec3 shirt = remote_tint(clothes, avatar.player_id);
     const glm::vec3 cap = avatar.group_id != 0 ? group_highlight(clothes, avatar.group_id) : clothes.cap;
     // Over the ball (addressing or swinging) the golfer is bent at the hips.
-    const float bend = avatar.seated ? 0.0f : avatar.swing ? avatar.swing->bend_radians : avatar.push ? avatar.push_bend : 0.0f;
+    const float bend = avatar.seated ? 0.0f : avatar.swing ? avatar.swing->bend_radians : avatar.push ? avatar.push_bend : avatar.stoop;
     // Seated, the head follows the view, at most a quarter turn past the shoulders.
     const float twist = avatar.seated ? avatar.look_back.twist : 0.0f;
     const float head = avatar.seated ? glm::clamp(avatar.head_yaw, twist - glm::half_pi<float>(), twist + glm::half_pi<float>()) : 0.0f;
-    append_upper_body(figure, bend, twist, head, view, shirt, cap, clothes.skin);
+    append_upper_body(figure, bend, avatar.seated ? &avatar.sitting : nullptr, twist, head, view, shirt, cap, clothes.skin);
     const arm_colors arms{shirt, clothes.skin};
     const auto append_arms = [&]() {
         for (const figure_arm& arm : figure_arms(avatar, eye_height, ball_radius)) { append_arm(figure, arm, arms, view); }
@@ -176,9 +183,10 @@ void append_remote_avatar(world_marker_batch& batch, const render_remote_avatar&
         for (const bool right : {false, true}) {
             if (!whole) { break; }
             const auto side = [right](const glm::vec3& left) { return right ? mirrored(left) : left; };
-            figure.limb(side(seated_hip), side(seated_knee), leg_radius, clothes.trousers);
-            figure.limb(side(seated_knee), side(seated_foot), leg_radius, clothes.trousers);
-            figure.sphere(side(seated_shoe), shoe_radius, clothes.shoes);
+            const seated_posture& legs = avatar.sitting;
+            figure.limb(side(legs.hip), side(legs.knee), leg_radius, clothes.trousers);
+            figure.limb(side(legs.knee), side(legs.foot), leg_radius, clothes.trousers);
+            figure.sphere(side(legs.foot + seated_shoe_ahead), shoe_radius, clothes.shoes);
         }
         append_arms();
         return;
@@ -262,7 +270,8 @@ eye_pose push_eyes(const render_remote_avatar& figure, const float eye_height, c
     const glm::vec3 moved = eye + (world_up * local.y + forward * (local.z * figure_push_eye_ahead_share)) * h;
     const glm::vec3 look = target - eye;
     const glm::vec3 across = safe_normalize(glm::cross(world_up, look), yaw_left(forward));
-    const float down = std::max(0.0f, figure.push_bend - figure_push_pressed_bend_radians);
+    const float pitch = std::asin(std::clamp(safe_normalize(look, forward).y, -1.0f, 1.0f));
+    const float down = std::clamp(figure.push_bend - figure_push_pressed_bend_radians, 0.0f, std::max(0.0f, pitch + steepest_view_radians));
     return {moved, moved + glm::angleAxis(down, across) * look};
 }
 
@@ -281,7 +290,12 @@ std::optional<prop_holder> remote_prop_holder(const render_remote_avatar& avatar
     const float s = figure_prop_scale;
     const glm::vec3 mouth = figure_mouth * h;
     prop_holder holder;
-    const glm::vec3 head = avatar.position + world_up * (h * figure_head_height);
+    glm::vec3 head = avatar.position + world_up * (h * figure_head_height);
+    if (avatar.seated) {
+        const glm::vec3 local = seated_point(glm::vec3(0.0f, figure_head_height, 0.0f), avatar.sitting, avatar.look_back.twist);
+        const glm::vec3 forward = yaw_direction(avatar.yaw);
+        head = avatar.position + (yaw_left(forward) * local.x + world_up * local.y + forward * local.z) * h;
+    }
     // Anchor the shared holder frame so its cigarette rests at the mouth.
     // The can's grip and its tip-to-pour motion are the first-person ones.
     const glm::vec3 origin = mouth - holder.grip.smokable_filter * s;

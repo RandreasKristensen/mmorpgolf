@@ -657,7 +657,10 @@ A material zone is `{"type": "bunker", "outline": [[x, z], ...]}`: the OSM
 polygon in the hole's frame (`osm_outline.py`), simplified so no dropped point
 is more than `zones.simplify_meters` (0.5 m) off it, and grown about its middle
 to `zones.min_area` when OSM's is smaller. A stream mapped as a line becomes
-overlapping strips `zones.stream_half_width` either side of it. Bunkers closer
+overlapping strips `zones.stream_half_width` either side of it. Water keeps the
+islands OSM maps in it (a multipolygon's inner rings) as `"islands"`, a list of
+outlines: the game leaves the ground there alone. A tee, pin, green, bunker or
+fairway left in water is an error (`UNDER_WATER`). Bunkers closer
 than `zones.bunker_join_gap` (1.5 m, a mapping seam rather than a grass
 island) are joined into one outline by closing them on a grid of
 `zones.bunker_join_cell`; bunkers further apart stay apart, as pot and

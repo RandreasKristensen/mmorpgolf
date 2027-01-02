@@ -232,7 +232,10 @@ def placed_holes(hole_jsons: list[dict], world: dict | None) -> list[dict]:
         for zone in h.get("material_zones", []):
             if _is_outline(zone.get("outline")):
                 outline = [to_world((x, 0.0, z)) for x, z in zone["outline"]]
-                zones.append({"type": zone.get("type"), "outline": outline, "center": osm_outline.centroid(outline)})
+                islands = [[to_world((x, 0.0, z)) for x, z in island] for island in zone.get("islands", [])
+                           if _is_outline(island)]
+                zones.append({"type": zone.get("type"), "outline": outline, "islands": islands,
+                              "center": osm_outline.centroid(outline)})
         line = [to_world(p) for p in h.get("spline", {}).get("control_points", [])]
         placed.append({
             "number": index + 1,
@@ -312,6 +315,23 @@ def _check_loader_contract(findings: Findings, p: dict):
                          f"of at least three [x, z] points round a positive area", n)
         elif osm_outline.crossing_edges(zone["outline"]) is not None:
             findings.add("error", "ZONE_CROSSING", f"hole {n} has a self-crossing {zone.get('type')} outline", n)
+        else:
+            _check_islands(findings, zone, n)
+
+
+def _check_islands(findings: Findings, zone: dict, n: int):
+    """A zone's islands are outlines inside its own, clear of its edge and of each other."""
+    islands = zone.get("islands", [])
+    if not isinstance(islands, list) or not all(_is_outline(island) for island in islands):
+        findings.add("error", "ZONE_FORMAT", f"hole {n} has a {zone.get('type')} zone whose `islands` are not outlines", n)
+        return
+    for i, island in enumerate(islands):
+        if osm_outline.crossing_edges(island) is not None:
+            findings.add("error", "ZONE_CROSSING", f"hole {n} has a self-crossing island in its {zone.get('type')}", n)
+        if (not osm_outline.point_in_polygon(island[0], zone["outline"])
+                or any(osm_outline.rings_cross(island, other) for other in [zone["outline"], *islands[:i]])):
+            findings.add("error", "ZONE_ISLAND", f"hole {n} has an island that is not clear inside its "
+                         f"{zone.get('type')}'s outline", n)
 
 
 def _check_projection(findings: Findings, p: dict, tol: dict, world: dict | None):
@@ -555,6 +575,32 @@ def _check_bus_stop(findings: Findings, placed: list[dict], world: dict, tol: di
         findings.add("error", "BUS_STOP_PATH", "no path from the bus stop to the first tee", 1)
 
 
+def _check_dry(findings: Findings, placed: list[dict]):
+    """No hole is played under water: the game carves the ground inside a
+    water zone down to a pond's floor, whatever else is mapped there."""
+    waters = []
+    for p in placed:
+        for zone in p["zones"]:
+            if zone["type"] == "water":
+                xs, zs = [q[0] for q in zone["outline"]], [q[1] for q in zone["outline"]]
+                waters.append((min(xs), max(xs), min(zs), max(zs), zone))
+
+    def wet(pt):
+        return any(x0 <= pt[0] <= x1 and z0 <= pt[1] <= z1 and osm_outline.in_zone(pt, zone)
+                   for x0, x1, z0, z1, zone in waters)
+
+    for p in placed:
+        n = p["number"]
+        for name in ("tee", "pin"):
+            if wet(p[name]):
+                findings.add("error", "UNDER_WATER", f"hole {n}'s {name} is in water: is an island missing?", n)
+        for zone in p["zones"]:
+            if zone["type"] in ("green", "bunker", "fairway") and 2 * sum(map(wet, zone["outline"])) > len(zone["outline"]):
+                x, z = zone["center"]
+                findings.add("error", "UNDER_WATER", f"hole {n}'s {zone['type']} near ({x:.1f}, {z:.1f}) is mostly in "
+                             f"water: is an island missing?", n)
+
+
 def _check_water_shores(findings: Findings, placed: list[dict], world: dict, tol: dict):
     """Flag land a level pond would cut away; approvals bind to sampled geometry."""
     ground = world.get("ground", {})
@@ -579,8 +625,7 @@ def _check_water_shores(findings: Findings, placed: list[dict], world: dict, tol
         for zone in p["zones"]:
             if zone["type"] != "water":
                 continue
-            outline = zone["outline"]
-            samples = resample(outline + [outline[0]], cell)
+            samples = [q for ring in [zone["outline"], *zone.get("islands", [])] for q in resample(ring + [ring[0]], cell)]
             levels = [height(q) for q in samples]
             if any(h is None for h in levels):
                 findings.add("warn", "WATER_SHORE_COVERAGE",
@@ -618,6 +663,7 @@ def check_course(course_id: str, hole_jsons: list[dict], world: dict | None,
         _check_projection(findings, p, tol, world)
         _check_plausibility(findings, p, tol)
         _check_tree_sides(findings, p, tol)
+    _check_dry(findings, placed)
     _check_pairs(findings, placed, tol)
     _check_routing(findings, placed, tol)
     if world is not None:

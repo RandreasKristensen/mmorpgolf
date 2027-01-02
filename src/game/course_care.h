@@ -35,7 +35,12 @@ bool turf_piece_held(const game_state& state, std::uint64_t id);
 
 // What F held does to care for the course here, on foot, or nullopt.
 std::optional<care_action> my_care_action(const game_state& state);
-// F held: does it, with Rule 8.1a's two strokes on my scored ball in play when
-// it improved my lie, and course care XP for each mark not my own since my
-// last stroke. Offline only until the server keeps marks.
+// F held: begins it, or does it at once when it takes no time.
+void begin_care_here(game_state& state);
+// Each frame on foot: works on until it is done, given up when I walk off or
+// there is nothing left to do it to.
+void update_care_work(game_state& state, float dt);
+// Does what my_care_action says, with Rule 8.1a's two strokes on my scored ball in play when
+// it improved my lie, and course care XP (care_rules.h care_pays) for each
+// mark, once for a pass of the rake. Offline only until the server keeps marks.
 void handle_care_here(game_state& state);

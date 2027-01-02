@@ -24,7 +24,8 @@ enum class solid_shape {
     box,       // upright: `half_length` along `along` and `half_width` across either side of `base`, `height` up
     // Lying on the ground: everything within `radius` of the line from
     // `base` to `end` (round at its ends, so slabs end to end leave no gap),
-    // its top `height` over whatever surface is under it, which it follows.
+    // its top `height` over whatever surface is under it, which it follows,
+    // or a `deck`'s, straight from `base` to `end`, wherever that is higher.
     // Only its top counts: it is walkable and met as the surface
     // (sample_area), never from the side.
     slab
@@ -38,7 +39,7 @@ enum class solid_kind {
     board,      // a hole sign's
     lamp,       // a floodlight's head
     flagstick,
-    path,  // a cart path's stretch (a slab)
+    path,  // a cart path's stretch (a slab), or its bridge's kerb (a box)
     cart,
     person,
     body,  // a knocked-out golfer lying on the ground (game/fallen_body.h)
@@ -67,6 +68,7 @@ struct solid {
     bool stops_walker = false;
     bool stops_cart = false;
     bool walkable = false;  // its top can be stood on
+    bool deck = false;      // slab only: a bridge's, its top through `base` and `end`
     // The ball flies through it, slowed and turned (a tree's canopy), rather
     // than off it.
     bool porous = false;
@@ -100,7 +102,9 @@ solid_grid build_solid_grid(const std::vector<solid>& solids, float cell_size);
 // Walkable things stand on the ground with nothing under them, so whatever
 // the point's height, their top is the surface there. A slab's height is
 // over the surface under it (`over_surface`), level across it like a real
-// path cut into a slope; it outranks every other top.
+// path cut into a slope; it outranks every other top. A deck between its ends
+// outranks a slab that follows the surface, and past them, where it only
+// rounds off a bend, gives way to one.
 struct walkable_top {
     float height = 0.0f;
     glm::vec3 normal{0.0f, 1.0f, 0.0f};
@@ -108,6 +112,9 @@ struct walkable_top {
     bool over_surface = false;
     // A slab's: the horizontal unit vector across it. It is level across.
     glm::vec3 across{0.0f};
+    // A deck's: its own top's height there (`normal` is that top's).
+    std::optional<float> deck;
+    bool past_end = false;  // a slab's: over its round end, not between its ends
 };
 std::optional<walkable_top> walkable_top_at(const std::vector<solid>& solids, const solid_grid& grid, const glm::vec3& point);
 

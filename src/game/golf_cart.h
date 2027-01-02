@@ -70,13 +70,11 @@ struct cart_righting {
     float elapsed = 0.0f;
 };
 
-// Braced against my cart's end to push it (game/cart_push.h): whether W has
-// pushed it yet, and whether my bag was in reach too, so letting go of a
-// brace that never pushed opens it instead.
+// F held at my cart's end to push it (game/cart_push.h): for how long, and
+// whether my bag was in reach too, so a tap opens it instead.
 struct cart_brace {
-    bool pushed = false;
+    float held = 0.0f;
     bool bag_on_release = false;
-    float seconds = 0.0f;  // braced: my figure leans into it by then
 };
 
 // A step into or out of a seat: where it started, and how far into it.

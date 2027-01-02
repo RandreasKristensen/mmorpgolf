@@ -21,7 +21,8 @@
     "tracks_min_wetness": 0.5,
     "divot_speed_loss": 0.06, "filled_grip_share": 0.5, "sand_mark_speed_scale": 0.75,
     "sand_mark_spin_scale": 0.6, "sand_mark_plug_scale": 0.6, "green_mark_stimp_scale": 0.6,
-    "repair_seconds": 1.5, "rake_radius_meters": 0.8, "care_reach_meters": 1.2, "rake_off_edge_meters": 0.6,
+    "repair_seconds": 1.5, "fill_seconds": 1.6, "rake_seconds": 1.8, "rake_take_seconds": 0.8,
+    "rake_radius_meters": 3.0, "rake_aim_meters": 2.0, "rake_take_reach_meters": 3.0, "care_reach_meters": 1.2, "rake_off_edge_meters": 0.6, "rake_spacing_meters": 6.0,
     "care_stance_meters": 1.5, "care_line_meters": 5.0, "care_line_half_width_meters": 0.3, "tyre_repairable": 0
   }
 }

@@ -73,7 +73,7 @@ cmake --build build/test --target mmorpgolf-picture-check --parallel 2
   clasp and the let-go. No gate: capture before and after a change to the dap and show both.
 - Own view review (`--own-view=<label>` alone): my own first-person views through the game's own frame on the course's
   first hole at noon: over the ball with the driver, a 7-iron and the putter looking down, my watch raised looking
-  ahead and up, and looking into my bag; `build/<preset>/own_view_review/<label>_<view>_scene|tv.bmp`. No gate:
+  ahead and up, looking into my bag, my compass, and a club, rake, flag and sand bottle in hand; `build/<preset>/own_view_review/<label>_<view>_scene|tv.bmp`. No gate:
   capture before and after a change to my figure, club, watch or bag and show both.
 - Trees (`--trees` alone runs only these and the image gate): each species, in leaf and
   in a winter's bare crown with withered leaves, projected from 69.99 and 70.01 m must

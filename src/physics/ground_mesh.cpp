@@ -1,5 +1,6 @@
 #include "physics/ground_mesh.h"
 
+#include "physics/parallel.h"
 #include "physics/vector_math.h"
 
 #include <algorithm>
@@ -303,11 +304,13 @@ built_ground build_ground(const std::vector<terrain_mesh>& holes,
     const auto land_at = [land](const glm::vec3& point) {
         return land != nullptr ? sample_height_grid(*land, point.x, point.z) : 0.0f;
     };
-    std::vector<bool> on_hole(vertex_count, false);
+    // Bytes, not bits: rows are filled side by side.
+    std::vector<std::uint8_t> on_hole(vertex_count, 0);
     std::vector<float> base(vertex_count, 0.0f);
     std::vector<std::optional<float>> offsets(vertex_count);
     std::vector<terrain_material> materials(vertex_count, terrain_material::rough);
-    for (int row = 0; row < rows; ++row) {
+    parallel_for(static_cast<std::size_t>(rows), 4, [&](const std::size_t at_row) {
+        const int row = static_cast<int>(at_row);
         for (int column = 0; column < columns; ++column) {
             const std::size_t index = static_cast<std::size_t>(row * columns + column);
             const glm::vec3 point = grid_point(row, column);
@@ -315,12 +318,12 @@ built_ground build_ground(const std::vector<terrain_mesh>& holes,
             const std::vector<hole_hit> hits = hits_at(holes, hole_bounds, point);
             const hole_hit* best = winning_hit(holes, hits);
             if (best != nullptr) {
-                on_hole[index] = true;
+                on_hole[index] = 1;
                 offsets[index] = blended_height(holes, hits);
             }
             materials[index] = surface_material(zones_at(point), best != nullptr ? &best->sample : nullptr, point);
         }
-    }
+    });
 
     // Off the holes: each hole's lift over the land (or its height, without
     // land) diffuses outward and, with land, fades to nothing over the blend
@@ -423,9 +426,8 @@ built_ground build_ground(const std::vector<terrain_mesh>& holes,
         if (!is_water(i)) {
             continue;
         }
-        const std::vector<glm::vec2>& outline = zones[i].outline;
-        for (std::size_t k = 0; k < outline.size(); ++k) {
-            for (const glm::vec2& rim : {outline[k], 0.5f * (outline[k] + outline[(k + 1) % outline.size()])}) {
+        each_zone_edge(zones[i], [&](const glm::vec2& a, const glm::vec2& b) {
+            for (const glm::vec2& rim : {a, 0.5f * (a + b)}) {
                 const glm::vec3 point(rim.x, 0.0f, rim.y);
                 bool under_other = false;
                 for (std::size_t j = 0; j < zones.size(); ++j) {
@@ -438,7 +440,7 @@ built_ground build_ground(const std::vector<terrain_mesh>& holes,
                     rim_low[i] = std::min(rim_low[i], uncarved_at(point));
                 }
             }
-        }
+        });
     }
     std::vector<float> pond_low(zones.size(), std::numeric_limits<float>::max());
     for (std::size_t i = 0; i < zones.size(); ++i) {
@@ -559,21 +561,20 @@ built_ground build_ground(const std::vector<terrain_mesh>& holes,
         }
     }
 
-    std::vector<terrain_vertex> vertices;
-    vertices.reserve(vertex_count);
-    for (int row = 0; row < rows; ++row) {
+    std::vector<terrain_vertex> vertices(vertex_count);
+    parallel_for(static_cast<std::size_t>(rows), 4, [&](const std::size_t at_row) {
+        const int row = static_cast<int>(at_row);
         for (int column = 0; column < columns; ++column) {
             const std::size_t index = static_cast<std::size_t>(row * columns + column);
-            terrain_vertex vertex;
+            terrain_vertex& vertex = vertices[index];
             vertex.position = grid_point(row, column);
             vertex.position.y = with_pads(vertex.position, base[index] + offset[index]);
             if (corner_of_near_cell(row, column)) {
                 vertex.position.y = carved_height(carving_at(vertex.position), vertex.position, vertex.position.y, settings.zones);
             }
             vertex.material = materials[index];
-            vertices.push_back(vertex);
         }
-    }
+    });
 
     std::vector<bool> split(cell_count, false);
     for (std::size_t i = 0; i < cell_count; ++i) {
@@ -583,9 +584,10 @@ built_ground build_ground(const std::vector<terrain_mesh>& holes,
 
     // Lattice points count lattice steps from the grid's low corner. A grid
     // point is its own vertex; the others are shared by the split cells that
-    // use them.
+    // use them, numbered as they are met and filled in after.
     const long long lattice_columns = static_cast<long long>(cell_columns) * lattice + 1;
     std::unordered_map<long long, std::uint32_t> lattice_vertices;
+    std::vector<std::array<int, 2>> lattice_points;
     // The first and last cell, along one axis, whose closed side holds a lattice index.
     const auto touching_cells = [lattice](const int lattice_index, const int count) {
         const int first = lattice_index % lattice == 0 ? lattice_index / lattice - 1 : lattice_index / lattice;
@@ -664,14 +666,8 @@ built_ground build_ground(const std::vector<terrain_mesh>& holes,
         if (const auto found = lattice_vertices.find(key); found != lattice_vertices.end()) {
             return found->second;
         }
-        terrain_vertex vertex;
-        vertex.position = lattice_position(lattice_row, lattice_column);
-        const std::vector<hole_hit> hits = hits_at(holes, hole_bounds, vertex.position);
-        const hole_hit* best = winning_hit(holes, hits);
-        vertex.material = surface_material(zones_at(vertex.position), best != nullptr ? &best->sample : nullptr, vertex.position);
-        vertex.position.y = lattice_height(lattice_row, lattice_column);
-        vertices.push_back(vertex);
-        const std::uint32_t index = static_cast<std::uint32_t>(vertices.size() - 1);
+        const std::uint32_t index = static_cast<std::uint32_t>(vertex_count + lattice_points.size());
+        lattice_points.push_back({lattice_row, lattice_column});
         lattice_vertices.emplace(key, index);
         return index;
     };
@@ -695,6 +691,19 @@ built_ground build_ground(const std::vector<terrain_mesh>& holes,
             }
         }
     }
+
+    // The heights read only the grid's own vertices, which are finished.
+    vertices.resize(vertex_count + lattice_points.size());
+    parallel_for(lattice_points.size(), 512, [&](const std::size_t i) {
+        const int lattice_row = lattice_points[i][0];
+        const int lattice_column = lattice_points[i][1];
+        terrain_vertex& vertex = vertices[vertex_count + i];
+        vertex.position = lattice_position(lattice_row, lattice_column);
+        const std::vector<hole_hit> hits = hits_at(holes, hole_bounds, vertex.position);
+        const hole_hit* best = winning_hit(holes, hits);
+        vertex.material = surface_material(zones_at(vertex.position), best != nullptr ? &best->sample : nullptr, vertex.position);
+        vertex.position.y = lattice_height(lattice_row, lattice_column);
+    });
 
     ground.vertices = with_smooth_normals(std::move(vertices), ground.indices);
     ground = build_terrain_mesh_index(std::move(ground));

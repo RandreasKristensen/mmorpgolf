@@ -30,6 +30,9 @@ struct input_state {
     // Whole steps a touchpad gesture made this frame along its one axis,
     // right and away positive, like the wheel's notches (core/touchpad_drag.h).
     glm::ivec2 touchpad_steps{0};
+    // How far a gesture drags the zoomed course map this frame, in window
+    // pixels, right and down positive (core/touchpad_drag.h; a controller's right stick).
+    glm::vec2 map_drag{0.0f};
     // How far the mouse has moved (its counts, either way) since the right
     // button went down: a click or a drag (core/key_bindings.h).
     float right_drag_counts = 0.0f;

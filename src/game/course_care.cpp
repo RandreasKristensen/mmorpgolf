@@ -3,11 +3,13 @@
 #include "game/flag_play.h"
 #include "game/golf_cart.h"
 #include "game/mode_dispatch.h"
+#include "game/rangefinder.h"
 #include "game/text_ids.h"
 #include "game/world_word.h"
 #include "physics/vector_math.h"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace {
@@ -26,6 +28,7 @@ void keep_in_save(game_state& state) {
 void enter_place_marks(game_state& state) {
     state.marks = place_marks{};
     state.care = care_hands{};
+    state.care_work.reset();
     if (state.play != play_mode::offline) {
         return;
     }
@@ -85,7 +88,8 @@ void update_movement_marks(game_state& state) {
         return;
     }
     const std::int64_t now = shot_unix_ms(state);
-    if (on_foot(state)) {
+    // Walking with a rake smooths its golfer's own steps behind them.
+    if (on_foot(state) && state.care.holding != care_hold::rake) {
         trail_step step = footprints_step(state.foot_trail, state.area, state.player.position, state.player.yaw, now, state.weather,
                                           state.tuning);
         state.foot_trail = step.trail;
@@ -124,10 +128,24 @@ bool turf_piece_held(const game_state& state, const std::uint64_t id) {
 }
 
 namespace {
+// Walking this far from where I began gives up what I was putting right.
+constexpr float care_leave_meters = 0.5f;
+
+// Where on the ground I look, no further off than the rake is swung to.
+glm::vec3 care_aim(const game_state& state) {
+    const glm::vec3 look = first_person_look(state);
+    const float furthest = state.tuning.marks.rake_aim_meters / state.tuning.scale.meters_per_world_unit;
+    const float eye = first_person_eye(state).y - state.player.position.y;
+    const float level = glm::length(horizontal(look));
+    const float off = look.y < 0.0f ? std::min(furthest, eye * level / -look.y) : furthest;
+    return state.player.position + yaw_direction(view_yaw(state)) * off;
+}
+
 care_context my_care_context(const game_state& state) {
     care_context golfer;
     golfer.position = state.player.position;
     golfer.yaw = state.player.yaw;
+    golfer.aim = state.care_work ? state.care_work->at : care_aim(state);
     golfer.hands = state.care;
     golfer.account = my_flag_account(state);
     golfer.flag_in_hand = carrying_flag(state);
@@ -147,7 +165,49 @@ std::optional<care_action> my_care_action(const game_state& state) {
     if (is_online(state) || !on_foot(state) || state.mode != game_mode::walking) {
         return std::nullopt;
     }
-    return care_action_at(state.marks, state.area, my_care_context(state), state.tuning);
+    return care_action_at(state.marks, my_care_context(state), state.tuning);
+}
+
+void begin_care_here(game_state& state) {
+    const std::optional<care_action> action = my_care_action(state);
+    if (!action || state.care_work) {
+        return;
+    }
+    const float whole = care_seconds(action->kind, state.tuning.marks);
+    if (whole <= 0.0f) {
+        handle_care_here(state);
+        return;
+    }
+    care_work work{*action, 0.0f, whole, state.player.position, care_aim(state)};
+    for (const ground_mark& mark : state.marks.marks) {
+        if (action->kind != care_action_kind::take_rake && mark.id == action->target) {
+            work.at = mark.centre;
+        }
+    }
+    for (const lying_rake& rake : state.marks.rakes) {
+        if (action->kind == care_action_kind::take_rake && rake.id == action->target) {
+            work.at = rake.position;
+        }
+    }
+    state.care_work = work;
+}
+
+void update_care_work(game_state& state, const float dt) {
+    if (!state.care_work) {
+        return;
+    }
+    const std::optional<care_action> still = my_care_action(state);
+    const care_work& work = *state.care_work;
+    if (!still || still->kind != work.action.kind || still->target != work.action.target ||
+        horizontal_distance(state.player.position, work.from) > care_leave_meters / state.tuning.scale.meters_per_world_unit) {
+        state.care_work.reset();
+        return;
+    }
+    state.care_work->seconds += dt;
+    if (work.seconds >= work.whole) {
+        handle_care_here(state);
+        state.care_work.reset();
+    }
 }
 
 void handle_care_here(game_state& state) {
@@ -172,9 +232,12 @@ void handle_care_here(game_state& state) {
         state.ball->strokes += 2;
         push_world_word(state, text_hud_care_penalty, state.player.position);
     }
-    for (const ground_mark& mark : done->fixed) {
-        if (care_pays(mark, golfer.account, state.last_stroke_ms)) {
-            record_care_xp(state);
-        }
+    const auto paid = static_cast<std::size_t>(std::count_if(done->fixed.begin(), done->fixed.end(), [&](const ground_mark& mark) {
+        return care_pays(mark, golfer.account, state.last_stroke_ms);
+    }));
+    // A pass of the rake clears many marks and pays as one.
+    const std::size_t payments = action->kind == care_action_kind::rake_sand ? std::min<std::size_t>(paid, 1) : paid;
+    for (std::size_t i = 0; i < payments; ++i) {
+        record_care_xp(state);
     }
 }

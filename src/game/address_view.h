@@ -50,8 +50,9 @@ float golfer_scale(int height_cm, const game_tuning& tuning);
 // How a golfer `scale` times the standard's height stands to `club` (one set
 // of clubs fits the standard golfer, tuning.player.address_posture): the
 // standard golfer holds it at its lie, hands over the toes; a taller one's
-// hands higher, the shaft more upright, nearer the ball and bent over more;
-// a shorter one's lower, flatter, farther and more upright. Drawn and stood
+// hands higher, the shaft more upright, close to the ball and hunched over
+// it; a shorter one's lower and held out, the shaft flat, far from the ball
+// and standing straight (owner: as silly as clubs that do not fit). Drawn and stood
 // to only: a shot reads the standard stance (stance_ball_distance_meters).
 struct address_posture {
     float stance_meters = 0.0f;  // from the ball to the stance's middle

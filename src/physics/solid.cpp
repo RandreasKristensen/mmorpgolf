@@ -411,7 +411,20 @@ std::optional<walkable_top> top_over(const solid& thing, const glm::vec3& point)
             return std::nullopt;
         }
         const glm::vec3 across = safe_normalize(glm::cross(level, world_up), glm::vec3(1.0f, 0.0f, 0.0f));
-        return walkable_top{thing.height, world_up, 0, true, across};
+        walkable_top top;
+        top.height = thing.height;
+        top.over_surface = true;
+        top.across = across;
+        if (length_squared > 1.0e-8f) {
+            const float along = glm::dot(offset, level) / length_squared;
+            top.past_end = along < 0.0f || along > 1.0f;
+        }
+        if (thing.deck) {
+            const float rise = thing.end.y - thing.base.y;
+            top.deck = thing.base.y + rise * t;
+            top.normal = safe_normalize(world_up * length_squared - level * rise, world_up);
+        }
+        return top;
     }
     const bool over = thing.shape == solid_shape::box
         ? std::abs(glm::dot(offset, thing.along)) <= thing.half_length &&
@@ -420,7 +433,27 @@ std::optional<walkable_top> top_over(const solid& thing, const glm::vec3& point)
     if (!over) {
         return std::nullopt;
     }
-    return walkable_top{solid_top(thing), world_up, 0};
+    walkable_top top;
+    top.height = solid_top(thing);
+    return top;
+}
+}
+
+namespace {
+// Which kind of top is the surface where several are over a point (walkable_top).
+int rank_of(const walkable_top& top) {
+    if (!top.over_surface) {
+        return 0;
+    }
+    return !top.deck ? 2 : top.past_end ? 1 : 3;
+}
+
+bool outranks(const walkable_top& a, const walkable_top& b) {
+    const int rank = rank_of(a);
+    if (rank != rank_of(b)) {
+        return rank > rank_of(b);
+    }
+    return a.deck ? *a.deck > *b.deck : a.height > b.height;
 }
 }
 
@@ -440,9 +473,7 @@ std::optional<walkable_top> walkable_top_at(const std::vector<solid>& solids, co
             continue;
         }
         std::optional<walkable_top> here = top_over(solids[index], point);
-        const bool better = here && (!top || (here->over_surface && !top->over_surface) ||
-                                     (here->over_surface == top->over_surface && here->height > top->height));
-        if (better) {
+        if (here && (!top || outranks(*here, *top))) {
             here->solid = index;
             top = here;
         }

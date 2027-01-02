@@ -38,4 +38,13 @@ float golfer_scale_of(const game_state& state, std::uint64_t account);
 // Where my eyes are and look at address.
 eye_view my_address_eye(const game_state& state);
 // My shoes on the ground at address.
+// My body coming up from over the ball after a shot: the way it faces, from
+// the stance's round to where I walk, and how far it still bends from the hips.
+// My figure and my eyes both stand so, so neither leaves the other.
+struct shot_body {
+    float yaw = 0.0f;
+    float bend_radians = 0.0f;
+    float share = 0.0f;  // 1 as at address, 0 upright
+};
+shot_body body_after_shot(const game_state& state);
 address_feet my_address_feet(const game_state& state);

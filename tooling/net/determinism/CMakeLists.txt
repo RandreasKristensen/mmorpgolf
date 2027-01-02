@@ -51,6 +51,7 @@ set(sources
   src/game/hub_scene.cpp
   src/game/prop_loader.cpp
   src/game/model_kinds.cpp
+  src/game/cart_bridge.cpp
   src/game/cart_path.cpp
   src/game/content_files.cpp
   src/game/content_hash.cpp

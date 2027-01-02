@@ -8,9 +8,9 @@
 #include "renderer/prop_glow.h"
 #include "renderer/gl_loader.h"
 #include "renderer/hud_overlay.h"
+#include "renderer/menu_backdrop.h"
 #include "renderer/menu_overlay.h"
 #include "renderer/mouse_cursor_overlay.h"
-#include "renderer/menu_backdrop.h"
 #include "renderer/online_overlay.h"
 #include "renderer/primitive_mesh.h"
 #include "renderer/remote_avatar_batch.h"
@@ -177,6 +177,7 @@ void renderer::shutdown() {
     delete_vertex_array(screen_vao_);
 
     scene_fbo_.shutdown();
+    menu_sky_fbo_.shutdown();
     window_ = nullptr;
 }
 
@@ -205,11 +206,9 @@ void renderer::render(const render_data& data, const text_assets& text) {
     const bool new_course = refresh_static_geometry(data, profile);
     advance_bus_doors(data, new_course);
     const bool menu = data.startup_menu.screen != startup_menu_screen::none;
-    menu_sky_block_ = std::max(1, startup_menu_block(ui_grid(), text, data.startup_menu) * picture_.unit);
     if (!menu) { watch_display_.prepare(data, text, props_); }
     const glm::mat4 proj = scene_projection(data.camera_fov_degrees, data.area_extent);
-    const glm::mat4 view = menu ? menu_backdrop_view(data)
-        : glm::lookAt(data.camera_position, data.camera_target, glm::vec3(0.0f, 1.0f, 0.0f));
+    const glm::mat4 view = glm::lookAt(data.camera_position, data.camera_target, glm::vec3(0.0f, 1.0f, 0.0f));
     if (menu || !data.vcr.still_frame || !camcorder_pass_.has_frame()) {
         const profile_scope scene_timer(profile, profile_stage::render_scene);
         if (!menu) {
@@ -251,7 +250,12 @@ void renderer::render(const render_data& data, const text_assets& text) {
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
         const draw_target scene_view{scene_fbo_.id(), picture_.width, picture_.height, false};
         const hidden_disc hidden = mask_eyepiece ? eyepiece_pass_.mask_scene(proj * view, picture_.width, picture_.height) : hidden_disc{};
-        render_scene(view, proj, data, scene_view, profile, scene_kind::picture, nullptr, hidden);
+        if (menu) {
+            // In blocks of the title's shading, or of the interface's pixels where there is no title.
+            render_menu_sky(view, menu_backdrop_projection(proj), data, std::max(1, startup_menu_block(ui_grid(), text, data.startup_menu)) * picture_.unit, profile);
+        } else {
+            render_scene(view, proj, data, scene_view, profile, scene_kind::picture, nullptr, hidden);
+        }
         if (!menu && !data.camera_underwater) {
             const frame_lighting_block& lighting = lighting_uniforms_.block();
             lamp_shadow_pass_.update(lighting_uniforms_.lights(), glm::vec3(lighting.haze_eye), tree_renderer_,

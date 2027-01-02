@@ -17,11 +17,18 @@
 namespace {
 // The furthest round from the chest's facing the watch is held up to read.
 constexpr float watch_reach_degrees = 70.0f;
-// How far into the raise the resting hand has relaxed on its forearm, and
-// from where its forearm rolls it to the raised fist: overlapping, so the
-// hand turns all through the raise rather than in a rush.
-constexpr float watch_relaxed_until = 0.5f;
-constexpr float watch_rolling_from = 0.1f;
+// How far into the raise the resting hand has relaxed on its forearm.
+constexpr float watch_relaxed_until = 0.8f;
+
+// How far the forearm rolls about `along` (elbow to hand) to turn the palm from
+// `from` to `to`: the way that lifts the thumb over the top, as an arm turns
+// to show the back of its wrist. The two are near opposite, so the short way
+// round would flip with the slightest look.
+float forearm_roll(const glm::vec3& along, const glm::vec3& from, const glm::vec3& to, const bool right_arm) {
+    const float way = right_arm ? -1.0f : 1.0f;
+    const float turn = way * std::atan2(glm::dot(glm::cross(from, to), along), glm::dot(from, to));
+    return way * (turn < -glm::half_pi<float>() ? turn + glm::two_pi<float>() : turn);
+}
 }
 
 watch_pose watch_pose_at(const glm::vec3& feet, const float yaw, const float eye_height,
@@ -64,28 +71,28 @@ watch_pose watch_pose_at(const glm::vec3& feet, const float yaw, const float eye
     const glm::vec3 to_hand = safe_normalize(wrist - elbow, -world_up);
     // Worn as a real watch: on the back of the wrist, just up the forearm from
     // the hand. The back of the wrist faces out from the body hanging and the
-    // eye raised; twelve o'clock is forward hanging and, raised, the view's
-    // top, so the face never spins as the head tilts.
+    // eye raised; its top is away from the thumb, so it reads upright raised
+    // and never turns on the wrist.
     glm::vec3 normal = safe_normalize(glm::mix(out, sight, eased) - to_hand * glm::dot(glm::mix(out, sight, eased), to_hand), out);
     hand_frame hand{to_hand, -normal};
     float grip = 1.0f;
     if (resting_hand) {
         // From the hand as it rests, first straightening onto its forearm (a
         // hand round the wheel lets go of it), then the forearm rolling it to
-        // the raised fist: the fingers stay in line with the forearm, so the
+        // the raised fist, evenly all through the raise as it has far to go: the fingers stay in line with the forearm, so the
         // wrist never bends back. The watch is on the back of its wrist all
         // the way.
         const glm::vec3 raised_back = safe_normalize(sight - to_hand * glm::dot(sight, to_hand), normal);
         const hand_frame resting{resting_hand->fingers, resting_hand->facing};
         const hand_frame relaxed = relaxed_hand(resting, rest.wrist - rest.elbow, to_hand);
-        hand = hand_turned(hand_turned(resting, relaxed, clamp01(eased / watch_relaxed_until)), {to_hand, -raised_back},
-            clamp01((eased - watch_rolling_from) / (1.0f - watch_rolling_from)));
+        hand = hand_turned(resting, relaxed, clamp01(eased / watch_relaxed_until));
+        const glm::quat roll = glm::angleAxis(forearm_roll(to_hand, relaxed.facing, -raised_back, left_handed) *
+            amount, to_hand);
+        hand = {roll * hand.fingers, roll * hand.facing};
         normal = safe_normalize(to_hand * glm::dot(hand.facing, to_hand) - hand.facing, normal);
         grip = glm::mix(resting_hand->grip, 1.0f, eased);
     }
-    const glm::vec3 twelve_hint = glm::mix(forward, glm::vec3(view[1]), eased);
-    glm::vec3 twelve = safe_normalize(glm::cross(normal, to_hand), twelve_hint);
-    if (glm::dot(twelve, twelve_hint) < 0.0f) { twelve = -twelve; }
+    const glm::vec3 twelve = safe_normalize(glm::cross(normal, to_hand) * side, glm::vec3(view[1]));
     watch_pose pose;
     pose.right = left_handed;
     pose.raised = amount;
@@ -178,10 +185,18 @@ watch_pose watch_pose_for(const render_remote_avatar& figure, const eye_view& ey
     const glm::vec3 feet = figure.position - world_up * (figure.seated ? 0.0f : figure_crouch_drop * figure.crouch * h);
     // It rises from the arm and hand as drawn.
     const std::size_t side = figure.left_handed ? 1U : 0U;
-    const figure_arm arm = figure_arms(figure, height, tuning.scale.ball_visual_radius_meters, false)[side];
+    figure_arm arm = figure_arms(figure, height, tuning.scale.ball_visual_radius_meters, false)[side];
     dap_hand_size fist = golfer_hand_size(tuning);
     fist.curl_radians = glm::radians(tuning.player.watch.fist_curl_degrees);
-    const auto resting_hand = figure_hands(figure, height, tuning.scale.ball_visual_radius_meters, fist, false)[side];
+    auto resting_hand = figure_hands(figure, height, tuning.scale.ball_visual_radius_meters, fist, false)[side];
+    if (compass_held_up(figure) && figure.compass->right == figure.left_handed) {
+        // The compass has this arm up: the watch is worn on it there.
+        const dap_hand_pose& hand = figure.compass->hand;
+        arm.shoulder = hand.shoulder;
+        arm.elbow = hand.elbow;
+        arm.wrist = hand.wrist;
+        resting_hand = hand;
+    }
     swing_arm_pose rest;
     rest.shoulder = arm.shoulder;
     rest.elbow = arm.elbow;

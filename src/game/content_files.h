@@ -95,5 +95,10 @@ std::string course_world_file_path(const std::string& asset_root, const course_d
 // remain available to tools; course entry never falls back to authoring JSON.
 parsed<loaded_course_package> load_course_package(const std::string& asset_root,
                                                  const course_definition& course);
+// Only the package's holes (their trees left out) and where they start: what
+// the course cards show, without reading its land, vegetation or pictures.
+// `dependency` is load_simulation_dependency's.
+parsed<course_outline_package> load_course_outline(const std::string& asset_root, const course_definition& course,
+                                                   const std::optional<std::string>& dependency);
 
 parsed<std::vector<course_definition>> load_runtime_courses(const std::string& asset_root);

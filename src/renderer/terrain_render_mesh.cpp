@@ -1,5 +1,6 @@
 #include "renderer/terrain_render_mesh.h"
 
+#include "physics/parallel.h"
 #include "renderer/render_mesh_chunks.h"
 #include "renderer/render_mesh_lod.h"
 #include "renderer/terrain_palette.h"
@@ -44,27 +45,29 @@ render_static_mesh make_terrain_render_mesh(const std::vector<const terrain_mesh
         }
         const std::uint32_t offset = static_cast<std::uint32_t>(render.vertices.size());
         const float half_width = std::max(0.001f, mesh->width * 0.5f);
-        for (const terrain_vertex& vertex : mesh->vertices) {
+        render.vertices.resize(offset + mesh->vertices.size());
+        parallel_for(mesh->vertices.size(), 2048, [&](const std::size_t i) {
+            const terrain_vertex& vertex = mesh->vertices[i];
+            render_terrain_vertex& lit = render.vertices[offset + i];
             if (vertex.material == terrain_material::water) {
                 // The bank's grass with no blades; a pond's bed in the zones'
                 // overlay, whose pieces lie wholly inside the outline (on it
                 // no pond is found: its level, so no depth).
-                render.vertices.push_back(lit_ground_vertex(vertex.position, vertex.normal, colors.rough, 1.0f, light));
-                render.vertices.back().set_blades(0.0f);
+                lit = lit_ground_vertex(vertex.position, vertex.normal, colors.rough, 1.0f, light);
+                lit.set_blades(0.0f);
                 if (ponds != nullptr) {
                     const std::optional<float> level = water_level_at(*ponds, vertex.position);
-                    render.vertices.back().set_pond_depth(level ? *level - vertex.position.y : 0.0f);
+                    lit.set_pond_depth(level ? *level - vertex.position.y : 0.0f);
                 }
-                continue;
+                return;
             }
             const bool heavy = vertex.material == terrain_material::heavy_rough;
             const glm::vec3 color =
                 terrain_material_color(colors, vertex.material, std::min(1.0f, std::abs(vertex.distance_from_center) / half_width));
-            render.vertices.push_back(
-                lit_ground_vertex(vertex.position, vertex.normal, color, vertex.material == terrain_material::rough || heavy ? 1.0f : 0.0f, light));
-            render.vertices.back().set_blades(vertex.material == terrain_material::rough ? 1.0f : heavy ? 2.0f : 0.0f);
-            render.vertices.back().set_turf(vertex.material == terrain_material::fairway ? 1.0f : vertex.material == terrain_material::green ? 2.0f : 0.0f);
-        }
+            lit = lit_ground_vertex(vertex.position, vertex.normal, color, vertex.material == terrain_material::rough || heavy ? 1.0f : 0.0f, light);
+            lit.set_blades(vertex.material == terrain_material::rough ? 1.0f : heavy ? 2.0f : 0.0f);
+            lit.set_turf(vertex.material == terrain_material::fairway ? 1.0f : vertex.material == terrain_material::green ? 2.0f : 0.0f);
+        });
         for (const std::uint32_t index : mesh->indices) {
             render.indices.push_back(offset + index);
         }
@@ -80,12 +83,13 @@ render_static_mesh make_ground_render_mesh(const play_area& area, const std::uin
     ground.vertices = area.ground.vertices;
     ground.indices = area.ground.indices;
     ground.width = area.ground.width;
-    for (terrain_vertex& vertex : ground.vertices) {
+    parallel_for(ground.vertices.size(), 2048, [&](const std::size_t i) {
+        terrain_vertex& vertex = ground.vertices[i];
         if (vertex.material != terrain_material::water) {
             const std::optional<terrain_sample> on_hole = sample_holes(area.holes, vertex.position);
             vertex.material = on_hole ? on_hole->material : terrain_material::rough;
         }
-    }
+    });
     render_static_mesh mesh = make_terrain_render_mesh({&ground}, revision, colors, light, nullptr);
     build_render_mesh_lod(mesh, lod);
     return mesh;

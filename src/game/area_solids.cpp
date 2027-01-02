@@ -1,5 +1,6 @@
 #include "game/area_solids.h"
 
+#include "game/cart_bridge.h"
 #include "game/play_area.h"
 #include "physics/vector_math.h"
 
@@ -131,11 +132,14 @@ std::vector<solid> standing_solids(const play_area& area, const game_tuning& tun
             slab.radius = path.half_width;
             slab.height = tuning.cart_path.top_lift;
             slab.walkable = true;
+            slab.deck = is_deck(path, i);
             slab.restitution = contacts.path.restitution;
             slab.friction = contacts.path.friction;
             solids.push_back(slab);
         }
     }
+    const std::vector<solid> kerbs = bridge_kerbs(area, tuning);
+    solids.insert(solids.end(), kerbs.begin(), kerbs.end());
     for (const hole_sign& sign : area.signs) {
         const glm::vec3 half = sign.down_hole * sign.board_half_width;
         const glm::vec3 low(0.0f, sign.board_half_height, 0.0f);

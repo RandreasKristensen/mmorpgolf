@@ -4,6 +4,7 @@
 #include "game/tee_box.h"
 #include "renderer/flagstick_shadow.h"
 #include "renderer/mesh_instance.h"
+#include "physics/terrain.h"
 
 #include <array>
 #include <cstddef>
@@ -11,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include <glm/gtc/quaternion.hpp>
 #include <glm/mat4x4.hpp>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
@@ -229,10 +231,13 @@ struct render_ground_marks {
 };
 
 // What a box on the ground or in hand is painted: turf (grass up, soil
-// sides), a rake's wood, a sand bottle.
-enum class ground_box_paint : std::uint8_t { turf, rake, sand_bottle };
+// sides), loose soil, a rake's wood, a sand bottle, its sand.
+enum class ground_box_paint : std::uint8_t { turf, soil, rake, sand_bottle, sand };
 
-// A box: a divot's turf lying, flying, held or one clod of a broken one; a
+// A divot's outline: the hole on the ground and the turf out of it are the same oval.
+inline constexpr int divot_outline_points = 12;
+
+// A divot's turf, an oval as its hole is, lying, flying, held or one clod of a broken one; or a box: a
 // piece of a rake; a sand bottle in a cart's holder or in hand.
 struct render_turf_piece {
     glm::vec3 position{0.0f};  // the middle of its underside
@@ -241,6 +246,8 @@ struct render_turf_piece {
     float width = 0.0f;
     float thickness = 0.0f;  // how tall it stands
     ground_box_paint paint = ground_box_paint::turf;
+    terrain_material grass = terrain_material::rough;  // the turf's: what it was cut from
+    glm::quat tilt{1.0f, 0.0f, 0.0f, 0.0f};            // from lying level, about the middle of its underside
 };
 
 // What the marker pass draws this frame. Vector pointers are non-owning and
@@ -260,9 +267,10 @@ struct world_marker_scene {
     // Cups without their flag, and the flagsticks lying beside them.
     const std::vector<glm::vec3>* flags_out = nullptr;
     const std::vector<std::pair<glm::vec3, glm::vec3>>* lying_flags = nullptr;
-    // Each flagstick held upright in someone's hand: its foot and its
-    // height in metres.
+    // Each flagstick held upright by someone in a cart: its foot and its
+    // height in metres; and each carried level on foot, from its foot to its tip.
     const std::vector<std::pair<glm::vec3, float>>* carried_flags = nullptr;
+    const std::vector<std::pair<glm::vec3, glm::vec3>>* level_flags = nullptr;
 
     float cup_radius_meters = 0.0f;
     float cup_depth_meters = 0.0f;
